@@ -8,7 +8,6 @@ import (
 
 	"marmot/internal/core"
 	"marmot/internal/crypto"
-	"marmot/internal/frame"
 	"marmot/internal/transport"
 )
 
@@ -57,7 +56,7 @@ func Dial(ctx context.Context, cfg DialConfig, conn transport.Conn, meta PathMet
 		_ = conn.Close()
 		return nil, err
 	}
-	if _, err := rc.AddPath(frame.NewConn(conn, keys), meta); err != nil {
+	if _, err := rc.AddPath(newStreamRecordConn(conn, keys), meta); err != nil {
 		_ = rc.Close()
 		return nil, err
 	}

@@ -10,6 +10,7 @@ import (
 	"marmot/internal/config"
 	"marmot/internal/crypto"
 
+	_ "marmot/internal/transport/cover"
 	_ "marmot/internal/transport/grpc"
 	_ "marmot/internal/transport/quic"
 	_ "marmot/internal/transport/tcp"
@@ -29,6 +30,9 @@ commands:
   keygen  -out FILE         create an identity key and print its public key
   pubkey  -key FILE         print the public key of an identity key
   admin   SUBCOMMAND        manage panel administrators (create, passwd, list, reset-totp)
+  doctor  -config FILE      probe configured peers and rank transports
+  link    SUBCOMMAND        create or apply a marmot:// pairing link (create, apply)
+  setup   -config FILE      interactive two-server configuration wizard
   health  -config FILE      exit 0 if the running node is ready (container health check)
   version                   print the version
 `
@@ -61,6 +65,12 @@ func dispatch(args []string, out io.Writer) error {
 		return cmdPubkey(rest, out)
 	case "admin":
 		return cmdAdmin(rest, os.Stdin, out)
+	case "doctor":
+		return cmdDoctor(rest, out)
+	case "link":
+		return cmdLink(rest, out)
+	case "setup":
+		return cmdSetup(rest, os.Stdin, out)
 	case "health":
 		return cmdHealth(rest, out)
 	case "version":

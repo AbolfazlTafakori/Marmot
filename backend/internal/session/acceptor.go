@@ -11,7 +11,6 @@ import (
 
 	"marmot/internal/core"
 	"marmot/internal/crypto"
-	"marmot/internal/frame"
 	"marmot/internal/transport"
 )
 
@@ -26,6 +25,13 @@ type AcceptorConfig struct {
 	Logger    *slog.Logger
 }
 
+type pendingSession struct {
+	peerKey ed25519.PublicKey
+	caps    uint32
+	ready   chan struct{}
+	sess    acceptedSession
+}
+
 // Acceptor authenticates inbound paths and sorts them into sessions: a
 // Hello without JOIN starts a session (v2 when both sides offer
 // CapMultipath, else v1), a JOIN adds a path to one.
@@ -37,6 +43,7 @@ type Acceptor struct {
 
 	mu       sync.Mutex
 	sessions map[crypto.SessionID]acceptedSession
+	pending  map[crypto.SessionID]*pendingSession
 	closed   bool
 	wg       sync.WaitGroup
 }
@@ -54,7 +61,12 @@ func NewAcceptor(cfg AcceptorConfig) (*Acceptor, error) {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	a := &Acceptor{cfg: cfg, log: log, sessions: make(map[crypto.SessionID]acceptedSession)}
+	a := &Acceptor{
+		cfg:      cfg,
+		log:      log,
+		sessions: make(map[crypto.SessionID]acceptedSession),
+		pending:  make(map[crypto.SessionID]*pendingSession),
+	}
 	a.peers.Store(cfg.Peers)
 	a.responder = crypto.NewResponder(cfg.Local, func(x []byte) (ed25519.PublicKey, bool) {
 		return a.peers.Load().lookupX25519(x)
@@ -85,8 +97,11 @@ func (a *Acceptor) SetPeers(k *PeerKeys) {
 func (a *Acceptor) Handle(ctx context.Context, conn transport.Conn, meta PathMeta) error {
 	peers := a.peers.Load()
 	var (
-		join   acceptedSession
-		peerID core.NodeID
+		join        acceptedSession
+		waitPending *pendingSession
+		reserved    *pendingSession
+		reservedID  crypto.SessionID
+		peerID      core.NodeID
 	)
 	done := boundHandshake(ctx, conn)
 	acc, err := a.responder.Respond(conn, func(pub ed25519.PublicKey, h crypto.Hello) crypto.Welcome {
@@ -96,29 +111,63 @@ func (a *Acceptor) Handle(ctx context.Context, conn transport.Conn, meta PathMet
 		existing := a.sessions[h.SessionID]
 		if h.Flags&(crypto.FlagJoin|crypto.FlagRotate) != 0 {
 			// A path may only join a session of the same peer.
-			if existing == nil || !existing.PeerKey().Equal(pub) {
-				return crypto.Welcome{Status: crypto.StatusUnknownSession}
+			if existing != nil && existing.PeerKey().Equal(pub) {
+				join = existing
+				return crypto.Welcome{Status: crypto.StatusOK, Caps: existing.Caps()}
 			}
-			join = existing
-			return crypto.Welcome{Status: crypto.StatusOK, Caps: existing.Caps()}
+			if p := a.pending[h.SessionID]; p != nil && p.peerKey.Equal(pub) {
+				waitPending = p
+				return crypto.Welcome{Status: crypto.StatusOK, Caps: p.caps}
+			}
+			return crypto.Welcome{Status: crypto.StatusUnknownSession}
 		}
-		if existing != nil || a.closed {
+		if existing != nil || a.pending[h.SessionID] != nil || a.closed {
 			return crypto.Welcome{Status: crypto.StatusRejected}
 		}
-		return crypto.Welcome{Status: crypto.StatusOK, Caps: h.Caps & a.cfg.Caps}
+		caps := h.Caps & a.cfg.Caps
+		reserved = &pendingSession{peerKey: pub, caps: caps, ready: make(chan struct{})}
+		reservedID = h.SessionID
+		a.pending[h.SessionID] = reserved
+		return crypto.Welcome{Status: crypto.StatusOK, Caps: caps}
 	})
 	done()
 	if err != nil {
+		if reserved != nil {
+			a.releasePending(reservedID, reserved, nil)
+		}
 		_ = conn.Close()
 		return fmt.Errorf("accept %s: %w", meta, err)
 	}
 	if acc.Hello.NodeID != peerID {
 		a.log.Warn("peer claims a different node id", "peer", peerID, "claimed", acc.Hello.NodeID)
 	}
+	if waitPending != nil {
+		select {
+		case <-waitPending.ready:
+			join = waitPending.sess
+		case <-ctx.Done():
+			_ = conn.Close()
+			return ctx.Err()
+		}
+		if join == nil {
+			_ = conn.Close()
+			return errors.New("session: initial session failed before join attached")
+		}
+	}
 	if join != nil {
 		return join.addInbound(conn, acc.Ciphers, meta)
 	}
-	return a.startSession(acc, conn, peerID, meta)
+	return a.startSession(acc, conn, peerID, meta, reservedID, reserved)
+}
+
+func (a *Acceptor) releasePending(id crypto.SessionID, p *pendingSession, s acceptedSession) {
+	a.mu.Lock()
+	if a.pending[id] == p {
+		delete(a.pending, id)
+	}
+	p.sess = s
+	close(p.ready)
+	a.mu.Unlock()
 }
 
 // newSession builds the inbound session for a Hello without JOIN.
@@ -141,7 +190,7 @@ func (a *Acceptor) newSession(acc crypto.Accepted, conn transport.Conn, peerID c
 		_ = conn.Close()
 		return nil, err
 	}
-	if _, err := rc.AddPath(frame.NewConn(conn, acc.Ciphers), meta); err != nil {
+	if _, err := rc.AddPath(newStreamRecordConn(conn, acc.Ciphers), meta); err != nil {
 		_ = rc.Close()
 		return nil, err
 	}
@@ -153,19 +202,33 @@ func (a *Acceptor) newSession(acc crypto.Accepted, conn transport.Conn, peerID c
 	return s, nil
 }
 
-func (a *Acceptor) startSession(acc crypto.Accepted, conn transport.Conn, peerID core.NodeID, meta PathMeta) error {
+func (a *Acceptor) startSession(acc crypto.Accepted, conn transport.Conn, peerID core.NodeID, meta PathMeta, reservedID crypto.SessionID, reserved *pendingSession) error {
 	s, err := a.newSession(acc, conn, peerID, meta)
 	if err != nil {
+		if reserved != nil {
+			a.releasePending(reservedID, reserved, nil)
+		}
 		return err
 	}
 	id := s.ID()
 	a.mu.Lock()
 	if a.closed || a.sessions[id] != nil {
+		if reserved != nil && a.pending[reservedID] == reserved {
+			delete(a.pending, reservedID)
+			close(reserved.ready)
+		}
 		a.mu.Unlock()
 		_ = s.Close()
 		return errors.New("session: duplicate session id or acceptor closed")
 	}
 	a.sessions[id] = s
+	if reserved != nil {
+		if a.pending[reservedID] == reserved {
+			delete(a.pending, reservedID)
+		}
+		reserved.sess = s
+		close(reserved.ready)
+	}
 	a.wg.Add(1)
 	a.mu.Unlock()
 	go func() {

@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"sync"
 
 	"marmot/internal/crypto"
@@ -16,10 +17,11 @@ import (
 type Conn struct {
 	rw io.ReadWriteCloser
 
-	wmu   sync.Mutex
-	keys  crypto.CipherPair
-	plain []byte // scratch plaintext, guarded by wmu
-	wire  []byte // scratch length+ciphertext, guarded by wmu
+	wmu        sync.Mutex
+	keys       crypto.CipherPair
+	plain      []byte // scratch plaintext, guarded by wmu
+	wire       []byte // scratch length+ciphertext, guarded by wmu
+	splashLeft int    // remaining initial records to pad (guarded by wmu)
 
 	recvBuf []byte  // reader-owned
 	recvHdr [2]byte // reader-owned
@@ -39,6 +41,36 @@ func NewConn(rw io.ReadWriteCloser, keys crypto.CipherPair) *Conn {
 	}
 }
 
+const (
+	splashMinTarget = 900
+	splashMaxTarget = 1350
+)
+
+// SetSplash enables first-N-record length shaping on this stream connection:
+// the next n records smaller than [900..1350] bytes are padded into that
+// range inside encryption to obscure inner handshake sizes (ADR-0020).
+func (c *Conn) SetSplash(n int) {
+	c.wmu.Lock()
+	c.splashLeft = max(0, n)
+	c.wmu.Unlock()
+}
+
+func (c *Conn) effectivePad(t Type, bodyLen, pad int) int {
+	if t != TypeData || c.splashLeft <= 0 {
+		return pad
+	}
+	c.splashLeft--
+	if pad > 0 {
+		return pad
+	}
+	target := splashMinTarget + rand.IntN(splashMaxTarget-splashMinTarget+1) //nolint:gosec // traffic-shaping length, not a secret
+	need := target - (headerSize + bodyLen)
+	if need <= 0 {
+		return 0
+	}
+	return min(need, MaxPlaintext-headerSize-bodyLen)
+}
+
 // WriteRecord encrypts and writes one record. pad zero bytes are appended
 // inside the encryption so that record sizes can be shaped.
 func (c *Conn) WriteRecord(t Type, body []byte, pad int) error {
@@ -48,6 +80,7 @@ func (c *Conn) WriteRecord(t Type, body []byte, pad int) error {
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
 
+	pad = c.effectivePad(t, len(body), pad)
 	p := c.plain[:0]
 	p = append(p, byte(t))
 	p = binary.BigEndian.AppendUint16(p, uint16(pad))
@@ -78,6 +111,7 @@ func (c *Conn) AppendRecord(dst []byte, t Type, body []byte, pad int) ([]byte, e
 	}
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
+	pad = c.effectivePad(t, len(body), pad)
 	p := c.plain[:0]
 	p = append(p, byte(t))
 	p = binary.BigEndian.AppendUint16(p, uint16(pad))

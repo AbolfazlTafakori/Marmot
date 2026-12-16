@@ -377,8 +377,9 @@ Each phase ends with the chaos suite green before the next begins (`backend/test
 - with every path suspect, new data went to the best-ranked one, which could be a fast path that had just died; it now goes to a suspect path that still receives from its peer;
 - a session that filled up while better routes were in quarantine kept a repeated route for good; the link now replaces a repeat with a free diverse route, or retires it when it is surplus. Left open, deliberately:
 - `skip_double_encryption` stays ignored: one encrypted packet carries frames of several streams, and leaving some unencrypted would need per-stream records and a second, weaker record type. The cost of encrypting once more is small next to the risk.
+- `udp` transport obfuscation (`mask` + random padding), `httpx` personalized active-probe `nginx` decoy for `ws`/`grpc`, and `tls` `ClientHello` fragmentation (`frag_bytes`) are specified in [ADR-0020](adr/0020-transport-obfuscation-decoy.md).
 - `shared = true` listeners (§6.1), which would tell Marmot handshakes from user traffic on one port, are not built: telling them apart reliably needs a fallback proxy per transport.
-- QUIC's ClientHello is Go's (quic-go has no uTLS); a udp path is recognisable by its kind byte. Obfuscating both is future work.
+- QUIC's ClientHello is Go's (quic-go has no uTLS); obfuscating QUIC is future work.
 
 ---
 

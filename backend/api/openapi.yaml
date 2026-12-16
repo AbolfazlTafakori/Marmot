@@ -120,6 +120,22 @@ paths:
       responses:
         '204': { description: Applied }
         '422': { $ref: '#/components/responses/InvalidConfig' }
+  /node/doctor:
+    post:
+      tags: [node]
+      summary: Probe configured peer candidates and rank transports
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DoctorRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DoctorReport' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /config:
     get:
@@ -162,6 +178,102 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ValidationResult' }
+  /config/history:
+    get:
+      tags: [config]
+      summary: List saved configuration snapshots
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ConfigRevision' }
+  /config/rollback:
+    post:
+      tags: [config]
+      summary: Restore and apply a saved configuration snapshot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RollbackRequest' }
+      responses:
+        '200':
+          description: Rolled back
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfigDocument' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/InvalidConfig' }
+
+  /system/sysctl:
+    get:
+      tags: [node]
+      summary: Inspect Linux kernel sysctl tuning parameters
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SysctlReport' }
+    post:
+      tags: [node]
+      summary: Apply recommended Linux kernel sysctl tuning
+      responses:
+        '200':
+          description: Applied
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SysctlReport' }
+
+  /tunnels/wizard:
+    post:
+      tags: [peers]
+      summary: Configure a new multi-layer tunnel and generate a marmot:// pairing link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TunnelWizardRequest' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TunnelWizardResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '422': { $ref: '#/components/responses/InvalidConfig' }
+  /tunnels/join:
+    post:
+      tags: [peers]
+      summary: Pair this node from a marmot:// setup link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TunnelJoinRequest' }
+      responses:
+        '200':
+          description: Paired
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TunnelWizardResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /tunnels/{peerId}/link:
+    get:
+      tags: [peers]
+      summary: Export a signed marmot:// setup link for an existing peer
+      parameters:
+        - { $ref: '#/components/parameters/PeerId' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TunnelWizardResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /steering:
     get:
@@ -398,6 +510,45 @@ components:
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
 
   schemas:
+    DoctorRequest:
+      type: object
+      properties:
+        peer: { type: string }
+        transport: { type: string }
+
+    DoctorResult:
+      type: object
+      required: [peer, transport, remote, ok, status]
+      properties:
+        peer: { type: string }
+        transport: { type: string }
+        local: { type: string }
+        remote: { type: string }
+        ok: { type: boolean }
+        status: { type: string }
+        error: { type: string }
+        hint: { type: string }
+        dial_ms: { type: number }
+        noise_ms: { type: number }
+        rtt_ms: { type: number }
+        jitter_ms: { type: number }
+        loss: { type: number }
+        session_version: { type: integer }
+        datagram: { type: boolean }
+        max_datagram_size: { type: integer }
+        score: { type: number }
+
+    DoctorReport:
+      type: object
+      required: [results]
+      properties:
+        skipped_transports:
+          type: array
+          items: { type: string }
+        results:
+          type: array
+          items: { $ref: '#/components/schemas/DoctorResult' }
+
     Error:
       type: object
       required: [code, message]
@@ -459,9 +610,94 @@ components:
         streams: { type: integer }
         bytesIn: { type: integer }
         bytesOut: { type: integer }
+        cpuPct: { type: number }
+        memPct: { type: number }
+        kernelBbr: { type: boolean }
+        bestRttMs: { type: number }
+        bestJitterMs: { type: number }
+        lossPct: { type: number }
+        fecRecovered: { type: integer }
         peers:
           type: array
           items: { $ref: '#/components/schemas/PeerHealth' }
+
+    ConfigRevision:
+      type: object
+      required: [version, at, active, size]
+      properties:
+        version: { type: string }
+        at: { type: string, format: date-time }
+        active: { type: boolean }
+        size: { type: integer }
+
+    RollbackRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: string }
+
+    SysctlChange:
+      type: object
+      required: [key, before, after, status]
+      properties:
+        key: { type: string }
+        before: { type: string }
+        after: { type: string }
+        status: { type: string }
+        error: { type: string }
+
+    SysctlReport:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SysctlChange' }
+
+    TunnelPortMapping:
+      type: object
+      required: [port]
+      properties:
+        port: { type: integer }
+        targetPort: { type: integer }
+        vip: { type: boolean }
+        protocols:
+          type: array
+          items: { type: string }
+
+    TunnelWizardRequest:
+      type: object
+      required: [name, topology, preset]
+      properties:
+        name: { type: string }
+        topology: { type: string, enum: [reverse, bidir, multihop, smartexit] }
+        preset: { type: string, enum: [allweather, maxspeed, stealth, cdn, custom] }
+        carriers:
+          type: array
+          items: { type: string }
+        publicHost: { type: string }
+        remoteHost: { type: string }
+        ports:
+          type: array
+          items: { $ref: '#/components/schemas/TunnelPortMapping' }
+        proxyV2: { type: boolean }
+
+    TunnelWizardResponse:
+      type: object
+      required: [peerId, uri, command]
+      properties:
+        peerId: { type: string }
+        uri: { type: string }
+        command: { type: string }
+        warnings:
+          type: array
+          items: { type: string }
+
+    TunnelJoinRequest:
+      type: object
+      required: [uri]
+      properties:
+        uri: { type: string }
 
     Identity:
       type: object

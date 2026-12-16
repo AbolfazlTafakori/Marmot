@@ -1,51 +1,62 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/vazirmatn';
 
-/* Dark mode follows the OS unless the user picked one (data-theme). */
+/* Dark mode follows data-theme (dark by default). */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 @theme {
-  --font-sans: 'Vazirmatn Variable', 'Segoe UI', Tahoma, sans-serif;
-  --font-mono: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  --font-sans: 'Vazirmatn Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
 }
 
 :root {
   color-scheme: light;
-  /* Chart roles (validated: dataviz palette slots 1-2, light surface). */
-  --chart-surface: #fcfcfb;
-  --chart-grid: #e6e5e1;
-  --chart-text: #52514e;
-  --series-in: #2a78d6;
-  --series-out: #eb6834;
+  --chart-surface: #ffffff;
+  --chart-grid: #e4e4e7;
+  --chart-text: #71717a;
+  --series-in: #10b981;
+  --series-out: #3b82f6;
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --chart-surface: #1a1a19;
-  --chart-grid: #2e2d2a;
-  --chart-text: #c3c2b7;
-  --series-in: #3987e5;
-  --series-out: #d95926;
+  --chart-surface: #111114;
+  --chart-grid: #27272a;
+  --chart-text: #a1a1aa;
+  --series-in: #10b981;
+  --series-out: #60a5fa;
 }
 
 html {
-  /* Persian reads small and clips below ~1.6 line height. */
   font-size: 16px;
-  line-height: 1.8;
+  line-height: 1.7;
+}
+
+html[dir='rtl'],
+html[dir='rtl'] * {
+  letter-spacing: 0 !important;
 }
 
 body {
-  @apply bg-stone-50 text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100;
+  @apply bg-[#FAFAFA] text-zinc-900 antialiased dark:bg-[#09090B] dark:text-zinc-100;
   font-family: var(--font-sans);
-  letter-spacing: 0; /* never track Persian: it breaks letter joins */
+  letter-spacing: 0;
 }
 
-/* Latin fragments (addresses, keys, code) keep their own direction. */
 .ltr {
   direction: ltr;
   unicode-bidi: isolate;
 }
 
+@keyframes marmotFlow {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 :focus-visible {
-  @apply outline-2 outline-offset-2 outline-sky-600;
+  @apply outline-2 outline-offset-2 outline-emerald-500;
 }

@@ -16,6 +16,7 @@ type conn struct {
 	sock   *net.UDPConn
 	raddr  netip.AddrPort
 	own    bool        // the dialer's own socket: closed with the conn
+	mask   *masker     // optional wire obfuscation (ADR-0020)
 	forget func(*conn) // the listener's table entry
 
 	mu       sync.Mutex
@@ -42,8 +43,8 @@ var (
 	_ transport.Unpaced      = (*conn)(nil)
 )
 
-func newConn(sock *net.UDPConn, raddr netip.AddrPort, own bool, forget func(*conn)) *conn {
-	c := &conn{sock: sock, raddr: raddr, own: own, forget: forget, recvSeq: -1,
+func newConn(sock *net.UDPConn, raddr netip.AddrPort, own bool, mask *masker, forget func(*conn)) *conn {
+	c := &conn{sock: sock, raddr: raddr, own: own, mask: mask, forget: forget, recvSeq: -1,
 		hsReady: make(chan struct{}, 1), dg: make(chan []byte, recvQueue), closed: make(chan struct{})}
 	c.last.Store(time.Now().UnixNano())
 	go c.resend()
@@ -53,6 +54,7 @@ func newConn(sock *net.UDPConn, raddr netip.AddrPort, own bool, forget func(*con
 // readOwn reads the dialer's own socket.
 func (c *conn) readOwn() {
 	buf := make([]byte, readBuf)
+	var plain [maxDatagram]byte
 	for {
 		n, from, err := c.sock.ReadFromUDPAddrPort(buf)
 		if err != nil {
@@ -60,7 +62,15 @@ func (c *conn) readOwn() {
 			return
 		}
 		if netip.AddrPortFrom(from.Addr().Unmap(), from.Port()) == c.raddr && n > 0 {
-			c.receive(buf[:n])
+			pkt := buf[:n]
+			if c.mask != nil {
+				var ok bool
+				pkt, ok = c.mask.open(plain[:0], pkt)
+				if !ok {
+					continue
+				}
+			}
+			c.receive(pkt)
 		}
 	}
 }
@@ -138,6 +148,15 @@ func (c *conn) send(b []byte) error {
 		return errClosed
 	default:
 	}
+	if c.mask != nil {
+		var buf [maxDatagram]byte
+		masked, err := c.mask.seal(buf[:0], b)
+		if err != nil {
+			return err
+		}
+		_, err = c.sock.WriteToUDPAddrPort(masked, c.raddr)
+		return err
+	}
 	_, err := c.sock.WriteToUDPAddrPort(b, c.raddr)
 	return err
 }
@@ -188,7 +207,11 @@ func (c *conn) waitHandshake(dl time.Time) error {
 
 // Write sends one handshake message; it is resent until answered.
 func (c *conn) Write(b []byte) (int, error) {
-	if len(b)+2 > maxDatagram {
+	maxHS := maxDatagram
+	if c.mask != nil {
+		maxHS = c.mask.maxPayload()
+	}
+	if len(b)+2 > maxHS {
 		return 0, errTooLarge
 	}
 	c.mu.Lock()
@@ -246,18 +269,23 @@ func (c *conn) RemoteAddr() net.Addr { return net.UDPAddrFromAddrPort(c.raddr) }
 func (c *conn) DatagramsEnabled() bool { return true }
 
 // MaxDatagramSize implements transport.Datagrammer: one byte goes to the
-// kind.
-func (c *conn) MaxDatagramSize() int { return maxDatagram - 1 }
+// kind, plus any masking and padding overhead.
+func (c *conn) MaxDatagramSize() int {
+	if c.mask != nil {
+		return c.mask.maxPayload() - 1
+	}
+	return maxDatagram - 1
+}
 
 // SendDatagram implements transport.Datagrammer.
 func (c *conn) SendDatagram(b []byte) error {
 	if len(b) > c.MaxDatagramSize() {
 		return errTooLarge
 	}
-	d := make([]byte, 1+len(b))
-	d[0] = kindRecord
-	copy(d[1:], b)
-	return c.send(d)
+	var buf [maxDatagram]byte
+	buf[0] = kindRecord
+	copy(buf[1:], b)
+	return c.send(buf[:1+len(b)])
 }
 
 // ReceiveDatagram implements transport.Datagrammer.

@@ -1,0 +1,290 @@
+package api
+
+import (
+	"fmt"
+	"maps"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"marmot/internal/config"
+	"marmot/internal/doctor"
+)
+
+const maxConfigHistory = 15
+
+var sensitiveTransportOptions = []string{"mask", "pad_max"}
+
+type configRevisionView struct {
+	Version string    `json:"version"`
+	At      time.Time `json:"at"`
+	Active  bool      `json:"active"`
+	Size    int       `json:"size"`
+}
+
+type rollbackRequest struct {
+	Version string `json:"version"`
+}
+
+type sysctlReportView struct {
+	Items []doctor.SysctlChange `json:"items"`
+}
+
+func (s *Server) handleSysctlGet(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	writeJSON(w, http.StatusOK, sysctlReportView{Items: doctor.TuneKernel(false)})
+}
+
+func (s *Server) handleSysctlApply(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	items := doctor.TuneKernel(true)
+	s.audit(r, a, "system.sysctl", "kernel")
+	writeJSON(w, http.StatusOK, sysctlReportView{Items: items})
+}
+
+func (s *Server) historyDir() string {
+	dir := s.cfg.Node.Config().API.DataDir
+	if dir == "" {
+		dir = filepath.Dir(s.cfg.ConfigPath)
+	}
+	return filepath.Join(dir, "history")
+}
+
+// redactConfigSecrets strips transport masking secrets (mask, pad_max) before
+// storing a configuration snapshot in history so secrets are never archived in
+// revision files.
+func redactConfigSecrets(data []byte) []byte {
+	loaded, err := config.Parse(data)
+	if err != nil {
+		return nil
+	}
+	c := loaded.Config
+	for i := range c.TransportListen {
+		c.TransportListen[i].Options = stripSecretOpts(c.TransportListen[i].Options)
+	}
+	for i := range c.Peers {
+		for j := range c.Peers[i].Endpoints {
+			c.Peers[i].Endpoints[j].Options = stripSecretOpts(c.Peers[i].Endpoints[j].Options)
+		}
+	}
+	out, err := config.Marshal(c)
+	if err != nil {
+		return nil
+	}
+	return out
+}
+
+func stripSecretOpts(opts map[string]any) map[string]any {
+	if len(opts) == 0 {
+		return opts
+	}
+	clean := maps.Clone(opts)
+	for _, k := range sensitiveTransportOptions {
+		delete(clean, k)
+	}
+	if len(clean) == 0 {
+		return nil
+	}
+	return clean
+}
+
+// restoreSecretOpts re-hydrates redacted transport masking options from the
+// running configuration onto matching listeners and peer endpoints during a
+// rollback so unchanged transport masks continue working seamlessly.
+func restoreSecretOpts(snapshotBytes []byte, active *config.Config) []byte {
+	if active == nil {
+		return snapshotBytes
+	}
+	loaded, err := config.Parse(snapshotBytes)
+	if err != nil {
+		return snapshotBytes
+	}
+	dst := loaded.Config
+	for i := range dst.TransportListen {
+		tl := &dst.TransportListen[i]
+		for j := range active.TransportListen {
+			src := &active.TransportListen[j]
+			if src.Transport == tl.Transport && src.Port == tl.Port && src.PortRange == tl.PortRange {
+				tl.Options = copyMissingSecretOpts(tl.Options, src.Options)
+				break
+			}
+		}
+	}
+	for i := range dst.Peers {
+		dp := &dst.Peers[i]
+		for j := range active.Peers {
+			sp := &active.Peers[j]
+			if sp.ID != dp.ID {
+				continue
+			}
+			for ei := range dp.Endpoints {
+				de := &dp.Endpoints[ei]
+				for si := range sp.Endpoints {
+					se := &sp.Endpoints[si]
+					if se.Transport == de.Transport {
+						de.Options = copyMissingSecretOpts(de.Options, se.Options)
+						break
+					}
+				}
+			}
+			break
+		}
+	}
+	out, err := config.Marshal(dst)
+	if err != nil {
+		return snapshotBytes
+	}
+	return out
+}
+
+func copyMissingSecretOpts(dst, src map[string]any) map[string]any {
+	if len(src) == 0 {
+		return dst
+	}
+	var out map[string]any
+	for _, k := range sensitiveTransportOptions {
+		v, ok := src[k]
+		if !ok {
+			continue
+		}
+		if _, exists := dst[k]; exists {
+			continue
+		}
+		if out == nil {
+			out = maps.Clone(dst)
+			if out == nil {
+				out = map[string]any{}
+			}
+		}
+		out[k] = v
+	}
+	if out != nil {
+		return out
+	}
+	return dst
+}
+
+func (s *Server) saveHistorySnapshot(data []byte) {
+	sanitized := redactConfigSecrets(data)
+	if len(sanitized) == 0 {
+		return
+	}
+	dir := s.historyDir()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return
+	}
+	ver := config.Version(data)
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if strings.HasSuffix(e.Name(), "_"+ver+".toml") {
+			return // already recorded this exact version
+		}
+	}
+	name := fmt.Sprintf("%020d_%s.toml", s.now().UnixMilli(), ver)
+	_ = os.WriteFile(filepath.Join(dir, name), sanitized, 0o600) //nolint:gosec // name is fixed timestamp + hex version hash
+
+	// Prune older snapshots beyond maxConfigHistory.
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) <= maxConfigHistory {
+		return
+	}
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		if strings.HasSuffix(e.Name(), ".toml") {
+			names = append(names, e.Name())
+		}
+	}
+	sort.Strings(names)
+	for len(names) > maxConfigHistory {
+		_ = os.Remove(filepath.Join(dir, names[0]))
+		names = names[1:]
+	}
+}
+
+func (s *Server) handleConfigHistory(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	curData, curVer, err := s.readConfigFile()
+	if err == nil {
+		s.saveHistorySnapshot(curData)
+	}
+	dir := s.historyDir()
+	entries, _ := os.ReadDir(dir)
+	var list []configRevisionView
+	for _, e := range entries {
+		name := e.Name()
+		if !strings.HasSuffix(name, ".toml") {
+			continue
+		}
+		base := strings.TrimSuffix(name, ".toml")
+		tsStr, ver, ok := strings.Cut(base, "_")
+		if !ok {
+			continue
+		}
+		ms, _ := strconv.ParseInt(tsStr, 10, 64)
+		info, err := e.Info()
+		size := 0
+		if err == nil {
+			size = int(info.Size())
+		}
+		list = append(list, configRevisionView{
+			Version: ver,
+			At:      time.UnixMilli(ms).UTC(),
+			Active:  ver == curVer,
+			Size:    size,
+		})
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].At.After(list[j].At) })
+	if list == nil {
+		list = []configRevisionView{}
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
+func (s *Server) handleConfigRollback(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	var req rollbackRequest
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if req.Version == "" {
+		writeError(w, http.StatusBadRequest, "bad_request", "version is required")
+		return
+	}
+
+	s.cfgMu.Lock()
+	defer s.cfgMu.Unlock()
+
+	dir := s.historyDir()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "not_found", "revision not found")
+		return
+	}
+	var targetFile string
+	for _, e := range entries {
+		if strings.HasSuffix(e.Name(), "_"+req.Version+".toml") {
+			targetFile = filepath.Join(dir, e.Name())
+			break
+		}
+	}
+	if targetFile == "" {
+		writeError(w, http.StatusNotFound, "not_found", "revision not found")
+		return
+	}
+	sanitizedRaw, err := os.ReadFile(targetFile)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	if cur, _, err := s.readConfigFile(); err == nil {
+		s.saveHistorySnapshot(cur)
+	}
+	hydrated := restoreSecretOpts(sanitizedRaw, s.cfg.Node.Config())
+	loaded, warnings, err := s.applyConfig(hydrated)
+	if err != nil {
+		s.writeConfigError(w, err)
+		return
+	}
+	s.audit(r, a, "config.rollback", req.Version)
+	writeJSON(w, http.StatusOK, configDocument{TOML: string(sanitizedRaw), Version: loaded.Version, Warnings: warnings})
+}

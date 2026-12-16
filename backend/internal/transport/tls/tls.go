@@ -85,6 +85,10 @@ func Client(ctx context.Context, raw net.Conn, opts map[string]any, alpn []strin
 	if !ok {
 		return nil, fmt.Errorf("tls: unknown fingerprint %q", fpName)
 	}
+	conn, err := wrapFrag(raw, opts)
+	if err != nil {
+		return nil, err
+	}
 	conf := &utls.Config{
 		ServerName: sni,
 		// See the package comment: Noise authenticates the peer.
@@ -92,14 +96,14 @@ func Client(ctx context.Context, raw net.Conn, opts map[string]any, alpn []strin
 	}
 	var uc *utls.UConn
 	if alpn == nil {
-		uc = utls.UClient(raw, conf, fp)
+		uc = utls.UClient(conn, conf, fp)
 	} else {
 		spec, err := utls.UTLSIdToSpec(fp)
 		if err != nil {
 			return nil, fmt.Errorf("tls: fingerprint %q: %w", fpName, err)
 		}
 		setALPN(&spec, alpn)
-		uc = utls.UClient(raw, conf, utls.HelloCustom)
+		uc = utls.UClient(conn, conf, utls.HelloCustom)
 		if err := uc.ApplyPreset(&spec); err != nil {
 			return nil, fmt.Errorf("tls: fingerprint %q: %w", fpName, err)
 		}

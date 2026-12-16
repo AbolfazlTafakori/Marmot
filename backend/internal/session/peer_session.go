@@ -82,6 +82,16 @@ func datagramPath(conn transport.Conn) (transport.Datagrammer, bool) {
 	return d, true
 }
 
+// splashRecords is the number of initial records padded on a stream path
+// to obscure inner handshake record sizes (ADR-0020).
+const splashRecords = 8
+
+func newStreamRecordConn(conn transport.Conn, keys crypto.CipherPair) *frame.Conn {
+	fc := frame.NewConn(conn, keys)
+	fc.SetSplash(splashRecords)
+	return fc
+}
+
 // newPathConn builds the record layer of a v2 path and returns it with
 // the largest record body it carries.
 func newPathConn(conn transport.Conn, keys crypto.CipherPair) (recordConn, bool, int) {
@@ -90,7 +100,7 @@ func newPathConn(conn transport.Conn, keys crypto.CipherPair) (recordConn, bool,
 		maxBody := dc.MaxBody()
 		return dc, true, maxBody
 	}
-	return frame.NewConn(conn, keys), false, frame.MaxBody
+	return newStreamRecordConn(conn, keys), false, frame.MaxBody
 }
 
 // datagramIO adapts a Datagrammer to frame.PacketIO.

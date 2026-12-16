@@ -139,7 +139,7 @@ func (s *Server) handlePeerCreate(w http.ResponseWriter, r *http.Request, a *aut
 			if p.ID == peer.ID {
 				return &apiError{http.StatusConflict, "conflict", "a peer with this id already exists"}
 			}
-			if p.PublicKey == peer.PublicKey {
+			if !config.IsPendingPublicKey(peer.PublicKey) && p.PublicKey == peer.PublicKey {
 				return &apiError{http.StatusConflict, "conflict", "peer " + p.ID + " already uses this public key"}
 			}
 		}

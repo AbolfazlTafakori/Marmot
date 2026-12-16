@@ -306,6 +306,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/node/doctor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Probe configured peer candidates and rank transports */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DoctorRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DoctorReport"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/config": {
         parameters: {
             query?: never;
@@ -402,6 +443,262 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/config/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List saved configuration snapshots */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConfigRevision"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/config/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore and apply a saved configuration snapshot */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RollbackRequest"];
+                };
+            };
+            responses: {
+                /** @description Rolled back */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConfigDocument"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["InvalidConfig"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/sysctl": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect Linux kernel sysctl tuning parameters */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SysctlReport"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Apply recommended Linux kernel sysctl tuning */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Applied */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SysctlReport"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tunnels/wizard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Configure a new multi-layer tunnel and generate a marmot:// pairing link */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TunnelWizardRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TunnelWizardResponse"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                422: components["responses"]["InvalidConfig"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tunnels/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pair this node from a marmot:// setup link */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TunnelJoinRequest"];
+                };
+            };
+            responses: {
+                /** @description Paired */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TunnelWizardResponse"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tunnels/{peerId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export a signed marmot:// setup link for an existing peer */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    peerId: components["parameters"]["PeerId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TunnelWizardResponse"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -956,6 +1253,33 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DoctorRequest: {
+            peer?: string;
+            transport?: string;
+        };
+        DoctorResult: {
+            peer: string;
+            transport: string;
+            local?: string;
+            remote: string;
+            ok: boolean;
+            status: string;
+            error?: string;
+            hint?: string;
+            dial_ms?: number;
+            noise_ms?: number;
+            rtt_ms?: number;
+            jitter_ms?: number;
+            loss?: number;
+            session_version?: number;
+            datagram?: boolean;
+            max_datagram_size?: number;
+            score?: number;
+        };
+        DoctorReport: {
+            skipped_transports?: string[];
+            results: components["schemas"]["DoctorResult"][];
+        };
         Error: {
             /** @example invalid_credentials */
             code: string;
@@ -1004,7 +1328,61 @@ export interface components {
             streams: number;
             bytesIn: number;
             bytesOut: number;
+            cpuPct?: number;
+            memPct?: number;
+            kernelBbr?: boolean;
+            bestRttMs?: number;
+            bestJitterMs?: number;
+            lossPct?: number;
+            fecRecovered?: number;
             peers: components["schemas"]["PeerHealth"][];
+        };
+        ConfigRevision: {
+            version: string;
+            /** Format: date-time */
+            at: string;
+            active: boolean;
+            size: number;
+        };
+        RollbackRequest: {
+            version: string;
+        };
+        SysctlChange: {
+            key: string;
+            before: string;
+            after: string;
+            status: string;
+            error?: string;
+        };
+        SysctlReport: {
+            items: components["schemas"]["SysctlChange"][];
+        };
+        TunnelPortMapping: {
+            port: number;
+            targetPort?: number;
+            vip?: boolean;
+            protocols?: string[];
+        };
+        TunnelWizardRequest: {
+            name: string;
+            /** @enum {string} */
+            topology: "reverse" | "bidir" | "multihop" | "smartexit";
+            /** @enum {string} */
+            preset: "allweather" | "maxspeed" | "stealth" | "cdn" | "custom";
+            carriers?: string[];
+            publicHost?: string;
+            remoteHost?: string;
+            ports?: components["schemas"]["TunnelPortMapping"][];
+            proxyV2?: boolean;
+        };
+        TunnelWizardResponse: {
+            peerId: string;
+            uri: string;
+            command: string;
+            warnings?: string[];
+        };
+        TunnelJoinRequest: {
+            uri: string;
         };
         Identity: {
             nodeId: string;

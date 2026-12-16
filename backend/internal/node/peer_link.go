@@ -18,6 +18,8 @@ import (
 
 const (
 	dialTimeout    = 10 * time.Second
+	raceStagger    = 1 * time.Second
+	raceLimit      = 3
 	maintainEvery  = 2 * time.Second
 	minRedialDelay = 100 * time.Millisecond
 	maxRedialDelay = 30 * time.Second
@@ -143,8 +145,8 @@ func (l *peerLink) kick() {
 
 func (l *peerLink) run(ctx context.Context) {
 	defer close(l.done)
-	if !l.plan.HasDirect() {
-		return // inbound-only peer: it dials us
+	if len(l.key) == 0 || !l.plan.HasDirect() {
+		return // awaiting pairing public key or inbound-only peer: it dials us
 	}
 	for ctx.Err() == nil {
 		s, wait := l.establish(ctx)
@@ -247,38 +249,143 @@ func hasDirect(inUse []mesh.Route) bool {
 	return false
 }
 
-// establish tries routes until a session comes up or every route is in
-// quarantine.
+type establishResult struct {
+	cand mesh.Candidate
+	s    session.PeerSession
+	meta session.PathMeta
+	what string
+	err  error
+}
+
+// establish races diverse routes with staggered starts until a session comes
+// up or every route is in quarantine.
 func (l *peerLink) establish(ctx context.Context) (session.PeerSession, time.Duration) {
+	raceCtx, cancelRace := context.WithCancel(ctx)
+	defer cancelRace()
+
+	inFlight := map[string]mesh.Route{}
+	resCh := make(chan establishResult, raceLimit)
+	var wg sync.WaitGroup
+	defer wg.Wait()
+
+	launch := func(c mesh.Candidate) {
+		inFlight[c.Key()] = c.Route()
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			resCh <- l.dialAndHandshake(raceCtx, c)
+		}()
+	}
+
+	routesInFlight := func() []mesh.Route {
+		out := make([]mesh.Route, 0, len(inFlight))
+		for _, r := range inFlight {
+			out = append(out, r)
+		}
+		return out
+	}
+
+	var lastWait time.Duration
 	for ctx.Err() == nil {
-		c, wait, ok := l.next(nil)
+		if len(inFlight) < raceLimit {
+			c, wait, ok := l.next(routesInFlight())
+			if ok {
+				launch(c)
+				if win, done := l.waitRaceStep(ctx, resCh, inFlight, raceStagger); done {
+					if win.s != nil {
+						cancelRace()
+						drainRace(resCh, &wg, inFlight)
+						l.succeeded(win.cand)
+						l.noteHop(win.meta, win.cand.Hop)
+						return win.s, 0
+					}
+					continue
+				}
+				continue
+			}
+			if len(inFlight) == 0 {
+				return nil, wait
+			}
+			lastWait = wait
+		}
+
+		win, ok := l.waitRaceResult(ctx, resCh, inFlight)
 		if !ok {
-			return nil, wait
+			return nil, lastWait
 		}
-		conn, meta, err := l.dial(ctx, c)
-		if err != nil {
-			l.fail(c, "dial failed", err)
-			continue
+		if win.s != nil {
+			cancelRace()
+			drainRace(resCh, &wg, inFlight)
+			l.succeeded(win.cand)
+			l.noteHop(win.meta, win.cand.Hop)
+			return win.s, 0
 		}
-		cc := l.deps.conn
-		cc.OnPathDown = l.onPathDown
-		cc.OnPathSuspect = l.onPathSuspect
-		cc.Logger = l.deps.log
-		dctx, cancel := context.WithTimeout(ctx, dialTimeout)
-		s, err := session.Dial(dctx, session.DialConfig{
-			Local: l.deps.local, LocalID: l.deps.localID, Peer: l.id, PeerKey: l.key,
-			Caps: l.deps.caps, Conn: cc,
-		}, conn, meta)
-		cancel()
-		if err != nil {
-			l.fail(c, "handshake failed", err)
-			continue
-		}
-		l.succeeded(c)
-		l.noteHop(meta, c.Hop)
-		return s, 0
 	}
 	return nil, 0
+}
+
+func (l *peerLink) waitRaceStep(ctx context.Context, resCh <-chan establishResult, inFlight map[string]mesh.Route, stagger time.Duration) (establishResult, bool) {
+	t := time.NewTimer(stagger)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return establishResult{}, true
+	case r := <-resCh:
+		delete(inFlight, r.cand.Key())
+		if r.err != nil {
+			l.fail(r.cand, r.what, r.err)
+			return establishResult{}, true
+		}
+		return r, true
+	case <-t.C:
+		return establishResult{}, false
+	}
+}
+
+func (l *peerLink) waitRaceResult(ctx context.Context, resCh <-chan establishResult, inFlight map[string]mesh.Route) (establishResult, bool) {
+	select {
+	case <-ctx.Done():
+		return establishResult{}, false
+	case r := <-resCh:
+		delete(inFlight, r.cand.Key())
+		if r.err != nil {
+			l.fail(r.cand, r.what, r.err)
+			return establishResult{}, true
+		}
+		return r, true
+	}
+}
+
+func drainRace(resCh <-chan establishResult, wg *sync.WaitGroup, inFlight map[string]mesh.Route) {
+	wg.Wait()
+	for len(inFlight) > 0 {
+		r := <-resCh
+		delete(inFlight, r.cand.Key())
+		if r.s != nil {
+			_ = r.s.Close()
+		}
+	}
+}
+
+func (l *peerLink) dialAndHandshake(ctx context.Context, c mesh.Candidate) establishResult {
+	conn, meta, err := l.dial(ctx, c)
+	if err != nil {
+		return establishResult{cand: c, what: "dial failed", err: err}
+	}
+	cc := l.deps.conn
+	cc.OnPathDown = l.onPathDown
+	cc.OnPathSuspect = l.onPathSuspect
+	cc.Logger = l.deps.log
+	dctx, cancel := context.WithTimeout(ctx, dialTimeout)
+	s, err := session.Dial(dctx, session.DialConfig{
+		Local: l.deps.local, LocalID: l.deps.localID, Peer: l.id, PeerKey: l.key,
+		Caps: l.deps.caps, Conn: cc,
+	}, conn, meta)
+	cancel()
+	if err != nil {
+		return establishResult{cand: c, what: "handshake failed", err: err}
+	}
+	return establishResult{cand: c, s: s, meta: meta}
 }
 
 func (l *peerLink) fail(c mesh.Candidate, what string, err error) {

@@ -33,10 +33,20 @@ func (s *Server) routes() http.Handler {
 	authed("GET "+v1+"/node/status", store.RoleViewer, s.handleStatus)
 	authed("GET "+v1+"/node/identity", store.RoleViewer, s.handleIdentity)
 	authed("POST "+v1+"/node/reload", store.RoleOperator, s.handleReload)
+	authed("POST "+v1+"/node/doctor", store.RoleOperator, s.handleDoctor)
 
 	authed("GET "+v1+"/config", store.RoleViewer, s.handleConfigGet)
 	authed("PUT "+v1+"/config", store.RoleOperator, s.handleConfigPut)
 	authed("POST "+v1+"/config/validate", store.RoleViewer, s.handleConfigValidate)
+	authed("GET "+v1+"/config/history", store.RoleViewer, s.handleConfigHistory)
+	authed("POST "+v1+"/config/rollback", store.RoleOperator, s.handleConfigRollback)
+
+	authed("GET "+v1+"/system/sysctl", store.RoleViewer, s.handleSysctlGet)
+	authed("POST "+v1+"/system/sysctl", store.RoleOperator, s.handleSysctlApply)
+
+	authed("POST "+v1+"/tunnels/wizard", store.RoleOperator, s.handleTunnelWizard)
+	authed("POST "+v1+"/tunnels/join", store.RoleOperator, s.handleTunnelJoin)
+	authed("GET "+v1+"/tunnels/{peerId}/link", store.RoleViewer, s.handleTunnelLink)
 
 	authed("GET "+v1+"/steering", store.RoleViewer, s.handleSteeringGet)
 	authed("PUT "+v1+"/steering", store.RoleOperator, s.handleSteeringPut)

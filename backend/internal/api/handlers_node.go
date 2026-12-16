@@ -29,10 +29,21 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, a *authCtx
 }
 
 func statusView(st node.Status, now time.Time) nodeStatusView {
-	v := nodeStatusView{NodeID: st.NodeID, Role: st.Role, Version: st.Version, Peers: []peerHealthView{}}
+	hm := sampleHostMetrics()
+	v := nodeStatusView{
+		NodeID:    st.NodeID,
+		Role:      st.Role,
+		Version:   st.Version,
+		CPUPct:    hm.CPUPct,
+		MemPct:    hm.MemPct,
+		KernelBBR: hm.KernelBBR,
+		Peers:     []peerHealthView{},
+	}
 	if st.Running {
 		v.UptimeSec = int64(now.Sub(st.Started).Seconds())
 	}
+	var lossSum float64
+	var lossCount int
 	for _, p := range st.Peers {
 		v.BytesIn += p.BytesRecv
 		v.BytesOut += p.BytesSent
@@ -40,8 +51,22 @@ func statusView(st node.Status, now time.Time) nodeStatusView {
 			ss := &p.Sessions[i]
 			v.Sessions++
 			v.Streams += ss.Streams
+			for k := range ss.Paths {
+				pi := &ss.Paths[k]
+				v.FECRecovered += pi.Recovered
+				rtt := float64(pi.RTT.Microseconds()) / 1000
+				if rtt > 0 && (v.BestRTTMs == 0 || rtt < v.BestRTTMs) {
+					v.BestRTTMs = rtt
+					v.BestJitterMs = float64(pi.RTTVar.Microseconds()) / 1000
+				}
+				lossSum += lossOf(pi) * 100
+				lossCount++
+			}
 		}
 		v.Peers = append(v.Peers, healthOf(p))
+	}
+	if lossCount > 0 {
+		v.LossPct = lossSum / float64(lossCount)
 	}
 	return v
 }

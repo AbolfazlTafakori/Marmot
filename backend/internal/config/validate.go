@@ -248,7 +248,9 @@ func (c *Config) validatePeers(is *issues) {
 			is.errf(path+".id", "duplicate peer id %q", p.ID)
 		}
 		seen[p.ID] = true
-		if err := ValidatePublicKey(p.PublicKey); err != nil {
+		if IsPendingPublicKey(p.PublicKey) {
+			is.warnf(path+".public_key", "peer awaits pairing public key")
+		} else if err := ValidatePublicKey(p.PublicKey); err != nil {
 			is.errf(path+".public_key", "%v", err)
 		}
 		if p.Weight < 1 || p.Weight > 100 {

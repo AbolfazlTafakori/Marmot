@@ -60,6 +60,7 @@ func quicConfig(datagrams bool) *quicgo.Config {
 		HandshakeIdleTimeout: handshakeTimeout,
 		MaxIdleTimeout:       idleTimeout,
 		EnableDatagrams:      datagrams,
+		InitialPacketSize:    1240,
 	}
 }
 

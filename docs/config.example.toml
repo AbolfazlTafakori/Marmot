@@ -29,13 +29,14 @@ port = 9443
 [[transport_listen]]
 transport = "ws"
 port = 2083
-options = { path = "/ws" }            # tls, cert_file, key_file, sni as for tls
+options = { path = "/ws", decoy = "nginx" } # tls, cert_file, key_file, sni, decoy ("nginx"|"none"), decoy_seed, decoy_index
 [[transport_listen]]
 transport = "quic"
 port_range = "40000-40099"             # at most 256 ports; each one is bound
 [[transport_listen]]
 transport = "udp"                      # plain UDP, Marmot's own pacing (ADR-0016)
 port_range = "41000-41099"
+# options = { mask = "shared-udp-secret", pad_max = 32 }  # ADR-0020 datagram obfuscation
 # quic options: alpn (default "h3"), cert_file, key_file, sni as for tls
 
 # ---------------------------------------------------------------
@@ -91,7 +92,7 @@ ipv6_subnet = "2001:db8:2::/64"         # Phase 4: rotating addresses
   transport = "tls"
   ports = [9443, 2083]               # must not collide with panel inbounds on that server
   # direction = "outbound"            # outbound | inbound (peer dials us) | both
-  options = { sni = "example.com", fingerprint = "chrome" }
+  options = { sni = "example.com", fingerprint = "chrome", frag_bytes = 24 } # frag_bytes splits ClientHello (ADR-0020)
 
   [[peers.endpoints]]
   transport = "ws"

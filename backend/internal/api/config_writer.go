@@ -67,9 +67,13 @@ func (s *Server) applyConfig(data []byte) (*config.Loaded, []string, error) {
 	if len(issues) > 0 {
 		return nil, nil, &invalidConfig{validationResult{Valid: false, Issues: issues}}
 	}
+	if prev, err := os.ReadFile(s.cfg.ConfigPath); err == nil {
+		s.saveHistorySnapshot(prev)
+	}
 	if err := writeFileAtomic(s.cfg.ConfigPath, data); err != nil {
 		return nil, nil, err
 	}
+	s.saveHistorySnapshot(data)
 	warnings := restartOnlyWarnings(running, loaded.Config)
 	if err := s.cfg.Node.Reload(loaded.Config); err != nil {
 		warnings = append(warnings, strings.Split(err.Error(), "\n")...)

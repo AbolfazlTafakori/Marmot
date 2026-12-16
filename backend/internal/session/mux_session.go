@@ -109,7 +109,7 @@ func (s *MuxSession) addInbound(conn transport.Conn, keys crypto.CipherPair, met
 		_ = conn.Close()
 		return errNeedsV2
 	}
-	_, err := s.conn.AddPath(frame.NewConn(conn, keys), meta)
+	_, err := s.conn.AddPath(newStreamRecordConn(conn, keys), meta)
 	return err
 }
 
@@ -196,7 +196,7 @@ func (s *MuxSession) Join(ctx context.Context, conn transport.Conn, meta PathMet
 	if err != nil {
 		return fmt.Errorf("join %s: %w", meta, err)
 	}
-	id, err := s.conn.AddPath(frame.NewConn(conn, keys), meta)
+	id, err := s.conn.AddPath(newStreamRecordConn(conn, keys), meta)
 	if err != nil {
 		return err
 	}

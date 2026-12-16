@@ -44,7 +44,8 @@ var errClosed = net.ErrClosed
 
 func init() { transport.Register(Transport{}) }
 
-// Transport is plain UDP. It has no options.
+// Transport is plain UDP, optionally obfuscated with mask and pad_max
+// options (ADR-0020).
 type Transport struct{}
 
 // Name implements transport.Transport.
@@ -56,6 +57,10 @@ func (Transport) Kind() transport.Kind { return transport.Datagram }
 // Dial implements transport.Transport: a connection with its own socket,
 // bound to local when it is valid.
 func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Addr) (transport.Conn, error) {
+	mask, err := maskerFromOptions(ep.Options)
+	if err != nil {
+		return nil, err
+	}
 	laddr := &net.UDPAddr{}
 	if local.IsValid() {
 		laddr = net.UDPAddrFromAddrPort(netip.AddrPortFrom(local, 0))
@@ -67,19 +72,23 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 	}
 	sock := pc.(*net.UDPConn)
 	raddr := netip.AddrPortFrom(ep.Addr.Addr().Unmap(), ep.Addr.Port())
-	c := newConn(sock, raddr, true, nil)
+	c := newConn(sock, raddr, true, mask, nil)
 	go c.readOwn()
 	return c, nil
 }
 
 // Listen implements transport.Transport.
 func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transport.Listener, error) {
+	mask, err := maskerFromOptions(cfg.Options)
+	if err != nil {
+		return nil, err
+	}
 	var lc net.ListenConfig
 	pc, err := lc.ListenPacket(ctx, "udp", cfg.Addr.String())
 	if err != nil {
 		return nil, err
 	}
-	l := &listener{sock: pc.(*net.UDPConn), conns: map[netip.AddrPort]*conn{},
+	l := &listener{sock: pc.(*net.UDPConn), mask: mask, conns: map[netip.AddrPort]*conn{},
 		accept: make(chan *conn, 64), done: make(chan struct{})}
 	l.wg.Add(2)
 	go l.readLoop()
@@ -90,6 +99,7 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 // listener tells peers apart by address and port on one socket.
 type listener struct {
 	sock   *net.UDPConn
+	mask   *masker
 	mu     sync.Mutex
 	conns  map[netip.AddrPort]*conn
 	accept chan *conn
@@ -101,6 +111,7 @@ type listener struct {
 func (l *listener) readLoop() {
 	defer l.wg.Done()
 	buf := make([]byte, readBuf)
+	var plain [maxDatagram]byte
 	for {
 		n, from, err := l.sock.ReadFromUDPAddrPort(buf)
 		if err != nil {
@@ -109,11 +120,19 @@ func (l *listener) readLoop() {
 		if n == 0 {
 			continue
 		}
+		pkt := buf[:n]
+		if l.mask != nil {
+			var ok bool
+			pkt, ok = l.mask.open(plain[:0], pkt)
+			if !ok {
+				continue
+			}
+		}
 		from = netip.AddrPortFrom(from.Addr().Unmap(), from.Port())
 		l.mu.Lock()
 		c := l.conns[from]
-		if c == nil && buf[0] == kindHandshake && len(l.conns) < maxConns {
-			c = newConn(l.sock, from, false, l.forget)
+		if c == nil && pkt[0] == kindHandshake && len(l.conns) < maxConns {
+			c = newConn(l.sock, from, false, l.mask, l.forget)
 			l.conns[from] = c
 			select {
 			case l.accept <- c:
@@ -124,7 +143,7 @@ func (l *listener) readLoop() {
 		}
 		l.mu.Unlock()
 		if c != nil {
-			c.receive(buf[:n])
+			c.receive(pkt)
 		}
 	}
 }

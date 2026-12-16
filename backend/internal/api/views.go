@@ -41,15 +41,22 @@ type adminCreate struct {
 }
 
 type nodeStatusView struct {
-	NodeID    string           `json:"nodeId"`
-	Role      string           `json:"role"`
-	Version   string           `json:"version"`
-	UptimeSec int64            `json:"uptimeSec"`
-	Sessions  int              `json:"sessions"`
-	Streams   int              `json:"streams"`
-	BytesIn   uint64           `json:"bytesIn"`
-	BytesOut  uint64           `json:"bytesOut"`
-	Peers     []peerHealthView `json:"peers"`
+	NodeID       string           `json:"nodeId"`
+	Role         string           `json:"role"`
+	Version      string           `json:"version"`
+	UptimeSec    int64            `json:"uptimeSec"`
+	Sessions     int              `json:"sessions"`
+	Streams      int              `json:"streams"`
+	BytesIn      uint64           `json:"bytesIn"`
+	BytesOut     uint64           `json:"bytesOut"`
+	CPUPct       float64          `json:"cpuPct"`
+	MemPct       float64          `json:"memPct"`
+	KernelBBR    bool             `json:"kernelBbr"`
+	BestRTTMs    float64          `json:"bestRttMs"`
+	BestJitterMs float64          `json:"bestJitterMs"`
+	LossPct      float64          `json:"lossPct"`
+	FECRecovered uint64           `json:"fecRecovered"`
+	Peers        []peerHealthView `json:"peers"`
 }
 
 type identityView struct {

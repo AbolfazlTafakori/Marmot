@@ -211,7 +211,11 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 	if err != nil {
 		return nil, err
 	}
-	h := &handler{path: path}
+	decoy, err := httpx.NewDecoy(cfg.Options)
+	if err != nil {
+		return nil, err
+	}
+	h := &handler{path: path, decoy: decoy}
 	l, err := httpx.Listen(ctx, cfg, h, alpn, true)
 	if err != nil {
 		return nil, err
@@ -221,15 +225,16 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 }
 
 type handler struct {
-	path string
-	l    *httpx.Listener
+	path  string
+	decoy *httpx.Decoy
+	l     *httpx.Listener
 }
 
-// ServeHTTP runs one tunnel per call of the tunnel method. Anything else
-// gets what a gRPC server or web server would answer.
+// ServeHTTP runs one tunnel per call of the tunnel method. Non-gRPC probes
+// get the decoy response (ADR-0020).
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.ProtoMajor != 2 || !isGRPC(r.Header.Get("Content-Type")) {
-		http.NotFound(w, r)
+		h.decoy.ServeHTTP(w, r)
 		return
 	}
 	w.Header().Set("Content-Type", "application/grpc")

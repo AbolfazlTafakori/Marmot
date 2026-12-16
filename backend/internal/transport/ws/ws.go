@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strings"
 
 	"github.com/coder/websocket"
 
@@ -101,7 +102,11 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 	if err != nil {
 		return nil, err
 	}
-	h := &handler{path: path}
+	decoy, err := httpx.NewDecoy(cfg.Options)
+	if err != nil {
+		return nil, err
+	}
+	h := &handler{path: path, decoy: decoy}
 	l, err := httpx.Listen(ctx, cfg, h, alpn, false)
 	if err != nil {
 		return nil, err
@@ -111,15 +116,16 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 }
 
 type handler struct {
-	path string
-	l    *httpx.Listener
+	path  string
+	decoy *httpx.Decoy
+	l     *httpx.Listener
 }
 
-// ServeHTTP upgrades requests for the tunnel path; everything else gets
-// the 404 any web server would give.
+// ServeHTTP upgrades WebSocket requests for the tunnel path; anything else
+// gets the decoy response (ADR-0020).
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != h.path {
-		http.NotFound(w, r)
+	if r.URL.Path != h.path || !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+		h.decoy.ServeHTTP(w, r)
 		return
 	}
 	// Not a browser: the origin check protects cookies we do not have.

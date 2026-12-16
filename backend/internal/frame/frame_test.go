@@ -77,6 +77,78 @@ func TestConnRoundTrip(t *testing.T) {
 	}
 }
 
+type countWriter struct {
+	io.ReadWriteCloser
+	sizes []int
+}
+
+func (w *countWriter) Write(p []byte) (int, error) {
+	w.sizes = append(w.sizes, len(p))
+	return w.ReadWriteCloser.Write(p)
+}
+
+func TestConnSplashPadding(t *testing.T) {
+	ca, cb := net.Pipe()
+	defer func() { _ = ca.Close(); _ = cb.Close() }()
+
+	aID, bID := mustID(t), mustID(t)
+	resp := crypto.NewResponder(bID, func(x []byte) (ed25519.PublicKey, bool) { return aID.PublicKey(), true })
+	done := make(chan crypto.Accepted, 1)
+	go func() {
+		acc, err := resp.Respond(cb, func(ed25519.PublicKey, crypto.Hello) crypto.Welcome { return crypto.Welcome{} })
+		if err == nil {
+			done <- acc
+		}
+	}()
+	keys, _, err := crypto.Initiate(ca, aID, bID.PublicKey(), crypto.Hello{NodeID: "a"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	acc := <-done
+
+	cw := &countWriter{ReadWriteCloser: ca}
+	fc := NewConn(cw, keys)
+	fc.SetSplash(2)
+	rc := NewConn(cb, acc.Ciphers)
+
+	go func() {
+		typ, body, err := rc.ReadRecord()
+		if err != nil || typ != TypePing || len(body) != 12 {
+			t.Errorf("read ping: typ=%v len=%d err=%v", typ, len(body), err)
+			return
+		}
+		for range 3 {
+			typ, body, err := rc.ReadRecord()
+			if err != nil || typ != TypeData || len(body) != 12 {
+				t.Errorf("read data: typ=%v len=%d err=%v", typ, len(body), err)
+				return
+			}
+		}
+	}()
+
+	ping := Ping{ID: 1, SentUs: 2}.Append(nil)
+	if err := fc.WriteRecord(TypePing, ping, 0); err != nil {
+		t.Fatal(err)
+	}
+	dataBody := append(AppendOffset(nil, 0), 'a', 'b', 'c', 'd')
+	for range 3 {
+		if err := fc.WriteRecord(TypeData, dataBody, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if cw.sizes[0] >= 100 {
+		t.Fatalf("control record unexpectedly splash-padded: %d", cw.sizes[0])
+	}
+	for i := 1; i <= 2; i++ {
+		if cw.sizes[i] < 2+splashMinTarget+tagSize || cw.sizes[i] > 2+splashMaxTarget+tagSize {
+			t.Fatalf("splash record %d size %d out of range", i, cw.sizes[i])
+		}
+	}
+	if cw.sizes[3] >= 100 {
+		t.Fatalf("post-splash record unexpectedly padded: %d", cw.sizes[3])
+	}
+}
+
 func TestWriteRecordTooLarge(t *testing.T) {
 	a, b := pipePair(t)
 	defer a.Close()
