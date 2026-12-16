@@ -95,8 +95,8 @@ func cmdLinkApply(args []string, out io.Writer) error {
 	}
 
 	fmt.Fprintf(out, "Imported peer %s on %s (%s)\nWrote %s\n", env.InitiatorID, cfg.Node.ID, env.Topology, *cfgPath)
-	if env.Topology != "reverse_ack" {
-		replyURI, err := link.ExportPeerLink(&cfg, id.PublicKey(), id.Sign, env.InitiatorID)
+	if !env.IsReply && env.Topology != "reverse_ack" {
+		replyURI, err := link.ExportReplyLink(&cfg, id.PublicKey(), id.Sign, env)
 		if err != nil {
 			return err
 		}

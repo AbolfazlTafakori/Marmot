@@ -112,7 +112,7 @@ func (s *Server) handleTunnelJoin(w http.ResponseWriter, r *http.Request, a *aut
 		return
 	}
 
-	replyURI, err := link.ExportPeerLinkAt(loaded.Config, s.cfg.Node.PublicKey(), s.cfg.Node.Sign, env.InitiatorID, now)
+	replyURI, err := link.ExportReplyLinkAt(loaded.Config, s.cfg.Node.PublicKey(), s.cfg.Node.Sign, env, now)
 	if err != nil {
 		s.internal(w, err)
 		return

@@ -381,6 +381,8 @@ Each phase ends with the chaos suite green before the next begins (`backend/test
 - `shared = true` listeners (§6.1), which would tell Marmot handshakes from user traffic on one port, are not built: telling them apart reliably needs a fallback proxy per transport.
 - QUIC's ClientHello is Go's (quic-go has no uTLS); obfuscating QUIC is future work.
 
+**Phase 5 status: done.** L0 camouflage and active-probe resistance from [ADR-0020](adr/0020-transport-obfuscation-decoy.md) (`udp` ChaCha20+BLAKE2s masking + random padding, `httpx` personalized `nginx` decoy, `tls` `ClientHello` fragmentation, `frame.Conn` `SetSplash(8)` on `TypeData` records), plus [ADR-0021](adr/0021-symmetric-pairing-doctor-and-cover.md): `tcp` directional stream masking, the auxiliary `cover` (`HTTP/1.1` chunked NDJSON) transport, staggered parallel dial racing in `node/peer_link.go`, `doctor` end-to-end carrier probing and Linux `sysctl` optimizer, symmetric Ed25519-signed `marmot://pair` two-leg public-key pairing (10 m TTL, one-time replay guard, config-history secret redaction, zero private key in URIs), `deploy/install.sh` with health-checked binary rollback, and the redesigned bilingual (FA/EN) web control panel.
+
 ---
 
 ## 19. Resolved decisions

@@ -284,6 +284,104 @@ func TestLinkExpiryAndClockSkew(t *testing.T) {
 	}
 }
 
+func TestMultiplePendingSlotsTargetValidationAndDuplicateIDGuard(t *testing.T) {
+	now := time.Now()
+	iranID, _ := crypto.GenerateIdentity()
+	deID, _ := crypto.GenerateIdentity()
+	nlID, _ := crypto.GenerateIdentity()
+
+	var iranCfg config.Config
+	iranCfg.Node.ID = "iran-hub"
+	iranCfg.Node.IdentityKeyFile = "iran.key"
+	iranCfg.ApplyDefaults()
+
+	// Create two concurrent pending tunnel slots on iran-hub.
+	uriDE, err := BuildTunnelAt(&iranCfg, iranID.PublicKey(), iranID.Sign, TunnelSpec{
+		Name: "slot-de", Topology: "reverse", Preset: "allweather", PublicHost: "198.51.100.1",
+		Ports: []PortMapping{{Port: 443, TargetPort: 443}},
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	uriNL, err := BuildTunnelAt(&iranCfg, iranID.PublicKey(), iranID.Sign, TunnelSpec{
+		Name: "slot-nl", Topology: "reverse", Preset: "allweather", PublicHost: "198.51.100.1",
+		Ports: []PortMapping{{Port: 8443, TargetPort: 8443}},
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	envDE, _ := ParseURIAt(uriDE, now)
+	envNL, _ := ParseURIAt(uriNL, now)
+
+	// Remote node 1 ("fra-real-01") joins uriDE; remote node 2 ("ams-real-02") joins uriNL.
+	var deCfg, nlCfg config.Config
+	deCfg.Node.ID = "fra-real-01"
+	deCfg.Node.IdentityKeyFile = "de.key"
+	deCfg.ApplyDefaults()
+	if err := ApplyEnvelope(&deCfg, envDE); err != nil {
+		t.Fatal(err)
+	}
+	replyDE, err := ExportReplyLinkAt(&deCfg, deID.PublicKey(), deID.Sign, envDE, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	nlCfg.Node.ID = "ams-real-02"
+	nlCfg.Node.IdentityKeyFile = "nl.key"
+	nlCfg.ApplyDefaults()
+	if err := ApplyEnvelope(&nlCfg, envNL); err != nil {
+		t.Fatal(err)
+	}
+	replyNL, err := ExportReplyLinkAt(&nlCfg, nlID.PublicKey(), nlID.Sign, envNL, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Wrong-target guard: applying replyNL on a third node ("other-iran") must fail.
+	var otherCfg config.Config
+	otherCfg.Node.ID = "other-iran"
+	otherCfg.Node.IdentityKeyFile = "other.key"
+	otherCfg.Peers = []config.Peer{{ID: "slot-nl", PublicKey: config.PendingPublicKey, Weight: 5}}
+	otherCfg.ApplyDefaults()
+	replyEnvNL, _ := ParseURIAt(replyNL, now)
+	if err := ApplyEnvelope(&otherCfg, replyEnvNL); err == nil {
+		t.Fatal("expected return link addressed to iran-hub to be rejected on other-iran")
+	}
+
+	// Apply replies out of order on iran-hub: each must bind its exact SlotID without creating extra peers.
+	if err := ApplyEnvelope(&iranCfg, replyEnvNL); err != nil {
+		t.Fatalf("apply replyNL: %v", err)
+	}
+	replyEnvDE, _ := ParseURIAt(replyDE, now)
+	if err := ApplyEnvelope(&iranCfg, replyEnvDE); err != nil {
+		t.Fatalf("apply replyDE: %v", err)
+	}
+	if len(iranCfg.Peers) != 2 {
+		t.Fatalf("expected 2 peers, got %d: %+v", len(iranCfg.Peers), iranCfg.Peers)
+	}
+	if iranCfg.Peers[0].ID != "fra-real-01" || iranCfg.Peers[1].ID != "ams-real-02" {
+		t.Fatalf("unexpected bound peer IDs: %+v", iranCfg.Peers)
+	}
+	if got := iranCfg.Steering.PortPeers["8443"]; len(got) != 1 || got[0] != "ams-real-02" {
+		t.Fatalf("port 8443 steering not updated to ams-real-02: %+v", iranCfg.Steering.PortPeers)
+	}
+
+	// Duplicate-ID guard: if a new pending slot "slot-dup" receives a reply from an already-bound ID ("fra-real-01"), reject!
+	uriDup, err := BuildTunnelAt(&iranCfg, iranID.PublicKey(), iranID.Sign, TunnelSpec{
+		Name: "slot-dup", Topology: "reverse", Preset: "allweather", PublicHost: "198.51.100.1",
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	envDup, _ := ParseURIAt(uriDup, now)
+	replyDup, _ := ExportReplyLinkAt(&deCfg, deID.PublicKey(), deID.Sign, envDup, now)
+	replyEnvDup, _ := ParseURIAt(replyDup, now)
+	if err := ApplyEnvelope(&iranCfg, replyEnvDup); err == nil {
+		t.Fatal("expected duplicate peer ID rename to be rejected")
+	}
+}
+
 func countErrors(issues []config.Issue) int {
 	n := 0
 	for _, is := range issues {

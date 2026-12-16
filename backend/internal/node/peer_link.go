@@ -261,15 +261,25 @@ type establishResult struct {
 // up or every route is in quarantine.
 func (l *peerLink) establish(ctx context.Context) (session.PeerSession, time.Duration) {
 	raceCtx, cancelRace := context.WithCancel(ctx)
-	defer cancelRace()
-
 	inFlight := map[string]mesh.Route{}
 	resCh := make(chan establishResult, raceLimit)
+	active := 0
 	var wg sync.WaitGroup
-	defer wg.Wait()
+	defer func() {
+		cancelRace()
+		for active > 0 {
+			r := <-resCh
+			active--
+			if r.s != nil {
+				_ = r.s.Close()
+			}
+		}
+		wg.Wait()
+	}()
 
 	launch := func(c mesh.Candidate) {
 		inFlight[c.Key()] = c.Route()
+		active++
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -287,35 +297,32 @@ func (l *peerLink) establish(ctx context.Context) (session.PeerSession, time.Dur
 
 	var lastWait time.Duration
 	for ctx.Err() == nil {
-		if len(inFlight) < raceLimit {
+		if active < raceLimit {
 			c, wait, ok := l.next(routesInFlight())
 			if ok {
-				launch(c)
-				if win, done := l.waitRaceStep(ctx, resCh, inFlight, raceStagger); done {
-					if win.s != nil {
-						cancelRace()
-						drainRace(resCh, &wg, inFlight)
-						l.succeeded(win.cand)
-						l.noteHop(win.meta, win.cand.Hop)
-						return win.s, 0
+				if _, dup := inFlight[c.Key()]; !dup {
+					launch(c)
+					if win, done := l.waitRaceStep(ctx, resCh, inFlight, &active, raceStagger); done {
+						if win.s != nil {
+							l.succeeded(win.cand)
+							l.noteHop(win.meta, win.cand.Hop)
+							return win.s, 0
+						}
 					}
 					continue
 				}
-				continue
 			}
-			if len(inFlight) == 0 {
+			if active == 0 {
 				return nil, wait
 			}
 			lastWait = wait
 		}
 
-		win, ok := l.waitRaceResult(ctx, resCh, inFlight)
+		win, ok := l.waitRaceResult(ctx, resCh, inFlight, &active)
 		if !ok {
 			return nil, lastWait
 		}
 		if win.s != nil {
-			cancelRace()
-			drainRace(resCh, &wg, inFlight)
 			l.succeeded(win.cand)
 			l.noteHop(win.meta, win.cand.Hop)
 			return win.s, 0
@@ -324,13 +331,14 @@ func (l *peerLink) establish(ctx context.Context) (session.PeerSession, time.Dur
 	return nil, 0
 }
 
-func (l *peerLink) waitRaceStep(ctx context.Context, resCh <-chan establishResult, inFlight map[string]mesh.Route, stagger time.Duration) (establishResult, bool) {
+func (l *peerLink) waitRaceStep(ctx context.Context, resCh <-chan establishResult, inFlight map[string]mesh.Route, active *int, stagger time.Duration) (establishResult, bool) {
 	t := time.NewTimer(stagger)
 	defer t.Stop()
 	select {
 	case <-ctx.Done():
 		return establishResult{}, true
 	case r := <-resCh:
+		*active--
 		delete(inFlight, r.cand.Key())
 		if r.err != nil {
 			l.fail(r.cand, r.what, r.err)
@@ -342,28 +350,18 @@ func (l *peerLink) waitRaceStep(ctx context.Context, resCh <-chan establishResul
 	}
 }
 
-func (l *peerLink) waitRaceResult(ctx context.Context, resCh <-chan establishResult, inFlight map[string]mesh.Route) (establishResult, bool) {
+func (l *peerLink) waitRaceResult(ctx context.Context, resCh <-chan establishResult, inFlight map[string]mesh.Route, active *int) (establishResult, bool) {
 	select {
 	case <-ctx.Done():
 		return establishResult{}, false
 	case r := <-resCh:
+		*active--
 		delete(inFlight, r.cand.Key())
 		if r.err != nil {
 			l.fail(r.cand, r.what, r.err)
 			return establishResult{}, true
 		}
 		return r, true
-	}
-}
-
-func drainRace(resCh <-chan establishResult, wg *sync.WaitGroup, inFlight map[string]mesh.Route) {
-	wg.Wait()
-	for len(inFlight) > 0 {
-		r := <-resCh
-		delete(inFlight, r.cand.Key())
-		if r.s != nil {
-			_ = r.s.Close()
-		}
 	}
 }
 

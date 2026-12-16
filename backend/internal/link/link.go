@@ -72,6 +72,8 @@ type Envelope struct {
 	InitiatorKey   string         `json:"pk"`
 	InitiatorAddrs []string       `json:"addrs,omitempty"`
 	TargetID       string         `json:"target,omitempty"`
+	SlotID         string         `json:"slot,omitempty"`
+	IsReply        bool           `json:"reply,omitempty"`
 	Topology       string         `json:"topo"`
 	Preset         string         `json:"preset"`
 	ProxyV2        bool           `json:"proxyV2,omitempty"`
@@ -171,6 +173,22 @@ func ExportPeerLink(cfg *config.Config, localPub ed25519.PublicKey, sign func([]
 
 // ExportPeerLinkAt is ExportPeerLink with an explicit issuance timestamp.
 func ExportPeerLinkAt(cfg *config.Config, localPub ed25519.PublicKey, sign func([]byte) []byte, peerID string, now time.Time) (string, error) {
+	return exportLink(cfg, localPub, sign, peerID, "", false, now)
+}
+
+// ExportReplyLink generates the signed second-leg return URI answering reqEnv,
+// binding TargetID to reqEnv.InitiatorID and SlotID to reqEnv.TargetID so the
+// initiator matches the exact pending tunnel slot unambiguously.
+func ExportReplyLink(cfg *config.Config, localPub ed25519.PublicKey, sign func([]byte) []byte, reqEnv Envelope) (string, error) {
+	return ExportReplyLinkAt(cfg, localPub, sign, reqEnv, time.Now())
+}
+
+// ExportReplyLinkAt is ExportReplyLink with an explicit issuance timestamp.
+func ExportReplyLinkAt(cfg *config.Config, localPub ed25519.PublicKey, sign func([]byte) []byte, reqEnv Envelope, now time.Time) (string, error) {
+	return exportLink(cfg, localPub, sign, reqEnv.InitiatorID, reqEnv.TargetID, true, now)
+}
+
+func exportLink(cfg *config.Config, localPub ed25519.PublicKey, sign func([]byte) []byte, peerID, slotID string, isReply bool, now time.Time) (string, error) {
 	nonce, err := randomHex(12)
 	if err != nil {
 		return "", err
@@ -199,6 +217,8 @@ func ExportPeerLinkAt(cfg *config.Config, localPub ed25519.PublicKey, sign func(
 		InitiatorKey:   config.FormatPublicKey(localPub),
 		InitiatorAddrs: resolveInitiatorAddrs(cfg, ""),
 		TargetID:       peerID,
+		SlotID:         slotID,
+		IsReply:        isReply,
 		Topology:       topo,
 		Preset:         "allweather",
 		ProxyV2:        cfg.PanelIntegration.PreserveClientIP == "proxy_v2",
@@ -281,29 +301,22 @@ func ApplyEnvelope(cfg *config.Config, env Envelope) error {
 		return errors.New("cannot pair a node with its own pairing link")
 	}
 
-	// Completing the second leg of symmetric pairing on the original initiator:
-	// locate the awaiting pending peer (even if the remote node's real ID
-	// differs from the placeholder name chosen in the wizard) and pin its key.
-	if idx := findMatchingPeerIndex(cfg, env.InitiatorID); idx >= 0 {
-		existing := &cfg.Peers[idx]
-		oldID := existing.ID
-		existing.ID = env.InitiatorID
-		existing.PublicKey = env.InitiatorKey
-		if oldID != env.InitiatorID {
-			renameSteeringPeer(cfg, oldID, env.InitiatorID)
+	isReturnLeg := env.IsReply || env.Topology == "reverse_ack"
+	if isReturnLeg {
+		if cfg.Node.ID != "" && env.TargetID != "" && env.TargetID != cfg.Node.ID {
+			return fmt.Errorf("return pairing link was issued for %q, not this node (%q)", env.TargetID, cfg.Node.ID)
 		}
-		if env.Topology != "reverse_ack" {
-			setPeerAddresses(existing, env.InitiatorAddrs)
-			if len(env.Listeners) > 0 && (len(existing.IPv4Pool) > 0 || len(existing.IPv6Pool) > 0) {
-				dir := "both"
-				if env.Topology == "reverse" {
-					dir = "outbound"
-				}
-				existing.Endpoints = endpointsFromListeners(fromListenerSpecs(env.Listeners), dir)
-			}
+		idx, err := findReplyPeerIndex(cfg, env)
+		if err != nil {
+			return err
 		}
-		cfg.ApplyDefaults()
-		return nil
+		return bindExistingPeer(cfg, idx, env)
+	}
+
+	// Non-reply link: if a peer with this exact InitiatorID already exists
+	// (or matches a single pending slot addressed to this node), update it.
+	if idx := findExactOrTargetedPending(cfg, env); idx >= 0 {
+		return bindExistingPeer(cfg, idx, env)
 	}
 
 	if env.Topology == "smartexit" && len(cfg.Peers) == 0 {
@@ -324,8 +337,6 @@ func ApplyEnvelope(cfg *config.Config, env Envelope) error {
 	switch env.Topology {
 	case "reverse":
 		dir = "outbound"
-	case "reverse_ack":
-		dir = ""
 	default:
 		used := collectUsedPorts(cfg, nil)
 		for _, ls := range env.Listeners {
@@ -356,34 +367,95 @@ func ApplyEnvelope(cfg *config.Config, env Envelope) error {
 		PublicKey: env.InitiatorKey,
 		Weight:    5,
 	}
-	if dir != "" {
-		setPeerAddresses(&peer, env.InitiatorAddrs)
-		if (len(peer.IPv4Pool) > 0 || len(peer.IPv6Pool) > 0) && len(env.Listeners) > 0 {
-			peer.Endpoints = endpointsFromListeners(fromListenerSpecs(env.Listeners), dir)
-		}
+	setPeerAddresses(&peer, env.InitiatorAddrs)
+	if (len(peer.IPv4Pool) > 0 || len(peer.IPv6Pool) > 0) && len(env.Listeners) > 0 {
+		peer.Endpoints = endpointsFromListeners(fromListenerSpecs(env.Listeners), dir)
 	}
 	upsertPeer(cfg, peer)
 	cfg.ApplyDefaults()
 	return nil
 }
 
-func findMatchingPeerIndex(cfg *config.Config, initiatorID string) int {
+func bindExistingPeer(cfg *config.Config, idx int, env Envelope) error {
+	for j := range cfg.Peers {
+		if j != idx && cfg.Peers[j].ID == env.InitiatorID {
+			return fmt.Errorf("cannot rename pending tunnel to %q: a peer with that id already exists", env.InitiatorID)
+		}
+	}
+	existing := &cfg.Peers[idx]
+	oldID := existing.ID
+	existing.ID = env.InitiatorID
+	existing.PublicKey = env.InitiatorKey
+	if oldID != env.InitiatorID {
+		renameSteeringPeer(cfg, oldID, env.InitiatorID)
+	}
+	if env.Topology != "reverse_ack" {
+		setPeerAddresses(existing, env.InitiatorAddrs)
+		if len(env.Listeners) > 0 && (len(existing.IPv4Pool) > 0 || len(existing.IPv6Pool) > 0) {
+			dir := "both"
+			if env.Topology == "reverse" {
+				dir = "outbound"
+			}
+			existing.Endpoints = endpointsFromListeners(fromListenerSpecs(env.Listeners), dir)
+		}
+	}
+	cfg.ApplyDefaults()
+	return nil
+}
+
+func findReplyPeerIndex(cfg *config.Config, env Envelope) (int, error) {
+	// 1. Exact SlotID match on a pending peer (handles multiple concurrent wizards).
+	if env.SlotID != "" {
+		for i := range cfg.Peers {
+			if cfg.Peers[i].ID == env.SlotID && config.IsPendingPublicKey(cfg.Peers[i].PublicKey) {
+				return i, nil
+			}
+		}
+	}
+	// 2. Exact InitiatorID match on an existing peer.
 	for i := range cfg.Peers {
-		if cfg.Peers[i].ID == initiatorID {
+		if cfg.Peers[i].ID == env.InitiatorID {
+			return i, nil
+		}
+	}
+	// 3. Fallback when SlotID was not carried (e.g. manual ExportPeerLink):
+	// succeed only if there is a single unambiguous pending slot and TargetID matches.
+	if env.SlotID == "" && (cfg.Node.ID == "" || env.TargetID == cfg.Node.ID) {
+		pendingIdx := -1
+		for i := range cfg.Peers {
+			if config.IsPendingPublicKey(cfg.Peers[i].PublicKey) {
+				if pendingIdx >= 0 {
+					return -1, errors.New("multiple pending tunnels exist; export the return link from the join response")
+				}
+				pendingIdx = i
+			}
+		}
+		if pendingIdx >= 0 {
+			return pendingIdx, nil
+		}
+	}
+	return -1, fmt.Errorf("no matching pending tunnel found for return link from %q", env.InitiatorID)
+}
+
+func findExactOrTargetedPending(cfg *config.Config, env Envelope) int {
+	for i := range cfg.Peers {
+		if cfg.Peers[i].ID == env.InitiatorID {
 			return i
 		}
 	}
-	// If there is exactly one pending peer slot awaiting its return link, bind it.
-	pendingIdx := -1
-	for i := range cfg.Peers {
-		if config.IsPendingPublicKey(cfg.Peers[i].PublicKey) {
-			if pendingIdx >= 0 {
-				return -1 // ambiguous when multiple pending slots exist with different IDs
+	if cfg.Node.ID != "" && env.TargetID == cfg.Node.ID {
+		pendingIdx := -1
+		for i := range cfg.Peers {
+			if config.IsPendingPublicKey(cfg.Peers[i].PublicKey) {
+				if pendingIdx >= 0 {
+					return -1
+				}
+				pendingIdx = i
 			}
-			pendingIdx = i
 		}
+		return pendingIdx
 	}
-	return pendingIdx
+	return -1
 }
 
 func renameSteeringPeer(cfg *config.Config, oldID, newID string) {

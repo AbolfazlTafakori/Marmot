@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -123,7 +124,7 @@ func restoreSecretOpts(snapshotBytes []byte, active *config.Config) []byte {
 				de := &dp.Endpoints[ei]
 				for si := range sp.Endpoints {
 					se := &sp.Endpoints[si]
-					if se.Transport == de.Transport {
+					if sameEndpointTarget(*se, *de) {
 						de.Options = copyMissingSecretOpts(de.Options, se.Options)
 						break
 					}
@@ -137,6 +138,21 @@ func restoreSecretOpts(snapshotBytes []byte, active *config.Config) []byte {
 		return snapshotBytes
 	}
 	return out
+}
+
+func sameEndpointTarget(a, b config.Endpoint) bool {
+	if a.Transport != b.Transport || a.PortRange != b.PortRange {
+		return false
+	}
+	dirA := a.Direction
+	if dirA == "" {
+		dirA = "outbound"
+	}
+	dirB := b.Direction
+	if dirB == "" {
+		dirB = "outbound"
+	}
+	return dirA == dirB && slices.Equal(a.Ports, b.Ports)
 }
 
 func copyMissingSecretOpts(dst, src map[string]any) map[string]any {
