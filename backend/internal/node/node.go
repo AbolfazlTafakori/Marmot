@@ -55,21 +55,24 @@ type Node struct {
 
 	lifecycle sync.Mutex // serialises Start, Reload and Stop
 
-	mu        sync.RWMutex // guards the fields below
-	cfg       *config.Config
-	running   bool
-	started   time.Time
-	links     map[core.NodeID]*peerLink
-	weights   map[core.NodeID]int
-	policies  map[core.NodeID]*peerPolicy
-	listeners map[string]*interListener
-	acceptor  *session.Acceptor
-	forwarder *forwarder.Forwarder
-	steering  *steering.Steering
-	socks     *socks5.Server  // exit-mode inbound; nil when disabled
-	splitDNS  *splitDNSServer // anti-leak split-DNS UDP listener; nil when disabled
-	split     splitRouting    // active exit split-routing rules
-	picker    *scheduler.Picker
+	mu           sync.RWMutex // guards the fields below
+	cfg          *config.Config
+	running      bool
+	started      time.Time
+	links        map[core.NodeID]*peerLink
+	tunnels      map[core.NodeID]*tunnelRuntime
+	weights      map[core.NodeID]int
+	policies     map[core.NodeID]*peerPolicy
+	listeners    map[string]*interListener
+	acceptor     *session.Acceptor
+	forwarder    *forwarder.Forwarder
+	steering     *steering.Steering
+	socks        *socks5.Server  // exit-mode inbound; nil when disabled
+	splitDNS     *splitDNSServer // anti-leak split-DNS UDP listener; nil when disabled
+	split        splitRouting    // active exit split-routing rules
+	picker       *scheduler.Picker
+	svcHealth    *scheduler.ServiceHealthTracker
+	reconnectSem chan struct{}
 
 	ctx    context.Context // cancelled by Stop; parent of stream serving
 	cancel context.CancelFunc
@@ -102,7 +105,9 @@ func New(cfg *config.Config, identity *crypto.Identity, opts Options) (*Node, er
 	}
 	return &Node{identity: identity, version: opts.Version, log: log, events: newEventBus(), cfg: cfg,
 		exitDestinations: opts.exitDestinations, picker: scheduler.New(),
-		closed: map[core.NodeID]byteTotals{}}, nil
+		svcHealth:    scheduler.NewServiceHealthTracker(scheduler.ServiceHealthConfig{}),
+		reconnectSem: make(chan struct{}, 64),
+		closed:       map[core.NodeID]byteTotals{}}, nil
 }
 
 // PublicKey returns this node's identity key.
@@ -150,6 +155,7 @@ func (n *Node) Start() error {
 		Local: n.identity, Peers: keys, Caps: localCaps(cfg),
 		Conn:      connConfig(cfg, n.log.With("component", "session")),
 		OnSession: n.onInbound,
+		Authorize: buildTunnelAuthorizer(cfg),
 		Logger:    n.log.With("component", "acceptor"),
 	})
 	if err != nil {
@@ -167,6 +173,7 @@ func (n *Node) Start() error {
 	n.ctx, n.cancel = ctx, cancel
 	n.forwarder, n.acceptor, n.steering = fwd, acc, st
 	n.links, n.listeners = map[core.NodeID]*peerLink{}, map[string]*interListener{}
+	n.tunnels = map[core.NodeID]*tunnelRuntime{}
 	n.weights = peerWeights(cfg)
 	n.policies = buildPeerPolicies(nil, cfg)
 	n.split = parseSplitRouting(cfg.SOCKS5)
@@ -175,9 +182,15 @@ func (n *Node) Start() error {
 
 	errs := []error{n.applyListeners(cfg)}
 	n.applyLinks(nil, cfg)
+	if err := n.applyTunnels(nil, cfg); err != nil {
+		errs = append(errs, err)
+	}
 	n.wg.Add(1)
 	go n.controlLoop(ctx)
-	if err := st.Update(steeringRules(cfg)); err != nil {
+	n.mu.RLock()
+	rules := n.activeSteeringRulesLocked(cfg)
+	n.mu.RUnlock()
+	if err := st.Update(rules); err != nil {
 		errs = append(errs, err)
 	}
 	if err := n.applySOCKS5(nil, cfg); err != nil {
@@ -211,11 +224,14 @@ func (n *Node) Stop() error {
 func (n *Node) stopLocked() {
 	n.mu.Lock()
 	n.running = false
-	links, listeners := n.links, n.listeners
-	n.links, n.listeners = nil, nil
+	links, tunnels, listeners := n.links, n.tunnels, n.listeners
+	n.links, n.tunnels, n.listeners = nil, nil, nil
 	n.mu.Unlock()
 
 	_ = n.steering.Close()
+	for _, tr := range tunnels {
+		tr.stopServicesAndLinks()
+	}
 	n.mu.Lock()
 	socks, splitDNS := n.socks, n.splitDNS
 	n.socks, n.splitDNS = nil, nil
@@ -268,12 +284,12 @@ func (n *Node) serveSession(s session.PeerSession) {
 					n.servePath(ctx, s, st, h)
 					return
 				}
-				if n.peerOverQuota(s.Peer()) {
+				if n.tunnelOverQuota(s.TunnelID(), s.Peer()) {
 					_, _ = st.Write([]byte{frame.ReplyDenied})
 					_ = st.Close()
 					return
 				}
-				fwd.Serve(ctx, n.wrapStream(st, s.Peer()), h)
+				fwd.ServeScoped(ctx, n.wrapScopedStream(st, s.TunnelID(), s.Peer()), h, s.TunnelID())
 			}()
 		}
 	}()

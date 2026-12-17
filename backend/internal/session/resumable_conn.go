@@ -33,7 +33,11 @@ type ConnConfig struct {
 	// FECData and FECParity are the initial FEC group of a v2 session's
 	// datagram paths; parity 0 means none until the controller says.
 	FECData, FECParity int
-	Logger             *slog.Logger
+	// TargetActiveLanes controls how many healthy usable paths in v2 carry
+	// new stream payload concurrently (<= 1 = warm-standby / min-RTT waterfall;
+	// >= 2 = active-active multi-lane striping).
+	TargetActiveLanes int
+	Logger            *slog.Logger
 	// OnPathDown is called after a path is removed. It runs on a session
 	// goroutine and must not block.
 	OnPathDown func(PathInfo, error)
@@ -299,12 +303,14 @@ func (c *ResumableConn) disarmResumeLocked() {
 
 // ConnStats is a snapshot of a ResumableConn.
 type ConnStats struct {
-	Paths    []PathInfo
-	Epoch    uint32
-	Ready    bool
-	SentOff  uint64 // bytes handed to the peer so far (resent bytes count once)
-	AckedOff uint64
-	RecvOff  uint64
+	Paths         []PathInfo
+	Epoch         uint32
+	Ready         bool
+	SentOff       uint64 // bytes handed to the peer so far (resent bytes count once)
+	AckedOff      uint64
+	RecvOff       uint64
+	DatagramsSent uint64 // native unreliable DATAGRAM frames sent (payload count)
+	DatagramsRecv uint64 // native unreliable DATAGRAM frames received (payload count)
 	// FECData and FECParity are the FEC group of a v2 session's datagram
 	// paths; parity 0 means FEC is off.
 	FECData, FECParity int

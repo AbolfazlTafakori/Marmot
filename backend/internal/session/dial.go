@@ -13,12 +13,13 @@ import (
 
 // DialConfig describes the outbound side of a session.
 type DialConfig struct {
-	Local   *crypto.Identity
-	LocalID core.NodeID
-	Peer    core.NodeID
-	PeerKey ed25519.PublicKey
-	Caps    uint32
-	Conn    ConnConfig // Role is set to Initiator
+	Local    *crypto.Identity
+	LocalID  core.NodeID
+	Peer     core.NodeID
+	TunnelID core.NodeID // optional; scopes session to a specific Tunnel
+	PeerKey  ed25519.PublicKey
+	Caps     uint32
+	Conn     ConnConfig // Role is set to Initiator
 }
 
 // Dial establishes a new session over conn, which becomes its first path.
@@ -31,7 +32,11 @@ func Dial(ctx context.Context, cfg DialConfig, conn transport.Conn, meta PathMet
 		_ = conn.Close()
 		return nil, fmt.Errorf("session id: %w", err)
 	}
-	hello := crypto.Hello{SessionID: id, NodeID: cfg.LocalID, Caps: cfg.Caps}
+	caps := cfg.Caps
+	if cfg.TunnelID != "" {
+		caps |= crypto.CapTunnelScope
+	}
+	hello := crypto.Hello{SessionID: id, NodeID: cfg.LocalID, Caps: caps, TunnelID: cfg.TunnelID}
 	keys, w, err := clientHandshake(ctx, conn, cfg.Local, cfg.PeerKey, hello)
 	if err != nil {
 		return nil, fmt.Errorf("dial %s via %s: %w", cfg.Peer, meta, err)
@@ -40,7 +45,7 @@ func Dial(ctx context.Context, cfg DialConfig, conn transport.Conn, meta PathMet
 	cc.Role = Initiator
 	if w.Caps&crypto.CapMultipath != 0 {
 		s := newMPSession(cc, Initiator, id, cfg.Peer, cfg.PeerKey, w.Caps)
-		s.local, s.localID = cfg.Local, cfg.LocalID
+		s.local, s.localID, s.tunnelID = cfg.Local, cfg.LocalID, cfg.TunnelID
 		if _, err := s.addPath(conn, keys, meta); err != nil {
 			_ = s.Close()
 			return nil, err
@@ -65,6 +70,6 @@ func Dial(ctx context.Context, cfg DialConfig, conn transport.Conn, meta PathMet
 		_ = rc.Close()
 		return nil, err
 	}
-	s.local, s.localID = cfg.Local, cfg.LocalID
+	s.local, s.localID, s.tunnelID = cfg.Local, cfg.LocalID, cfg.TunnelID
 	return s, nil
 }

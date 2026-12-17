@@ -51,6 +51,18 @@ func (s *Server) routes() http.Handler {
 	authed("GET "+v1+"/system/sysctl", store.RoleViewer, s.handleSysctlGet)
 	authed("POST "+v1+"/system/sysctl", store.RoleOperator, s.handleSysctlApply)
 
+	authed("GET "+v1+"/tunnels", store.RoleViewer, s.handleTunnelsList)
+	authed("POST "+v1+"/tunnels", store.RoleOperator, func(w http.ResponseWriter, r *http.Request, a *authCtx) {
+		s.withIdempotency(w, r, a, s.handleTunnelCreate)
+	})
+	authed("POST "+v1+"/tunnels/{tunnelId}/start", store.RoleOperator, s.handleTunnelStart)
+	authed("POST "+v1+"/tunnels/{tunnelId}/stop", store.RoleOperator, s.handleTunnelStop)
+	authed("POST "+v1+"/tunnels/{tunnelId}/clone", store.RoleOperator, func(w http.ResponseWriter, r *http.Request, a *authCtx) {
+		s.withIdempotency(w, r, a, s.handleTunnelClone)
+	})
+	authed("PUT "+v1+"/tunnels/{tunnelId}", store.RoleOperator, s.handleTunnelUpdate)
+	authed("DELETE "+v1+"/tunnels/{tunnelId}", store.RoleOperator, s.handleTunnelDelete)
+
 	authed("POST "+v1+"/tunnels/wizard", store.RoleOperator, s.handleTunnelWizard)
 	authed("POST "+v1+"/tunnels/join", store.RoleOperator, s.handleTunnelJoin)
 	authed("GET "+v1+"/tunnels/{peerId}/link", store.RoleViewer, s.handleTunnelLink)

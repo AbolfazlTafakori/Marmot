@@ -27,6 +27,7 @@ import { ValidationIssues } from '@/shared/ui/ValidationIssues';
 
 type PeerView = Schemas['PeerView'];
 type Peer = Schemas['Peer'];
+type TunnelView = Schemas['TunnelView'];
 
 export function TunnelsPage() {
   const { locale, m, f } = useI18n();
@@ -39,6 +40,17 @@ export function TunnelsPage() {
   const peers = useQuery({
     queryKey: ['peers'],
     queryFn: () => call(api.GET('/peers')),
+    refetchInterval: 8000,
+  });
+  const tunnels = useQuery({
+    queryKey: ['tunnels'],
+    queryFn: async () => {
+      try {
+        return await call(api.GET('/tunnels'));
+      } catch {
+        return { tunnels: [] as TunnelView[] };
+      }
+    },
     refetchInterval: 8000,
   });
   const steering = useQuery({
@@ -103,6 +115,47 @@ export function TunnelsPage() {
     },
   });
 
+  const startTunnelMut = useMutation({
+    mutationFn: (tunnelId: string) =>
+      call(api.POST('/tunnels/{tunnelId}/start', { params: { path: { tunnelId } } })),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['tunnels'] });
+    },
+  });
+
+  const stopTunnelMut = useMutation({
+    mutationFn: (tunnelId: string) =>
+      call(api.POST('/tunnels/{tunnelId}/stop', { params: { path: { tunnelId } } })),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['tunnels'] });
+    },
+  });
+
+  const deleteTunnelMut = useMutation({
+    mutationFn: (tunnelId: string) =>
+      call(api.DELETE('/tunnels/{tunnelId}', { params: { path: { tunnelId } } })),
+    onSuccess: () => {
+      void qc.invalidateQueries();
+    },
+  });
+
+  const cloneTunnelMut = useMutation({
+    mutationFn: (tun: TunnelView) =>
+      call(
+        api.POST('/tunnels/{tunnelId}/clone', {
+          params: { path: { tunnelId: tun.id } },
+          body: {
+            newId: `${tun.id}-copy`,
+            newName: `${tun.name || tun.id} (Copy)`,
+            newPort: (tun.services[0]?.port ?? 20000) + 100,
+          },
+        }),
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['tunnels'] });
+    },
+  });
+
   const openPairLink = async (peerId: string) => {
     const res = await call(api.GET('/tunnels/{peerId}/link', { params: { path: { peerId } } }));
     let qr = '';
@@ -163,7 +216,130 @@ export function TunnelsPage() {
       </div>
 
       <ApplyWarnings warnings={warnings} />
-      <ErrorMessage error={peers.error ?? removePeer.error ?? joinMut.error} />
+      <ErrorMessage
+        error={
+          peers.error ??
+          removePeer.error ??
+          joinMut.error ??
+          startTunnelMut.error ??
+          stopTunnelMut.error ??
+          cloneTunnelMut.error ??
+          deleteTunnelMut.error
+        }
+      />
+
+      {/* Independent v2 Tunnels (real backend state, decoupled from 1:1 peers) */}
+      {(tunnels.data?.tunnels.length ?? 0) > 0 && (
+        <div className="space-y-3" data-testid="v2-tunnels-list">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            {(tunnels.data?.tunnels ?? []).map((tun) => (
+              <div
+                key={tun.id}
+                className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#111114]"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold">{tun.name || tun.id}</span>
+                      <span
+                        dir="ltr"
+                        className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
+                      >
+                        {tun.id}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                          tun.state === 'ready'
+                            ? 'bg-emerald-500/15 text-emerald-500'
+                            : tun.state === 'stopped'
+                              ? 'bg-zinc-500/15 text-zinc-400'
+                              : tun.state === 'degraded'
+                                ? 'bg-amber-500/15 text-amber-500'
+                                : 'bg-rose-500/15 text-rose-500'
+                        }`}
+                      >
+                        {tun.state}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-zinc-500 dark:text-zinc-400">
+                      <span>
+                        {tun.mode} · {tun.profile} · {tun.routing}
+                      </span>
+                      <LtrMetric>
+                        {tun.readyMembers}/{tun.totalMembers} peers · {tun.activeLanes}+{tun.standbyLanes}{' '}
+                        lanes · gen {tun.generation}
+                      </LtrMetric>
+                      {tun.readyMembers === 0 && tun.bytesUsed === 0 && (
+                        <span className="rounded bg-zinc-500/10 px-1.5 py-0.5 text-[10px] text-zinc-400">
+                          {locale === 'fa' ? 'داده کافی نیست' : 'Insufficient data'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {can('operator') && (
+                    <div className="flex items-center gap-1.5">
+                      {tun.enabled ? (
+                        <button
+                          type="button"
+                          disabled={stopTunnelMut.isPending}
+                          onClick={() => {
+                            stopTunnelMut.mutate(tun.id);
+                          }}
+                          className="cursor-pointer rounded-md border border-amber-500/40 px-2.5 py-1 text-[11px] font-medium text-amber-500 hover:bg-amber-500/10 disabled:opacity-50"
+                        >
+                          {locale === 'fa' ? 'توقف' : 'Stop'}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={startTunnelMut.isPending}
+                          onClick={() => {
+                            startTunnelMut.mutate(tun.id);
+                          }}
+                          className="cursor-pointer rounded-md border border-emerald-500/40 px-2.5 py-1 text-[11px] font-medium text-emerald-500 hover:bg-emerald-500/10 disabled:opacity-50"
+                        >
+                          {locale === 'fa' ? 'شروع' : 'Start'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={cloneTunnelMut.isPending}
+                        onClick={() => {
+                          cloneTunnelMut.mutate(tun);
+                        }}
+                        className="cursor-pointer rounded-md border border-zinc-300 px-2 py-1 text-[11px] font-medium text-zinc-600 hover:border-emerald-500/40 dark:border-zinc-700 dark:text-zinc-300 disabled:opacity-50"
+                        title={locale === 'fa' ? 'تکثیر با شناسه جدید' : 'Clone with new ID'}
+                      >
+                        {locale === 'fa' ? 'تکثیر' : 'Clone'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deleteTunnelMut.isPending}
+                        onClick={() => {
+                          deleteTunnelMut.mutate(tun.id);
+                        }}
+                        className="cursor-pointer rounded-md border border-rose-500/30 p-1 text-rose-500 hover:bg-rose-500/10 disabled:opacity-50"
+                        title={
+                          locale === 'fa'
+                            ? 'حذف تانل (همتا حفظ می‌شود)'
+                            : 'Delete tunnel (keeps shared peers)'
+                        }
+                      >
+                        <TrashIcon className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {tun.lastError && (
+                  <div className="mt-2 rounded bg-rose-500/10 px-2.5 py-1 text-[11px] text-rose-400">
+                    {tun.lastError}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Join Existing Tunnel via marmot:// URI */}
       {joinOpen && (

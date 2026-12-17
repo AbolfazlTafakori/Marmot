@@ -26,6 +26,10 @@ import (
 // relayReplyTimeout bounds the wait for each hop to answer a path stream.
 const relayReplyTimeout = 10 * time.Second
 
+// maxTransitPaths bounds concurrent relayed path streams through one node so
+// transit traffic cannot exhaust local file descriptors or memory.
+const maxTransitPaths = 256
+
 // relayMetaPrefix marks the remote of a relayed path in PathMeta.
 const relayMetaPrefix = "via "
 
@@ -122,11 +126,33 @@ func (n *Node) relayVias(target core.NodeID) []core.NodeID {
 // dialRelay opens a path stream to target through via and waits until
 // every hop has answered.
 func (n *Node) dialRelay(ctx context.Context, via, target core.NodeID) (transport.Conn, error) {
-	s := n.directSession(via)
-	if s == nil {
-		return nil, fmt.Errorf("relay %s: %w", via, errNoDirectSession)
+	return n.DialRelayRoute(ctx, []core.NodeID{via, target})
+}
+
+// DialRelayRoute opens a multi-hop path stream along hops (e.g. [R1, R2, E])
+// where hops[0] is the first direct peer and hops[len(hops)-1] is the final
+// target. It enforces MaxHops, loop-freeness, and direct first-hop readiness.
+func (n *Node) DialRelayRoute(ctx context.Context, hops []core.NodeID) (transport.Conn, error) {
+	if len(hops) < 2 {
+		return nil, errors.New("node: relay route requires at least one intermediate hop and target")
 	}
-	return openPath(ctx, s, []core.NodeID{target}, relayAddr(n.Config().Node.ID), relayAddr(relayMetaPrefix+string(via)))
+	cfg := n.Config()
+	self := core.NodeID(cfg.Node.ID)
+	if len(hops) > cfg.Relay.MaxHops {
+		return nil, fmt.Errorf("node: relay route length %d exceeds max_hops %d", len(hops), cfg.Relay.MaxHops)
+	}
+	seen := map[core.NodeID]bool{self: true}
+	for _, h := range hops {
+		if seen[h] {
+			return nil, fmt.Errorf("node: loop detected in relay route %v", hops)
+		}
+		seen[h] = true
+	}
+	s := n.directSession(hops[0])
+	if s == nil {
+		return nil, fmt.Errorf("relay %s: %w", hops[0], errNoDirectSession)
+	}
+	return openPath(ctx, s, hops[1:], relayAddr(cfg.Node.ID), relayAddr(relayMetaPrefix+string(hops[0])))
 }
 
 // openPath opens a path stream with route on s and waits for its answer.
@@ -202,6 +228,10 @@ func (n *Node) transitCheck(from core.NodeID, route []core.NodeID) (byte, sessio
 	case !cfg.Relay.AllowTransit:
 		return frame.ReplyDenied, nil
 	case len(route) >= cfg.Relay.MaxHops: // route plus the hop it came on
+		return frame.ReplyDenied, nil
+	case n.transit.Load() >= maxTransitPaths:
+		return frame.ReplyDenied, nil
+	case n.tunnelOverQuota("", from) || n.tunnelOverQuota("", route[0]):
 		return frame.ReplyDenied, nil
 	}
 	seen := map[core.NodeID]bool{self: true, from: true}

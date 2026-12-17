@@ -55,18 +55,22 @@ func (u *udpPort) readLoop() {
 			}
 			continue // e.g. ICMP port unreachable reported on Windows
 		}
-		if u.p.overQuota() {
+		lease, ok := u.p.quota.Reserve(uint64(n))
+		if !ok {
 			continue
 		}
 		f := u.flow(from)
 		if f == nil {
+			lease.Release()
 			return
 		}
-		u.p.bytesIn.Add(int64(n))
-		if u.p.waitQuotaAndRate(n) != nil {
+		if u.p.waitRate(u.p.ctx, n) != nil {
+			lease.Release()
 			f.close()
 			continue
 		}
+		lease.Commit(uint64(n))
+		u.p.bytesIn.Add(int64(n))
 		pkt := core.GetBuf(n)
 		copy(*pkt, buf[:n])
 		select {
@@ -133,6 +137,20 @@ func (u *udpPort) janitor() {
 		for _, f := range stale {
 			f.close()
 		}
+	}
+}
+
+// resetFlows closes all active UDP flows without closing the underlying UDP
+// socket, used when a port's tunnel owner or destination changes on reload.
+func (u *udpPort) resetFlows() {
+	u.mu.Lock()
+	all := make([]*udpFlow, 0, len(u.flows))
+	for _, f := range u.flows {
+		all = append(all, f)
+	}
+	u.mu.Unlock()
+	for _, f := range all {
+		f.close()
 	}
 }
 
@@ -215,13 +233,21 @@ func (f *udpFlow) downlink(st session.Stream) {
 			return
 		}
 		f.touch()
-		if f.u.p.waitQuotaAndRate(n) != nil {
+		lease, ok := f.u.p.quota.Reserve(uint64(n))
+		if !ok {
 			return
 		}
-		if _, err := f.u.conn.WriteToUDPAddrPort(buf[:n], f.client); err != nil {
+		if f.u.p.waitRate(f.u.p.ctx, n) != nil {
+			lease.Release()
 			return
 		}
 		f.u.p.bytesOut.Add(int64(n))
+		if _, err := f.u.conn.WriteToUDPAddrPort(buf[:n], f.client); err != nil {
+			f.u.p.bytesOut.Add(-int64(n))
+			lease.Release()
+			return
+		}
+		lease.Commit(uint64(n))
 	}
 }
 

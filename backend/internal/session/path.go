@@ -41,11 +41,13 @@ type PathInfo struct {
 	// PacketsRecv counts packets that arrived; RecvSpan is how many packet
 	// numbers the peer used. Their gap is the raw loss of the incoming
 	// direction, before FEC.
-	PacketsRecv uint64
-	RecvSpan    uint64
-	Loss        float64 // smoothed fraction of packets lost
-	Cwnd        int
-	InFlight    int
+	PacketsRecv      uint64
+	RecvSpan         uint64
+	Loss             float64 // smoothed fraction of packets lost
+	Cwnd             int
+	InFlight         int
+	UsefulBytesSent  uint64 // unique first-time stream payload bytes sent on this lane
+	UsefulBytesAcked uint64 // unique stream payload bytes first acknowledged on this lane
 }
 
 // ctrlQueue bounds control writes waiting for a path. Only PONGs arrive at

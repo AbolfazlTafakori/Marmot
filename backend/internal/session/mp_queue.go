@@ -61,8 +61,8 @@ func (s *MPSession) queueCtrlLocked(it ctrlItem) {
 	s.ctrlQ = append(s.ctrlQ, it)
 }
 
-// framesAckedLocked handles the acknowledgement of a packet's frames.
-func (s *MPSession) framesAckedLocked(frames []sentFrame) {
+// framesAckedLocked handles the acknowledgement of a packet's frames on p.
+func (s *MPSession) framesAckedLocked(p *mpPath, frames []sentFrame) {
 	for i := range frames {
 		f := &frames[i]
 		st := s.streams[f.sid]
@@ -71,7 +71,7 @@ func (s *MPSession) framesAckedLocked(frames []sentFrame) {
 		}
 		switch f.kind {
 		case fkStream:
-			s.streamAckedLocked(st, f.off, f.n, f.fin)
+			s.streamAckedLocked(p, st, f.off, f.n, f.fin)
 		case fkReset:
 			st.resetPending = false
 			s.maybeFreeLocked(st)
@@ -79,9 +79,33 @@ func (s *MPSession) framesAckedLocked(frames []sentFrame) {
 	}
 }
 
+// newlyCoveredLen computes how many bytes in [lo, hi) are NOT already present
+// in existing sorted non-overlapping spans, ensuring duplicate ACKs across
+// retransmissions or VIP duplication never double-count acknowledged payload.
+func newlyCoveredLen(existing []span, lo, hi uint64) uint64 {
+	if hi <= lo {
+		return 0
+	}
+	var covered uint64
+	for _, sp := range existing {
+		if sp.hi <= lo {
+			continue
+		}
+		if sp.lo >= hi {
+			break
+		}
+		a := max(lo, sp.lo)
+		b := min(hi, sp.hi)
+		if b > a {
+			covered += b - a
+		}
+	}
+	return (hi - lo) - covered
+}
+
 // streamAckedLocked records acknowledged bytes and frees the buffer below
 // the lowest unacknowledged byte.
-func (s *MPSession) streamAckedLocked(st *mpStream, off uint64, n int, fin bool) {
+func (s *MPSession) streamAckedLocked(p *mpPath, st *mpStream, off uint64, n int, fin bool) {
 	if st.sendAborted() {
 		return
 	}
@@ -90,7 +114,15 @@ func (s *MPSession) streamAckedLocked(st *mpStream, off uint64, n int, fin bool)
 		st.finAcked, st.finRetx = true, false
 	}
 	if end > st.ackBase {
-		st.acked.add(max(off, st.ackBase), end)
+		lo := max(off, st.ackBase)
+		newly := newlyCoveredLen(st.acked.spans(), lo, end)
+		if newly > 0 {
+			s.acked += newly
+			if p != nil {
+				p.usefulAcked += newly
+			}
+		}
+		st.acked.add(lo, end)
 		st.retx.remove(off, end)
 		if f, ok := st.acked.first(); ok && f.lo <= st.ackBase {
 			st.sbuf.Discard(int(f.hi - st.ackBase))
@@ -222,7 +254,7 @@ func (s *MPSession) closeRecvLocked(st *mpStream) {
 // resetSendLocked abandons the send side and tells the peer how many
 // bytes it carried.
 func (s *MPSession) resetSendLocked(st *mpStream, code uint64) {
-	if st.resetOut || st.finAcked {
+	if st.resetOut || (st.finAcked && st.ackBase == st.writeOff) {
 		return
 	}
 	s.dropSendLocked(st)

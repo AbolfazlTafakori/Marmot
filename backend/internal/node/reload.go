@@ -38,6 +38,7 @@ func (n *Node) Reload(next *config.Config) error {
 	}
 
 	n.acceptor.SetPeers(keys)
+	n.acceptor.SetAuthorize(buildTunnelAuthorizer(next))
 	if err := n.forwarder.SetPolicy(n.forwarderPolicy(next)); err != nil {
 		return err
 	}
@@ -50,7 +51,13 @@ func (n *Node) Reload(next *config.Config) error {
 
 	errs := []error{n.applyListeners(next)}
 	n.applyLinks(prev, next)
-	errs = append(errs, n.steering.Update(steeringRules(next)), n.applySOCKS5(prev, next))
+	if err := n.applyTunnels(prev, next); err != nil {
+		errs = append(errs, err)
+	}
+	n.mu.RLock()
+	rules := n.activeSteeringRulesLocked(next)
+	n.mu.RUnlock()
+	errs = append(errs, n.steering.Update(rules), n.applySOCKS5(prev, next))
 
 	err = errors.Join(errs...)
 	data := map[string]any{"ok": err == nil}
@@ -118,6 +125,7 @@ func (n *Node) linkDeps(c *config.Config) linkDeps {
 		relayVias:      n.relayVias,
 		dialRelay:      n.dialRelay,
 		reportDial:     n.dials.add,
+		reconnectSem:   n.reconnectSem,
 		log:            n.log.With("component", "link"),
 	}
 }

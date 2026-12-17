@@ -64,6 +64,26 @@ func (n *Node) forwarderPolicy(c *config.Config) forwarder.Policy {
 			p.DeniedPorts[port] = true
 		}
 	}
+	if len(c.Tunnels) > 0 {
+		p.TunnelRules = make(map[core.NodeID]forwarder.TunnelForwardRule, len(c.Tunnels))
+		for i := range c.Tunnels {
+			t := &c.Tunnels[i]
+			if !t.IsEnabled() {
+				continue
+			}
+			rule := forwarder.TunnelForwardRule{
+				AllowedPorts: map[uint16]bool{},
+				AllowExit:    t.Mode == "exit" || t.Mode == "hybrid",
+			}
+			for j := range t.Services {
+				sv := &t.Services[j]
+				if sv.Kind == "port" && sv.TargetPort > 0 {
+					rule.AllowedPorts[sv.TargetPort] = true
+				}
+			}
+			p.TunnelRules[core.NodeID(t.ID)] = rule
+		}
+	}
 	return p
 }
 

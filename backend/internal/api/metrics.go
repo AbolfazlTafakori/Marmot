@@ -79,7 +79,8 @@ func Metrics(n *node.Node) []telemetry.Metric {
 	}
 	portBytes := telemetry.Metric{Name: "marmot_port_bytes_total", Help: "Bytes through a user-facing port since it was bound.", Type: telemetry.Counter}
 	portConns := telemetry.Metric{Name: "marmot_port_connections", Help: "Open user connections and UDP flows per port.", Type: telemetry.Gauge}
-	for _, p := range st.Ports {
+	for i := range st.Ports {
+		p := &st.Ports[i]
 		port := strconv.Itoa(int(p.Rule.Port))
 		portBytes.Samples = append(portBytes.Samples,
 			telemetry.Sample{Labels: map[string]string{"port": port, "direction": "in"}, Value: float64(p.BytesIn)},

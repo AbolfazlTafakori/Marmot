@@ -73,7 +73,8 @@ func counters(st node.Status) map[string][2]int64 {
 		nodeOut += out
 	}
 	m[store.ScopeNode] = [2]int64{nodeIn, nodeOut}
-	for _, p := range st.Ports {
+	for i := range st.Ports {
+		p := &st.Ports[i]
 		m[store.ScopePort(int(p.Rule.Port))] = [2]int64{p.BytesIn, p.BytesOut}
 	}
 	return m

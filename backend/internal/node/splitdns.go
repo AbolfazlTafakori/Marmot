@@ -127,22 +127,23 @@ func extractDNSQName(pkt []byte) string {
 // go to directUpstream locally; all other queries ride inside a tunneled TCP
 // exit stream to dnsUpstream on the remote exit node so DNS never leaks locally.
 type splitDNSServer struct {
-	n   *Node
-	uc  *net.UDPConn
-	sr  splitRouting
-	log *slog.Logger
-	ctx context.Context
-	end context.CancelFunc
-	wg  sync.WaitGroup
+	n        *Node
+	tunnelID core.NodeID
+	uc       *net.UDPConn
+	sr       splitRouting
+	log      *slog.Logger
+	ctx      context.Context
+	end      context.CancelFunc
+	wg       sync.WaitGroup
 }
 
-func startSplitDNS(n *Node, listen netip.AddrPort, sr splitRouting, log *slog.Logger) (*splitDNSServer, error) {
+func startSplitDNS(n *Node, tunnelID core.NodeID, listen netip.AddrPort, sr splitRouting, log *slog.Logger) (*splitDNSServer, error) {
 	uc, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(listen))
 	if err != nil {
 		return nil, err
 	}
 	ctx, end := context.WithCancel(context.Background())
-	srv := &splitDNSServer{n: n, uc: uc, sr: sr, log: log, ctx: ctx, end: end}
+	srv := &splitDNSServer{n: n, tunnelID: tunnelID, uc: uc, sr: sr, log: log, ctx: ctx, end: end}
 	srv.wg.Add(1)
 	go srv.loop()
 	log.Info("split-dns listening", "addr", uc.LocalAddr().String(), "tunnel_upstream", sr.dnsUpstream.String())
@@ -221,7 +222,7 @@ func queryDirectUDP(ctx context.Context, upstream netip.AddrPort, query []byte) 
 // (2-byte big-endian length prefix) through the exit tunnel to dnsUpstream.
 func (s *splitDNSServer) queryOverTunnelTCP(ctx context.Context, query []byte, client netip.AddrPort) ([]byte, error) {
 	dst := socks5.Addr{IP: s.sr.dnsUpstream.Addr(), Port: s.sr.dnsUpstream.Port()}
-	st, err := (exitOpener{n: s.n}).openTunnel(ctx, core.ProtoTCP, dst, client)
+	st, err := (exitOpener{n: s.n, tunnelID: s.tunnelID}).openTunnel(ctx, core.ProtoTCP, dst, client)
 	if err != nil {
 		return nil, err
 	}

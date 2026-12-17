@@ -625,6 +625,292 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tunnels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List independent tunnels and their live backend status */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            tunnels: components["schemas"]["TunnelView"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        /** Create a new independent tunnel */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TunnelCreateRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            version: string;
+                            tunnel: components["schemas"]["TunnelView"];
+                            warnings?: components["schemas"]["ApplyWarnings"];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                422: components["responses"]["InvalidConfig"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tunnels/{tunnelId}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a single tunnel independently */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tunnelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TunnelView"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tunnels/{tunnelId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop a single tunnel independently without affecting other tunnels */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tunnelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TunnelView"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tunnels/{tunnelId}/clone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clone an existing tunnel under a new stable ID */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tunnelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        newId: string;
+                        newName?: string;
+                        newPort?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Cloned */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            version: string;
+                            tunnel: components["schemas"]["TunnelView"];
+                            warnings?: components["schemas"]["ApplyWarnings"];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["InvalidConfig"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tunnels/{tunnelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update an existing tunnel with optional If-Match concurrency check */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tunnelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TunnelCreateRequest"];
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            version: string;
+                            tunnel: components["schemas"]["TunnelView"];
+                            warnings?: components["schemas"]["ApplyWarnings"];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["BadRequest"];
+                422: components["responses"]["InvalidConfig"];
+            };
+        };
+        post?: never;
+        /** Delete a tunnel without deleting shared peers */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tunnelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            version: string;
+                            warnings?: components["schemas"]["ApplyWarnings"];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tunnels/wizard": {
         parameters: {
             query?: never;
@@ -1603,6 +1889,103 @@ export interface components {
             data?: {
                 [key: string]: unknown;
             };
+        };
+        TunnelMemberView: {
+            peerId: string;
+            /** @enum {string} */
+            role: "exit" | "entry" | "relay";
+            weight: number;
+            priority: number;
+            enabled: boolean;
+            ready: boolean;
+            lanes: number;
+            bytesUsed: number;
+        };
+        TunnelServiceView: {
+            id: string;
+            /** @enum {string} */
+            kind: "port" | "socks5" | "split_dns";
+            bind?: string;
+            port: number;
+            targetPort?: number;
+            protocols: string[];
+            /** @enum {string} */
+            class: "tunneled" | "vip";
+            quotaBytes?: number;
+            rateBps?: number;
+        };
+        TunnelView: {
+            id: string;
+            name: string;
+            enabled: boolean;
+            /** @enum {string} */
+            state: "inactive" | "starting" | "ready" | "degraded" | "draining" | "stopped" | "error";
+            /** @enum {string} */
+            mode: "relay" | "exit" | "hybrid";
+            /** @enum {string} */
+            profile: "stable" | "low_latency" | "bulk";
+            /** @enum {string} */
+            routing: "standby" | "balanced" | "low_latency";
+            generation: number;
+            readyMembers: number;
+            totalMembers: number;
+            activeLanes: number;
+            standbyLanes: number;
+            bytesUsed: number;
+            quotaBytes: number;
+            quotaExceeded: boolean;
+            lastError?: string;
+            /** Format: date-time */
+            updatedAt: string;
+            members: components["schemas"]["TunnelMemberView"][];
+            services: components["schemas"]["TunnelServiceView"][];
+        };
+        TunnelCreateRequest: {
+            id: string;
+            name?: string;
+            /**
+             * @default relay
+             * @enum {string}
+             */
+            mode: "relay" | "exit" | "hybrid";
+            /**
+             * @default stable
+             * @enum {string}
+             */
+            profile: "stable" | "low_latency" | "bulk";
+            /** @enum {string} */
+            routing?: "standby" | "balanced" | "low_latency";
+            targetActiveLanes?: number;
+            warmStandbyLanes?: number;
+            quotaBytes?: number;
+            rateBps?: number;
+            members: {
+                peerId: string;
+                /**
+                 * @default exit
+                 * @enum {string}
+                 */
+                role: "exit" | "entry" | "relay";
+                weight?: number;
+                priority?: number;
+            }[];
+            services: {
+                id: string;
+                /**
+                 * @default port
+                 * @enum {string}
+                 */
+                kind: "port" | "socks5" | "split_dns";
+                bind?: string;
+                port: number;
+                targetPort?: number;
+                protocols?: ("tcp" | "udp")[];
+                /**
+                 * @default tunneled
+                 * @enum {string}
+                 */
+                class: "tunneled" | "vip";
+            }[];
         };
     };
     responses: {

@@ -68,11 +68,22 @@ func (s *MPSession) appendStreamRetx(st *mpStream, b []byte, fr []sentFrame, lim
 	return b, fr
 }
 
-// appendNewLocked appends bytes never sent: VIP streams first, then the
-// rest round-robin, within the stream and session windows.
+// appendNewLocked appends bytes never sent: VIP streams get bounded priority
+// (capped at 75% of packet room when bulk streams are also waiting) so both
+// latency-sensitive VIP and Bulk streams make continuous forward progress.
 func (s *MPSession) appendNewLocked(p *mpPath, b []byte, fr []sentFrame, limit int, now time.Time) ([]byte, []sentFrame) {
-	for _, qp := range [...]*[]*mpStream{&s.vipQ, &s.sendQ} {
+	queues := [...]*[]*mpStream{&s.vipQ, &s.sendQ}
+	for qi, qp := range queues {
 		q := *qp
+		qLimit := limit
+		if qi == 0 && len(s.sendQ) > 0 {
+			// Reserve at least 25% of packet room for Bulk streams so VIP
+			// bursts cannot starve Bulk traffic (Section 4.4 / 5.3).
+			availRoom := limit - len(b)
+			if availRoom > 4*minStreamFrame {
+				qLimit = len(b) + (availRoom*3)/4
+			}
+		}
 		for len(q) > 0 {
 			st := q[0]
 			if st.freed || !st.canSendNew() {
@@ -87,9 +98,9 @@ func (s *MPSession) appendNewLocked(p *mpPath, b []byte, fr []sentFrame, limit i
 			if n == 0 && !finOnly {
 				break // the session window is exhausted
 			}
-			room := limit - len(b) - frame.StreamOverhead(st.id, st.sentOff, n)
+			room := qLimit - len(b) - frame.StreamOverhead(st.id, st.sentOff, n)
 			if room < 0 || (room == 0 && n > 0) {
-				break // the packet is full
+				break // the queue's packet budget is full
 			}
 			n = min(n, room)
 			off := st.sentOff
@@ -98,6 +109,7 @@ func (s *MPSession) appendNewLocked(p *mpPath, b []byte, fr []sentFrame, limit i
 			b = st.sbuf.AppendRange(b, int(off-st.ackBase), n)
 			st.sentOff += uint64(n)
 			s.sentNew += uint64(n)
+			p.usefulSent += uint64(n)
 			if fin {
 				st.finSent = true
 			}

@@ -73,6 +73,7 @@ func (c *Config) ApplyDefaults() {
 	setStr(&c.API.Listen, DefaultAPIListen)
 	setStr(&c.API.DataDir, DefaultDataDir)
 	setStr(&c.Telemetry.LogLevel, DefaultLogLevel)
+	c.applyTunnelDefaults()
 }
 
 func setStr(p *string, v string) {

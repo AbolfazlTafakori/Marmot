@@ -19,7 +19,10 @@ import (
 // exitOpener carries the SOCKS5 inbound's connections to a peer that
 // delivers them to their destination (exit mode, ADR-0010), bypassing
 // domestic DirectDomains / DirectCIDRs directly when configured.
-type exitOpener struct{ n *Node }
+type exitOpener struct {
+	n        *Node
+	tunnelID core.NodeID // empty for legacy node-level SOCKS5/Split-DNS
+}
 
 // socksError carries the SOCKS reply code chosen for a failure.
 type socksError struct {
@@ -105,43 +108,28 @@ func (d *directDatagramStream) Write(p []byte) (int, error) {
 
 func (d *directDatagramStream) Close() error { return d.conn.Close() }
 
-// openTunnel tries peers in the scheduler's order. A peer that refuses exit by
-// policy (or whose traffic quota is exhausted) is skipped; any other answer is
-// final, because another exit would reach the same destination the same way.
+// openTunnel uses the unified openStream path conservatively: arbitrary SOCKS
+// destinations are not speculatively retried after target refusal or ambiguous
+// post-commit outcomes.
 func (o exitOpener) openTunnel(ctx context.Context, proto core.Proto, dst socks5.Addr, client netip.AddrPort) (io.ReadWriteCloser, error) {
 	h := frame.StreamHeader{
 		Proto: proto, Class: core.ClassTunneled, TargetPort: dst.Port, Client: client,
 		Dest: frame.Destination{IP: dst.IP, Host: dst.Host, Port: dst.Port},
 	}
-	var lastErr error = &socksError{rep: socks5.RepNetworkUnreachable, err: ErrNoRoute}
-	for _, s := range o.n.route(nil, proto, h.Class) {
-		if o.n.peerOverQuota(s.Peer()) {
-			lastErr = &socksError{rep: socks5.RepNotAllowed, err: fmt.Errorf("peer %s: %w", s.Peer(), ErrPeerQuotaExceeded)}
-			continue
-		}
-		st, err := s.OpenStream(ctx, h)
-		if err != nil {
-			lastErr = &socksError{rep: socks5.RepGeneralFailure, err: err}
-			continue
-		}
-		a, ok := st.(awaiter)
-		if !ok {
-			_ = st.Close()
-			return nil, errors.New("node: stream cannot report its reply")
-		}
-		err = a.AwaitReply(ctx)
-		if err == nil {
-			return o.n.wrapStream(st, s.Peer()), nil
-		}
-		_ = st.Close()
-		var re *session.ReplyError
-		if errors.As(err, &re) && re.Code == frame.ReplyDenied {
-			lastErr = &socksError{rep: socks5.RepNotAllowed, err: fmt.Errorf("peer %s: %w", s.Peer(), err)}
-			continue
-		}
-		return nil, &socksError{rep: socksReplyFor(err), err: fmt.Errorf("peer %s: %w", s.Peer(), err)}
+	st, err := o.n.openStream(ctx, nil, h, openOptions{
+		tunnelID:         o.tunnelID,
+		retryOnTargetErr: false,
+	})
+	if err == nil {
+		return st, nil
 	}
-	return nil, lastErr
+	if errors.Is(err, ErrNoRoute) {
+		return nil, &socksError{rep: socks5.RepNetworkUnreachable, err: err}
+	}
+	if errors.Is(err, ErrPeerQuotaExceeded) {
+		return nil, &socksError{rep: socks5.RepNotAllowed, err: err}
+	}
+	return nil, &socksError{rep: socksReplyFor(err), err: err}
 }
 
 func socksReplyFor(err error) byte {
@@ -188,7 +176,7 @@ func (n *Node) applySOCKS5(prev, c *config.Config) error {
 			errs = append(errs, fmt.Errorf("socks5.listen: %w", err))
 		} else {
 			srv, err := socks5.Listen(socks5.Config{
-				Listen: listen, Opener: exitOpener{n}, UDPIdleTimeout: c.Session.UDPIdleTimeout.D(),
+				Listen: listen, Opener: exitOpener{n: n}, UDPIdleTimeout: c.Session.UDPIdleTimeout.D(),
 				Logger: n.log.With("component", "socks5"),
 			})
 			if err != nil {
@@ -206,7 +194,7 @@ func (n *Node) applySOCKS5(prev, c *config.Config) error {
 		if err != nil {
 			errs = append(errs, fmt.Errorf("socks5.split_dns_listen: %w", err))
 		} else {
-			dnsSrv, err := startSplitDNS(n, dnsListen, parseSplitRouting(c.SOCKS5), n.log.With("component", "splitdns"))
+			dnsSrv, err := startSplitDNS(n, "", dnsListen, parseSplitRouting(c.SOCKS5), n.log.With("component", "splitdns"))
 			if err != nil {
 				errs = append(errs, err)
 			} else {

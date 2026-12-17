@@ -67,9 +67,10 @@ func destinationRule(p *Policy) func(netip.Addr) bool {
 
 // exitDialer checks every address it is about to connect to, after name
 // resolution, so a domain cannot lead the exit into a forbidden range.
-func exitDialer(allow func(netip.Addr) bool) *net.Dialer {
+func exitDialer(p *Policy, allow func(netip.Addr) bool) *net.Dialer {
 	return &net.Dialer{
-		Timeout: DialTimeout,
+		Timeout:  p.dialTimeout(),
+		Resolver: p.Resolver,
 		Control: func(_, address string, _ syscall.RawConn) error {
 			ap, err := netip.ParseAddrPort(address)
 			if err != nil || !allow(ap.Addr()) {
@@ -105,7 +106,7 @@ func (f *Forwarder) serveExit(ctx context.Context, p *Policy, st session.Stream,
 	if h.Proto == core.ProtoUDP {
 		network = "udp"
 	}
-	c, err := exitDialer(allow).DialContext(ctx, network, destinationString(h.Dest))
+	c, err := exitDialer(p, allow).DialContext(ctx, network, destinationString(h.Dest))
 	if err != nil {
 		f.log.Debug("exit dial failed", "network", network, "err", err)
 		f.refuse(st, exitErrorCode(err))

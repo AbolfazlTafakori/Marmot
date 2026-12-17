@@ -89,9 +89,9 @@ func (s *Server) handleReload(w http.ResponseWriter, r *http.Request, a *authCtx
 const bypassNote = "Ports not listed here are never bound by Marmot; their traffic goes straight to whatever listens on them."
 
 func steeringFrom(c *config.Config, livePorts []steering.PortStatus) steeringView {
-	byPort := make(map[uint16]steering.PortStatus, len(livePorts))
-	for _, ps := range livePorts {
-		byPort[ps.Rule.Port] = ps
+	byPort := make(map[uint16]*steering.PortStatus, len(livePorts))
+	for i := range livePorts {
+		byPort[livePorts[i].Rule.Port] = &livePorts[i]
 	}
 	v := steeringView{
 		Ports:      []portRuleView{},

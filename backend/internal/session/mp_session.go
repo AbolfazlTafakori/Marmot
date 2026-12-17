@@ -32,16 +32,17 @@ var errDuplicatePath = errors.New("session: duplicate path id")
 // layer (ADR-0013, spec §11). Every healthy path carries packets; lost
 // frames are resent on another path; datagram paths add FEC.
 type MPSession struct {
-	id      crypto.SessionID
-	peer    core.NodeID
-	peerKey ed25519.PublicKey
-	local   *crypto.Identity // initiator only: needed to join new paths
-	localID core.NodeID      // initiator only
-	role    Role
-	caps    uint32
-	cfg     ConnConfig
-	log     *slog.Logger
-	started time.Time
+	id       crypto.SessionID
+	peer     core.NodeID
+	tunnelID core.NodeID
+	peerKey  ed25519.PublicKey
+	local    *crypto.Identity // initiator only: needed to join new paths
+	localID  core.NodeID      // initiator only
+	role     Role
+	caps     uint32
+	cfg      ConnConfig
+	log      *slog.Logger
+	started  time.Time
 
 	mu         sync.Mutex
 	paths      map[uint64]*mpPath
@@ -60,6 +61,8 @@ type MPSession struct {
 	dupQ        []dupItem
 	dgQ         []dgItem // DATAGRAM frames waiting (ADR-0019)
 	dgBytes     int
+	dgSent      uint64
+	dgRecv      uint64
 	maxDataPend bool
 
 	sendMax   uint64 // the peer's MAX_DATA
@@ -68,6 +71,7 @@ type MPSession struct {
 	recvTotal uint64 // highest offsets received, summed over streams
 	consumed  uint64 // bytes read or discarded, summed over streams
 	written   uint64 // bytes written by callers
+	acked     uint64 // unique stream payload bytes acknowledged by peer protocol ACKs
 	delivered uint64 // bytes read by callers
 
 	fecEnc   fec.Encoder
@@ -175,6 +179,9 @@ func (s *MPSession) ID() crypto.SessionID { return s.id }
 // Peer returns the configured id of the peer node.
 func (s *MPSession) Peer() core.NodeID { return s.peer }
 
+// TunnelID returns the tunnel scope of this session (empty for legacy unscoped sessions).
+func (s *MPSession) TunnelID() core.NodeID { return s.tunnelID }
+
 // PeerKey returns the authenticated key of the peer.
 func (s *MPSession) PeerKey() ed25519.PublicKey { return s.peerKey }
 
@@ -211,13 +218,26 @@ func (s *MPSession) NumStreams() int {
 func (s *MPSession) Stats() ConnStats {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cs := ConnStats{SentOff: s.written, AckedOff: s.written, RecvOff: s.delivered}
+	cs := ConnStats{
+		SentOff:       s.written,
+		AckedOff:      s.acked,
+		RecvOff:       s.delivered,
+		DatagramsSent: s.dgSent,
+		DatagramsRecv: s.dgRecv,
+	}
 	cs.FECData, cs.FECParity = s.fecEnc.Params()
+	activeCap := max(s.cfg.TargetActiveLanes, 1)
+	activeCount := 0
 	for i, p := range s.order {
-		cs.Paths = append(cs.Paths, p.info(i == 0 && p.healthy()))
+		isActive := false
 		if p.healthy() {
 			cs.Ready = true
+			if i == 0 || (activeCount < activeCap && (p.usefulSent > 0 || s.cfg.TargetActiveLanes > 1)) {
+				isActive = true
+				activeCount++
+			}
 		}
+		cs.Paths = append(cs.Paths, p.info(isActive))
 	}
 	return cs
 }
@@ -268,8 +288,18 @@ func (s *MPSession) OpenStream(ctx context.Context, h frame.StreamHeader) (Strea
 	s.nextID += 2
 	s.streams[st.id] = st
 	s.mu.Unlock()
-	if _, err := st.Write(hdr); err != nil {
+	if d, ok := ctx.Deadline(); ok {
+		_ = st.SetWriteDeadline(d)
+	}
+	stop := context.AfterFunc(ctx, func() { _ = st.SetWriteDeadline(time.Unix(1, 0)) })
+	_, err = st.Write(hdr)
+	stop()
+	_ = st.SetWriteDeadline(time.Time{})
+	if err != nil {
 		st.reset(0)
+		if ctx.Err() != nil {
+			return nil, fmt.Errorf("write stream header: %w", ctx.Err())
+		}
 		return nil, fmt.Errorf("write stream header: %w", err)
 	}
 	return &openedStream{st: st}, nil

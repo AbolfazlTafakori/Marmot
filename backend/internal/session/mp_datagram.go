@@ -21,10 +21,21 @@ const (
 	dgRecvQueue   = 256     // datagrams waiting to be read, per stream
 )
 
+// DatagramStream is implemented by streams and accounting wrappers that carry
+// unreliable UDP datagrams natively (falling back to framed stream transport
+// only when the session lacks CapDatagrams or a payload exceeds path budget).
+type DatagramStream interface {
+	WriteDatagram(scratch, payload []byte) error
+	ReadDatagram(buf []byte) (int, error)
+}
+
 // WriteDatagram sends one UDP payload on st: unreliably when the session
 // allows it and the payload fits one packet, framed on the stream
 // otherwise. scratch must hold 2+len(payload) bytes.
 func WriteDatagram(st io.Writer, scratch, payload []byte) error {
+	if ds, ok := st.(DatagramStream); ok {
+		return ds.WriteDatagram(scratch, payload)
+	}
 	if ds, ok := st.(datagramStream); ok {
 		return ds.writeDatagram(scratch, payload)
 	}
@@ -34,6 +45,9 @@ func WriteDatagram(st io.Writer, scratch, payload []byte) error {
 // ReadDatagram reads the next UDP payload of st, whichever way it came.
 // buf must hold frame.MaxDatagram bytes.
 func ReadDatagram(st io.Reader, buf []byte) (int, error) {
+	if ds, ok := st.(DatagramStream); ok {
+		return ds.ReadDatagram(buf)
+	}
 	if ds, ok := st.(datagramStream); ok {
 		return ds.readDatagram(buf)
 	}
@@ -158,6 +172,7 @@ func (s *MPSession) onDatagramLocked(f *frame.Frame) {
 	}
 	select {
 	case st.dg.in <- append([]byte(nil), f.Data...):
+		s.dgRecv++
 	default:
 	}
 }
@@ -180,11 +195,32 @@ func (s *MPSession) appendDatagramsLocked(b []byte, fr []sentFrame, limit int) (
 		}
 		b = frame.AppendDatagram(b, it.sid, it.data)
 		s.dgBytes -= len(it.data)
+		s.dgSent++
 		fr = append(fr, sentFrame{kind: fkDatagram, sid: it.sid})
 	}
 	clear(s.dgQ[len(kept):])
 	s.dgQ = kept
 	return b, fr
+}
+
+// WriteDatagram implements DatagramStream for mpStream.
+func (st *mpStream) WriteDatagram(scratch, payload []byte) error {
+	return st.writeDatagram(scratch, payload)
+}
+
+// ReadDatagram implements DatagramStream for mpStream.
+func (st *mpStream) ReadDatagram(buf []byte) (int, error) {
+	return st.readDatagram(buf)
+}
+
+// WriteDatagram implements DatagramStream for openedStream.
+func (s *openedStream) WriteDatagram(scratch, payload []byte) error {
+	return s.writeDatagram(scratch, payload)
+}
+
+// ReadDatagram implements DatagramStream for openedStream.
+func (s *openedStream) ReadDatagram(buf []byte) (int, error) {
+	return s.readDatagram(buf)
 }
 
 // The opener's wrapper reads the reply byte first, then passes on.

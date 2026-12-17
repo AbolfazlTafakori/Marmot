@@ -16,6 +16,7 @@ import (
 type port struct {
 	s       *Steering
 	r       atomic.Pointer[Rule]
+	quota   *core.QuotaCounter
 	limiter atomic.Pointer[core.RateLimiter]
 	tcp     *net.TCPListener
 	udp     *udpPort
@@ -34,10 +35,14 @@ type port struct {
 // listen binds r's protocols on all addresses (dual stack).
 func listen(s *Steering, r Rule) (*port, error) {
 	ctx, cancel := context.WithCancel(context.Background())
-	p := &port{s: s, ctx: ctx, cancel: cancel, conns: make(map[net.Conn]struct{})}
+	p := &port{s: s, quota: core.NewQuotaCounter(r.QuotaBytes), ctx: ctx, cancel: cancel, conns: make(map[net.Conn]struct{})}
 	p.setRule(r)
+	var bindIP net.IP
+	if r.Bind != "" {
+		bindIP = net.ParseIP(r.Bind)
+	}
 	if r.has(core.ProtoTCP) {
-		l, err := net.ListenTCP("tcp", &net.TCPAddr{Port: int(r.Port)})
+		l, err := net.ListenTCP("tcp", &net.TCPAddr{IP: bindIP, Port: int(r.Port)})
 		if err != nil {
 			cancel()
 			return nil, err
@@ -45,7 +50,7 @@ func listen(s *Steering, r Rule) (*port, error) {
 		p.tcp = l
 	}
 	if r.has(core.ProtoUDP) {
-		c, err := net.ListenUDP("udp", &net.UDPAddr{Port: int(r.Port)})
+		c, err := net.ListenUDP("udp", &net.UDPAddr{IP: bindIP, Port: int(r.Port)})
 		if err != nil {
 			if p.tcp != nil {
 				_ = p.tcp.Close()
@@ -71,6 +76,9 @@ func (p *port) rule() Rule { return *p.r.Load() }
 
 func (p *port) setRule(r Rule) {
 	p.r.Store(&r)
+	if p.quota != nil {
+		p.quota.SetLimit(r.QuotaBytes)
+	}
 	cur := p.limiter.Load()
 	switch {
 	case r.RateBps <= 0:
@@ -83,21 +91,12 @@ func (p *port) setRule(r Rule) {
 }
 
 func (p *port) overQuota() bool {
-	q := p.rule().QuotaBytes
-	if q == 0 {
-		return false
-	}
-	in := uint64(max(p.bytesIn.Load(), 0))
-	out := uint64(max(p.bytesOut.Load(), 0))
-	return in+out >= q
+	return p.quota != nil && p.quota.Exceeded()
 }
 
-func (p *port) waitQuotaAndRate(n int) error {
-	if p.overQuota() {
-		return errors.New("steering: port traffic quota exceeded")
-	}
+func (p *port) waitRate(ctx context.Context, n int) error {
 	if lim := p.limiter.Load(); lim != nil {
-		return lim.Wait(p.ctx, n)
+		return lim.Wait(ctx, n)
 	}
 	return nil
 }
@@ -145,42 +144,89 @@ func (p *port) handleTCP(c *net.TCPConn) {
 		_ = c.Close()
 		return
 	}
-	core.Pipe(&countedConn{Conn: c, p: p, in: &p.bytesIn, out: &p.bytesOut}, st)
+	connCtx, connCancel := context.WithCancel(p.ctx)
+	core.Pipe(&countedConn{Conn: c, p: p, ctx: connCtx, cancel: connCancel, in: &p.bytesIn, out: &p.bytesOut}, st)
+	connCancel()
 }
 
-// countedConn counts a user connection's bytes as they pass, enforces port
-// quota and token-bucket rate limits, and hides splice when shaping/quota is
-// active so every byte is metered.
+// countedConn counts a user connection's bytes as they pass, enforces atomic
+// port quota and token-bucket rate limits, wakes blocked waits on Close, and
+// forwards TCP half-close (CloseWrite).
 type countedConn struct {
 	net.Conn
 	p       *port
+	ctx     context.Context
+	cancel  context.CancelFunc
 	in, out *atomic.Int64
 }
 
+func (c *countedConn) Close() error {
+	if c.cancel != nil {
+		c.cancel()
+	}
+	return c.Conn.Close()
+}
+
 func (c *countedConn) Read(b []byte) (int, error) {
+	if len(b) == 0 {
+		return 0, nil
+	}
 	if c.p.overQuota() {
 		_ = c.Close()
 		return 0, net.ErrClosed
 	}
-	n, err := c.Conn.Read(b)
+	maxRead := len(b)
+	if rem, limited := c.p.quota.Remaining(); limited {
+		if rem == 0 {
+			_ = c.Close()
+			return 0, net.ErrClosed
+		}
+		if int(rem) < maxRead {
+			maxRead = int(rem)
+		}
+	}
+	n, err := c.Conn.Read(b[:maxRead])
 	if n > 0 {
+		withinCap := c.p.quota.Charge(uint64(n))
 		c.in.Add(int64(n))
-		if werr := c.p.waitQuotaAndRate(n); werr != nil {
+		if werr := c.p.waitRate(c.ctx, n); werr != nil {
 			_ = c.Close()
 			return n, werr
+		}
+		if !withinCap {
+			_ = c.Close()
+			return n, net.ErrClosed
 		}
 	}
 	return n, err
 }
 
 func (c *countedConn) Write(b []byte) (int, error) {
-	if werr := c.p.waitQuotaAndRate(len(b)); werr != nil {
+	if len(b) == 0 {
+		return 0, nil
+	}
+	lease, ok := c.p.quota.Reserve(uint64(len(b)))
+	if !ok {
+		_ = c.Close()
+		return 0, net.ErrClosed
+	}
+	if werr := c.p.waitRate(c.ctx, len(b)); werr != nil {
+		lease.Release()
 		_ = c.Close()
 		return 0, werr
 	}
 	n, err := c.Conn.Write(b)
+	lease.Commit(uint64(max(n, 0)))
 	c.out.Add(int64(n))
 	return n, err
+}
+
+// CloseWrite forwards TCP half-close through the accounting wrapper.
+func (c *countedConn) CloseWrite() error {
+	if cw, ok := c.Conn.(interface{ CloseWrite() error }); ok {
+		return cw.CloseWrite()
+	}
+	return core.ErrHalfCloseUnsupported
 }
 
 // track registers c so close can end it; it fails once the port closes.

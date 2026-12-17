@@ -36,7 +36,7 @@ func (s *MPSession) onAckLocked(p *mpPath, f *frame.Frame, now time.Time) error 
 			}
 			sp.acked = true
 			newly = true
-			s.framesAckedLocked(sp.frames)
+			s.framesAckedLocked(p, sp.frames)
 			if sp.pn == largest {
 				largestNew = sp
 			}

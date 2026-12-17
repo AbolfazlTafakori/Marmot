@@ -23,6 +23,15 @@ import (
 // DialTimeout bounds the connection to the local target.
 const DialTimeout = 5 * time.Second
 
+// TunnelForwardRule defines positive per-tunnel authorization on the receiver.
+type TunnelForwardRule struct {
+	// AllowedPorts restricts port-forwarding targets for this tunnel.
+	// Empty means no local port forwarding is allowed unless AllowAllPorts is true.
+	AllowedPorts  map[uint16]bool
+	AllowAllPorts bool
+	AllowExit     bool
+}
+
 // Policy decides how streams are delivered. It is replaced as a whole on
 // reload.
 type Policy struct {
@@ -36,10 +45,24 @@ type Policy struct {
 	// AllowExit lets peers send exit streams through this node (role exit
 	// or hybrid, ADR-0010).
 	AllowExit bool
+	// TunnelRules enforces per-tunnel positive authorization for tunnel-scoped
+	// sessions (Phase 04). DeniedPorts always takes precedence over TunnelRules.
+	TunnelRules map[core.NodeID]TunnelForwardRule
 	// AllowDestination decides which addresses an exit may connect to;
 	// nil means the ADR-0010 rule (no private, local or own addresses).
 	AllowDestination func(netip.Addr) bool
-	UDPIdleTimeout   time.Duration
+	// DialTimeout overrides the default DialTimeout when positive.
+	DialTimeout time.Duration
+	// Resolver overrides the DNS resolver used for exit hostnames when non-nil.
+	Resolver       *net.Resolver
+	UDPIdleTimeout time.Duration
+}
+
+func (p *Policy) dialTimeout() time.Duration {
+	if p.DialTimeout > 0 {
+		return p.DialTimeout
+	}
+	return DialTimeout
 }
 
 func (p *Policy) validate() error {
@@ -97,14 +120,21 @@ func (f *Forwarder) Stats() Stats {
 		BytesIn: f.bytesIn.Load(), BytesOut: f.bytesOut.Load()}
 }
 
-// Serve delivers one stream and returns when it ends. It owns st.
+// Serve delivers one legacy/unscoped stream and returns when it ends. It owns st.
 func (f *Forwarder) Serve(ctx context.Context, st session.Stream, h frame.StreamHeader) {
+	f.ServeScoped(ctx, st, h, "")
+}
+
+// ServeScoped delivers one stream belonging to tunnelID (empty for legacy
+// unscoped sessions) and enforces both global deny-lists and per-tunnel
+// positive authorization before dialing any destination.
+func (f *Forwarder) ServeScoped(ctx context.Context, st session.Stream, h frame.StreamHeader, tunnelID core.NodeID) {
 	f.streams.Add(1)
 	f.active.Add(1)
 	defer f.active.Add(-1)
 	p := f.policy.Load()
 
-	if code := f.check(p, h); code != frame.ReplyOK {
+	if code := f.checkScoped(p, h, tunnelID); code != frame.ReplyOK {
 		f.refuse(st, code)
 		return
 	}
@@ -121,7 +151,7 @@ func (f *Forwarder) Serve(ctx context.Context, st session.Stream, h frame.Stream
 	}
 }
 
-func (f *Forwarder) check(p *Policy, h frame.StreamHeader) byte {
+func (f *Forwarder) checkScoped(p *Policy, h frame.StreamHeader, tunnelID core.NodeID) byte {
 	switch {
 	case len(h.Route) > 0:
 		// User streams always run end to end; relays carry path streams
@@ -134,6 +164,22 @@ func (f *Forwarder) check(p *Policy, h frame.StreamHeader) byte {
 	case h.Proto == core.ProtoUDP && !p.AllowUDP:
 		return frame.ReplyDenied
 	}
+	if tunnelID != "" && len(p.TunnelRules) > 0 {
+		tr, ok := p.TunnelRules[tunnelID]
+		if !ok {
+			f.log.Warn("stream for unknown tunnel denied", "tunnel", tunnelID)
+			return frame.ReplyDenied
+		}
+		if !h.Dest.IsZero() {
+			if !tr.AllowExit {
+				f.log.Warn("exit stream denied for tunnel", "tunnel", tunnelID)
+				return frame.ReplyDenied
+			}
+		} else if !tr.AllowAllPorts && !tr.AllowedPorts[h.TargetPort] {
+			f.log.Warn("target port denied for tunnel", "tunnel", tunnelID, "port", h.TargetPort)
+			return frame.ReplyDenied
+		}
+	}
 	return frame.ReplyOK
 }
 
@@ -144,7 +190,7 @@ func (f *Forwarder) refuse(st session.Stream, code byte) {
 }
 
 func (f *Forwarder) serveTCP(ctx context.Context, p *Policy, st session.Stream, h frame.StreamHeader, target string) {
-	d := net.Dialer{Timeout: DialTimeout}
+	d := net.Dialer{Timeout: p.dialTimeout()}
 	c, err := d.DialContext(ctx, "tcp", target)
 	if err != nil {
 		f.log.Debug("target dial failed", "target", target, "err", err)
@@ -186,6 +232,9 @@ func writeProxyHeader(c net.Conn, client netip.AddrPort) error {
 func dialErrorCode(err error) byte {
 	if errors.Is(err, syscall.ECONNREFUSED) {
 		return frame.ReplyRefused
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return frame.ReplyUnreachable
 	}
 	var ne net.Error
 	if errors.As(err, &ne) && ne.Timeout() {

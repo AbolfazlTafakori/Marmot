@@ -22,14 +22,18 @@ type AcceptorConfig struct {
 	Conn  ConnConfig // Role is set to Responder
 	// OnSession receives every new inbound session. It must not block.
 	OnSession func(PeerSession)
+	// Authorize optionally verifies whether peer is permitted to open a session
+	// for tunnelID (empty tunnelID = legacy unscoped session).
+	Authorize func(peer, tunnelID core.NodeID) bool
 	Logger    *slog.Logger
 }
 
 type pendingSession struct {
-	peerKey ed25519.PublicKey
-	caps    uint32
-	ready   chan struct{}
-	sess    acceptedSession
+	peerKey  ed25519.PublicKey
+	tunnelID core.NodeID
+	caps     uint32
+	ready    chan struct{}
+	sess     acceptedSession
 }
 
 // Acceptor authenticates inbound paths and sorts them into sessions: a
@@ -39,6 +43,7 @@ type Acceptor struct {
 	cfg       AcceptorConfig
 	log       *slog.Logger
 	peers     atomic.Pointer[PeerKeys]
+	authorize atomic.Pointer[func(peer, tunnelID core.NodeID) bool]
 	responder *crypto.Responder
 
 	mu       sync.Mutex
@@ -68,6 +73,10 @@ func NewAcceptor(cfg AcceptorConfig) (*Acceptor, error) {
 		pending:  make(map[crypto.SessionID]*pendingSession),
 	}
 	a.peers.Store(cfg.Peers)
+	if cfg.Authorize != nil {
+		fn := cfg.Authorize
+		a.authorize.Store(&fn)
+	}
 	a.responder = crypto.NewResponder(cfg.Local, func(x []byte) (ed25519.PublicKey, bool) {
 		return a.peers.Load().lookupX25519(x)
 	})
@@ -92,6 +101,32 @@ func (a *Acceptor) SetPeers(k *PeerKeys) {
 	}
 }
 
+// SetAuthorize replaces the tunnel authorization callback for new inbound sessions.
+func (a *Acceptor) SetAuthorize(fn func(peer, tunnelID core.NodeID) bool) {
+	if fn == nil {
+		a.authorize.Store(nil)
+		return
+	}
+	a.authorize.Store(&fn)
+}
+
+// RevokeTunnel immediately closes inbound sessions belonging to (peer, tunnelID)
+// without disturbing any other tunnel sharing the same peer.
+func (a *Acceptor) RevokeTunnel(peer, tunnelID core.NodeID) {
+	a.mu.Lock()
+	var revoked []acceptedSession
+	for _, s := range a.sessions {
+		if (peer == "" || s.Peer() == peer) && s.TunnelID() == tunnelID {
+			revoked = append(revoked, s)
+		}
+	}
+	a.mu.Unlock()
+	for _, s := range revoked {
+		a.log.Info("tunnel access revoked; closing session", "peer", s.Peer(), "tunnel", tunnelID)
+		s.revoke()
+	}
+}
+
 // Handle authenticates one accepted connection and attaches it to a
 // session. It consumes conn and returns when the handshake is done.
 func (a *Acceptor) Handle(ctx context.Context, conn transport.Conn, meta PathMeta) error {
@@ -110,12 +145,18 @@ func (a *Acceptor) Handle(ctx context.Context, conn transport.Conn, meta PathMet
 		defer a.mu.Unlock()
 		existing := a.sessions[h.SessionID]
 		if h.Flags&(crypto.FlagJoin|crypto.FlagRotate) != 0 {
-			// A path may only join a session of the same peer.
+			// A path may only join a session of the same peer AND same tunnel scope.
 			if existing != nil && existing.PeerKey().Equal(pub) {
+				if existing.TunnelID() != h.TunnelID {
+					return crypto.Welcome{Status: crypto.StatusRejected}
+				}
 				join = existing
 				return crypto.Welcome{Status: crypto.StatusOK, Caps: existing.Caps()}
 			}
 			if p := a.pending[h.SessionID]; p != nil && p.peerKey.Equal(pub) {
+				if p.tunnelID != h.TunnelID {
+					return crypto.Welcome{Status: crypto.StatusRejected}
+				}
 				waitPending = p
 				return crypto.Welcome{Status: crypto.StatusOK, Caps: p.caps}
 			}
@@ -124,8 +165,16 @@ func (a *Acceptor) Handle(ctx context.Context, conn transport.Conn, meta PathMet
 		if existing != nil || a.pending[h.SessionID] != nil || a.closed {
 			return crypto.Welcome{Status: crypto.StatusRejected}
 		}
+		if fnPtr := a.authorize.Load(); fnPtr != nil && *fnPtr != nil {
+			if !(*fnPtr)(peerID, h.TunnelID) {
+				return crypto.Welcome{Status: crypto.StatusRejected}
+			}
+		}
 		caps := h.Caps & a.cfg.Caps
-		reserved = &pendingSession{peerKey: pub, caps: caps, ready: make(chan struct{})}
+		if h.TunnelID != "" && h.Caps&crypto.CapTunnelScope != 0 {
+			caps |= crypto.CapTunnelScope
+		}
+		reserved = &pendingSession{peerKey: pub, tunnelID: h.TunnelID, caps: caps, ready: make(chan struct{})}
 		reservedID = h.SessionID
 		a.pending[h.SessionID] = reserved
 		return crypto.Welcome{Status: crypto.StatusOK, Caps: caps}
@@ -173,8 +222,12 @@ func (a *Acceptor) releasePending(id crypto.SessionID, p *pendingSession, s acce
 // newSession builds the inbound session for a Hello without JOIN.
 func (a *Acceptor) newSession(acc crypto.Accepted, conn transport.Conn, peerID core.NodeID, meta PathMeta) (acceptedSession, error) {
 	caps := acc.Hello.Caps & a.cfg.Caps
+	if acc.Hello.TunnelID != "" && acc.Hello.Caps&crypto.CapTunnelScope != 0 {
+		caps |= crypto.CapTunnelScope
+	}
 	if caps&crypto.CapMultipath != 0 {
 		s := newMPSession(a.cfg.Conn, Responder, acc.Hello.SessionID, peerID, acc.PeerKey, caps)
+		s.tunnelID = acc.Hello.TunnelID
 		if _, err := s.addPath(conn, acc.Ciphers, meta); err != nil {
 			_ = s.Close()
 			return nil, err
@@ -199,6 +252,7 @@ func (a *Acceptor) newSession(acc crypto.Accepted, conn transport.Conn, peerID c
 		_ = rc.Close()
 		return nil, err
 	}
+	s.tunnelID = acc.Hello.TunnelID
 	return s, nil
 }
 

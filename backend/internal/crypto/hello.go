@@ -24,11 +24,12 @@ const (
 
 // Capability bits.
 const (
-	CapUDP       uint32 = 1 << 0
-	CapRelay     uint32 = 1 << 1
-	CapVIPDup    uint32 = 1 << 2
-	CapMultipath uint32 = 1 << 3
-	CapDatagrams uint32 = 1 << 4 // unreliable datagrams for UDP flows (ADR-0019)
+	CapUDP         uint32 = 1 << 0
+	CapRelay       uint32 = 1 << 1
+	CapVIPDup      uint32 = 1 << 2
+	CapMultipath   uint32 = 1 << 3
+	CapDatagrams   uint32 = 1 << 4 // unreliable datagrams for UDP flows (ADR-0019)
+	CapTunnelScope uint32 = 1 << 5 // session is scoped to an authenticated TunnelID (Phase 04)
 )
 
 // Hello is the initiator's encrypted handshake payload.
@@ -40,6 +41,7 @@ type Hello struct {
 	Nonce     [16]byte
 	NodeID    core.NodeID
 	Caps      uint32
+	TunnelID  core.NodeID // optional; encoded only when CapTunnelScope is set and non-empty
 }
 
 // Welcome status codes.
@@ -63,14 +65,23 @@ const helloFixed = 1 + 1 + SessionIDSize + 8 + 16 + 1 + 4
 
 // MarshalBinary encodes the Hello payload.
 func (h *Hello) MarshalBinary() []byte {
-	b := make([]byte, 0, helloFixed+len(h.NodeID))
+	extra := 0
+	if h.Caps&CapTunnelScope != 0 && h.TunnelID != "" {
+		extra = 1 + len(h.TunnelID)
+	}
+	b := make([]byte, 0, helloFixed+len(h.NodeID)+extra)
 	b = append(b, h.Version, h.Flags)
 	b = append(b, h.SessionID[:]...)
 	b = binary.BigEndian.AppendUint64(b, uint64(h.Timestamp))
 	b = append(b, h.Nonce[:]...)
 	b = append(b, byte(len(h.NodeID)))
 	b = append(b, h.NodeID...)
-	return binary.BigEndian.AppendUint32(b, h.Caps)
+	b = binary.BigEndian.AppendUint32(b, h.Caps)
+	if extra > 0 {
+		b = append(b, byte(len(h.TunnelID)))
+		b = append(b, h.TunnelID...)
+	}
+	return b
 }
 
 // UnmarshalBinary decodes a Hello payload.
@@ -88,7 +99,7 @@ func (h *Hello) UnmarshalBinary(b []byte) error {
 	b = b[16:]
 	n := int(b[0])
 	b = b[1:]
-	if len(b) != n+4 {
+	if len(b) < n+4 {
 		return errShortPayload
 	}
 	id, err := core.ParseNodeID(string(b[:n]))
@@ -96,7 +107,24 @@ func (h *Hello) UnmarshalBinary(b []byte) error {
 		return err
 	}
 	h.NodeID = id
-	h.Caps = binary.BigEndian.Uint32(b[n:])
+	h.Caps = binary.BigEndian.Uint32(b[n : n+4])
+	rest := b[n+4:]
+	h.TunnelID = ""
+	if len(rest) == 0 {
+		return nil
+	}
+	if h.Caps&CapTunnelScope == 0 {
+		return errShortPayload
+	}
+	tlen := int(rest[0])
+	if tlen == 0 || len(rest) != 1+tlen {
+		return errShortPayload
+	}
+	tid, err := core.ParseNodeID(string(rest[1 : 1+tlen]))
+	if err != nil {
+		return err
+	}
+	h.TunnelID = tid
 	return nil
 }
 

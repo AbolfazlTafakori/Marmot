@@ -30,6 +30,7 @@ const (
 type linkDeps struct {
 	local          *crypto.Identity
 	localID        core.NodeID
+	tunnelID       core.NodeID // empty for legacy peer-level link
 	caps           uint32
 	conn           session.ConnConfig
 	standby        int
@@ -40,6 +41,7 @@ type linkDeps struct {
 	relayVias      func(target core.NodeID) []core.NodeID
 	dialRelay      func(ctx context.Context, via, target core.NodeID) (transport.Conn, error)
 	reportDial     func(c mesh.Candidate, ok bool) // for the controller
+	reconnectSem   chan struct{}                   // global cap on concurrent reconnects
 	log            *slog.Logger
 }
 
@@ -149,7 +151,17 @@ func (l *peerLink) run(ctx context.Context) {
 		return // awaiting pairing public key or inbound-only peer: it dials us
 	}
 	for ctx.Err() == nil {
+		if l.deps.reconnectSem != nil {
+			select {
+			case l.deps.reconnectSem <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+		}
 		s, wait := l.establish(ctx)
+		if l.deps.reconnectSem != nil {
+			<-l.deps.reconnectSem
+		}
 		if s == nil {
 			if !l.sleep(ctx, min(max(wait, minRedialDelay), maxRedialDelay)) {
 				return
@@ -376,7 +388,7 @@ func (l *peerLink) dialAndHandshake(ctx context.Context, c mesh.Candidate) estab
 	cc.Logger = l.deps.log
 	dctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	s, err := session.Dial(dctx, session.DialConfig{
-		Local: l.deps.local, LocalID: l.deps.localID, Peer: l.id, PeerKey: l.key,
+		Local: l.deps.local, LocalID: l.deps.localID, Peer: l.id, TunnelID: l.deps.tunnelID, PeerKey: l.key,
 		Caps: l.deps.caps, Conn: cc,
 	}, conn, meta)
 	cancel()

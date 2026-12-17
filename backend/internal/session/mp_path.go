@@ -134,6 +134,7 @@ type mpPath struct {
 	pktsSent, pktsLost, recovered uint64
 	pktsRecv                      uint64 // received from the wire, not rebuilt
 	bytesSent, bytesRecv          uint64
+	usefulSent, usefulAcked       uint64
 	lossEWMA                      float64
 	lastSent, lastLost            uint64 // at the previous loss sample
 }
@@ -225,5 +226,6 @@ func (p *mpPath) info(first bool) PathInfo {
 		PacketsSent: p.pktsSent, PacketsLost: p.pktsLost, Recovered: p.recovered,
 		PacketsRecv: p.pktsRecv, RecvSpan: p.recvSpan(),
 		Loss: p.lossEWMA, Cwnd: p.cwnd, InFlight: p.inflight,
+		UsefulBytesSent: p.usefulSent, UsefulBytesAcked: p.usefulAcked,
 	}
 }

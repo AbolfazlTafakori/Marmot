@@ -69,7 +69,7 @@ func (s *MPSession) Join(ctx context.Context, conn transport.Conn, meta PathMeta
 	if rotate {
 		flags |= crypto.FlagRotate
 	}
-	hello := crypto.Hello{Flags: flags, SessionID: s.id, NodeID: s.localID, Caps: s.caps}
+	hello := crypto.Hello{Flags: flags, SessionID: s.id, NodeID: s.localID, Caps: s.caps, TunnelID: s.tunnelID}
 	keys, _, err := clientHandshake(ctx, conn, s.local, s.peerKey, hello)
 	if err != nil {
 		return fmt.Errorf("join %s: %w", meta, err)
@@ -161,8 +161,12 @@ func (s *MPSession) usableLocked(p *mpPath, direct bool) bool {
 	return p.healthy() && (!p.relayed || !direct)
 }
 
-// eligibleNewLocked reports whether p should take new stream data now:
-// it is usable and every better path is full (min-RTT scheduling).
+// eligibleNewLocked reports whether p should take new stream data now.
+// In warm-standby mode (TargetActiveLanes <= 1), it uses min-RTT waterfall:
+// p takes data only when every better usable path is full.
+// In active-active mode (TargetActiveLanes >= 2), up to TargetActiveLanes
+// healthy usable paths carry new payload concurrently, balanced by in-flight
+// load and bounded against severe RTT asymmetry to prevent reorder stalls.
 func (s *MPSession) eligibleNewLocked(p *mpPath) bool {
 	direct := s.healthyDirectLocked()
 	if !s.usableLocked(p, direct) {
@@ -171,15 +175,49 @@ func (s *MPSession) eligibleNewLocked(p *mpPath) bool {
 		// goes, and waiting out each probe would stall every stream.
 		return p == s.bestSuspectLocked()
 	}
-	for _, q := range s.order {
-		if q == p {
-			return true
+	target := s.cfg.TargetActiveLanes
+	if target <= 1 {
+		for _, q := range s.order {
+			if q == p {
+				return true
+			}
+			if s.usableLocked(q, direct) && q.hasRoom() {
+				return false
+			}
 		}
-		if s.usableLocked(q, direct) && q.hasRoom() {
+		return true
+	}
+
+	// Active-active mode: allow the top `target` usable paths to stripe new
+	// payload concurrently when they have room and aren't severely lagging
+	// behind the best usable path.
+	const activeBalanceSlack = 32 << 10
+	usableRank := 0
+	var best *mpPath
+	for _, q := range s.order {
+		if !s.usableLocked(q, direct) {
+			continue
+		}
+		if best == nil {
+			best = q
+		}
+		if q == p {
+			if usableRank < target {
+				if best == p || !best.hasRoom() {
+					return true
+				}
+				// Guard against severe RTT asymmetry (>3x slower path).
+				if best.hasRTT && p.hasRTT && best.srtt > 0 && p.srtt > 3*best.srtt {
+					return false
+				}
+				return p.inflight <= best.inflight+activeBalanceSlack
+			}
+			// Beyond target active lanes: act as overflow / warm-standby.
 			return false
 		}
+		usableRank++
 	}
-	return true
+	return false
 }
 
 // otherHealthyLocked reports whether a path other than p is healthy.

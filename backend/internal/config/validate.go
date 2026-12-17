@@ -21,6 +21,7 @@ func (c *Config) Validate() []Issue {
 	c.validateSession(&is)
 	c.validateTransportListen(&is, user)
 	c.validatePeers(&is)
+	c.validateTunnels(&is, user)
 	c.validateControlPlane(&is, user)
 	return is
 }

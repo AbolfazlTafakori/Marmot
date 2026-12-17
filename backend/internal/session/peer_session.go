@@ -18,6 +18,7 @@ type PeerSession interface {
 	Session
 	ID() crypto.SessionID
 	Peer() core.NodeID
+	TunnelID() core.NodeID
 	PeerKey() ed25519.PublicKey
 	Role() Role
 	Caps() uint32

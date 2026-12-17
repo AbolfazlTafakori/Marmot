@@ -175,6 +175,22 @@ func (st *mpStream) writeErrLocked() error {
 	return nil
 }
 
+// CloseWrite ends only the send direction (delivering already-written bytes
+// followed by FIN) while keeping the receive direction open for TCP half-close.
+func (st *mpStream) CloseWrite() error {
+	s := st.s
+	s.mu.Lock()
+	if !st.finWanted && !st.resetOut {
+		st.finWanted = true
+		s.queueSendLocked(st)
+	}
+	s.maybeFreeLocked(st)
+	s.mu.Unlock()
+	signal(st.writable)
+	s.wakeWriters()
+	return nil
+}
+
 // Close ends both directions: data already written is still delivered,
 // then FIN; if the peer's direction is still open it is asked to stop
 // (ADR-0013 §9).
@@ -221,9 +237,10 @@ func (st *mpStream) SetWriteDeadline(t time.Time) error {
 	return nil
 }
 
-// sendDone reports whether the send side has ended for both peers.
+// sendDone reports whether the send side has ended for both peers: FIN and
+// every written byte before it have been acknowledged, or RESET has been acknowledged.
 func (st *mpStream) sendDone() bool {
-	return st.finAcked || (st.resetOut && !st.resetPending)
+	return (st.finAcked && st.ackBase == st.writeOff) || (st.resetOut && !st.resetPending)
 }
 
 // recvDone reports whether the receive side has ended: every byte up to

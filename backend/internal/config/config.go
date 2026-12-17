@@ -4,6 +4,7 @@ package config
 
 // Config is the complete node configuration (marmot.toml).
 type Config struct {
+	SchemaVersion    int               `toml:"schema_version,omitempty"`
 	Node             Node              `toml:"node,omitempty"`
 	Steering         Steering          `toml:"steering,omitempty"`
 	PanelIntegration PanelIntegration  `toml:"panel_integration,omitempty"`
@@ -14,6 +15,7 @@ type Config struct {
 	Relay            Relay             `toml:"relay,omitempty"`
 	TransportListen  []TransportListen `toml:"transport_listen,omitempty"`
 	Peers            []Peer            `toml:"peers,omitempty"`
+	Tunnels          []Tunnel          `toml:"tunnels,omitempty"`
 	API              API               `toml:"api,omitempty"`
 	Telemetry        Telemetry         `toml:"telemetry,omitempty"`
 }

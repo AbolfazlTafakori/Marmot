@@ -56,6 +56,7 @@ type Server struct {
 	cfgMu       sync.Mutex // serialises writes of marmot.toml
 	usedLinksMu sync.Mutex
 	usedLinks   map[string]time.Time // replay digest -> expiry
+	idemp       *idempotencyStore
 }
 
 // New builds the server and its routes.
@@ -76,6 +77,7 @@ func New(cfg Config) (*Server, error) {
 		loginUser: newRateLimiter(loginLimitPerUser, loginWindow),
 		now:       time.Now,
 		usedLinks: make(map[string]time.Time),
+		idemp:     newIdempotencyStore(),
 	}
 	s.traffic = newTrafficSampler(cfg.Node, cfg.Store, log)
 	s.handler = s.routes()

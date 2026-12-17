@@ -1,9 +1,13 @@
 package node
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
+	"time"
 
 	"marmot/internal/core"
 	"marmot/internal/crypto"
@@ -13,131 +17,456 @@ import (
 	"marmot/internal/steering"
 )
 
-// ErrNoRoute means no allowed peer has a live session.
+// ErrNoRoute means no ready, allowed peer has a live session.
 var ErrNoRoute = errors.New("node: no live session to any allowed peer")
 
-// Open implements steering.Opener: the scheduler orders the rule's peers
-// that have a live session, and the stream opens on the first that takes
-// it. Tunneled streams spread by weight scaled by the controller's health
-// factor (ADR-0015).
-func (n *Node) Open(ctx context.Context, rule steering.Rule, h frame.StreamHeader) (session.Stream, error) {
-	lastErr := ErrNoRoute
-	for _, s := range n.route(rule.Peers, h.Proto, h.Class) {
-		if n.peerOverQuota(s.Peer()) {
-			lastErr = fmt.Errorf("peer %s: %w", s.Peer(), ErrPeerQuotaExceeded)
-			continue
-		}
-		st, err := s.OpenStream(ctx, h)
-		if err == nil {
-			return n.wrapStream(st, s.Peer()), nil
-		}
-		lastErr = fmt.Errorf("peer %s: %w", s.Peer(), err)
-	}
-	return nil, lastErr
+// OpenStage names the phase at which a stream open attempt failed.
+type OpenStage string
+
+// Open stages reported in AttemptOutcome.
+const (
+	StageSelect     OpenStage = "select"
+	StageOpenStream OpenStage = "open_stream"
+	StageAwaitReply OpenStage = "await_reply"
+)
+
+// AttemptOutcome records the structured result of one candidate attempt.
+type AttemptOutcome struct {
+	Peer      core.NodeID
+	Stage     OpenStage
+	Duration  time.Duration
+	Err       error
+	Retryable bool
+	Committed bool // remote forwarder may have already dialed backend / sent PROXY v2
+	Ambiguous bool // reply lost or timed out after commitment
 }
 
-// route returns one session per allowed peer that can carry proto, in the
-// order the scheduler picks for class.
-func (n *Node) route(allowed []core.NodeID, proto core.Proto, class core.Class) []session.PeerSession {
+// OpenError summarises all failed attempts made by openStream.
+type OpenError struct {
+	Attempts []AttemptOutcome
+	LastErr  error
+}
+
+func (e *OpenError) Error() string {
+	if len(e.Attempts) == 0 {
+		if e.LastErr != nil {
+			return e.LastErr.Error()
+		}
+		return ErrNoRoute.Error()
+	}
+	parts := make([]string, 0, len(e.Attempts))
+	for _, a := range e.Attempts {
+		tag := string(a.Stage)
+		if a.Ambiguous {
+			tag += "/ambiguous"
+		}
+		parts = append(parts, fmt.Sprintf("%s(%s): %v", a.Peer, tag, a.Err))
+	}
+	return "open failed: " + strings.Join(parts, "; ")
+}
+
+func (e *OpenError) Unwrap() error { return e.LastErr }
+
+// Ambiguous reports whether the final attempt ended in an ambiguous post-commit
+// state (for example, reply lost after header transmission).
+func (e *OpenError) Ambiguous() bool {
+	if len(e.Attempts) == 0 {
+		return false
+	}
+	return e.Attempts[len(e.Attempts)-1].Ambiguous
+}
+
+type openOptions struct {
+	// tunnelID scopes routing and accounting to one independent Tunnel when non-empty.
+	tunnelID core.NodeID
+	// retryOnTargetErr allows trying the next equivalent peer when the remote
+	// forwarder returns a definitive pre-commitment target failure
+	// (ReplyRefused / ReplyUnreachable). True for port steering, false for
+	// conservative arbitrary SOCKS destinations.
+	retryOnTargetErr bool
+	// allowAmbiguousRetry permits retrying after an ambiguous post-commit
+	// failure (reply lost/timeout after header write) up to maxAmbiguousRetries.
+	// Off by default to avoid duplicate side effects on non-idempotent targets.
+	allowAmbiguousRetry bool
+	maxAmbiguousRetries int
+}
+
+type routedSession struct {
+	sess session.PeerSession
+	rtt  time.Duration
+}
+
+// Open implements steering.Opener: orders ready, eligible peers via the
+// scheduler, opens a stream, waits for the remote forwarder's real target
+// reply before returning, and fails over only on definitive pre-commitment
+// errors within the caller's deadline budget.
+func (n *Node) Open(ctx context.Context, rule steering.Rule, h frame.StreamHeader) (session.Stream, error) {
+	return n.openStream(ctx, rule.Peers, h, openOptions{
+		tunnelID:         rule.TunnelID,
+		retryOnTargetErr: true,
+	})
+}
+
+func (n *Node) openStream(ctx context.Context, allowed []core.NodeID, h frame.StreamHeader, opts openOptions) (session.Stream, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	svcKeyName := fmt.Sprintf("port:%d:%d", h.Proto, h.TargetPort)
+	if h.TargetPort == 0 {
+		svcKeyName = fmt.Sprintf("exit:%d", h.Proto)
+	}
+	candidates := n.routeSessionsScoped(opts.tunnelID, allowed, h.Proto, h.Class, svcKeyName)
+	if len(candidates) == 0 {
+		return nil, ErrNoRoute
+	}
+
+	var attempts []AttemptOutcome
+	ambiguousRetries := 0
+	for i, cand := range candidates {
+		if err := ctx.Err(); err != nil {
+			return nil, &OpenError{Attempts: attempts, LastErr: err}
+		}
+		s := cand.sess
+		peer := s.Peer()
+		start := time.Now()
+
+		if n.tunnelOverQuota(opts.tunnelID, peer) {
+			qErr := ErrPeerQuotaExceeded
+			if opts.tunnelID != "" {
+				qErr = ErrTunnelQuotaExceeded
+			}
+			attempts = append(attempts, AttemptOutcome{
+				Peer: peer, Stage: StageSelect, Duration: time.Since(start),
+				Err: qErr, Retryable: true,
+			})
+			continue
+		}
+
+		attemptCtx, cancel := subDeadline(ctx, cand.rtt, len(candidates)-i)
+		svcKey := scheduler.ServiceKey{TunnelID: opts.tunnelID, PeerID: peer, Service: svcKeyName}
+		st, err := s.OpenStream(attemptCtx, h)
+		if err != nil {
+			cancel()
+			if n.svcHealth != nil {
+				n.svcHealth.RecordFailure(svcKey, true)
+			}
+			parentCanceled := ctx.Err() != nil
+			retryable := !parentCanceled
+			out := AttemptOutcome{
+				Peer: peer, Stage: StageOpenStream, Duration: time.Since(start),
+				Err: err, Retryable: retryable,
+			}
+			attempts = append(attempts, out)
+			if !retryable {
+				return nil, &OpenError{Attempts: attempts, LastErr: ctx.Err()}
+			}
+			continue
+		}
+
+		if a, ok := st.(awaiter); ok {
+			err = a.AwaitReply(attemptCtx)
+		}
+		cancel()
+		if err == nil {
+			if n.svcHealth != nil {
+				n.svcHealth.RecordSuccess(svcKey)
+			}
+			return n.wrapScopedStream(st, opts.tunnelID, peer), nil
+		}
+		_ = st.Close()
+
+		// Classify the AwaitReply failure.
+		if errors.Is(ctx.Err(), context.Canceled) {
+			attempts = append(attempts, AttemptOutcome{
+				Peer: peer, Stage: StageAwaitReply, Duration: time.Since(start),
+				Err: ctx.Err(), Retryable: false, Committed: true,
+			})
+			return nil, &OpenError{Attempts: attempts, LastErr: ctx.Err()}
+		}
+
+		var re *session.ReplyError
+		if errors.As(err, &re) {
+			switch re.Code {
+			case frame.ReplyDenied:
+				// Policy / authorization refusal must never be retried on another member.
+				attempts = append(attempts, AttemptOutcome{
+					Peer: peer, Stage: StageAwaitReply, Duration: time.Since(start),
+					Err: err, Retryable: false,
+				})
+				return nil, &OpenError{Attempts: attempts, LastErr: err}
+			case frame.ReplyRefused, frame.ReplyUnreachable:
+				if n.svcHealth != nil {
+					n.svcHealth.RecordFailure(svcKey, false)
+				}
+				retryable := opts.retryOnTargetErr
+				attempts = append(attempts, AttemptOutcome{
+					Peer: peer, Stage: StageAwaitReply, Duration: time.Since(start),
+					Err: err, Retryable: retryable,
+				})
+				if !retryable {
+					return nil, &OpenError{Attempts: attempts, LastErr: err}
+				}
+				continue
+			default:
+				attempts = append(attempts, AttemptOutcome{
+					Peer: peer, Stage: StageAwaitReply, Duration: time.Since(start),
+					Err: err, Retryable: false,
+				})
+				return nil, &OpenError{Attempts: attempts, LastErr: err}
+			}
+		}
+
+		// Non-ReplyError after OpenStream succeeded (e.g. reply lost, stream
+		// closed before reply, or sub-deadline expired): remote forwarder may
+		// have already connected to backend and written PROXY v2 (Section 4.1.1).
+		retryable := opts.allowAmbiguousRetry && ambiguousRetries < opts.maxAmbiguousRetries && ctx.Err() == nil
+		out := AttemptOutcome{
+			Peer: peer, Stage: StageAwaitReply, Duration: time.Since(start),
+			Err: err, Retryable: retryable, Committed: true, Ambiguous: true,
+		}
+		attempts = append(attempts, out)
+		if !retryable {
+			return nil, &OpenError{Attempts: attempts, LastErr: err}
+		}
+		ambiguousRetries++
+	}
+
+	lastErr := ErrNoRoute
+	if len(attempts) > 0 {
+		lastErr = attempts[len(attempts)-1].Err
+	}
+	return nil, &OpenError{Attempts: attempts, LastErr: lastErr}
+}
+
+// subDeadline derives a per-attempt deadline from the caller's remaining
+// budget and the session's estimated RTT, reserving time for remaining fallback
+// candidates when more than one candidate exists.
+func subDeadline(parent context.Context, rtt time.Duration, remainingCandidates int) (context.Context, context.CancelFunc) {
+	deadline, hasDeadline := parent.Deadline()
+	if !hasDeadline || remainingCandidates <= 1 {
+		return context.WithCancel(parent)
+	}
+	rem := time.Until(deadline)
+	if rem <= 0 {
+		return context.WithCancel(parent)
+	}
+	// Reserve at least 30% of remaining budget (capped at 1s) for fallbacks,
+	// while giving this attempt at least 3*RTT + 250ms when budget allows.
+	reserve := min(rem*3/10, time.Second)
+	budget := rem - reserve
+	if rtt > 0 {
+		rttBudget := 3*rtt + 250*time.Millisecond
+		if rttBudget < budget {
+			// Still allow fair share when remaining budget is generous.
+			fair := rem / time.Duration(remainingCandidates)
+			budget = max(rttBudget, fair)
+		}
+	}
+	if budget <= 0 || budget >= rem {
+		return context.WithCancel(parent)
+	}
+	return context.WithTimeout(parent, budget)
+}
+
+// routeSessions returns ready sessions for eligible peers in scheduler order.
+// Each peer contributes at most one Candidate to the scheduler so multiple
+// sessions of one peer never multiply its configured weight. Secondary ready
+// sessions of a peer are appended after primary sessions as fallbacks.
+func (n *Node) routeSessions(allowed []core.NodeID, proto core.Proto, class core.Class) []routedSession {
+	return n.routeSessionsScoped("", allowed, proto, class, "")
+}
+
+func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, proto core.Proto, class core.Class, svcName string) []routedSession {
 	n.mu.RLock()
 	if !n.running {
 		n.mu.RUnlock()
 		return nil
 	}
+	var (
+		linksMap   map[core.NodeID]*peerLink
+		weights    map[core.NodeID]int
+		priorities map[core.NodeID]int
+		policy     = scheduler.PolicyBalanced
+		tr         *tunnelRuntime
+	)
+	if tunnelID != "" {
+		tr = n.tunnels[tunnelID]
+		if tr == nil || !tr.enabled {
+			n.mu.RUnlock()
+			return nil
+		}
+		linksMap = tr.links
+		weights = tr.memberWeights
+		priorities = tr.memberPriorities
+		switch tr.cfg.Policy.Routing {
+		case "standby", "failover":
+			policy = scheduler.PolicyFailover
+		case "low_latency":
+			policy = scheduler.PolicyLowLatency
+		default:
+			policy = scheduler.PolicyBalanced
+		}
+	} else {
+		linksMap = n.links
+		weights = n.weights
+	}
+
 	peers := allowed
 	if len(peers) == 0 {
-		peers = make([]core.NodeID, 0, len(n.weights))
-		for id := range n.weights {
+		peers = make([]core.NodeID, 0, len(weights))
+		for id := range weights {
 			peers = append(peers, id)
 		}
 	}
 	byPeer := map[core.NodeID][]session.PeerSession{}
 	for _, id := range peers {
-		if _, ok := n.weights[id]; !ok {
+		if _, ok := weights[id]; !ok {
 			continue
 		}
-		if l := n.links[id]; l != nil {
+		if l := linksMap[id]; l != nil {
 			if s := l.session(); s != nil {
 				byPeer[id] = append(byPeer[id], s)
 			}
 		}
 	}
-	for _, s := range n.acceptor.Sessions() {
-		if ss, ok := byPeer[s.Peer()]; ok || n.allowed(peers, s.Peer()) {
-			byPeer[s.Peer()] = append(ss, s)
+	if n.acceptor != nil {
+		for _, s := range n.acceptor.Sessions() {
+			if s.TunnelID() != tunnelID {
+				continue
+			}
+			if _, ok := weights[s.Peer()]; !ok {
+				continue
+			}
+			if ss, ok := byPeer[s.Peer()]; ok || slices.Contains(peers, s.Peer()) {
+				byPeer[s.Peer()] = append(ss, s)
+			}
 		}
 	}
-	weights := n.weights
 	pick := n.picker
 	n.mu.RUnlock()
 	n.ctlMu.Lock()
 	health := n.ctl.health
 	n.ctlMu.Unlock()
 
-	sessions := make([]session.PeerSession, 0, len(byPeer))
+	type peerGroup struct {
+		sessions []routedSession
+	}
+	groups := make([]peerGroup, 0, len(byPeer))
 	cands := make([]scheduler.Candidate, 0, len(byPeer))
 	for id, ss := range byPeer {
-		s, c, ok := bestSession(ss, proto)
+		ranked, bestCand, ok := rankPeerSessions(ss, proto)
 		if !ok {
 			continue
 		}
 		h, known := health[id]
-		c.Peer, c.Weight = id, healthWeight(weights[id], h, known)
-		sessions = append(sessions, s)
-		cands = append(cands, c)
+		bestCand.Peer = id
+		bestCand.Weight = healthWeight(weights[id], h, known)
+		if priorities != nil {
+			bestCand.Priority = priorities[id]
+		}
+		bestCand.OverCap = n.tunnelOverQuota(tunnelID, id)
+		if svcName != "" && n.svcHealth != nil {
+			allow, hf, unk := n.svcHealth.Allow(scheduler.ServiceKey{
+				TunnelID: tunnelID, PeerID: id, Service: svcName,
+			})
+			if !allow {
+				bestCand.Denied = true
+			} else {
+				bestCand.HealthFactor = hf
+				bestCand.Unknown = unk
+			}
+		}
+		groups = append(groups, peerGroup{sessions: ranked})
+		cands = append(cands, bestCand)
 	}
-	out := make([]session.PeerSession, 0, len(sessions))
-	for _, i := range pick.Order(class, cands) {
-		out = append(out, sessions[i])
+	order := pick.OrderWithPolicy(policy, class, cands)
+	out := make([]routedSession, 0, len(order))
+	for _, i := range order {
+		out = append(out, groups[i].sessions[0])
+	}
+	// Secondary ready sessions of the same peers as fallbacks, without
+	// multiplying any peer's weight in the primary scheduler draw.
+	for _, i := range order {
+		if len(groups[i].sessions) > 1 {
+			out = append(out, groups[i].sessions[1:]...)
+		}
 	}
 	return out
 }
 
-func (n *Node) allowed(peers []core.NodeID, id core.NodeID) bool {
-	if _, ok := n.weights[id]; !ok {
-		return false
+// rankPeerSessions filters to live, ready, proto-capable sessions for a peer
+// and orders them: direct ready before relayed ready, outbound before inbound,
+// lower RTT, then newest Started(). Unready sessions are excluded from new
+// stream selection (they keep their resume_timeout window for existing streams).
+func rankPeerSessions(ss []session.PeerSession, proto core.Proto) ([]routedSession, scheduler.Candidate, bool) {
+	type scored struct {
+		sess    session.PeerSession
+		cand    scheduler.Candidate
+		relayed bool
+		rtt     time.Duration
+		out     bool
+		started time.Time
 	}
-	for _, p := range peers {
-		if p == id {
-			return true
-		}
-	}
-	return false
-}
-
-// bestSession picks the session to a peer that should carry a stream: a
-// ready one on a direct path, else a ready relayed one, else any live one
-// (it may recover within resume_timeout); the outbound session, listed
-// first, wins ties, then the newest inbound.
-func bestSession(ss []session.PeerSession, proto core.Proto) (session.PeerSession, scheduler.Candidate, bool) {
-	var (
-		best     session.PeerSession
-		bestCand scheduler.Candidate
-		bestRank = -1
-	)
+	var ready []scored
 	for _, s := range ss {
 		if !live(s) || (proto == core.ProtoUDP && s.Caps()&crypto.CapUDP == 0) {
 			continue
 		}
 		st := s.Stats()
-		c := scheduler.Candidate{Streams: s.NumStreams()}
-		rank := 0
-		if p, ok := activePath(st); ok && st.Ready {
-			c.RTT, c.Relayed = p.RTT, isRelayed(p.Meta)
-			rank = 1
-			if !c.Relayed {
-				rank = 2
-			}
+		p, ok := activePath(st)
+		if !ok || !st.Ready {
+			continue
 		}
-		if rank > bestRank || (rank == bestRank && best.Role() != session.Initiator && s.Started().After(best.Started())) {
-			best, bestCand, bestRank = s, c, rank
-		}
+		rel := isRelayed(p.Meta)
+		ready = append(ready, scored{
+			sess: s,
+			cand: scheduler.Candidate{
+				RTT:     p.RTT,
+				Relayed: rel,
+				Streams: s.NumStreams(),
+			},
+			relayed: rel,
+			rtt:     p.RTT,
+			out:     s.Role() == session.Initiator,
+			started: s.Started(),
+		})
 	}
-	if best == nil {
+	if len(ready) == 0 {
 		return nil, scheduler.Candidate{}, false
 	}
-	if bestRank == 0 {
-		bestCand.Relayed = true // not ready: try it after every ready session
+	slices.SortStableFunc(ready, func(a, b scored) int {
+		if a.relayed != b.relayed {
+			if !a.relayed {
+				return -1
+			}
+			return 1
+		}
+		if a.out != b.out {
+			if a.out {
+				return -1
+			}
+			return 1
+		}
+		if (a.rtt == 0) != (b.rtt == 0) {
+			if a.rtt == 0 {
+				return 1
+			}
+			return -1
+		}
+		if c := cmp.Compare(a.rtt, b.rtt); c != 0 {
+			return c
+		}
+		if a.started.After(b.started) {
+			return -1
+		}
+		if b.started.After(a.started) {
+			return 1
+		}
+		return 0
+	})
+	ranked := make([]routedSession, len(ready))
+	for i := range ready {
+		ranked[i] = routedSession{sess: ready[i].sess, rtt: ready[i].rtt}
 	}
-	return best, bestCand, true
+	return ranked, ready[0].cand, true
 }

@@ -245,6 +245,173 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SysctlReport' }
 
+  /tunnels:
+    get:
+      tags: [tunnels]
+      summary: List independent tunnels and their live backend status
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tunnels]
+                properties:
+                  tunnels:
+                    type: array
+                    items: { $ref: '#/components/schemas/TunnelView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [tunnels]
+      summary: Create a new independent tunnel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TunnelCreateRequest' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, tunnel]
+                properties:
+                  version: { type: string }
+                  tunnel: { $ref: '#/components/schemas/TunnelView' }
+                  warnings: { $ref: '#/components/schemas/ApplyWarnings' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/InvalidConfig' }
+  /tunnels/{tunnelId}/start:
+    post:
+      tags: [tunnels]
+      summary: Start a single tunnel independently
+      parameters:
+        - name: tunnelId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TunnelView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /tunnels/{tunnelId}/stop:
+    post:
+      tags: [tunnels]
+      summary: Stop a single tunnel independently without affecting other tunnels
+      parameters:
+        - name: tunnelId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TunnelView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /tunnels/{tunnelId}/clone:
+    post:
+      tags: [tunnels]
+      summary: Clone an existing tunnel under a new stable ID
+      parameters:
+        - name: tunnelId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newId]
+              properties:
+                newId: { type: string }
+                newName: { type: string }
+                newPort: { type: integer }
+      responses:
+        '201':
+          description: Cloned
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, tunnel]
+                properties:
+                  version: { type: string }
+                  tunnel: { $ref: '#/components/schemas/TunnelView' }
+                  warnings: { $ref: '#/components/schemas/ApplyWarnings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/InvalidConfig' }
+  /tunnels/{tunnelId}:
+    put:
+      tags: [tunnels]
+      summary: Update an existing tunnel with optional If-Match concurrency check
+      parameters:
+        - name: tunnelId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TunnelCreateRequest' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, tunnel]
+                properties:
+                  version: { type: string }
+                  tunnel: { $ref: '#/components/schemas/TunnelView' }
+                  warnings: { $ref: '#/components/schemas/ApplyWarnings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/BadRequest' }
+        '422': { $ref: '#/components/responses/InvalidConfig' }
+    delete:
+      tags: [tunnels]
+      summary: Delete a tunnel without deleting shared peers
+      parameters:
+        - name: tunnelId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version]
+                properties:
+                  version: { type: string }
+                  warnings: { $ref: '#/components/schemas/ApplyWarnings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /tunnels/wizard:
     post:
       tags: [peers]
@@ -942,3 +1109,102 @@ components:
           enum: [status.tick, path.state, peer.state, failover, rotation, config.applied, log]
         at: { type: string, format: date-time }
         data: { type: object, additionalProperties: true }
+
+    TunnelMemberView:
+      type: object
+      required: [peerId, role, weight, priority, enabled, ready, lanes, bytesUsed]
+      properties:
+        peerId: { type: string }
+        role: { type: string, enum: [exit, entry, relay] }
+        weight: { type: integer }
+        priority: { type: integer }
+        enabled: { type: boolean }
+        ready: { type: boolean }
+        lanes: { type: integer }
+        bytesUsed: { type: integer }
+
+    TunnelServiceView:
+      type: object
+      required: [id, kind, port, protocols, class]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [port, socks5, split_dns] }
+        bind: { type: string }
+        port: { type: integer }
+        targetPort: { type: integer }
+        protocols:
+          type: array
+          items: { type: string }
+        class: { type: string, enum: [tunneled, vip] }
+        quotaBytes: { type: integer }
+        rateBps: { type: integer }
+
+    TunnelView:
+      type: object
+      required:
+        [id, name, enabled, state, mode, profile, routing, generation, readyMembers, totalMembers, activeLanes, standbyLanes, bytesUsed, quotaBytes, quotaExceeded, updatedAt, members, services]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        enabled: { type: boolean }
+        state: { type: string, enum: [inactive, starting, ready, degraded, draining, stopped, error] }
+        mode: { type: string, enum: [relay, exit, hybrid] }
+        profile: { type: string, enum: [stable, low_latency, bulk] }
+        routing: { type: string, enum: [standby, balanced, low_latency] }
+        generation: { type: integer }
+        readyMembers: { type: integer }
+        totalMembers: { type: integer }
+        activeLanes: { type: integer }
+        standbyLanes: { type: integer }
+        bytesUsed: { type: integer }
+        quotaBytes: { type: integer }
+        quotaExceeded: { type: boolean }
+        lastError: { type: string }
+        updatedAt: { type: string, format: date-time }
+        members:
+          type: array
+          items: { $ref: '#/components/schemas/TunnelMemberView' }
+        services:
+          type: array
+          items: { $ref: '#/components/schemas/TunnelServiceView' }
+
+    TunnelCreateRequest:
+      type: object
+      required: [id, members, services]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        mode: { type: string, enum: [relay, exit, hybrid], default: relay }
+        profile: { type: string, enum: [stable, low_latency, bulk], default: stable }
+        routing: { type: string, enum: [standby, balanced, low_latency] }
+        targetActiveLanes: { type: integer, minimum: 1 }
+        warmStandbyLanes: { type: integer, minimum: 0 }
+        quotaBytes: { type: integer, minimum: 0 }
+        rateBps: { type: integer, minimum: 0 }
+        members:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [peerId]
+            properties:
+              peerId: { type: string }
+              role: { type: string, enum: [exit, entry, relay], default: exit }
+              weight: { type: integer, minimum: 0 }
+              priority: { type: integer }
+        services:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [id, port]
+            properties:
+              id: { type: string }
+              kind: { type: string, enum: [port, socks5, split_dns], default: port }
+              bind: { type: string }
+              port: { type: integer, minimum: 1, maximum: 65535 }
+              targetPort: { type: integer, minimum: 1, maximum: 65535 }
+              protocols:
+                type: array
+                items: { type: string, enum: [tcp, udp] }
+              class: { type: string, enum: [tunneled, vip], default: tunneled }

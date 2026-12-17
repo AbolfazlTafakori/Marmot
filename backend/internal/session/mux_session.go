@@ -37,16 +37,17 @@ func smuxConfig() *smux.Config {
 
 // MuxSession is the v1 Session: smux over a ResumableConn.
 type MuxSession struct {
-	id      crypto.SessionID
-	peer    core.NodeID
-	peerKey ed25519.PublicKey
-	local   *crypto.Identity // initiator only: needed to join new paths
-	localID core.NodeID      // initiator only
-	role    Role
-	caps    uint32
-	conn    *ResumableConn
-	mux     *smux.Session
-	started time.Time
+	id       crypto.SessionID
+	peer     core.NodeID
+	tunnelID core.NodeID
+	peerKey  ed25519.PublicKey
+	local    *crypto.Identity // initiator only: needed to join new paths
+	localID  core.NodeID      // initiator only
+	role     Role
+	caps     uint32
+	conn     *ResumableConn
+	mux      *smux.Session
+	started  time.Time
 
 	closeOnce sync.Once
 	wg        sync.WaitGroup
@@ -87,6 +88,9 @@ func (s *MuxSession) ID() crypto.SessionID { return s.id }
 
 // Peer returns the configured id of the peer node.
 func (s *MuxSession) Peer() core.NodeID { return s.peer }
+
+// TunnelID returns the tunnel scope of this session (empty for legacy unscoped sessions).
+func (s *MuxSession) TunnelID() core.NodeID { return s.tunnelID }
 
 // PeerKey returns the authenticated key of the peer.
 func (s *MuxSession) PeerKey() ed25519.PublicKey { return s.peerKey }
@@ -146,8 +150,18 @@ func (s *MuxSession) OpenStream(ctx context.Context, h frame.StreamHeader) (Stre
 	if err != nil {
 		return nil, fmt.Errorf("open stream: %w", err)
 	}
-	if _, err := st.Write(hdr); err != nil {
+	if d, ok := ctx.Deadline(); ok {
+		_ = st.SetWriteDeadline(d)
+	}
+	stop := context.AfterFunc(ctx, func() { _ = st.SetWriteDeadline(time.Unix(1, 0)) })
+	_, err = st.Write(hdr)
+	stop()
+	_ = st.SetWriteDeadline(time.Time{})
+	if err != nil {
 		_ = st.Close()
+		if ctx.Err() != nil {
+			return nil, fmt.Errorf("write stream header: %w", ctx.Err())
+		}
 		return nil, fmt.Errorf("write stream header: %w", err)
 	}
 	return &openedStream{st: st}, nil
@@ -191,7 +205,7 @@ func (s *MuxSession) Join(ctx context.Context, conn transport.Conn, meta PathMet
 	if rotate {
 		flags |= crypto.FlagRotate
 	}
-	hello := crypto.Hello{Flags: flags, SessionID: s.id, NodeID: s.localID, Caps: s.caps}
+	hello := crypto.Hello{Flags: flags, SessionID: s.id, NodeID: s.localID, Caps: s.caps, TunnelID: s.tunnelID}
 	keys, _, err := clientHandshake(ctx, conn, s.local, s.peerKey, hello)
 	if err != nil {
 		return fmt.Errorf("join %s: %w", meta, err)
@@ -237,6 +251,15 @@ func (s *openedStream) Close() error                       { return s.st.Close()
 func (s *openedStream) SetReadDeadline(t time.Time) error  { return s.st.SetReadDeadline(t) }
 func (s *openedStream) SetWriteDeadline(t time.Time) error { return s.st.SetWriteDeadline(t) }
 
+// CloseWrite delegates half-close to the underlying stream when supported (v2)
+// and reports core.ErrHalfCloseUnsupported on streams without half-close (v1).
+func (s *openedStream) CloseWrite() error {
+	if cw, ok := s.st.(interface{ CloseWrite() error }); ok {
+		return cw.CloseWrite()
+	}
+	return core.ErrHalfCloseUnsupported
+}
+
 // ReplyError reports that the receiving node refused a stream.
 type ReplyError struct{ Code byte }
 
@@ -278,15 +301,24 @@ func (s *openedStream) readReply() error {
 }
 
 // AwaitReply waits for the receiver's answer before any data, for callers
-// that must know the outcome first (the SOCKS5 inbound replies to its
-// client only after the far side has connected). It must not run
-// concurrently with Read.
+// that must know the outcome first (TCP steering and SOCKS5). It honours both
+// ctx deadlines and cancellation, clears the temporary read deadline before
+// returning, and must not run concurrently with Read.
 func (s *openedStream) AwaitReply(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if d, ok := ctx.Deadline(); ok {
 		_ = s.st.SetReadDeadline(d)
-		defer func() { _ = s.st.SetReadDeadline(time.Time{}) }()
 	}
-	return s.readReply()
+	stop := context.AfterFunc(ctx, func() { _ = s.st.SetReadDeadline(time.Unix(1, 0)) })
+	err := s.readReply()
+	stop()
+	_ = s.st.SetReadDeadline(time.Time{})
+	if err != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return err
 }
 
 // IsReplyError reports whether err is a refusal by the receiving node.

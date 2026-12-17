@@ -24,14 +24,23 @@ const openTimeout = 10 * time.Second
 
 // Rule is the policy of one user-facing port.
 type Rule struct {
+	TunnelID   core.NodeID // optional; empty for legacy node-level steering
+	Bind       string      // optional bind IP; empty = wildcard dual-stack
 	Port       uint16
 	Class      core.Class
 	Protos     []core.Proto
 	TargetPort uint16
-	Peers      []core.NodeID // empty = any peer
+	Peers      []core.NodeID // empty = any peer (legacy)
 	QuotaBytes uint64        // 0 = unlimited
 	RateBps    int64         // 0 = unlimited
 }
+
+type portKey struct {
+	bind string
+	port uint16
+}
+
+func (r Rule) key() portKey { return portKey{bind: r.Bind, port: r.Port} }
 
 func (r Rule) has(p core.Proto) bool { return slices.Contains(r.Protos, p) }
 
@@ -54,7 +63,7 @@ type Steering struct {
 	log *slog.Logger
 
 	mu    sync.Mutex
-	ports map[uint16]*port
+	ports map[portKey]*port
 }
 
 // New creates a Steering with no ports; call Update to bind them.
@@ -69,29 +78,35 @@ func New(cfg Config) (*Steering, error) {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Steering{cfg: cfg, log: log, ports: make(map[uint16]*port)}, nil
+	return &Steering{cfg: cfg, log: log, ports: make(map[portKey]*port)}, nil
 }
 
 // Update applies a new rule set. Ports whose protocols did not change keep
-// their listeners and connections and only pick up the new rule; removed
-// ports are closed; new ports are bound. Every port that could not be
-// bound is reported in the error; the others are applied regardless.
+// their listeners and connections and only pick up the new rule; if the owner
+// (TunnelID, TargetPort or Peers) changed, existing UDP flows are reset so
+// stale flows are never carried over to a new destination. Removed ports are
+// closed; new ports are bound.
 func (s *Steering) Update(rules []Rule) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	want := make(map[uint16]Rule, len(rules))
+	want := make(map[portKey]Rule, len(rules))
 	for _, r := range rules {
-		want[r.Port] = r
+		want[r.key()] = r
 	}
-	for p, cur := range s.ports {
-		r, keep := want[p]
-		if keep && slices.Equal(r.Protos, cur.rule().Protos) {
+	for k, cur := range s.ports {
+		r, keep := want[k]
+		prev := cur.rule()
+		if keep && slices.Equal(r.Protos, prev.Protos) {
+			ownerChanged := prev.TunnelID != r.TunnelID || prev.TargetPort != r.TargetPort || !slices.Equal(prev.Peers, r.Peers)
 			cur.setRule(r)
-			delete(want, p)
+			if ownerChanged && cur.udp != nil {
+				cur.udp.resetFlows()
+			}
+			delete(want, k)
 			continue
 		}
 		cur.close()
-		delete(s.ports, p)
+		delete(s.ports, k)
 	}
 	var errs []error
 	for _, r := range sortedRules(want) {
@@ -100,7 +115,7 @@ func (s *Steering) Update(rules []Rule) error {
 			errs = append(errs, err)
 			continue
 		}
-		s.ports[r.Port] = p
+		s.ports[r.key()] = p
 	}
 	return errors.Join(errs...)
 }
@@ -113,12 +128,17 @@ func protoNames(ps []core.Proto) []string {
 	return out
 }
 
-func sortedRules(m map[uint16]Rule) []Rule {
+func sortedRules(m map[portKey]Rule) []Rule {
 	out := make([]Rule, 0, len(m))
 	for _, r := range m {
 		out = append(out, r)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Port < out[j].Port })
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Port != out[j].Port {
+			return out[i].Port < out[j].Port
+		}
+		return out[i].Bind < out[j].Bind
+	})
 	return out
 }
 
@@ -160,7 +180,7 @@ func (s *Steering) Ports() []PortStatus {
 			ActiveUDP:     udp,
 			BytesIn:       in,
 			BytesOut:      bo,
-			QuotaExceeded: r.QuotaBytes > 0 && uint64(max(in, 0))+uint64(max(bo, 0)) >= r.QuotaBytes,
+			QuotaExceeded: p.overQuota(),
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Rule.Port < out[j].Rule.Port })

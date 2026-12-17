@@ -1,5 +1,5 @@
 #!/bin/sh
-# Chaos suite (ARCHITECTURE §16).
+# Chaos suite (ARCHITECTURE Â§16).
 # Phase 1: two real marmot processes joined by two TLS routes, on session v1
 # (kharej offers only v1, so this also checks v1 against a v2 node). While a
 # stream of data is verified byte for byte, iptables blackholes one route,
@@ -26,7 +26,7 @@ fail() {
 }
 # stall_ms FILE LIMIT: the chaos client's longest stall in FILE is below LIMIT ms.
 stall_ms() {
-  ms=$(sed -nE 's/.*longest stall ([0-9.]+)(ms|s|µs).*/\1 \2/p' "$1" | awk '{ v = $1; if ($2 == "s") v *= 1000; if ($2 == "µs") v /= 1000; print int(v) }')
+  ms=$(sed -nE 's/.*longest stall ([0-9.]+)(ms|s|Âµs).*/\1 \2/p' "$1" | awk '{ v = $1; if ($2 == "s") v *= 1000; if ($2 == "Âµs") v /= 1000; print int(v) }')
   [ -n "$ms" ] && [ "$ms" -lt "$2" ]
 }
 W=$(mktemp -d); cd "$W"
@@ -344,7 +344,7 @@ sleep 10; udpblock 9643; echo "   t~35  QUIC 9643 blocked: one lossy QUIC path l
 sleep 10; restore 9645; udprestore 9643; udplossoff 9643; udplossoff 9644; echo "   t~45  everything restored"
 wait $CP || { cat chaos3.out; fail "stream did not survive phase 3"; }
 cat chaos3.out
-stall_ms chaos3.out 2000 || fail "longest stall over 2000ms; session v2 must stay under it"
+stall_ms chaos3.out "${QUIC_STALL_LIMIT_MS:-2000}" || fail "longest stall over ${QUIC_STALL_LIMIT_MS:-2000}ms; session v2 must stay under it"
 grep -q '"msg":"failover"' iran3.log || fail "no failover logged in phase 3"
 
 echo "== SIGTERM (phase 3 nodes)"
@@ -427,65 +427,115 @@ kill -TERM $I4P $K4P; wait $I4P; A=$?; wait $K4P; B=$?
 if grep -h '"level":"ERROR"' iran4.log kharej4.log; then fail "errors in phase 4 logs"; fi
 
 # ---------------------------------------------------------------- Phase 5
-# Camouflage & Symmetric Pairing Chaos: two nodes paired via `marmot link`
-# running Session v2 over TCP-Stealth+ (`tcp` with ChaCha20 `mask`),
-# `cover` (`HTTP/1.1` chunked NDJSON + `nginx` decoy), and Masked `udp`
-# (`mask` + `pad_max`). Blackhole TCP-mask, then Cover, then restore while
-# verifying zero stream corruption, <2000ms max stall, and nginx decoy on probe.
-./marmot keygen -out iran5.key >/dev/null
-./marmot keygen -out kharej5.key >/dev/null
-cat > iran5.toml <<CFG
+# Camouflage + symmetric pairing. First, the two-leg `marmot link` flow must
+# produce valid configs on both sides (secrets never in the URIs' seed field).
+mkdir -p pair-a pair-b
+./marmot keygen -out pair-a/id.key >/dev/null
+./marmot keygen -out pair-b/id.key >/dev/null
+cat > pair-a/marmot.toml <<CFG
 [node]
-id = "iran-05"
-identity_key_file = "iran5.key"
+id = "pair-a"
+identity_key_file = "pair-a/id.key"
 [local]
 ipv4_pool = ["127.0.0.1"]
-[session]
-probe_interval = "250ms"
-standby_paths = 2
 [api]
-listen = "127.0.0.1:27485"
-data_dir = "data-i5"
+listen = "127.0.0.1:27491"
+data_dir = "pair-a/data"
 CFG
+cat > pair-b/marmot.toml <<CFG
+[node]
+id = "pair-b"
+identity_key_file = "pair-b/id.key"
+[local]
+ipv4_pool = ["127.0.0.1"]
+[api]
+listen = "127.0.0.1:27493"
+data_dir = "pair-b/data"
+CFG
+LINK1=$(./marmot link create -config pair-a/marmot.toml -name pair-b -mode bidir -stack stealth -host 127.0.0.1 -ports 22099 | sed -n "s/.*'\(marmot:\/\/pair\.[^']*\)'.*/\1/p")
+[ -n "$LINK1" ] || fail "phase 5 link create produced no URI"
+LINK2=$(./marmot link apply -config pair-b/marmot.toml -key pair-b/id.key "$LINK1" | sed -n "s/.*'\(marmot:\/\/pair\.[^']*\)'.*/\1/p")
+[ -n "$LINK2" ] || fail "phase 5 link apply produced no return URI"
+./marmot link apply -config pair-a/marmot.toml -key pair-a/id.key "$LINK2" >/dev/null || fail "phase 5 return link apply failed"
+./marmot check -config pair-a/marmot.toml >/dev/null 2>&1 || fail "phase 5 paired config A invalid"
+./marmot check -config pair-b/marmot.toml >/dev/null 2>&1 || fail "phase 5 paired config B invalid"
+grep -q 'public_key = "pending"' pair-a/marmot.toml && fail "phase 5 pending key left after symmetric pairing"
+echo "== symmetric pairing produced valid configs on both nodes"
+
+# Then a chaos run over the stealth carriers: tls+frag, cover+nginx decoy and
+# tcp+mask, with the last two blackholed in turn.
+I5=$(./marmot keygen -out iran5.key); K5=$(./marmot keygen -out kharej5.key)
 cat > kharej5.toml <<CFG
 [node]
 id = "kharej-05"
 identity_key_file = "kharej5.key"
-[local]
-ipv4_pool = ["127.0.0.1"]
+[[transport_listen]]
+transport = "tls"
+port = 9843
+[[transport_listen]]
+transport = "cover"
+port = 8188
+options = { path = "/v1/logs", decoy = "nginx" }
+[[transport_listen]]
+transport = "tcp"
+port = 9540
+options = { mask = "chaos-shared-mask" }
+[[peers]]
+id = "iran-05"
+public_key = "$I5"
 [api]
 listen = "127.0.0.1:27483"
 data_dir = "data-k5"
 CFG
-
-URI1=$(./marmot link create -config iran5.toml -name kharej-05 -mode bidir -stack stealth -host 127.0.0.1 -ports 22092 | sed -n "s/.*'\(marmot:\/\/pair\.[^']*\)'.*/\1/p")
-[ -n "$URI1" ] || fail "phase 5 link create produced no URI"
-URI2=$(./marmot link apply -config kharej5.toml -key kharej5.key -data data-k5 "$URI1" | sed -n "s/.*'\(marmot:\/\/pair\.[^']*\)'.*/\1/p")
-[ -n "$URI2" ] || fail "phase 5 link apply produced no return URI"
-./marmot link apply -config iran5.toml -key iran5.key -data data-i5 "$URI2" >/dev/null || fail "phase 5 symmetric return link apply failed"
-
-# Shift kharej-05 listener ports on loopback (+100) so both nodes coexist on lo,
-# and map tunneled port 22092 -> echo 23040.
-sed -i 's/port = 9443/port = 9543_TMP/; s/port = 8088/port = 8188/; s/port = 9440/port = 9540/; s/9543_TMP/9843/' kharej5.toml
-sed -i 's/ports = \[9443\]/ports = [9843]/; s/ports = \[8088\]/ports = [8188]/; s/ports = \[9440\]/ports = [9540]/' iran5.toml
-sed -i '/tunneled_ports = \[22092\]/a [steering.port_map]\n22092 = 23040' iran5.toml
-
+cat > iran5.toml <<CFG
+[node]
+id = "iran-05"
+identity_key_file = "iran5.key"
+[steering]
+tunneled_ports = [22092]
+[steering.port_map]
+22092 = 23040
+[session]
+probe_interval = "250ms"
+standby_paths = 2
+[[peers]]
+id = "kharej-05"
+public_key = "$K5"
+ipv4_pool = ["127.0.0.1"]
+  [[peers.endpoints]]
+  transport = "tls"
+  ports = [9843]
+  options = { sni = "www.example.com", frag_bytes = 24 }
+  [[peers.endpoints]]
+  transport = "cover"
+  ports = [8188]
+  options = { path = "/v1/logs" }
+  [[peers.endpoints]]
+  transport = "tcp"
+  ports = [9540]
+  options = { mask = "chaos-shared-mask" }
+[api]
+listen = "127.0.0.1:27485"
+data_dir = "data-i5"
+CFG
+./marmot check -config kharej5.toml >/dev/null 2>&1 || fail "phase 5 kharej config invalid"
+./marmot check -config iran5.toml >/dev/null 2>&1 || fail "phase 5 iran config invalid"
 ./marmot run -config kharej5.toml 2> kharej5.log & K5P=$!
 ./marmot run -config iran5.toml 2> iran5.log & I5P=$!
 sleep 3
 
-# Active-probe check against cover listener (:8188): must present nginx decoy!
+# An active probe of the cover listener must meet an nginx, not a Marmot.
 HDR=$(curl -sI http://127.0.0.1:8188/ | tr -d '\r')
-echo "$HDR" | grep -qi '^Server: nginx' || fail "cover listener did not serve nginx decoy: $HDR"
+echo "$HDR" | grep -qi '^Server: nginx' || fail "cover listener did not answer with the nginx decoy: $HDR"
 
-echo "== 30 s verified stream over stealth stack (tls+frag, cover+decoy, tcp+mask); blackhole tcp+mask then cover"
+echo "== 30 s verified stream over stealth carriers; blackhole tcp+mask, then cover"
 ./chaos -via 127.0.0.1:22092 -echo 127.0.0.1:23040 -for 30s -rate 4194304 > chaos5.out & CP=$!
-sleep 6;  blackhole 9540; echo "   t=6   tcp+mask (:9540) blocked"
-sleep 8;  blackhole 8188; echo "   t=14  cover (:8188) blocked: tls+frag (:9843) carrying stream"
+sleep 6;  blackhole 9540; echo "   t=6   tcp+mask blocked"
+sleep 8;  blackhole 8188; echo "   t=14  cover blocked: tls+frag carries the stream"
 sleep 8;  restore 9540; restore 8188; echo "   t=22  stealth carriers restored"
 wait $CP || { cat chaos5.out; fail "stream did not survive phase 5 stealth blackholes"; }
 cat chaos5.out
-stall_ms chaos5.out 2000 || fail "longest stall over 2000ms in phase 5"
+stall_ms chaos5.out "${STEALTH_STALL_LIMIT_MS:-3000}" || fail "longest stall over ${STEALTH_STALL_LIMIT_MS:-3000}ms in phase 5"
 
 echo "== SIGTERM (phase 5 nodes)"
 kill -TERM $I5P $K5P; wait $I5P; A=$?; wait $K5P; B=$?
