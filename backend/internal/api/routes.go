@@ -15,7 +15,13 @@ type handlerFunc func(w http.ResponseWriter, r *http.Request, a *authCtx)
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 	public := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, h) }
-	authed := func(pattern string, min store.Role, h handlerFunc) { mux.Handle(pattern, s.authenticate(min, h)) }
+	authed := func(pattern string, min store.Role, h handlerFunc) {
+		mux.Handle(pattern, s.authenticate(min, false, h))
+	}
+	// setupAllowed permits access while MustChangePassword or RequireTOTP is active.
+	setupAllowed := func(pattern string, min store.Role, h handlerFunc) {
+		mux.Handle(pattern, s.authenticate(min, true, h))
+	}
 	const v1 = "/api/v1"
 
 	public("GET /healthz", s.handleHealthz)
@@ -24,10 +30,11 @@ func (s *Server) routes() http.Handler {
 	public("GET "+v1+"/readyz", s.handleReadyz)
 	public("POST "+v1+"/auth/login", s.handleLogin)
 
-	authed("POST "+v1+"/auth/logout", store.RoleViewer, s.handleLogout)
-	authed("GET "+v1+"/auth/me", store.RoleViewer, s.handleMe)
-	authed("POST "+v1+"/auth/totp", store.RoleViewer, s.handleTOTPStart)
-	authed("PUT "+v1+"/auth/totp", store.RoleViewer, s.handleTOTPConfirm)
+	setupAllowed("POST "+v1+"/auth/logout", store.RoleViewer, s.handleLogout)
+	setupAllowed("GET "+v1+"/auth/me", store.RoleViewer, s.handleMe)
+	setupAllowed("PUT "+v1+"/auth/password", store.RoleViewer, s.handlePasswordChange)
+	setupAllowed("POST "+v1+"/auth/totp", store.RoleViewer, s.handleTOTPStart)
+	setupAllowed("PUT "+v1+"/auth/totp", store.RoleViewer, s.handleTOTPConfirm)
 	authed("DELETE "+v1+"/auth/totp", store.RoleViewer, s.handleTOTPDisable)
 
 	authed("GET "+v1+"/node/status", store.RoleViewer, s.handleStatus)
@@ -73,5 +80,5 @@ func (s *Server) routes() http.Handler {
 	})
 	mux.Handle("/", s.staticHandler())
 
-	return s.securityHeaders(s.allowIPs(mux))
+	return s.allowIPs(s.basePathGate(s.securityHeaders(mux)))
 }

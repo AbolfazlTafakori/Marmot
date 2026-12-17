@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"marmot/internal/config"
@@ -39,7 +40,11 @@ func cmdHealth(args []string, out io.Writer) error {
 		// public name, so it cannot verify here.
 		client.Transport = &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}} //nolint:gosec
 	}
-	resp, err := client.Get(scheme + "://" + net.JoinHostPort(host, port) + "/readyz")
+	basePath := strings.TrimRight(strings.TrimSpace(api.BasePath), "/")
+	if basePath == "/" {
+		basePath = ""
+	}
+	resp, err := client.Get(scheme + "://" + net.JoinHostPort(host, port) + basePath + "/readyz")
 	if err != nil {
 		return fmt.Errorf("not reachable: %w", err)
 	}

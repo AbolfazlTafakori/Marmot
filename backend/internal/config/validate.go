@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/netip"
 	"strconv"
+	"strings"
 
 	"marmot/internal/core"
 )
@@ -90,6 +91,20 @@ func (c *Config) validateSteering(is *issues) map[uint16]bool {
 			}
 		}
 	}
+	for k, q := range s.PortQuota {
+		path := "steering.port_quota." + k
+		validatePortKey(is, path, k, user)
+		if q < 0 {
+			is.errf(path, "must be non-negative")
+		}
+	}
+	for k, rb := range s.PortRateBps {
+		path := "steering.port_rate_bps." + k
+		validatePortKey(is, path, k, user)
+		if rb < 0 {
+			is.errf(path, "must be non-negative")
+		}
+	}
 	return user
 }
 
@@ -135,6 +150,32 @@ func (c *Config) validatePanel(is *issues) {
 			is.errf("socks5.listen", "%v", err)
 		case !ap.Addr().IsLoopback():
 			is.warnf("socks5.listen", "not a loopback address: anyone who can reach %s can send traffic out through the exit; keep it on a private network", ap)
+		}
+	}
+	if c.SOCKS5.DNSUpstream != "" {
+		if _, err := netip.ParseAddrPort(c.SOCKS5.DNSUpstream); err != nil {
+			is.errf("socks5.dns_upstream", "must be ip:port: %v", err)
+		}
+	}
+	if c.SOCKS5.DirectUpstream != "" {
+		if _, err := netip.ParseAddrPort(c.SOCKS5.DirectUpstream); err != nil {
+			is.errf("socks5.direct_dns_upstream", "must be ip:port: %v", err)
+		}
+	}
+	if c.SOCKS5.SplitDNSListen != "" {
+		if _, err := netip.ParseAddrPort(c.SOCKS5.SplitDNSListen); err != nil {
+			is.errf("socks5.split_dns_listen", "must be ip:port: %v", err)
+		}
+	}
+	for i, cidr := range c.SOCKS5.DirectCIDRs {
+		if _, err := netip.ParsePrefix(cidr); err != nil {
+			is.errf(fmt.Sprintf("socks5.direct_cidrs[%d]", i), "not a CIDR prefix: %q", cidr)
+		}
+	}
+	for i, dom := range c.SOCKS5.DirectDomains {
+		clean := strings.TrimPrefix(strings.TrimSpace(dom), ".")
+		if clean == "" || !validHost(clean) {
+			is.errf(fmt.Sprintf("socks5.direct_domains[%d]", i), "invalid domain suffix %q", dom)
 		}
 	}
 	if c.Node.Role == "exit" && !c.SOCKS5.Enabled {
@@ -256,6 +297,12 @@ func (c *Config) validatePeers(is *issues) {
 		if p.Weight < 1 || p.Weight > 100 {
 			is.errf(path+".weight", "must be 1..100")
 		}
+		if p.Quota < 0 {
+			is.errf(path+".quota", "must be non-negative")
+		}
+		if p.RateBps < 0 {
+			is.errf(path+".rate_bps", "must be non-negative")
+		}
 		validatePool(is, path+".ipv4_pool", p.IPv4Pool)
 		validatePool6(is, path+".ipv6_pool", p.IPv6Pool)
 		validateSubnet(is, path+".ipv6_subnet", p.IPv6Subnet)
@@ -319,6 +366,15 @@ func (c *Config) validateControlPlane(is *issues, user map[uint16]bool) {
 		}
 	}
 	checkListen("api.listen", c.API.Listen)
+	if bp := c.API.BasePath; bp != "" && bp != "/" {
+		if !strings.HasPrefix(bp, "/") || strings.Contains(bp, "//") || strings.ContainsAny(bp, " ?#") {
+			is.errf("api.base_path", "must start with '/' and contain no spaces, '//', '?' or '#'")
+		}
+		trimmed := strings.Trim(bp, "/")
+		if trimmed == "api" || strings.HasPrefix(trimmed, "api/") || trimmed == "healthz" || trimmed == "readyz" {
+			is.errf("api.base_path", "cannot collide with /api, /healthz or /readyz")
+		}
+	}
 	if c.Telemetry.MetricsListen != "" {
 		checkListen("telemetry.metrics_listen", c.Telemetry.MetricsListen)
 	}

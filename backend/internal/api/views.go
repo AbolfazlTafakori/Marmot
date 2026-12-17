@@ -16,13 +16,20 @@ type loginRequest struct {
 	TOTP     string `json:"totp,omitempty"`
 }
 
+type passwordChangeRequest struct {
+	CurrentPassword string `json:"currentPassword"`
+	NewPassword     string `json:"newPassword"`
+}
+
 type meView struct {
-	ID          string `json:"id"`
-	Username    string `json:"username"`
-	Role        string `json:"role"`
-	TOTPEnabled bool   `json:"totpEnabled"`
-	CSRFToken   string `json:"csrfToken"`
-	Locale      string `json:"locale,omitempty"`
+	ID                 string `json:"id"`
+	Username           string `json:"username"`
+	Role               string `json:"role"`
+	TOTPEnabled        bool   `json:"totpEnabled"`
+	TOTPSetupRequired  bool   `json:"totpSetupRequired,omitempty"`
+	MustChangePassword bool   `json:"mustChangePassword,omitempty"`
+	CSRFToken          string `json:"csrfToken"`
+	Locale             string `json:"locale,omitempty"`
 }
 
 type adminView struct {
@@ -35,9 +42,10 @@ type adminView struct {
 }
 
 type adminCreate struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
-	Role     string `json:"role"`
+	Username           string `json:"username"`
+	Password           string `json:"password"`
+	Role               string `json:"role"`
+	MustChangePassword bool   `json:"mustChangePassword,omitempty"`
 }
 
 type nodeStatusView struct {
@@ -87,23 +95,38 @@ type issueView struct {
 	Message  string `json:"message"`
 }
 
+type splitRoutingView struct {
+	SplitDNSListen    string   `json:"splitDnsListen,omitempty"`
+	DNSUpstream       string   `json:"dnsUpstream,omitempty"`
+	DirectDNSUpstream string   `json:"directDnsUpstream,omitempty"`
+	DirectDomains     []string `json:"directDomains,omitempty"`
+	DirectCIDRs       []string `json:"directCidrs,omitempty"`
+}
+
 type steeringView struct {
-	Ports      []portRuleView `json:"ports"`
-	BypassNote string         `json:"bypassNote,omitempty"`
-	Warnings   []string       `json:"warnings,omitempty"`
+	Ports        []portRuleView    `json:"ports"`
+	SplitRouting *splitRoutingView `json:"splitRouting,omitempty"`
+	BypassNote   string            `json:"bypassNote,omitempty"`
+	Warnings     []string          `json:"warnings,omitempty"`
 }
 
 type portRuleView struct {
-	Port       int      `json:"port"`
-	Class      string   `json:"class"`
-	Protocols  []string `json:"protocols"`
-	TargetPort int      `json:"targetPort,omitempty"`
+	Port          int      `json:"port"`
+	Class         string   `json:"class"`
+	Protocols     []string `json:"protocols"`
+	TargetPort    int      `json:"targetPort,omitempty"`
+	QuotaBytes    uint64   `json:"quotaBytes,omitempty"`
+	RateBps       int64    `json:"rateBps,omitempty"`
+	BytesUsed     uint64   `json:"bytesUsed,omitempty"`
+	QuotaExceeded bool     `json:"quotaExceeded,omitempty"`
 }
 
 type peerView struct {
 	ID         string          `json:"id"`
 	PublicKey  string          `json:"publicKey"`
 	Weight     int             `json:"weight,omitempty"`
+	QuotaBytes uint64          `json:"quotaBytes,omitempty"`
+	RateBps    int64           `json:"rateBps,omitempty"`
 	IPv4Pool   []string        `json:"ipv4Pool,omitempty"`
 	IPv6Pool   []string        `json:"ipv6Pool,omitempty"`
 	IPv6Subnet string          `json:"ipv6Subnet,omitempty"`
@@ -123,11 +146,16 @@ type endpointView struct {
 }
 
 type peerHealthView struct {
-	ID          string  `json:"id"`
-	State       string  `json:"state"`
-	ActivePaths int     `json:"activePaths"`
-	RTTMs       float64 `json:"rttMs"`
-	LossPct     float64 `json:"lossPct"`
+	ID            string  `json:"id"`
+	State         string  `json:"state"`
+	ActivePaths   int     `json:"activePaths"`
+	RTTMs         float64 `json:"rttMs"`
+	LossPct       float64 `json:"lossPct"`
+	BytesSent     uint64  `json:"bytesSent"`
+	BytesRecv     uint64  `json:"bytesRecv"`
+	QuotaBytes    uint64  `json:"quotaBytes,omitempty"`
+	RateBps       int64   `json:"rateBps,omitempty"`
+	QuotaExceeded bool    `json:"quotaExceeded,omitempty"`
 }
 
 type pathView struct {

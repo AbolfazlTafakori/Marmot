@@ -3,12 +3,14 @@ import QRCode from 'qrcode';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, call } from '@/shared/api/client';
 import { meKey, useAuth } from '@/shared/auth/context';
+import { usePanelText } from '@/shared/i18n/panelText';
 import { useI18n } from '@/shared/i18n/useI18n';
 import { useTheme, type ThemeChoice } from '@/shared/theme';
 import { Alert, Button, Card, ErrorMessage, Field, Input, PageHeader, Select } from '@/shared/ui';
 
 export function SettingsPage() {
   const { m, locale, setLocale } = useI18n();
+  const pt = usePanelText(locale);
   const [theme, setTheme] = useTheme();
   const { me } = useAuth();
   const qc = useQueryClient();
@@ -17,6 +19,20 @@ export function SettingsPage() {
     onSettled: () => {
       qc.clear();
       qc.setQueryData(meKey, null);
+    },
+  });
+
+  const [curPass, setCurPass] = useState('');
+  const [nextPass, setNextPass] = useState('');
+  const [passSaved, setPassSaved] = useState(false);
+  const changePass = useMutation({
+    mutationFn: () =>
+      call(api.PUT('/auth/password', { body: { currentPassword: curPass, newPassword: nextPass } })),
+    onSuccess: (updated) => {
+      setCurPass('');
+      setNextPass('');
+      setPassSaved(true);
+      qc.setQueryData(meKey, updated);
     },
   });
 
@@ -63,6 +79,49 @@ export function SettingsPage() {
           </div>
         </Card>
         {me && <TwoFactor enabled={me.totpEnabled} />}
+        {me && (
+          <Card title={pt.common.savePass}>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setPassSaved(false);
+                changePass.mutate();
+              }}
+              className="space-y-3"
+            >
+              {passSaved && <Alert tone="success">{m.common.saved}</Alert>}
+              <ErrorMessage error={changePass.error} />
+              <Field label={pt.common.currentPass}>
+                <Input
+                  ltr
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={curPass}
+                  onChange={(e) => {
+                    setCurPass(e.target.value);
+                  }}
+                />
+              </Field>
+              <Field label={pt.common.newPass} hint={m.admins.passwordHint}>
+                <Input
+                  ltr
+                  type="password"
+                  required
+                  minLength={12}
+                  autoComplete="new-password"
+                  value={nextPass}
+                  onChange={(e) => {
+                    setNextPass(e.target.value);
+                  }}
+                />
+              </Field>
+              <Button type="submit" busy={changePass.isPending}>
+                {pt.common.savePass}
+              </Button>
+            </form>
+          </Card>
+        )}
       </div>
     </>
   );

@@ -26,15 +26,16 @@ func (r Role) Valid() bool { return r == RoleOwner || r == RoleOperator || r == 
 
 // Admin is a panel administrator.
 type Admin struct {
-	ID           string
-	Username     string
-	Role         Role
-	PasswordHash string
-	TOTPSecret   string // base32; empty = TOTP off
-	TOTPPending  string // secret awaiting confirmation
-	Locale       string
-	CreatedAt    time.Time
-	LastLoginAt  time.Time // zero = never
+	ID                 string
+	Username           string
+	Role               Role
+	PasswordHash       string
+	TOTPSecret         string // base32; empty = TOTP off
+	TOTPPending        string // secret awaiting confirmation
+	Locale             string
+	MustChangePassword bool
+	CreatedAt          time.Time
+	LastLoginAt        time.Time // zero = never
 }
 
 // TOTPEnabled reports whether a second factor is required.
@@ -46,19 +47,21 @@ func newID() string {
 	return hex.EncodeToString(b)
 }
 
-const adminCols = `id, username, password_hash, role, totp_secret, totp_pending, locale, created_at, last_login_at`
+const adminCols = `id, username, password_hash, role, totp_secret, totp_pending, locale, must_change_password, created_at, last_login_at`
 
 func scanAdmin(row interface{ Scan(...any) error }) (*Admin, error) {
 	var a Admin
+	var mustChange int
 	var created int64
 	var last sql.NullInt64
-	err := row.Scan(&a.ID, &a.Username, &a.PasswordHash, &a.Role, &a.TOTPSecret, &a.TOTPPending, &a.Locale, &created, &last)
+	err := row.Scan(&a.ID, &a.Username, &a.PasswordHash, &a.Role, &a.TOTPSecret, &a.TOTPPending, &a.Locale, &mustChange, &created, &last)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	a.MustChangePassword = mustChange != 0
 	a.CreatedAt = fromMs(created)
 	if last.Valid {
 		a.LastLoginAt = fromMs(last.Int64)
@@ -75,9 +78,13 @@ func (s *Store) CreateAdmin(ctx context.Context, a *Admin) error {
 	if a.Locale == "" {
 		a.Locale = "fa"
 	}
+	mustChange := 0
+	if a.MustChangePassword {
+		mustChange = 1
+	}
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO admins (id, username, password_hash, role, locale, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		a.ID, a.Username, a.PasswordHash, a.Role, a.Locale, ms(a.CreatedAt))
+		`INSERT INTO admins (id, username, password_hash, role, locale, must_change_password, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		a.ID, a.Username, a.PasswordHash, a.Role, a.Locale, mustChange, ms(a.CreatedAt))
 	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
 		return ErrDuplicate
 	}
@@ -158,13 +165,24 @@ func (s *Store) updateAdmin(ctx context.Context, query string, args ...any) erro
 	return nil
 }
 
-// SetPassword replaces an administrator's password hash and ends their
-// sessions.
+// SetPassword replaces an administrator's password hash, clears
+// must_change_password, and ends their sessions.
 func (s *Store) SetPassword(ctx context.Context, id, hash string) error {
-	if err := s.updateAdmin(ctx, `UPDATE admins SET password_hash = ? WHERE id = ?`, hash, id); err != nil {
+	if err := s.updateAdmin(ctx, `UPDATE admins SET password_hash = ?, must_change_password = 0 WHERE id = ?`, hash, id); err != nil {
 		return err
 	}
 	return s.DeleteAdminSessions(ctx, id)
+}
+
+// SetPasswordKeepSession updates an administrator's password hash and clears
+// must_change_password while preserving keepTokenHash so an in-panel password
+// change does not force an immediate re-login.
+func (s *Store) SetPasswordKeepSession(ctx context.Context, id, hash string, keepTokenHash []byte) error {
+	if err := s.updateAdmin(ctx, `UPDATE admins SET password_hash = ?, must_change_password = 0 WHERE id = ?`, hash, id); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `DELETE FROM auth_sessions WHERE admin_id = ? AND token_hash != ?`, id, keepTokenHash)
+	return err
 }
 
 // SetTOTPPending stores a secret awaiting confirmation.

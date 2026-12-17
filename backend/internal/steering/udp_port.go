@@ -55,11 +55,18 @@ func (u *udpPort) readLoop() {
 			}
 			continue // e.g. ICMP port unreachable reported on Windows
 		}
+		if u.p.overQuota() {
+			continue
+		}
 		f := u.flow(from)
 		if f == nil {
 			return
 		}
 		u.p.bytesIn.Add(int64(n))
+		if u.p.waitQuotaAndRate(n) != nil {
+			f.close()
+			continue
+		}
 		pkt := core.GetBuf(n)
 		copy(*pkt, buf[:n])
 		select {
@@ -208,6 +215,9 @@ func (f *udpFlow) downlink(st session.Stream) {
 			return
 		}
 		f.touch()
+		if f.u.p.waitQuotaAndRate(n) != nil {
+			return
+		}
 		if _, err := f.u.conn.WriteToUDPAddrPort(buf[:n], f.client); err != nil {
 			return
 		}

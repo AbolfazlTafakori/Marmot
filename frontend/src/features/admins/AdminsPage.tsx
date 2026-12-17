@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api, call, type Schemas } from '@/shared/api/client';
 import { useAuth } from '@/shared/auth/context';
+import { usePanelText } from '@/shared/i18n/panelText';
 import { fill, useI18n } from '@/shared/i18n/useI18n';
 import {
   Badge,
@@ -22,7 +23,8 @@ type Role = Schemas['Role'];
 const adminsKey = ['admins'] as const;
 
 export function AdminsPage() {
-  const { m, f } = useI18n();
+  const { m, f, locale } = useI18n();
+  const pt = usePanelText(locale);
   const { me } = useAuth();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: adminsKey, queryFn: () => call(api.GET('/admins')) });
@@ -30,9 +32,10 @@ export function AdminsPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<Role>('operator');
+  const [mustChangePassword, setMustChangePassword] = useState(true);
 
   const create = useMutation({
-    mutationFn: () => call(api.POST('/admins', { body: { username, password, role } })),
+    mutationFn: () => call(api.POST('/admins', { body: { username, password, role, mustChangePassword } })),
     onSuccess: () => {
       setAdding(false);
       setUsername('');
@@ -110,6 +113,16 @@ export function AdminsPage() {
                   ))}
                 </Select>
               </Field>
+              <label className="flex items-center gap-2 text-xs sm:col-span-3">
+                <input
+                  type="checkbox"
+                  checked={mustChangePassword}
+                  onChange={(e) => {
+                    setMustChangePassword(e.target.checked);
+                  }}
+                />
+                <span>{pt.common.mustChangePassTitle}</span>
+              </label>
               <div className="flex gap-2 sm:col-span-3">
                 <Button type="submit" busy={create.isPending}>
                   {m.common.add}

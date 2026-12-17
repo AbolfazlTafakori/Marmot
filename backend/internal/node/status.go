@@ -42,12 +42,15 @@ type TransitStatus struct {
 // PeerStatus is the health of one configured peer. BytesSent and
 // BytesRecv are totals since the node started, over all sessions.
 type PeerStatus struct {
-	ID        core.NodeID
-	Weight    int
-	State     string
-	Sessions  []SessionStatus
-	BytesSent uint64
-	BytesRecv uint64
+	ID            core.NodeID
+	Weight        int
+	State         string
+	Sessions      []SessionStatus
+	BytesSent     uint64
+	BytesRecv     uint64
+	QuotaBytes    uint64
+	RateBps       int64
+	QuotaExceeded bool
 }
 
 // SessionStatus describes one session with a peer.
@@ -114,10 +117,17 @@ func (n *Node) Snapshot() Status {
 		id := core.NodeID(p.ID)
 		ps := PeerStatus{ID: id, Weight: p.Weight, State: PeerDown, Sessions: byPeer[id],
 			BytesSent: closed[id].sent, BytesRecv: closed[id].recv}
+		if p.Quota > 0 {
+			ps.QuotaBytes = uint64(p.Quota)
+		}
+		if p.RateBps > 0 {
+			ps.RateBps = int64(p.RateBps)
+		}
 		for j := range ps.Sessions {
 			ps.BytesSent += ps.Sessions[j].BytesSent
 			ps.BytesRecv += ps.Sessions[j].BytesRecv
 		}
+		ps.QuotaExceeded = ps.QuotaBytes > 0 && ps.BytesSent+ps.BytesRecv >= ps.QuotaBytes
 		ps.State = peerState(ps.Sessions)
 		st.Peers = append(st.Peers, ps)
 	}

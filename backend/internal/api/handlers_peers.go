@@ -18,6 +18,12 @@ type sessionPath = node.PathStatus
 func peerViewOf(p config.Peer, health map[string]node.PeerStatus) peerView {
 	v := peerView{ID: p.ID, PublicKey: p.PublicKey, Weight: p.Weight, IPv4Pool: p.IPv4Pool, IPv6Pool: p.IPv6Pool,
 		IPv6Subnet: p.IPv6Subnet, Endpoints: []endpointView{}}
+	if p.Quota > 0 {
+		v.QuotaBytes = uint64(p.Quota)
+	}
+	if p.RateBps > 0 {
+		v.RateBps = int64(p.RateBps)
+	}
 	for _, e := range p.Endpoints {
 		ev := endpointView{Transport: e.Transport, Direction: e.Direction, Family: e.Family, Options: e.Options}
 		if ev.Direction == "" {
@@ -74,7 +80,16 @@ func (s *Server) handlePeerGet(w http.ResponseWriter, r *http.Request, a *authCt
 // peerFromView converts an API peer to config; config validation checks
 // the values.
 func peerFromView(v peerView) (config.Peer, error) {
-	p := config.Peer{ID: v.ID, PublicKey: v.PublicKey, Weight: v.Weight, IPv4Pool: v.IPv4Pool, IPv6Pool: v.IPv6Pool, IPv6Subnet: v.IPv6Subnet}
+	p := config.Peer{
+		ID:         v.ID,
+		PublicKey:  v.PublicKey,
+		Weight:     v.Weight,
+		Quota:      config.ByteSize(v.QuotaBytes),
+		RateBps:    config.ByteSize(v.RateBps),
+		IPv4Pool:   v.IPv4Pool,
+		IPv6Pool:   v.IPv6Pool,
+		IPv6Subnet: v.IPv6Subnet,
+	}
 	for i, e := range v.Endpoints {
 		path := fmt.Sprintf("endpoints[%d]", i)
 		ce := config.Endpoint{Transport: e.Transport, Direction: e.Direction, Family: e.Family, Options: e.Options}

@@ -20,6 +20,7 @@ import (
 	"marmot/internal/store"
 	"marmot/internal/telemetry"
 	"marmot/internal/transport"
+	"marmot/internal/webui"
 )
 
 // cmdRun runs the node, the panel API and the metrics endpoint until
@@ -70,7 +71,7 @@ func cmdRun(args []string) error {
 	if err := n.Start(); err != nil {
 		return err
 	}
-	srv, err := api.New(api.Config{Node: n, Store: st, ConfigPath: path, Logs: logs,
+	srv, err := api.New(api.Config{Node: n, Store: st, ConfigPath: path, WebFS: webui.DistFS(), Logs: logs,
 		Logger: log.With("component", "api"), Version: version})
 	if err != nil {
 		_ = n.Stop()

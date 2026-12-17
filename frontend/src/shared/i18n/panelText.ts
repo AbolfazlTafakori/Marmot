@@ -58,6 +58,10 @@ export const PANEL_TEXT = {
         reverse: 'Reverse',
         bidir: 'Auto Bi-Dir',
       },
+      quotaUsage: 'Traffic & Quota',
+      quotaUnlimited: 'Unlimited',
+      quotaExceeded: 'Quota Exhausted',
+      rateCap: 'Rate Limit',
     },
     lab: {
       title: 'Path Lab · Marmot Doctor',
@@ -88,6 +92,16 @@ export const PANEL_TEXT = {
       vipPorts: 'VIP Duplicated (Zero-Drop)',
       bypassPorts: 'Safety-Locked Bypassed Ports',
       bypassNote: 'Never intercepted by Marmot so SSH and the Web Panel stay reachable.',
+      colQuotaGb: 'Quota (GB)',
+      colRateMbps: 'Rate Cap (Mbps)',
+      splitDnsTitle: 'Anti-Leak Split-DNS & Domestic Direct Routing (Exit Mode)',
+      splitDnsDesc:
+        'Queries for domestic domains resolve locally; all other DNS queries ride over encrypted TCP inside the exit tunnel.',
+      splitListen: 'Local Split-DNS UDP Listener',
+      tunnelDns: 'Tunneled Remote DNS Upstream',
+      directDns: 'Domestic Direct DNS Upstream',
+      directDomains: 'Direct Domestic Domains (comma-separated)',
+      directCidrs: 'Direct Domestic CIDRs (comma-separated)',
     },
     system: {
       title: 'System & Configuration',
@@ -192,6 +206,16 @@ export const PANEL_TEXT = {
       pairModalTitle: 'Instant Pairing Link',
       returnModalTitle: 'Return Pairing Link (Paste on First Server)',
       pendingKeyBadge: 'Awaiting Return Link',
+      secOnboardingTitle: 'Mandatory Security Onboarding',
+      mustChangePassTitle: 'Change Temporary Password',
+      mustChangePassDesc:
+        'You must set a new password (min 12 characters) before accessing the control panel.',
+      currentPass: 'Current Password',
+      newPass: 'New Password',
+      savePass: 'Update Password',
+      totpReqTitle: 'Two-Factor Authentication Required',
+      totpReqDesc:
+        'Server policy (api.require_totp) requires enrolling an authenticator app before continuing.',
     },
   },
   fa: {
@@ -251,6 +275,10 @@ export const PANEL_TEXT = {
         reverse: 'معکوس (Reverse)',
         bidir: 'دوطرفه چندمسیره',
       },
+      quotaUsage: 'مصرف ترافیک و سهمیه',
+      quotaUnlimited: 'نامحدود',
+      quotaExceeded: 'سقف حجم تکمیل شد',
+      rateCap: 'سقف سرعت',
     },
     lab: {
       title: 'آزمایشگاه مسیر · دکتر مارموت',
@@ -281,6 +309,16 @@ export const PANEL_TEXT = {
       vipPorts: 'پورت‌های VIP (ارسال دوگانه بدون قطعی)',
       bypassPorts: 'پورت‌های محافظت‌شده (بایپس امن)',
       bypassNote: 'مارموت هرگز به این پورت‌ها دست نمی‌زند تا دسترسی SSH و پنل وب قطع نشود.',
+      colQuotaGb: 'سهمیه (گیگابایت)',
+      colRateMbps: 'سقف سرعت (Mbps)',
+      splitDnsTitle: 'Split-DNS ضد نشت و مسیریابی مستقیم ایران (حالت Exit)',
+      splitDnsDesc:
+        'دامنه‌های داخلی مستقیم resolve می‌شوند و سایر درخواست‌های DNS از داخل تانل رمزشده روی سرور خارج پاسخ داده می‌شوند.',
+      splitListen: 'شنونده محلی Split-DNS (UDP)',
+      tunnelDns: 'DNS سرور خارج (داخل تانل)',
+      directDns: 'DNS مستقیم داخلی',
+      directDomains: 'دامنه‌های مستقیم داخلی (جداشده با ویرگول)',
+      directCidrs: 'رنج IPهای مستقیم داخلی (CIDR جداشده با ویرگول)',
     },
     system: {
       title: 'سیستم و پیکربندی',
@@ -385,6 +423,15 @@ export const PANEL_TEXT = {
       pairModalTitle: 'لینک جفت‌سازی آنی تانل',
       returnModalTitle: 'لینک برگشت جفت‌سازی (در سرور اول وارد کنید)',
       pendingKeyBadge: 'در انتظار لینک برگشت',
+      secOnboardingTitle: 'تکمیل اجباری امنیت حساب',
+      mustChangePassTitle: 'تغییر اجباری رمز عبور اولیه',
+      mustChangePassDesc: 'پیش از ورود به پنل مدیریت، باید یک رمز عبور جدید (حداقل ۱۲ کاراکتر) تنظیم کنید.',
+      currentPass: 'رمز عبور فعلی',
+      newPass: 'رمز عبور جدید',
+      savePass: 'ثبت رمز عبور جدید',
+      totpReqTitle: 'فعال‌سازی اجباری ورود دومرحله‌ای (2FA)',
+      totpReqDesc:
+        'طبق سیاست امنیتی سرور (api.require_totp)، پیش از ادامه باید احراز هویت دومرحله‌ای را فعال کنید.',
     },
   },
 } as const;

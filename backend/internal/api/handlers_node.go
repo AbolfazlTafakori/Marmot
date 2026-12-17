@@ -74,7 +74,15 @@ func statusView(st node.Status, now time.Time) nodeStatusView {
 // healthOf summarises a peer: its state, its active paths, and the RTT
 // and loss of the active path of its first ready session.
 func healthOf(p node.PeerStatus) peerHealthView {
-	h := peerHealthView{ID: string(p.ID), State: p.State}
+	h := peerHealthView{
+		ID:            string(p.ID),
+		State:         p.State,
+		BytesSent:     p.BytesSent,
+		BytesRecv:     p.BytesRecv,
+		QuotaBytes:    p.QuotaBytes,
+		RateBps:       p.RateBps,
+		QuotaExceeded: p.QuotaExceeded,
+	}
 	for j := range p.Sessions {
 		ss := &p.Sessions[j]
 		for i := range ss.Paths {

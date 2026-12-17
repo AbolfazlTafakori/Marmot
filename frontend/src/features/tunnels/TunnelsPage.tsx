@@ -29,7 +29,7 @@ type PeerView = Schemas['PeerView'];
 type Peer = Schemas['Peer'];
 
 export function TunnelsPage() {
-  const { locale, m } = useI18n();
+  const { locale, m, f } = useI18n();
   const t = usePanelText(locale);
   const { can } = useAuth();
   const { events, openWizard } = useLive();
@@ -340,6 +340,38 @@ export function TunnelsPage() {
                     )}
                   </div>
                 </div>
+
+                {/* Live Traffic Quota & Rate-Limit Bar */}
+                {(() => {
+                  const usedBytes = (tun.health?.bytesSent ?? 0) + (tun.health?.bytesRecv ?? 0);
+                  const quotaBytes = tun.quotaBytes ?? tun.health?.quotaBytes ?? 0;
+                  const rateBps = tun.rateBps ?? tun.health?.rateBps ?? 0;
+                  const pct = quotaBytes > 0 ? Math.min(100, (usedBytes / quotaBytes) * 100) : 0;
+                  const exceeded =
+                    Boolean(tun.health?.quotaExceeded) || (quotaBytes > 0 && usedBytes >= quotaBytes);
+                  return (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
+                        <span>{t.tunnels.quotaUsage}</span>
+                        <LtrMetric className={exceeded ? 'font-semibold text-red-500' : ''}>
+                          {f.bytes(usedBytes)} /{' '}
+                          {quotaBytes > 0 ? f.bytes(quotaBytes) : t.tunnels.quotaUnlimited}
+                          {rateBps > 0 ? ` · ${((rateBps * 8) / 1e6).toFixed(0)} Mbps` : ''}
+                        </LtrMetric>
+                      </div>
+                      {quotaBytes > 0 && (
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                          <div
+                            className={`h-full rounded-full transition-all ${
+                              exceeded ? 'bg-red-500' : pct > 80 ? 'bg-amber-500' : 'bg-emerald-500'
+                            }`}
+                            style={{ width: `${pct.toFixed(1)}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Live Paths Expandable Drawer */}
                 {expandedPaths === tun.id && (

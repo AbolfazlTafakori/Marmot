@@ -42,41 +42,33 @@ The panel is at `http://<server>:7443/` (or `https://` with `api.tls_cert`).
 | `./etc` is a directory mount | The panel replaces `marmot.toml` atomically (write + rename); that needs the directory, not a single-file mount. |
 | `memory` limit | `GOMEMLIMIT` is set to 90 % of it automatically. `GOGC` can be set in `environment:`. |
 
-## Without Docker (systemd)
+## Without Docker (systemd & `deploy/install.sh`)
+
+Run the installer on both servers (builds or downloads the single self-contained `marmot` binary with the web panel embedded via `go:embed`, configures `systemd`, and tunes Linux `sysctl` `BBR + FQ` + 32 MiB socket buffers):
 
 ```sh
-sudo install -m 0755 marmot /usr/local/bin/marmot
-sudo setcap cap_net_bind_service=+ep /usr/local/bin/marmot
-sudo useradd --system --home /var/lib/marmot marmot
-sudo install -d -o marmot -g marmot -m 0750 /etc/marmot /var/lib/marmot
-sudo -u marmot marmot keygen -out /etc/marmot/identity.key
+sudo bash deploy/install.sh install
+sudo marmot admin create -config /etc/marmot/marmot.toml -username admin -must-change
+sudo systemctl enable --now marmot
 ```
 
-`/etc/systemd/system/marmot.service`:
+### Two-Server Symmetric Pairing (`marmot://pair`)
 
-```ini
-[Unit]
-Description=Marmot tunnel node
-After=network-online.target
-Wants=network-online.target
+1. **On Server A (e.g. Iran relay):** create the tunnel and emit Leg 1 (contains only Server A's public key, never a private seed; expires in 10 minutes, single-use):
+   ```sh
+   sudo marmot link create -config /etc/marmot/marmot.toml -name kharej-01 -mode reverse -stack allweather -host <IRAN_PUBLIC_IP> -ports 443,8443
+   ```
+2. **On Server B (e.g. Kharej):** apply Leg 1, which prints Server B's signed return link (Leg 2):
+   ```sh
+   sudo marmot link apply 'marmot://pair...'
+   ```
+3. **Back on Server A:** apply Leg 2 (or paste it into Step 4 of the Web Panel Wizard) to pin Server B's real public key and bring the `Noise IK` Session v2 bond up immediately without restarting.
 
-[Service]
-User=marmot
-ExecStart=/usr/local/bin/marmot run -config /etc/marmot/marmot.toml
-ExecReload=/bin/kill -HUP $MAINPID
-Restart=on-failure
-AmbientCapabilities=CAP_NET_BIND_SERVICE CAP_NET_ADMIN
-NoNewPrivileges=true
-ProtectSystem=strict
-ReadWritePaths=/etc/marmot /var/lib/marmot
-LimitNOFILE=1048576
+To update a running node with automatic health-checked binary rollback:
 
-[Install]
-WantedBy=multi-user.target
+```sh
+sudo bash deploy/install.sh update /path/to/new/marmot
 ```
-
-To serve the panel, copy `frontend/dist` to `/usr/share/marmot/web` and set
-`api.web_root` to it.
 
 ## Operating
 

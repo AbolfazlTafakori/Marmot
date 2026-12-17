@@ -19,7 +19,7 @@
 set -u
 fail() {
   echo "FAIL: $*"
-  for f in iran2.log relay.log kharej2.log iran3.log kharej3.log iran4.log kharej4.log; do
+  for f in iran2.log relay.log kharej2.log iran3.log kharej3.log iran4.log kharej4.log iran5.log kharej5.log; do
     [ -f "$f" ] && { echo "--- $f (last 80 lines)"; tail -n 80 "$f"; }
   done
   exit 1
@@ -425,4 +425,70 @@ echo "== SIGTERM (phase 4 nodes)"
 kill -TERM $I4P $K4P; wait $I4P; A=$?; wait $K4P; B=$?
 [ $A -eq 0 ] && [ $B -eq 0 ] || fail "exit codes iran4=$A kharej4=$B"
 if grep -h '"level":"ERROR"' iran4.log kharej4.log; then fail "errors in phase 4 logs"; fi
+
+# ---------------------------------------------------------------- Phase 5
+# Camouflage & Symmetric Pairing Chaos: two nodes paired via `marmot link`
+# running Session v2 over TCP-Stealth+ (`tcp` with ChaCha20 `mask`),
+# `cover` (`HTTP/1.1` chunked NDJSON + `nginx` decoy), and Masked `udp`
+# (`mask` + `pad_max`). Blackhole TCP-mask, then Cover, then restore while
+# verifying zero stream corruption, <2000ms max stall, and nginx decoy on probe.
+./marmot keygen -out iran5.key >/dev/null
+./marmot keygen -out kharej5.key >/dev/null
+cat > iran5.toml <<CFG
+[node]
+id = "iran-05"
+identity_key_file = "iran5.key"
+[local]
+ipv4_pool = ["127.0.0.1"]
+[session]
+probe_interval = "250ms"
+standby_paths = 2
+[api]
+listen = "127.0.0.1:27485"
+data_dir = "data-i5"
+CFG
+cat > kharej5.toml <<CFG
+[node]
+id = "kharej-05"
+identity_key_file = "kharej5.key"
+[local]
+ipv4_pool = ["127.0.0.1"]
+[api]
+listen = "127.0.0.1:27483"
+data_dir = "data-k5"
+CFG
+
+URI1=$(./marmot link create -config iran5.toml -name kharej-05 -mode bidir -stack stealth -host 127.0.0.1 -ports 22092 | sed -n "s/.*'\(marmot:\/\/pair\.[^']*\)'.*/\1/p")
+[ -n "$URI1" ] || fail "phase 5 link create produced no URI"
+URI2=$(./marmot link apply -config kharej5.toml -key kharej5.key -data data-k5 "$URI1" | sed -n "s/.*'\(marmot:\/\/pair\.[^']*\)'.*/\1/p")
+[ -n "$URI2" ] || fail "phase 5 link apply produced no return URI"
+./marmot link apply -config iran5.toml -key iran5.key -data data-i5 "$URI2" >/dev/null || fail "phase 5 symmetric return link apply failed"
+
+# Shift kharej-05 listener ports on loopback (+100) so both nodes coexist on lo,
+# and map tunneled port 22092 -> echo 23040.
+sed -i 's/port = 9443/port = 9543_TMP/; s/port = 8088/port = 8188/; s/port = 9440/port = 9540/; s/9543_TMP/9843/' kharej5.toml
+sed -i 's/ports = \[9443\]/ports = [9843]/; s/ports = \[8088\]/ports = [8188]/; s/ports = \[9440\]/ports = [9540]/' iran5.toml
+sed -i '/tunneled_ports = \[22092\]/a [steering.port_map]\n22092 = 23040' iran5.toml
+
+./marmot run -config kharej5.toml 2> kharej5.log & K5P=$!
+./marmot run -config iran5.toml 2> iran5.log & I5P=$!
+sleep 3
+
+# Active-probe check against cover listener (:8188): must present nginx decoy!
+HDR=$(curl -sI http://127.0.0.1:8188/ | tr -d '\r')
+echo "$HDR" | grep -qi '^Server: nginx' || fail "cover listener did not serve nginx decoy: $HDR"
+
+echo "== 30 s verified stream over stealth stack (tls+frag, cover+decoy, tcp+mask); blackhole tcp+mask then cover"
+./chaos -via 127.0.0.1:22092 -echo 127.0.0.1:23040 -for 30s -rate 4194304 > chaos5.out & CP=$!
+sleep 6;  blackhole 9540; echo "   t=6   tcp+mask (:9540) blocked"
+sleep 8;  blackhole 8188; echo "   t=14  cover (:8188) blocked: tls+frag (:9843) carrying stream"
+sleep 8;  restore 9540; restore 8188; echo "   t=22  stealth carriers restored"
+wait $CP || { cat chaos5.out; fail "stream did not survive phase 5 stealth blackholes"; }
+cat chaos5.out
+stall_ms chaos5.out 2000 || fail "longest stall over 2000ms in phase 5"
+
+echo "== SIGTERM (phase 5 nodes)"
+kill -TERM $I5P $K5P; wait $I5P; A=$?; wait $K5P; B=$?
+[ $A -eq 0 ] && [ $B -eq 0 ] || fail "exit codes iran5=$A kharej5=$B"
+if grep -h '"level":"ERROR"' iran5.log kharej5.log; then fail "errors in phase 5 logs"; fi
 echo "CHAOS SUITE PASSED"

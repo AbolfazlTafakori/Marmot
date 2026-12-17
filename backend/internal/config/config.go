@@ -39,6 +39,10 @@ type Steering struct {
 	PortProtocols map[string][]string `toml:"port_protocols,omitempty"`
 	// PortPeers restricts which peers may carry a port (default: all).
 	PortPeers map[string][]string `toml:"port_peers,omitempty"`
+	// PortQuota limits total (in + out) bytes forwarded on a port; 0 = unlimited.
+	PortQuota map[string]ByteSize `toml:"port_quota,omitempty"`
+	// PortRateBps caps aggregate throughput on a port in bytes/sec; 0 = unlimited.
+	PortRateBps map[string]ByteSize `toml:"port_rate_bps,omitempty"`
 }
 
 // PanelIntegration controls delivery on the receiving node.
@@ -52,8 +56,13 @@ type PanelIntegration struct {
 
 // SOCKS5 is the local inbound used in exit mode.
 type SOCKS5 struct {
-	Enabled bool   `toml:"enabled,omitempty"`
-	Listen  string `toml:"listen,omitempty"`
+	Enabled        bool     `toml:"enabled,omitempty"`
+	Listen         string   `toml:"listen,omitempty"`
+	DNSUpstream    string   `toml:"dns_upstream,omitempty"`
+	SplitDNSListen string   `toml:"split_dns_listen,omitempty"`
+	DirectDomains  []string `toml:"direct_domains,omitempty"`
+	DirectCIDRs    []string `toml:"direct_cidrs,omitempty"`
+	DirectUpstream string   `toml:"direct_dns_upstream,omitempty"`
 }
 
 // Local lists addresses this node may originate paths from.
@@ -112,6 +121,8 @@ type Peer struct {
 	ID         string     `toml:"id,omitempty"`
 	PublicKey  string     `toml:"public_key,omitempty"`
 	Weight     int        `toml:"weight,omitempty"`
+	Quota      ByteSize   `toml:"quota,omitempty"`
+	RateBps    ByteSize   `toml:"rate_bps,omitempty"`
 	IPv4Pool   []string   `toml:"ipv4_pool,omitempty"`
 	IPv6Pool   []string   `toml:"ipv6_pool,omitempty"`
 	IPv6Subnet string     `toml:"ipv6_subnet,omitempty"`
@@ -132,12 +143,14 @@ type Endpoint struct {
 
 // API is the panel / control-plane listener.
 type API struct {
-	Listen   string   `toml:"listen,omitempty"`
-	TLSCert  string   `toml:"tls_cert,omitempty"`
-	TLSKey   string   `toml:"tls_key,omitempty"`
-	AllowIPs []string `toml:"allow_ips,omitempty"`
-	DataDir  string   `toml:"data_dir,omitempty"`
-	WebRoot  string   `toml:"web_root,omitempty"`
+	Listen      string   `toml:"listen,omitempty"`
+	BasePath    string   `toml:"base_path,omitempty"`
+	RequireTOTP bool     `toml:"require_totp,omitempty"`
+	TLSCert     string   `toml:"tls_cert,omitempty"`
+	TLSKey      string   `toml:"tls_key,omitempty"`
+	AllowIPs    []string `toml:"allow_ips,omitempty"`
+	DataDir     string   `toml:"data_dir,omitempty"`
+	WebRoot     string   `toml:"web_root,omitempty"`
 }
 
 // Telemetry configures logs and metrics.

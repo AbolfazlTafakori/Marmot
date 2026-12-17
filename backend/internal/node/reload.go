@@ -44,6 +44,8 @@ func (n *Node) Reload(next *config.Config) error {
 	n.mu.Lock()
 	n.cfg = next
 	n.weights = peerWeights(next)
+	n.policies = buildPeerPolicies(n.policies, next)
+	n.split = parseSplitRouting(next.SOCKS5)
 	n.mu.Unlock()
 
 	errs := []error{n.applyListeners(next)}

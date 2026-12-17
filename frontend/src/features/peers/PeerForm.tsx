@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import type { Schemas } from '@/shared/api/client';
+import { usePanelText } from '@/shared/i18n/panelText';
 import { useI18n } from '@/shared/i18n/useI18n';
 import { Button, Field, Input, Select } from '@/shared/ui';
 
@@ -19,11 +20,16 @@ interface EndpointDraft {
 type Direction = 'outbound' | 'inbound' | 'both';
 const directions: Direction[] = ['outbound', 'inbound', 'both'];
 
-// Transports in this build (Phase 4).
-const transports = ['tls', 'tcp', 'ws', 'grpc', 'quic', 'udp'];
+// Transports in this build (Phase 5).
+const transports = ['tls', 'tcp', 'ws', 'grpc', 'quic', 'udp', 'cover'];
 
 /** The option each transport keeps in the extra field. */
-const extraOption: Record<string, string | undefined> = { ws: 'path', grpc: 'service', quic: 'alpn' };
+const extraOption: Record<string, string | undefined> = {
+  ws: 'path',
+  cover: 'path',
+  grpc: 'service',
+  quic: 'alpn',
+};
 const extraKeys = new Set(Object.values(extraOption));
 
 const extraPlaceholder: Record<string, string | undefined> = { grpc: 'marmot.Tunnel', quic: 'h3' };
@@ -87,12 +93,19 @@ export function PeerForm({
   onSubmit: (p: Peer) => void;
   onCancel: () => void;
 }) {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
+  const pt = usePanelText(locale);
   const extraLabel = (t: string) =>
     t === 'grpc' ? m.peers.grpcService : t === 'quic' ? m.peers.quicAlpn : m.peers.wsPath;
   const [id, setId] = useState(initial?.id ?? '');
   const [publicKey, setPublicKey] = useState(initial?.publicKey ?? '');
   const [weight, setWeight] = useState(String(initial?.weight ?? 1));
+  const [quotaGb, setQuotaGb] = useState(
+    initial?.quotaBytes ? String(Number((initial.quotaBytes / 1e9).toFixed(2))) : '',
+  );
+  const [rateMbps, setRateMbps] = useState(
+    initial?.rateBps ? String(Number(((initial.rateBps * 8) / 1e6).toFixed(1))) : '',
+  );
   const [pool, setPool] = useState((initial?.ipv4Pool ?? []).join(', '));
   const [pool6, setPool6] = useState((initial?.ipv6Pool ?? []).join(', '));
   const [endpoints, setEndpoints] = useState<EndpointDraft[]>((initial?.endpoints ?? []).map(toDraft));
@@ -100,10 +113,14 @@ export function PeerForm({
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const ipv6Pool = pool6.split(/[,\s]+/).filter(Boolean);
+    const parsedQuota = Number(quotaGb);
+    const parsedRate = Number(rateMbps);
     onSubmit({
       id: id.trim(),
       publicKey: publicKey.trim(),
       weight: Number(weight) || 1,
+      ...(parsedQuota > 0 ? { quotaBytes: Math.round(parsedQuota * 1e9) } : {}),
+      ...(parsedRate > 0 ? { rateBps: Math.round((parsedRate * 1e6) / 8) } : {}),
       ipv4Pool: pool.split(/[,\s]+/).filter(Boolean),
       ...(ipv6Pool.length ? { ipv6Pool } : {}),
       ...(initial?.ipv6Subnet ? { ipv6Subnet: initial.ipv6Subnet } : {}),
@@ -169,6 +186,34 @@ export function PeerForm({
             value={pool6}
             onChange={(e) => {
               setPool6(e.target.value);
+            }}
+          />
+        </Field>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label={pt.routing.colQuotaGb}>
+          <Input
+            ltr
+            type="number"
+            min={0}
+            step="any"
+            placeholder="0 (Unlimited)"
+            value={quotaGb}
+            onChange={(e) => {
+              setQuotaGb(e.target.value);
+            }}
+          />
+        </Field>
+        <Field label={pt.routing.colRateMbps}>
+          <Input
+            ltr
+            type="number"
+            min={0}
+            step="any"
+            placeholder="0 (Unlimited)"
+            value={rateMbps}
+            onChange={(e) => {
+              setRateMbps(e.target.value);
             }}
           />
         </Field>

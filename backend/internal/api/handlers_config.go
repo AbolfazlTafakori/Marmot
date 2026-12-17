@@ -7,6 +7,7 @@ import (
 
 	"marmot/internal/config"
 	"marmot/internal/core"
+	"marmot/internal/steering"
 )
 
 func (s *Server) handleConfigGet(w http.ResponseWriter, r *http.Request, a *authCtx) {
@@ -87,10 +88,34 @@ func (s *Server) handleReload(w http.ResponseWriter, r *http.Request, a *authCtx
 
 const bypassNote = "Ports not listed here are never bound by Marmot; their traffic goes straight to whatever listens on them."
 
-func steeringFrom(c *config.Config) steeringView {
-	v := steeringView{Ports: []portRuleView{}, BypassNote: bypassNote}
+func steeringFrom(c *config.Config, livePorts []steering.PortStatus) steeringView {
+	byPort := make(map[uint16]steering.PortStatus, len(livePorts))
+	for _, ps := range livePorts {
+		byPort[ps.Rule.Port] = ps
+	}
+	v := steeringView{
+		Ports:      []portRuleView{},
+		BypassNote: bypassNote,
+		SplitRouting: &splitRoutingView{
+			SplitDNSListen:    c.SOCKS5.SplitDNSListen,
+			DNSUpstream:       c.SOCKS5.DNSUpstream,
+			DirectDNSUpstream: c.SOCKS5.DirectUpstream,
+			DirectDomains:     c.SOCKS5.DirectDomains,
+			DirectCIDRs:       c.SOCKS5.DirectCIDRs,
+		},
+	}
 	for _, pr := range c.Steering.PortRules() {
-		pv := portRuleView{Port: int(pr.Port), Class: pr.Class.String(), TargetPort: int(pr.TargetPort)}
+		pv := portRuleView{
+			Port:       int(pr.Port),
+			Class:      pr.Class.String(),
+			TargetPort: int(pr.TargetPort),
+			QuotaBytes: pr.QuotaBytes,
+			RateBps:    pr.RateBps,
+		}
+		if ps, ok := byPort[pr.Port]; ok {
+			pv.BytesUsed = uint64(max(ps.BytesIn, 0)) + uint64(max(ps.BytesOut, 0))
+			pv.QuotaExceeded = ps.QuotaExceeded
+		}
 		for _, p := range pr.Protos {
 			pv.Protocols = append(pv.Protocols, p.String())
 		}
@@ -100,7 +125,7 @@ func steeringFrom(c *config.Config) steeringView {
 }
 
 func (s *Server) handleSteeringGet(w http.ResponseWriter, r *http.Request, a *authCtx) {
-	writeJSON(w, http.StatusOK, steeringFrom(s.cfg.Node.Config()))
+	writeJSON(w, http.StatusOK, steeringFrom(s.cfg.Node.Config(), s.cfg.Node.Snapshot().Ports))
 }
 
 func (s *Server) handleSteeringPut(w http.ResponseWriter, r *http.Request, a *authCtx) {
@@ -108,13 +133,25 @@ func (s *Server) handleSteeringPut(w http.ResponseWriter, r *http.Request, a *au
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	loaded, warnings, err := s.mutateConfig(func(c *config.Config) error { return applySteering(c, req.Ports) })
+	loaded, warnings, err := s.mutateConfig(func(c *config.Config) error {
+		if err := applySteering(c, req.Ports); err != nil {
+			return err
+		}
+		if req.SplitRouting != nil {
+			c.SOCKS5.SplitDNSListen = req.SplitRouting.SplitDNSListen
+			c.SOCKS5.DNSUpstream = req.SplitRouting.DNSUpstream
+			c.SOCKS5.DirectUpstream = req.SplitRouting.DirectDNSUpstream
+			c.SOCKS5.DirectDomains = req.SplitRouting.DirectDomains
+			c.SOCKS5.DirectCIDRs = req.SplitRouting.DirectCIDRs
+		}
+		return nil
+	})
 	if err != nil {
 		s.writeConfigError(w, err)
 		return
 	}
 	s.audit(r, a, "steering.update", strconv.Itoa(len(req.Ports))+" ports")
-	v := steeringFrom(loaded.Config)
+	v := steeringFrom(loaded.Config, s.cfg.Node.Snapshot().Ports)
 	v.Warnings = warnings
 	writeJSON(w, http.StatusOK, v)
 }
@@ -130,6 +167,7 @@ func applySteering(c *config.Config, rules []portRuleView) error {
 	}
 	st.TunneledPorts, st.VIPControlPorts = nil, nil
 	st.PortMap, st.PortProtocols = nil, nil
+	st.PortQuota, st.PortRateBps = nil, nil
 	keepPeers := st.PortPeers
 	st.PortPeers = nil
 	for i, r := range rules {
@@ -166,6 +204,18 @@ func applySteering(c *config.Config, rules []portRuleView) error {
 				st.PortMap = map[string]uint16{}
 			}
 			st.PortMap[key] = uint16(r.TargetPort)
+		}
+		if r.QuotaBytes > 0 {
+			if st.PortQuota == nil {
+				st.PortQuota = map[string]config.ByteSize{}
+			}
+			st.PortQuota[key] = config.ByteSize(r.QuotaBytes)
+		}
+		if r.RateBps > 0 {
+			if st.PortRateBps == nil {
+				st.PortRateBps = map[string]config.ByteSize{}
+			}
+			st.PortRateBps[key] = config.ByteSize(r.RateBps)
 		}
 		if peers, ok := keepPeers[key]; ok {
 			if st.PortPeers == nil {

@@ -1,11 +1,13 @@
 import type { ReactElement } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { LoginPage } from '@/features/auth/LoginPage';
+import { SecurityOnboardingPage } from '@/features/auth/SecurityOnboardingPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { DoctorPage } from '@/features/doctor/DoctorPage';
 import { PortsPage } from '@/features/ports/PortsPage';
 import { SystemPage } from '@/features/system/SystemPage';
 import { TunnelsPage } from '@/features/tunnels/TunnelsPage';
+import { getPanelBasePath } from '@/shared/api/client';
 import { useAuth, type Role } from '@/shared/auth/context';
 import { Loading } from '@/shared/ui';
 import { Layout } from './Layout';
@@ -25,8 +27,11 @@ export function App() {
     );
   }
   if (!me) return <LoginPage />;
+  if (me.mustChangePassword || me.totpSetupRequired) {
+    return <SecurityOnboardingPage />;
+  }
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={getPanelBasePath() || undefined}>
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<DashboardPage />} />

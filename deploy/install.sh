@@ -8,6 +8,15 @@ WEB_DIR="/usr/share/marmot/web"
 SERVICE_FILE="/etc/systemd/system/marmot.service"
 CFG_FILE="${ETC_DIR}/marmot.toml"
 KEY_FILE="${ETC_DIR}/identity.key"
+MARMOT_REPO="${MARMOT_REPO:-marmot-tunnel/marmot}"
+
+detect_arch() {
+  case "$(uname -m)" in
+    x86_64|amd64) echo "amd64" ;;
+    aarch64|arm64) echo "arm64" ;;
+    *) echo "error: unsupported CPU architecture $(uname -m)" >&2; exit 1 ;;
+  esac
+}
 
 require_root() {
   if [[ ${EUID} -ne 0 ]]; then
@@ -46,20 +55,36 @@ build_or_copy() {
   if [[ -n "${src_bin}" && -f "${src_bin}" ]]; then
     install -m 0755 "${src_bin}" "${BIN_PATH}"
   elif [[ -f "backend/go.mod" ]]; then
-    echo "Building marmot binary..."
-    (cd backend && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "${BIN_PATH}" ./cmd/marmot)
-    chmod 0755 "${BIN_PATH}"
     if [[ -d "frontend/dist" ]]; then
-      mkdir -p "${WEB_DIR}"
+      mkdir -p "${WEB_DIR}" backend/internal/webui/dist
       cp -R frontend/dist/. "${WEB_DIR}/"
+      cp -R frontend/dist/. backend/internal/webui/dist/
     elif command -v npm >/dev/null 2>&1 && [[ -f "frontend/package.json" ]]; then
       echo "Building web panel..."
       (cd frontend && npm ci --no-audit --no-fund && npm run build)
-      mkdir -p "${WEB_DIR}"
+      mkdir -p "${WEB_DIR}" backend/internal/webui/dist
       cp -R frontend/dist/. "${WEB_DIR}/"
+      cp -R frontend/dist/. backend/internal/webui/dist/
     fi
+    echo "Building single-binary marmot (embedded web panel)..."
+    (cd backend && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "${BIN_PATH}" ./cmd/marmot)
+    chmod 0755 "${BIN_PATH}"
+  elif command -v curl >/dev/null 2>&1; then
+    local arch tmp_dir asset_url sums_url
+    arch="$(detect_arch)"
+    tmp_dir="$(mktemp -d)"
+    asset_url="${MARMOT_RELEASE_URL:-https://github.com/${MARMOT_REPO}/releases/latest/download}/marmot-linux-${arch}.tar.gz"
+    sums_url="${MARMOT_RELEASE_URL:-https://github.com/${MARMOT_REPO}/releases/latest/download}/SHA256SUMS"
+    echo "Downloading ${asset_url}..."
+    curl -fsSL "${asset_url}" -o "${tmp_dir}/marmot-linux-${arch}.tar.gz"
+    if curl -fsSL "${sums_url}" -o "${tmp_dir}/SHA256SUMS" 2>/dev/null; then
+      (cd "${tmp_dir}" && grep "marmot-linux-${arch}.tar.gz" SHA256SUMS | sha256sum -c -)
+    fi
+    tar -xzf "${tmp_dir}/marmot-linux-${arch}.tar.gz" -C "${tmp_dir}"
+    install -m 0755 "${tmp_dir}/marmot" "${BIN_PATH}"
+    rm -rf "${tmp_dir}"
   else
-    echo "error: pass path to marmot binary or run from the Marmot repository root" >&2
+    echo "error: pass path to marmot binary, install curl, or run from the Marmot repository root" >&2
     exit 1
   fi
   setcap cap_net_bind_service,cap_net_admin=+ep "${BIN_PATH}" 2>/dev/null || true

@@ -21,6 +21,10 @@ protocols = ["tcp", "udp"]            # default for every port
 2052 = 12052                          # default: same port
 [steering.port_protocols]
 2057 = ["udp"]                        # e.g. a Hysteria2 inbound
+# [steering.port_quota]
+# 8443 = "500GiB"                     # optional per-port traffic quota
+# [steering.port_rate_bps]
+# 8443 = "25MiB"                      # optional per-port rate limit (bytes/s)
 
 # Inter-node listeners (hidden from users; must not collide with user ports)
 [[transport_listen]]
@@ -46,10 +50,15 @@ port_range = "41000-41099"
 preserve_client_ip = "proxy_v2"       # none | proxy_v2
 skip_double_encryption = true         # inner TLS/Reality: auth headers only
 
-# Exit mode: local SOCKS5 for a panel running on this node
+# Exit mode: local SOCKS5 + optional anti-leak Split-DNS & domestic direct routing
 [socks5]
 enabled = false
 listen = "127.0.0.1:1080"
+# split_dns_listen = "127.0.0.1:5353" # local UDP DNS stub (foreign queries ride tunnel TCP)
+# dns_upstream = "1.1.1.1:53"         # resolved on the remote exit node
+# direct_dns_upstream = "9.9.9.9:53"  # resolved directly for direct_domains
+# direct_domains = ["ir", "shaparak.ir"]
+# direct_cidrs = ["10.0.0.0/8"]
 
 # ---------------------------------------------------------------
 # Local addresses used to originate paths
@@ -84,6 +93,8 @@ max_hops = 2
 id = "kharej-germany-01"
 public_key = "ed25519:BASE64PUBLICKEY..."
 weight = 5
+# quota = "2TiB"                      # optional per-peer traffic quota
+# rate_bps = "64MiB"                  # optional per-peer rate cap (bytes/s)
 ipv4_pool = ["198.51.100.1", "198.51.100.2"]
 ipv6_pool = ["2001:db8:2::10"]          # IPv6 addresses the peer listens on
 ipv6_subnet = "2001:db8:2::/64"         # Phase 4: rotating addresses
@@ -128,6 +139,8 @@ ipv4_pool = ["203.0.113.5"]
 # ---------------------------------------------------------------
 [api]
 listen = "0.0.0.0:7443"
+# base_path = "/p-9f4c2a"             # secret URL prefix; outside paths return nginx 404 decoy
+# require_totp = true                 # mandate 2FA enrollment before accessing panel endpoints
 tls_cert = "/etc/marmot/panel.crt"
 tls_key = "/etc/marmot/panel.key"
 allow_ips = []                        # empty = any

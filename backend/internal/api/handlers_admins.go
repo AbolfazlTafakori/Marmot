@@ -53,7 +53,7 @@ func (s *Server) handleAdminCreate(w http.ResponseWriter, r *http.Request, a *au
 		s.internal(w, err)
 		return
 	}
-	adm := &store.Admin{Username: req.Username, PasswordHash: hash, Role: role}
+	adm := &store.Admin{Username: req.Username, PasswordHash: hash, Role: role, MustChangePassword: req.MustChangePassword}
 	if err := s.cfg.Store.CreateAdmin(r.Context(), adm); err != nil {
 		s.internalUnless(w, err, store.ErrDuplicate, http.StatusConflict, "conflict", "username already taken")
 		return

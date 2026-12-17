@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import type { Schemas } from '../api/client';
+import { getPanelBasePath, type Schemas } from '../api/client';
 
 export type LiveEvent = Schemas['Event'];
 
@@ -29,7 +29,7 @@ export function useLiveEvents(enabled: boolean): { events: LiveEvent[]; connecte
 
     const connect = () => {
       const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
-      ws = new WebSocket(`${scheme}://${window.location.host}/api/v1/ws`);
+      ws = new WebSocket(`${scheme}://${window.location.host}${getPanelBasePath()}/api/v1/ws`);
       ws.onopen = () => {
         backoff = minBackoff;
         setConnected(true);

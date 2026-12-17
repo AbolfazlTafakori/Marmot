@@ -44,6 +44,7 @@ var migrations = []string{
 		bytes_out INTEGER NOT NULL,
 		PRIMARY KEY (scope, t)
 	) WITHOUT ROWID;`,
+	`ALTER TABLE admins ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0;`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

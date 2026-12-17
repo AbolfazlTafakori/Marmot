@@ -23,9 +23,13 @@ var ErrNoRoute = errors.New("node: no live session to any allowed peer")
 func (n *Node) Open(ctx context.Context, rule steering.Rule, h frame.StreamHeader) (session.Stream, error) {
 	lastErr := ErrNoRoute
 	for _, s := range n.route(rule.Peers, h.Proto, h.Class) {
+		if n.peerOverQuota(s.Peer()) {
+			lastErr = fmt.Errorf("peer %s: %w", s.Peer(), ErrPeerQuotaExceeded)
+			continue
+		}
 		st, err := s.OpenStream(ctx, h)
 		if err == nil {
-			return st, nil
+			return n.wrapStream(st, s.Peer()), nil
 		}
 		lastErr = fmt.Errorf("peer %s: %w", s.Peer(), err)
 	}

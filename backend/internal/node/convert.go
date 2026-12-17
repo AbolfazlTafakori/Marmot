@@ -23,7 +23,14 @@ func steeringRules(c *config.Config) []steering.Rule {
 	prs := c.Steering.PortRules()
 	out := make([]steering.Rule, 0, len(prs))
 	for _, pr := range prs {
-		r := steering.Rule{Port: pr.Port, Class: pr.Class, Protos: pr.Protos, TargetPort: pr.TargetPort}
+		r := steering.Rule{
+			Port:       pr.Port,
+			Class:      pr.Class,
+			Protos:     pr.Protos,
+			TargetPort: pr.TargetPort,
+			QuotaBytes: pr.QuotaBytes,
+			RateBps:    pr.RateBps,
+		}
 		for _, p := range pr.Peers {
 			r.Peers = append(r.Peers, core.NodeID(p))
 		}

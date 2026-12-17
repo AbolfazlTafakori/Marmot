@@ -58,6 +58,23 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Me' }
           description: OK
+  /auth/password:
+    put:
+      tags: [auth]
+      summary: Change current administrator password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordChangeRequest' }
+      responses:
+        '200':
+          description: Password updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /auth/totp:
     post:
       tags: [auth]
@@ -564,6 +581,13 @@ components:
         password: { type: string, format: password }
         totp: { type: string, pattern: '^[0-9]{6}$' }
 
+    PasswordChangeRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string, format: password }
+        newPassword: { type: string, format: password, minLength: 12 }
+
     Me:
       type: object
       required: [id, username, role, totpEnabled, csrfToken]
@@ -572,6 +596,8 @@ components:
         username: { type: string }
         role: { $ref: '#/components/schemas/Role' }
         totpEnabled: { type: boolean }
+        totpSetupRequired: { type: boolean }
+        mustChangePassword: { type: boolean }
         csrfToken: { type: string }
         locale: { type: string, enum: [fa, en] }
 
@@ -597,6 +623,7 @@ components:
         username: { type: string, minLength: 3, maxLength: 32 }
         password: { type: string, format: password, minLength: 12 }
         role: { $ref: '#/components/schemas/Role' }
+        mustChangePassword: { type: boolean }
 
     NodeStatus:
       type: object
@@ -750,6 +777,19 @@ components:
               path: { type: string, examples: ['steering.tunneled_ports[2]'] }
               message: { type: string }
 
+    SplitRouting:
+      type: object
+      properties:
+        splitDnsListen: { type: string }
+        dnsUpstream: { type: string }
+        directDnsUpstream: { type: string }
+        directDomains:
+          type: array
+          items: { type: string }
+        directCidrs:
+          type: array
+          items: { type: string }
+
     Steering:
       type: object
       required: [ports]
@@ -757,6 +797,7 @@ components:
         ports:
           type: array
           items: { $ref: '#/components/schemas/PortRule' }
+        splitRouting: { $ref: '#/components/schemas/SplitRouting' }
         bypassNote:
           type: string
           readOnly: true
@@ -774,6 +815,10 @@ components:
           minItems: 1
           items: { type: string, enum: [tcp, udp] }
         targetPort: { type: integer, minimum: 1, maximum: 65535, description: Defaults to port }
+        quotaBytes: { type: integer, minimum: 0 }
+        rateBps: { type: integer, minimum: 0 }
+        bytesUsed: { type: integer, readOnly: true }
+        quotaExceeded: { type: boolean, readOnly: true }
       description: >
         PROXY v2 is written by the node that delivers to the panel and is set
         there in panel_integration, not per user port (ADR-0009).
@@ -785,6 +830,8 @@ components:
         id: { type: string }
         publicKey: { type: string }
         weight: { type: integer, minimum: 1, maximum: 100, default: 1 }
+        quotaBytes: { type: integer, minimum: 0 }
+        rateBps: { type: integer, minimum: 0 }
         ipv4Pool: { type: array, items: { type: string, format: ipv4 } }
         ipv6Pool: { type: array, items: { type: string, format: ipv6 } }
         ipv6Subnet: { type: string }
@@ -820,6 +867,11 @@ components:
         activePaths: { type: integer }
         rttMs: { type: number }
         lossPct: { type: number, description: Smoothed loss of the active path in percent, as the adaptive controller measures it (ADR-0015) }
+        bytesSent: { type: integer }
+        bytesRecv: { type: integer }
+        quotaBytes: { type: integer }
+        rateBps: { type: integer }
+        quotaExceeded: { type: boolean }
 
     PeerView:
       allOf:

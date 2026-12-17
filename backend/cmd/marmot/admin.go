@@ -41,6 +41,7 @@ func cmdAdmin(args []string, in io.Reader, out io.Writer) error {
 	cfgPath := fs.String("config", "/etc/marmot/marmot.toml", "configuration file")
 	username := fs.String("username", "", "administrator username")
 	role := fs.String("role", "owner", "owner, operator or viewer")
+	mustChange := fs.Bool("must-change", false, "require password change on first login")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -79,7 +80,7 @@ func cmdAdmin(args []string, in io.Reader, out io.Writer) error {
 		if err != nil {
 			return err
 		}
-		a := &store.Admin{Username: *username, PasswordHash: hash, Role: r}
+		a := &store.Admin{Username: *username, PasswordHash: hash, Role: r, MustChangePassword: *mustChange}
 		if err := st.CreateAdmin(ctx, a); errors.Is(err, store.ErrDuplicate) {
 			return fmt.Errorf("administrator %q already exists", *username)
 		} else if err != nil {

@@ -14,12 +14,13 @@ import (
 
 // port is one bound user-facing port (TCP and/or UDP).
 type port struct {
-	s      *Steering
-	r      atomic.Pointer[Rule]
-	tcp    *net.TCPListener
-	udp    *udpPort
-	ctx    context.Context
-	cancel context.CancelFunc
+	s       *Steering
+	r       atomic.Pointer[Rule]
+	limiter atomic.Pointer[core.RateLimiter]
+	tcp     *net.TCPListener
+	udp     *udpPort
+	ctx     context.Context
+	cancel  context.CancelFunc
 
 	mu    sync.Mutex
 	conns map[net.Conn]struct{}
@@ -34,7 +35,7 @@ type port struct {
 func listen(s *Steering, r Rule) (*port, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	p := &port{s: s, ctx: ctx, cancel: cancel, conns: make(map[net.Conn]struct{})}
-	p.r.Store(&r)
+	p.setRule(r)
 	if r.has(core.ProtoTCP) {
 		l, err := net.ListenTCP("tcp", &net.TCPAddr{Port: int(r.Port)})
 		if err != nil {
@@ -66,8 +67,40 @@ func listen(s *Steering, r Rule) (*port, error) {
 	return p, nil
 }
 
-func (p *port) rule() Rule     { return *p.r.Load() }
-func (p *port) setRule(r Rule) { p.r.Store(&r) }
+func (p *port) rule() Rule { return *p.r.Load() }
+
+func (p *port) setRule(r Rule) {
+	p.r.Store(&r)
+	cur := p.limiter.Load()
+	switch {
+	case r.RateBps <= 0:
+		p.limiter.Store(nil)
+	case cur == nil:
+		p.limiter.Store(core.NewRateLimiter(r.RateBps))
+	default:
+		cur.SetRate(r.RateBps)
+	}
+}
+
+func (p *port) overQuota() bool {
+	q := p.rule().QuotaBytes
+	if q == 0 {
+		return false
+	}
+	in := uint64(max(p.bytesIn.Load(), 0))
+	out := uint64(max(p.bytesOut.Load(), 0))
+	return in+out >= q
+}
+
+func (p *port) waitQuotaAndRate(n int) error {
+	if p.overQuota() {
+		return errors.New("steering: port traffic quota exceeded")
+	}
+	if lim := p.limiter.Load(); lim != nil {
+		return lim.Wait(p.ctx, n)
+	}
+	return nil
+}
 
 func (p *port) acceptLoop() {
 	defer p.wg.Done()
@@ -93,6 +126,11 @@ func (p *port) handleTCP(c *net.TCPConn) {
 	defer p.wg.Done()
 	defer p.untrack(c)
 	r := p.rule()
+	if p.overQuota() {
+		p.s.log.Debug("port quota exceeded; refusing connection", "port", r.Port)
+		_ = c.Close()
+		return
+	}
 	client, err := netip.ParseAddrPort(c.RemoteAddr().String())
 	if err != nil {
 		_ = c.Close()
@@ -107,23 +145,39 @@ func (p *port) handleTCP(c *net.TCPConn) {
 		_ = c.Close()
 		return
 	}
-	core.Pipe(&countedConn{Conn: c, in: &p.bytesIn, out: &p.bytesOut}, st)
+	core.Pipe(&countedConn{Conn: c, p: p, in: &p.bytesIn, out: &p.bytesOut}, st)
 }
 
-// countedConn counts a user connection's bytes as they pass, so traffic
-// statistics move while long connections are still open.
+// countedConn counts a user connection's bytes as they pass, enforces port
+// quota and token-bucket rate limits, and hides splice when shaping/quota is
+// active so every byte is metered.
 type countedConn struct {
 	net.Conn
+	p       *port
 	in, out *atomic.Int64
 }
 
 func (c *countedConn) Read(b []byte) (int, error) {
+	if c.p.overQuota() {
+		_ = c.Close()
+		return 0, net.ErrClosed
+	}
 	n, err := c.Conn.Read(b)
-	c.in.Add(int64(n))
+	if n > 0 {
+		c.in.Add(int64(n))
+		if werr := c.p.waitQuotaAndRate(n); werr != nil {
+			_ = c.Close()
+			return n, werr
+		}
+	}
 	return n, err
 }
 
 func (c *countedConn) Write(b []byte) (int, error) {
+	if werr := c.p.waitQuotaAndRate(len(b)); werr != nil {
+		_ = c.Close()
+		return 0, werr
+	}
 	n, err := c.Conn.Write(b)
 	c.out.Add(int64(n))
 	return n, err

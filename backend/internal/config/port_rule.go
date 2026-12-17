@@ -14,6 +14,8 @@ type PortRule struct {
 	Protos     []core.Proto
 	TargetPort uint16
 	Peers      []string // empty = any peer
+	QuotaBytes uint64
+	RateBps    int64
 }
 
 // HasProto reports whether the rule covers p.
@@ -36,6 +38,12 @@ func (s Steering) PortRules() []PortRule {
 			r := PortRule{Port: p, Class: class, TargetPort: p, Peers: s.PortPeers[key]}
 			if t, ok := s.PortMap[key]; ok {
 				r.TargetPort = t
+			}
+			if q, ok := s.PortQuota[key]; ok && q > 0 {
+				r.QuotaBytes = uint64(q)
+			}
+			if rb, ok := s.PortRateBps[key]; ok && rb > 0 {
+				r.RateBps = int64(rb)
 			}
 			protos := s.Protocols
 			if o, ok := s.PortProtocols[key]; ok {

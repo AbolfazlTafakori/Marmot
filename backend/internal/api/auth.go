@@ -83,17 +83,33 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	// Secure whenever the panel is served over TLS; a plain-HTTP panel (behind
 	// a TLS proxy, or on a private network) could not get the cookie back.
 	http.SetCookie(w, &http.Cookie{ //nolint:gosec // see above
-		Name: sessionCookie, Value: token, Path: "/", HttpOnly: true,
+		Name: sessionCookie, Value: token, Path: s.cookiePath(), HttpOnly: true,
 		Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode,
 	})
 	a := &authCtx{admin: admin, session: sess, ip: ip}
 	s.audit(r, a, "login.ok", admin.Username)
-	writeJSON(w, http.StatusOK, me(a))
+	writeJSON(w, http.StatusOK, s.meOf(a))
 }
 
-func me(a *authCtx) meView {
-	return meView{ID: a.admin.ID, Username: a.admin.Username, Role: string(a.admin.Role),
-		TOTPEnabled: a.admin.TOTPEnabled(), CSRFToken: a.session.CSRF, Locale: a.admin.Locale}
+func (s *Server) cookiePath() string {
+	if bp := s.normalizedBasePath(); bp != "" {
+		return bp
+	}
+	return "/"
+}
+
+func (s *Server) meOf(a *authCtx) meView {
+	requireTOTP := s.cfg.Node.Config().API.RequireTOTP
+	return meView{
+		ID:                 a.admin.ID,
+		Username:           a.admin.Username,
+		Role:               string(a.admin.Role),
+		TOTPEnabled:        a.admin.TOTPEnabled(),
+		TOTPSetupRequired:  requireTOTP && !a.admin.TOTPEnabled(),
+		MustChangePassword: a.admin.MustChangePassword,
+		CSRFToken:          a.session.CSRF,
+		Locale:             a.admin.Locale,
+	}
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request, a *authCtx) {
@@ -101,14 +117,46 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request, a *authCtx
 		s.internal(w, err)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, //nolint:gosec // as at login
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: s.cookiePath(), MaxAge: -1, HttpOnly: true, //nolint:gosec // as at login
 		Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode})
 	s.audit(r, a, "logout", a.admin.Username)
 	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request, a *authCtx) {
-	writeJSON(w, http.StatusOK, me(a))
+	writeJSON(w, http.StatusOK, s.meOf(a))
+}
+
+func (s *Server) handlePasswordChange(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	var req passwordChangeRequest
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	ok, _ := VerifyPassword(a.admin.PasswordHash, req.CurrentPassword)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "invalid_credentials", "wrong current password")
+		return
+	}
+	if len(req.NewPassword) < MinPasswordLen {
+		writeError(w, http.StatusBadRequest, "bad_request", "password must be at least "+strconv.Itoa(MinPasswordLen)+" characters")
+		return
+	}
+	if req.NewPassword == req.CurrentPassword {
+		writeError(w, http.StatusBadRequest, "bad_request", "new password must differ from current password")
+		return
+	}
+	hash, err := HashPassword(req.NewPassword)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	if err := s.cfg.Store.SetPasswordKeepSession(r.Context(), a.admin.ID, hash, a.session.TokenHash); err != nil {
+		s.internal(w, err)
+		return
+	}
+	a.admin.MustChangePassword = false
+	s.audit(r, a, "admin.passwd", a.admin.Username)
+	writeJSON(w, http.StatusOK, s.meOf(a))
 }
 
 // handleTOTPStart creates a pending secret; it takes effect only once a
@@ -155,6 +203,10 @@ func (s *Server) handleTOTPConfirm(w http.ResponseWriter, r *http.Request, a *au
 }
 
 func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	if s.cfg.Node.Config().API.RequireTOTP {
+		writeError(w, http.StatusForbidden, "forbidden", "two-factor authentication is required by server policy")
+		return
+	}
 	if !a.admin.TOTPEnabled() {
 		writeError(w, http.StatusBadRequest, "bad_request", "TOTP is not enabled")
 		return

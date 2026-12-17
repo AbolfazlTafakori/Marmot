@@ -17,6 +17,7 @@ import (
 	"marmot/internal/core"
 	"marmot/internal/crypto"
 	"marmot/internal/forwarder"
+	"marmot/internal/frame"
 	"marmot/internal/scheduler"
 	"marmot/internal/session"
 	"marmot/internal/socks5"
@@ -60,11 +61,14 @@ type Node struct {
 	started   time.Time
 	links     map[core.NodeID]*peerLink
 	weights   map[core.NodeID]int
+	policies  map[core.NodeID]*peerPolicy
 	listeners map[string]*interListener
 	acceptor  *session.Acceptor
 	forwarder *forwarder.Forwarder
 	steering  *steering.Steering
-	socks     *socks5.Server // exit-mode inbound; nil when disabled
+	socks     *socks5.Server  // exit-mode inbound; nil when disabled
+	splitDNS  *splitDNSServer // anti-leak split-DNS UDP listener; nil when disabled
+	split     splitRouting    // active exit split-routing rules
 	picker    *scheduler.Picker
 
 	ctx    context.Context // cancelled by Stop; parent of stream serving
@@ -164,6 +168,8 @@ func (n *Node) Start() error {
 	n.forwarder, n.acceptor, n.steering = fwd, acc, st
 	n.links, n.listeners = map[core.NodeID]*peerLink{}, map[string]*interListener{}
 	n.weights = peerWeights(cfg)
+	n.policies = buildPeerPolicies(nil, cfg)
+	n.split = parseSplitRouting(cfg.SOCKS5)
 	n.running, n.started = true, time.Now()
 	n.mu.Unlock()
 
@@ -211,11 +217,14 @@ func (n *Node) stopLocked() {
 
 	_ = n.steering.Close()
 	n.mu.Lock()
-	socks := n.socks
-	n.socks = nil
+	socks, splitDNS := n.socks, n.splitDNS
+	n.socks, n.splitDNS = nil, nil
 	n.mu.Unlock()
 	if socks != nil {
 		_ = socks.Close()
+	}
+	if splitDNS != nil {
+		_ = splitDNS.Close()
 	}
 	for _, l := range listeners {
 		l.close()
@@ -259,7 +268,12 @@ func (n *Node) serveSession(s session.PeerSession) {
 					n.servePath(ctx, s, st, h)
 					return
 				}
-				fwd.Serve(ctx, st, h)
+				if n.peerOverQuota(s.Peer()) {
+					_, _ = st.Write([]byte{frame.ReplyDenied})
+					_ = st.Close()
+					return
+				}
+				fwd.Serve(ctx, n.wrapStream(st, s.Peer()), h)
 			}()
 		}
 	}()

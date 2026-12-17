@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"marmot/internal/node"
 	"marmot/internal/store"
 	"marmot/internal/telemetry"
+	"marmot/internal/transport/httpx"
 )
 
 // Config holds what the API needs. Node, Store and ConfigPath are required.
@@ -23,6 +25,7 @@ type Config struct {
 	Node       *node.Node
 	Store      *store.Store
 	ConfigPath string // marmot.toml, read and written by the config endpoints
+	WebFS      fs.FS  // embedded web panel fallback when api.web_root is unset
 	Logs       *telemetry.LogHub
 	Logger     *slog.Logger
 	Version    string
@@ -43,6 +46,7 @@ const (
 type Server struct {
 	cfg       Config
 	log       *slog.Logger
+	decoy     *httpx.Decoy
 	handler   http.Handler
 	loginIP   *rateLimiter
 	loginUser *rateLimiter
@@ -63,9 +67,11 @@ func New(cfg Config) (*Server, error) {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
+	decoy, _ := httpx.NewDecoy(map[string]any{"decoy": "nginx", "decoy_seed": cfg.Node.Config().Node.ID})
 	s := &Server{
 		cfg:       cfg,
 		log:       log,
+		decoy:     decoy,
 		loginIP:   newRateLimiter(loginLimitPerIP, loginWindow),
 		loginUser: newRateLimiter(loginLimitPerUser, loginWindow),
 		now:       time.Now,

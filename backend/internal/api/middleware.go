@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/netip"
+	"strings"
 	"time"
 
 	"marmot/internal/store"
@@ -43,9 +44,9 @@ func tokenHash(token string) []byte {
 	return h[:]
 }
 
-// authenticate loads the session from its cookie, enforces the role and,
-// for state-changing methods, the CSRF token.
-func (s *Server) authenticate(min store.Role, h handlerFunc) http.Handler {
+// authenticate loads the session from its cookie, enforces the role, CSRF
+// token, forced first-login password change, and TOTP enrollment policy.
+func (s *Server) authenticate(min store.Role, allowDuringSetup bool, h handlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, err := r.Cookie(sessionCookie)
 		if err != nil || c.Value == "" {
@@ -74,10 +75,56 @@ func (s *Server) authenticate(min store.Role, h handlerFunc) http.Handler {
 			writeError(w, http.StatusForbidden, "forbidden", "your role is not allowed to do this")
 			return
 		}
+		if !allowDuringSetup {
+			if admin.MustChangePassword {
+				writeError(w, http.StatusForbidden, "password_change_required", "you must change your temporary password before continuing")
+				return
+			}
+			if s.cfg.Node.Config().API.RequireTOTP && !admin.TOTPEnabled() {
+				writeError(w, http.StatusForbidden, "totp_setup_required", "two-factor authentication is required by server policy")
+				return
+			}
+		}
 		if until := s.now().Add(sessionIdle); until.Sub(sess.ExpiresAt) > sessionIdle/2 {
 			_ = s.cfg.Store.ExtendSession(r.Context(), hash, until)
 		}
 		h(w, r, &authCtx{admin: admin, session: sess, ip: clientIP(r)})
+	})
+}
+
+func (s *Server) normalizedBasePath() string {
+	bp := strings.TrimSpace(s.cfg.Node.Config().API.BasePath)
+	if bp == "" || bp == "/" {
+		return ""
+	}
+	return "/" + strings.Trim(bp, "/")
+}
+
+// basePathGate hides the panel behind api.base_path when configured: probes to
+// any path outside base_path receive a personalized nginx 404 decoy with zero
+// Marmot headers, while requests under base_path have the prefix stripped.
+func (s *Server) basePathGate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		base := s.normalizedBasePath()
+		if base == "" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		p := r.URL.Path
+		if p == base {
+			http.Redirect(w, r, base+"/", http.StatusMovedPermanently)
+			return
+		}
+		if !strings.HasPrefix(p, base+"/") {
+			s.decoy.ServeHTTP(w, r)
+			return
+		}
+		r2 := r.Clone(r.Context())
+		r2.URL.Path = strings.TrimPrefix(p, base)
+		if r2.URL.RawPath != "" {
+			r2.URL.RawPath = strings.TrimPrefix(r2.URL.RawPath, base)
+		}
+		next.ServeHTTP(w, r2)
 	})
 }
 

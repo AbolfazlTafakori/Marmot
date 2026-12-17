@@ -43,9 +43,22 @@ const csrf: Middleware = {
 };
 
 // fetch is looked up per call (not captured once), and the base is the
-// page's own origin, so the panel always talks to the node that served it.
+// page's own origin (+ optional secret api.base_path injected by boot.js), so
+// the panel always talks to the node that served it.
+declare global {
+  interface Window {
+    __MARMOT_BASE__?: string;
+  }
+}
+
+export function getPanelBasePath(): string {
+  const raw = typeof window !== 'undefined' ? (window.__MARMOT_BASE__ ?? '') : '';
+  if (!raw || raw === '/') return '';
+  return raw.endsWith('/') ? raw.slice(0, -1) : raw;
+}
+
 export const api = createClient<paths>({
-  baseUrl: `${window.location.origin}/api/v1`,
+  baseUrl: `${window.location.origin}${getPanelBasePath()}/api/v1`,
   credentials: 'same-origin',
   fetch: (req: Request) => globalThis.fetch(req),
 });

@@ -29,6 +29,8 @@ type Rule struct {
 	Protos     []core.Proto
 	TargetPort uint16
 	Peers      []core.NodeID // empty = any peer
+	QuotaBytes uint64        // 0 = unlimited
+	RateBps    int64         // 0 = unlimited
 }
 
 func (r Rule) has(p core.Proto) bool { return slices.Contains(r.Protos, p) }
@@ -135,11 +137,12 @@ func (s *Steering) bind(r Rule) (*port, error) {
 // PortStatus describes one bound port. Byte counts are cumulative since
 // the port was bound: In is from users into the tunnel, Out back to users.
 type PortStatus struct {
-	Rule      Rule
-	ActiveTCP int
-	ActiveUDP int
-	BytesIn   int64
-	BytesOut  int64
+	Rule          Rule
+	ActiveTCP     int
+	ActiveUDP     int
+	BytesIn       int64
+	BytesOut      int64
+	QuotaExceeded bool
 }
 
 // Ports returns the bound ports, sorted.
@@ -149,8 +152,16 @@ func (s *Steering) Ports() []PortStatus {
 	out := make([]PortStatus, 0, len(s.ports))
 	for _, p := range s.ports {
 		tcp, udp := p.active()
-		out = append(out, PortStatus{Rule: p.rule(), ActiveTCP: tcp, ActiveUDP: udp,
-			BytesIn: p.bytesIn.Load(), BytesOut: p.bytesOut.Load()})
+		r := p.rule()
+		in, bo := p.bytesIn.Load(), p.bytesOut.Load()
+		out = append(out, PortStatus{
+			Rule:          r,
+			ActiveTCP:     tcp,
+			ActiveUDP:     udp,
+			BytesIn:       in,
+			BytesOut:      bo,
+			QuotaExceeded: r.QuotaBytes > 0 && uint64(max(in, 0))+uint64(max(bo, 0)) >= r.QuotaBytes,
+		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Rule.Port < out[j].Rule.Port })
 	return out
