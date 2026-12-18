@@ -1,0 +1,2 @@
+chromium enrollment and revocation passed
+firefox enrollment and revocation passed

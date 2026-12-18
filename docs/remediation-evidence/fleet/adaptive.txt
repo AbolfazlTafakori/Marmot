@@ -1,0 +1,35 @@
+=== RUN   TestAdaptiveLaneLab
+=== RUN   TestAdaptiveLaneLab/equal
+    lane_comparison_test.go:191: active=2 reason=gain baseline=7.49 probe=11.15 MiB/s delay=11.872516ms -> 34.915039ms
+=== RUN   TestAdaptiveLaneLab/shared
+    lane_comparison_test.go:191: active=1 reason=shared-queue-suspected baseline=6.11 probe=5.88 MiB/s delay=42.298686ms -> 68.3854ms
+=== RUN   TestAdaptiveLaneLab/asymmetric
+    lane_comparison_test.go:191: active=1 reason=latency-cost baseline=6.78 probe=7.99 MiB/s delay=33.227848ms -> 91.776011ms
+--- PASS: TestAdaptiveLaneLab (21.64s)
+    --- PASS: TestAdaptiveLaneLab/equal (7.11s)
+    --- PASS: TestAdaptiveLaneLab/shared (7.41s)
+    --- PASS: TestAdaptiveLaneLab/asymmetric (7.12s)
+=== RUN   TestAdaptiveLaneLab
+=== RUN   TestAdaptiveLaneLab/equal
+    lane_comparison_test.go:191: active=2 reason=gain baseline=7.53 probe=11.74 MiB/s delay=15.939124ms -> 38.80926ms
+=== RUN   TestAdaptiveLaneLab/shared
+    lane_comparison_test.go:191: active=1 reason=shared-queue-suspected baseline=6.09 probe=5.98 MiB/s delay=42.925244ms -> 66.855078ms
+=== RUN   TestAdaptiveLaneLab/asymmetric
+    lane_comparison_test.go:191: active=1 reason=latency-cost baseline=6.88 probe=7.98 MiB/s delay=35.591136ms -> 106.482009ms
+--- PASS: TestAdaptiveLaneLab (21.72s)
+    --- PASS: TestAdaptiveLaneLab/equal (7.34s)
+    --- PASS: TestAdaptiveLaneLab/shared (7.31s)
+    --- PASS: TestAdaptiveLaneLab/asymmetric (7.06s)
+=== RUN   TestAdaptiveLaneLab
+=== RUN   TestAdaptiveLaneLab/equal
+    lane_comparison_test.go:191: active=2 reason=gain baseline=7.50 probe=11.26 MiB/s delay=12.138322ms -> 34.615957ms
+=== RUN   TestAdaptiveLaneLab/shared
+    lane_comparison_test.go:191: active=1 reason=shared-queue-suspected baseline=6.10 probe=5.83 MiB/s delay=43.192222ms -> 68.038219ms
+=== RUN   TestAdaptiveLaneLab/asymmetric
+    lane_comparison_test.go:191: active=1 reason=latency-cost baseline=6.70 probe=7.82 MiB/s delay=23.229344ms -> 76.658974ms
+--- PASS: TestAdaptiveLaneLab (21.62s)
+    --- PASS: TestAdaptiveLaneLab/equal (7.15s)
+    --- PASS: TestAdaptiveLaneLab/shared (7.41s)
+    --- PASS: TestAdaptiveLaneLab/asymmetric (7.06s)
+PASS
+ok  	marmot/internal/session	64.992s
