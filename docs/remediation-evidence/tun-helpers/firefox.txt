@@ -1,0 +1,31 @@
+=== RUN   TestR11EmbeddedBinaryThreeConsecutiveCleanRuns
+=== RUN   TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_1
+    r11_panel_e2e_test.go:251: both empty panels configured via browser
+        firefox 1 two services, duplicate rejected, weight and priority persisted, created A/B, echo, stale edit 409, quota reset, live resize, reload, clone, stop/start/delete, B retained
+
+    r11_panel_e2e_test.go:251: firefox restart 1 passed
+
+    r11_panel_e2e_test.go:251: firefox viewer 1 passed
+
+=== RUN   TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_2
+    r11_panel_e2e_test.go:251: both empty panels configured via browser
+        firefox 2 two services, duplicate rejected, weight and priority persisted, created A/B, echo, stale edit 409, quota reset, live resize, reload, clone, stop/start/delete, B retained
+
+    r11_panel_e2e_test.go:251: firefox restart 2 passed
+
+    r11_panel_e2e_test.go:251: firefox viewer 2 passed
+
+=== RUN   TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_3
+    r11_panel_e2e_test.go:251: both empty panels configured via browser
+        firefox 3 two services, duplicate rejected, weight and priority persisted, created A/B, echo, stale edit 409, quota reset, live resize, reload, clone, stop/start/delete, B retained
+
+    r11_panel_e2e_test.go:251: firefox restart 3 passed
+
+    r11_panel_e2e_test.go:251: firefox viewer 3 passed
+
+--- PASS: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns (253.88s)
+    --- PASS: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_1 (86.45s)
+    --- PASS: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_2 (93.22s)
+    --- PASS: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_3 (53.80s)
+PASS
+ok  	marmot/test/smoke	258.353s

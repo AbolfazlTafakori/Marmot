@@ -1,0 +1,48 @@
+=== RUN   TestProbeEndToEnd
+--- PASS: TestProbeEndToEnd (0.29s)
+=== RUN   TestClassifyErrors
+--- PASS: TestClassifyErrors (0.00s)
+=== RUN   TestTuneKernelCheckOnly
+--- PASS: TestTuneKernelCheckOnly (0.00s)
+=== RUN   TestProbeEndToEnd
+--- PASS: TestProbeEndToEnd (0.28s)
+=== RUN   TestClassifyErrors
+--- PASS: TestClassifyErrors (0.00s)
+=== RUN   TestTuneKernelCheckOnly
+--- PASS: TestTuneKernelCheckOnly (0.00s)
+=== RUN   TestProbeEndToEnd
+--- PASS: TestProbeEndToEnd (0.28s)
+=== RUN   TestClassifyErrors
+--- PASS: TestClassifyErrors (0.00s)
+=== RUN   TestTuneKernelCheckOnly
+--- PASS: TestTuneKernelCheckOnly (0.00s)
+PASS
+ok  	marmot/internal/doctor	1.906s
+=== RUN   TestTunnelBridge
+--- PASS: TestTunnelBridge (0.00s)
+=== RUN   TestTunnelCancel
+--- PASS: TestTunnelCancel (0.00s)
+=== RUN   TestLinuxTUN
+--- PASS: TestLinuxTUN (0.07s)
+=== RUN   TestTunnelBridge
+--- PASS: TestTunnelBridge (0.00s)
+=== RUN   TestTunnelCancel
+--- PASS: TestTunnelCancel (0.00s)
+=== RUN   TestLinuxTUN
+--- PASS: TestLinuxTUN (0.04s)
+=== RUN   TestTunnelBridge
+--- PASS: TestTunnelBridge (0.00s)
+=== RUN   TestTunnelCancel
+--- PASS: TestTunnelCancel (0.00s)
+=== RUN   TestLinuxTUN
+--- PASS: TestLinuxTUN (0.04s)
+PASS
+ok  	marmot/internal/tun	1.182s
+=== RUN   TestTunnelMutualPin
+--- PASS: TestTunnelMutualPin (0.08s)
+=== RUN   TestTunnelMutualPin
+--- PASS: TestTunnelMutualPin (0.06s)
+=== RUN   TestTunnelMutualPin
+--- PASS: TestTunnelMutualPin (0.05s)
+PASS
+ok  	marmot/cmd/marmot-tun	1.221s

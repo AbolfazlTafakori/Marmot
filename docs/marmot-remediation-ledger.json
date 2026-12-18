@@ -5,34 +5,34 @@
       "status": "PENDING",
       "stage": "R00",
       "notes": "0 از 6 ردیف با شاهد کامل برای قرارداد درج‌شده.",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "title": "قرارداد تغییرات کوچک API",
       "stage": "R01",
       "status": "PASS",
       "notes": "2 از 2 ردیف با شاهد کامل برای قرارداد درج‌شده.",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "title": "هم‌زمانی درخواست‌ها و جلوگیری از تکرار عملیات",
       "stage": "R02",
       "status": "PENDING",
       "notes": "2 از 4 ردیف با شاهد کامل برای قرارداد درج‌شده.",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "title": "سیم‌کشی تنظیمات و رفتار واقعی پورت",
       "stage": "R03",
       "status": "PASS",
       "notes": "2 از 2 ردیف با شاهد کامل برای قرارداد درج‌شده.",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "title": "پالایش معماری و مالکیت وضعیت",
       "stage": "R04",
       "status": "PENDING",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "notes": "1 از 10 ردیف با شاهد کامل برای قرارداد درج‌شده."
     },
     {
@@ -40,77 +40,77 @@
       "stage": "R05",
       "status": "PENDING",
       "notes": "0 از 6 ردیف با شاهد کامل برای قرارداد درج‌شده.",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "title": "صحت انتهابه‌انتهای TCP، UDP و منابع",
       "status": "PENDING",
       "stage": "R06",
       "notes": "1 از 12 ردیف با شاهد کامل برای قرارداد درج‌شده.",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "title": "Reload تراکنشی و بازیابی پس از crash",
       "status": "PENDING",
       "stage": "R07",
       "notes": "1 از 2 ردیف با شاهد کامل برای قرارداد درج‌شده.",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "title": "انتخاب سرور و ارزیابی الگوریتم‌ها",
       "status": "PENDING",
       "stage": "R08",
       "notes": "2 از 10 ردیف با شاهد کامل برای قرارداد درج‌شده.",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "title": "لاین، Framer و Relay از مسیر تولیدی",
       "status": "PENDING",
       "stage": "R09",
       "notes": "1 از 5 ردیف با شاهد کامل برای قرارداد درج‌شده.",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "title": "پالایش معماری فرانت و تکمیل گردش کار مدیر",
       "status": "PENDING",
       "stage": "R10",
       "notes": "2 از 9 ردیف با شاهد کامل برای قرارداد درج‌شده.",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "title": "آزمون مستقل مرورگر و مدیریت خطا",
       "status": "PASS",
       "stage": "R11",
       "notes": "1 از 1 ردیف با شاهد کامل برای قرارداد درج‌شده.",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "title": "آزمایشگاه خرابی هم‌زمان",
       "status": "PENDING",
       "stage": "R12",
       "notes": "2 از 6 ردیف با شاهد کامل برای قرارداد درج‌شده.",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "title": "ظرفیت و هزینه عملکرد",
       "status": "PASS",
       "stage": "R13",
       "notes": "1 از 1 ردیف با شاهد کامل برای قرارداد درج‌شده.",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "title": "تثبیت نسخه و soak واقعی ۷۲ ساعته",
       "status": "BLOCKED",
       "stage": "R14",
       "notes": "به درخواست مالک، اجرای ۷۲ ساعته پس از تثبیت نامزد انجام می‌شود. در این دور آغاز نشد.",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "title": "بازبینی مستقل و تصمیم نهایی",
       "status": "PENDING",
       "stage": "R15",
       "notes": "منتظر R14",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     }
   ],
   "rows": [
@@ -126,7 +126,7 @@
       "negative_control": "9 broken fixtures in ledgercheck_test.go",
       "status": "PENDING",
       "stage": "R00",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "source": "R00.3",
@@ -140,7 +140,7 @@
       "negative_control": "schema double-gen diff + non-zero exit rejection",
       "status": "PENDING",
       "stage": "R00",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "source": "MARMOT-AGENT-PROMPT.fa.md",
@@ -153,7 +153,7 @@
       "negative_control": "HysteresisSelector suppresses flapping on <15% RTT delta and switches cleanly on 3rd >15% sample; 0 unauthorized peer selections",
       "status": "PENDING",
       "stage": "R08",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -167,7 +167,7 @@
       "negative_control": "HysteresisSelector suppresses flapping on <15% RTT delta and switches cleanly on 3rd >15% sample; 0 unauthorized peer selections",
       "status": "PENDING",
       "stage": "R08",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -181,7 +181,7 @@
       "negative_control": "HysteresisSelector suppresses flapping on <15% RTT delta and switches cleanly on 3rd >15% sample; 0 unauthorized peer selections",
       "status": "PENDING",
       "stage": "R08",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -195,39 +195,39 @@
       "negative_control": "توقف کامل ورودی اول و دریافت پاسخ از دو ورودی دیگر روی همان اتصال‌های باز، در هر دو جهت آغاز ارتباط.",
       "status": "VERIFIED",
       "stage": "R08",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/topology.txt",
-          "sha256": "bd451407813769b983b72d0b07d1c6e5b0eba0c5139801aea2789c9f506f28c0",
+          "path": "docs/remediation-evidence/tun-helpers/topology.txt",
+          "sha256": "a9a64970328e03455e21ad5b1071418aebc58dc555230f3511d88f5d80f35c00",
           "exit_code": 0,
           "tests_run": 6,
           "passed": 6,
           "failed": 0,
           "skipped": 0,
-          "duration": "26.741s",
+          "duration": "19.674s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_E2E_CAPACITY=1 -e MARMOT_R08_HOLD=1 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestDialDirectionMatrix|TestTenTunnels|TestPhase11Reference|TestResizeLiveLanes|TestEndToEndCapacity|TestR08Weighted' ./internal/node"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/labs.txt",
-          "sha256": "5097401ad72afffe9cc04546435f5255717cc1e97b38c921ed9d8c2985cfafa3",
+          "path": "docs/remediation-evidence/tun-helpers/labs.txt",
+          "sha256": "c6aeb47fb07bec4006a84f27fa90861bbe3c2f4155b3510c8f2f790b67c94833",
           "exit_code": 0,
           "tests_run": 97,
           "passed": 97,
           "failed": 0,
           "skipped": 0,
-          "duration": "19.165s, 0.067s, 0.075s, 0.041s, 0.037s, 0.018s, 0.032s, 0.043s, 0.072s, 0.040s, 0.088s, 88.060s, 0.069s, 0.035s, 1.913s, 0.112s, 0.130s, 0.672s, 0.051s, 0.500s, 0.119s, 0.050s, 0.400s, 0.073s, 0.113s, 0.589s, 0.072s, 0.017s, 0.044s, 0.045s, 0.082s",
+          "duration": "10.968s, 0.094s, 0.020s, 0.063s, 0.026s, 0.041s, 0.014s, 0.024s, 0.040s, 0.035s, 0.037s, 77.627s, 0.076s, 0.069s, 1.665s, 0.130s, 0.103s, 0.454s, 0.028s, 0.315s, 0.043s, 0.033s, 0.181s, 0.024s, 0.043s, 0.245s, 0.103s, 0.098s, 0.120s, 0.104s, 0.078s, 0.024s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_CHAOS_CUTS=100 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestRecoveryRescues|TestProbeBackoff|TestRetireWaits|TestDatagramCannot|TestRetransmitAlternative|TestRouterPreserves|TestSourceScores|TestPeerSource|TestHealthyPlanner|TestAdaptiveBudget|TestAdaptiveDecision|TestAdaptiveReset|TestAdaptiveStep|TestMemberSource|TestQuota|TestDurable|TestAppendPorts|TestFleet|TestMembership|TestCarrierModes|TestMASQUE|TestQUICVersion|TestHTTP|TestKCP|TestRoundTrip|TestTransportsEndToEnd|TestR0|TestR12|TestSilentLaneRecovery|TestIndependentMemberHealth|TestPhase10PanelCRUDClone|TestRevocation|TestV2OverQUIC|TestTenTunnels|TestLaneAsymmetryGuard|TestPhase04TwoIsolatedSplitDNSServers|TestPhase02ShapedStreamPreservesRealDatagrams|TestPhase11Reference|TestPhase11Controlled|TestImpairedDatagramTransfer|TestResizeLiveLanes|TestWaitBeforeOpenOnly|TestAdaptivePipeBuffer|TestLiveLaneLimitAndRetirement|TestLedgerCheck|TestPanelEditPreserves|TestResponderClose|TestPrimarySelection|TestPreviewAndReserve|TestHotUpdateDoes|TestPhase07|TestPhase08' ./internal/... ./tools/ledgercheck"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/ports.txt",
-          "sha256": "0f68e693a195fce566e93260e217e27ad1ff18848075ded14edaaf7590f5f080",
+          "path": "docs/remediation-evidence/tun-helpers/ports.txt",
+          "sha256": "2c86a41d2dcfc1c7b6d5f31af10ab3fe05c5b6cf203fec2cee00034e51e2e87e",
           "exit_code": 0,
           "tests_run": 40,
           "passed": 40,
           "failed": 0,
           "skipped": 0,
-          "duration": "55.501s, 1.925s",
+          "duration": "56.882s, 6.921s",
           "command": "Set-Location backend;go test -v -count=10 -run 'TestR03TCPAndUDPOnSame|TestPhase06MultiServerOne|TestPhase08Mixed|TestDialDirectionMatrix' ./internal/node ./internal/steering"
         }
       ]
@@ -243,7 +243,7 @@
       "negative_control": "HysteresisSelector suppresses flapping on <15% RTT delta and switches cleanly on 3rd >15% sample; 0 unauthorized peer selections",
       "status": "PENDING",
       "stage": "R08",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -257,17 +257,17 @@
       "negative_control": "HysteresisSelector suppresses flapping on <15% RTT delta and switches cleanly on 3rd >15% sample; 0 unauthorized peer selections",
       "status": "PENDING",
       "stage": "R08",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/labs.txt",
-          "sha256": "5097401ad72afffe9cc04546435f5255717cc1e97b38c921ed9d8c2985cfafa3",
+          "path": "docs/remediation-evidence/tun-helpers/labs.txt",
+          "sha256": "c6aeb47fb07bec4006a84f27fa90861bbe3c2f4155b3510c8f2f790b67c94833",
           "exit_code": 0,
           "tests_run": 97,
           "passed": 97,
           "failed": 0,
           "skipped": 0,
-          "duration": "19.165s, 0.067s, 0.075s, 0.041s, 0.037s, 0.018s, 0.032s, 0.043s, 0.072s, 0.040s, 0.088s, 88.060s, 0.069s, 0.035s, 1.913s, 0.112s, 0.130s, 0.672s, 0.051s, 0.500s, 0.119s, 0.050s, 0.400s, 0.073s, 0.113s, 0.589s, 0.072s, 0.017s, 0.044s, 0.045s, 0.082s",
+          "duration": "10.968s, 0.094s, 0.020s, 0.063s, 0.026s, 0.041s, 0.014s, 0.024s, 0.040s, 0.035s, 0.037s, 77.627s, 0.076s, 0.069s, 1.665s, 0.130s, 0.103s, 0.454s, 0.028s, 0.315s, 0.043s, 0.033s, 0.181s, 0.024s, 0.043s, 0.245s, 0.103s, 0.098s, 0.120s, 0.104s, 0.078s, 0.024s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_CHAOS_CUTS=100 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestRecoveryRescues|TestProbeBackoff|TestRetireWaits|TestDatagramCannot|TestRetransmitAlternative|TestRouterPreserves|TestSourceScores|TestPeerSource|TestHealthyPlanner|TestAdaptiveBudget|TestAdaptiveDecision|TestAdaptiveReset|TestAdaptiveStep|TestMemberSource|TestQuota|TestDurable|TestAppendPorts|TestFleet|TestMembership|TestCarrierModes|TestMASQUE|TestQUICVersion|TestHTTP|TestKCP|TestRoundTrip|TestTransportsEndToEnd|TestR0|TestR12|TestSilentLaneRecovery|TestIndependentMemberHealth|TestPhase10PanelCRUDClone|TestRevocation|TestV2OverQUIC|TestTenTunnels|TestLaneAsymmetryGuard|TestPhase04TwoIsolatedSplitDNSServers|TestPhase02ShapedStreamPreservesRealDatagrams|TestPhase11Reference|TestPhase11Controlled|TestImpairedDatagramTransfer|TestResizeLiveLanes|TestWaitBeforeOpenOnly|TestAdaptivePipeBuffer|TestLiveLaneLimitAndRetirement|TestLedgerCheck|TestPanelEditPreserves|TestResponderClose|TestPrimarySelection|TestPreviewAndReserve|TestHotUpdateDoes|TestPhase07|TestPhase08' ./internal/... ./tools/ledgercheck"
         }
       ]
@@ -283,7 +283,7 @@
       "negative_control": "HysteresisSelector suppresses flapping on <15% RTT delta and switches cleanly on 3rd >15% sample; 0 unauthorized peer selections",
       "status": "PENDING",
       "stage": "R08",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -298,7 +298,7 @@
       "negative_control": "git status check + ledgercheck",
       "status": "PENDING",
       "stage": "R00",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "source": "MARMOT-AGENT-PROMPT.fa.md §2",
@@ -312,7 +312,7 @@
       "negative_control": "git status check + ledgercheck",
       "status": "PENDING",
       "stage": "R00",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "source": "MARMOT-AGENT-PROMPT.fa.md §2",
@@ -326,7 +326,7 @@
       "negative_control": "git status check + ledgercheck",
       "status": "PENDING",
       "stage": "R00",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "source": "MARMOT-AGENT-PROMPT.fa.md §2",
@@ -340,7 +340,7 @@
       "negative_control": "git status check + ledgercheck",
       "status": "PENDING",
       "stage": "R00",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "source": "MARMOT-AGENT-PROMPT.fa.md",
@@ -349,7 +349,7 @@
       "contract": "رعایت مرز لایه‌ها و Node facade، موتور مشترک انتخاب مسیر/سیاست، یکسان‌سازی واژگان (`Node/Peer/Endpoint/Tunnel/Member/Service/Session/Lane/Stream/Flow/Framer`)",
       "stage": "R04",
       "status": "PENDING",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "real_path": "backend/internal/node/inventory.go, control.go, status.go, config/tunnels.go",
       "test_name": "نیازمند تطبیق شاهد با تمام بندها",
       "negative_control": "deduplicates (SessionID, outbound), healthWeight(0)==0, stop tun-a preserves tun-b",
@@ -363,7 +363,7 @@
       "contract": "کلید runtime ترکیبی (`TunnelID`, `PeerID`, `SessionID`, `generation`) به‌جای PeerID تنها",
       "stage": "R04",
       "status": "PENDING",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "real_path": "backend/internal/node/inventory.go, control.go, status.go, config/tunnels.go",
       "test_name": "نیازمند تطبیق شاهد با تمام بندها",
       "negative_control": "deduplicates (SessionID, outbound), healthWeight(0)==0, stop tun-a preserves tun-b",
@@ -377,7 +377,7 @@
       "contract": "نگاشت احراز‌شده شناسه تانل بین دو سمت، بررسی عضویت و سرویس در گیرنده، رد Join/Resume بین تانل‌های هم‌هویت",
       "stage": "R04",
       "status": "PENDING",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "real_path": "backend/internal/node/inventory.go, control.go, status.go, config/tunnels.go",
       "test_name": "نیازمند تطبیق شاهد با تمام بندها",
       "negative_control": "deduplicates (SessionID, outbound), healthWeight(0)==0, stop tun-a preserves tun-b",
@@ -391,7 +391,7 @@
       "contract": "جداسازی Session تانل‌های مستقل به‌صورت پیش‌فرض (اشتراک listener مجاز)",
       "stage": "R04",
       "status": "PENDING",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "real_path": "backend/internal/node/inventory.go, control.go, status.go, config/tunnels.go",
       "test_name": "نیازمند تطبیق شاهد با تمام بندها",
       "negative_control": "deduplicates (SessionID, outbound), healthWeight(0)==0, stop tun-a preserves tun-b",
@@ -405,7 +405,7 @@
       "contract": "لایه سیاست خالص روی snapshot تغییرناپذیر؛ مالکیت روشن منابع/تایمرها/goroutineها؛ نبود قفل سراسری حین I/O",
       "stage": "R04",
       "status": "PENDING",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "real_path": "backend/internal/node/inventory.go, control.go, status.go, config/tunnels.go",
       "test_name": "نیازمند تطبیق شاهد با تمام بندها",
       "negative_control": "deduplicates (SessionID, outbound), healthWeight(0)==0, stop tun-a preserves tun-b",
@@ -419,7 +419,7 @@
       "contract": "ماشین حالت تانل و لاین (گذار، مهلت، دلیل، نسل، رویداد دیررس، idempotency در Start/Stop/Reload)",
       "stage": "R04",
       "status": "PENDING",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "real_path": "backend/internal/node/inventory.go, control.go, status.go, config/tunnels.go",
       "test_name": "نیازمند تطبیق شاهد با تمام بندها",
       "negative_control": "deduplicates (SessionID, outbound), healthWeight(0)==0, stop tun-a preserves tun-b",
@@ -433,7 +433,7 @@
       "contract": "تفکیک لغو دسترسی (revocation) از reload معمولی؛ اعمال فوری؛ جلوگیری از بازگرداندن مجوز لغوشده در rollback",
       "stage": "R04",
       "status": "PENDING",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "real_path": "backend/internal/node/inventory.go, control.go, status.go, config/tunnels.go",
       "test_name": "نیازمند تطبیق شاهد با تمام بندها",
       "negative_control": "deduplicates (SessionID, outbound), healthWeight(0)==0, stop tun-a preserves tun-b",
@@ -447,7 +447,7 @@
       "contract": "TOML مرجع (ADR-0006)؛ مهاجرت سازگار و قابل تکرار؛ مهاجرت صریح `peers` خالی (حذف آخرین عضو ≠ همه مجازند)",
       "stage": "R04",
       "status": "PENDING",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "real_path": "backend/internal/node/inventory.go, control.go, status.go, config/tunnels.go",
       "test_name": "نیازمند تطبیق شاهد با تمام بندها",
       "negative_control": "deduplicates (SessionID, outbound), healthWeight(0)==0, stop tun-a preserves tun-b",
@@ -461,7 +461,7 @@
       "contract": "توسعه سیم با version و capability توافق‌شده و حفاظت‌شده؛ سازگاری امن با نسخه قدیم؛ عدم اختراع رمزنگاری",
       "stage": "R04",
       "status": "PENDING",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "real_path": "backend/internal/node/inventory.go, control.go, status.go, config/tunnels.go",
       "test_name": "نیازمند تطبیق شاهد با تمام بندها",
       "negative_control": "deduplicates (SessionID, outbound), healthWeight(0)==0, stop tun-a preserves tun-b",
@@ -479,7 +479,7 @@
       "negative_control": "unauthorized port & disabled member rejected with ReplyDenied and forbiddenAccepts==0; ErrUnsafeDowngrade blocks unsafe downgrade",
       "status": "PENDING",
       "stage": "R05",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -493,7 +493,7 @@
       "negative_control": "unauthorized port & disabled member rejected with ReplyDenied and forbiddenAccepts==0; ErrUnsafeDowngrade blocks unsafe downgrade",
       "status": "PENDING",
       "stage": "R05",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -507,7 +507,7 @@
       "negative_control": "unauthorized port & disabled member rejected with ReplyDenied and forbiddenAccepts==0; ErrUnsafeDowngrade blocks unsafe downgrade",
       "status": "PENDING",
       "stage": "R05",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -521,7 +521,7 @@
       "negative_control": "unauthorized port & disabled member rejected with ReplyDenied and forbiddenAccepts==0; ErrUnsafeDowngrade blocks unsafe downgrade",
       "status": "PENDING",
       "stage": "R05",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -535,7 +535,7 @@
       "negative_control": "unauthorized port & disabled member rejected with ReplyDenied and forbiddenAccepts==0; ErrUnsafeDowngrade blocks unsafe downgrade",
       "status": "PENDING",
       "stage": "R05",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -549,7 +549,7 @@
       "negative_control": "dead backend rejected promptly; multi-cap inner rejection rolls back outer reservation to 0; short-write commits only actual bytes",
       "status": "PENDING",
       "stage": "R06",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -563,7 +563,7 @@
       "negative_control": "dead backend rejected promptly; multi-cap inner rejection rolls back outer reservation to 0; short-write commits only actual bytes",
       "status": "PENDING",
       "stage": "R06",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -577,7 +577,7 @@
       "negative_control": "dead backend rejected promptly; multi-cap inner rejection rolls back outer reservation to 0; short-write commits only actual bytes",
       "status": "PENDING",
       "stage": "R06",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -591,7 +591,7 @@
       "negative_control": "dead backend rejected promptly; multi-cap inner rejection rolls back outer reservation to 0; short-write commits only actual bytes",
       "status": "PENDING",
       "stage": "R06",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -605,7 +605,7 @@
       "negative_control": "dead backend rejected promptly; multi-cap inner rejection rolls back outer reservation to 0; short-write commits only actual bytes",
       "status": "PENDING",
       "stage": "R06",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -619,7 +619,7 @@
       "negative_control": "dead backend rejected promptly; multi-cap inner rejection rolls back outer reservation to 0; short-write commits only actual bytes",
       "status": "PENDING",
       "stage": "R06",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -633,7 +633,7 @@
       "negative_control": "dead backend rejected promptly; multi-cap inner rejection rolls back outer reservation to 0; short-write commits only actual bytes",
       "status": "PENDING",
       "stage": "R06",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -647,7 +647,7 @@
       "negative_control": "dead backend rejected promptly; multi-cap inner rejection rolls back outer reservation to 0; short-write commits only actual bytes",
       "status": "PENDING",
       "stage": "R06",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -661,7 +661,7 @@
       "negative_control": "dead backend rejected promptly; multi-cap inner rejection rolls back outer reservation to 0; short-write commits only actual bytes",
       "status": "PENDING",
       "stage": "R06",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -675,7 +675,7 @@
       "negative_control": "dead backend rejected promptly; multi-cap inner rejection rolls back outer reservation to 0; short-write commits only actual bytes",
       "status": "PENDING",
       "stage": "R06",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -689,7 +689,7 @@
       "negative_control": "dead backend rejected promptly; multi-cap inner rejection rolls back outer reservation to 0; short-write commits only actual bytes",
       "status": "PENDING",
       "stage": "R06",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -703,7 +703,7 @@
       "negative_control": "busy port returns 409 reload_failed and rolls back disk+runtime; combined revocation+bind-failure keeps revoked peer removed; corrupted config recovers from .lkg",
       "status": "PENDING",
       "stage": "R07",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -718,7 +718,7 @@
       "negative_control": "failed red before fix (10/10 concurrent If-Match succeeded; 19/20 idempotency burst failed 422); rejects >1MiB with 413",
       "evidence": [],
       "risk_or_blocker": "بازبینی کامل قرارداد و شواهد نسخه جاری لازم است.",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "source": "MARMOT-AGENT-PROMPT.fa.md",
@@ -732,7 +732,7 @@
       "negative_control": "failed red before fix (10/10 concurrent If-Match succeeded; 19/20 idempotency burst failed 422); rejects >1MiB with 413",
       "evidence": [],
       "risk_or_blocker": "بازبینی کامل قرارداد و شواهد نسخه جاری لازم است.",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "source": "MARMOT-AGENT-PROMPT.fa.md",
@@ -745,7 +745,7 @@
       "negative_control": "HysteresisSelector suppresses flapping on <15% RTT delta and switches cleanly on 3rd >15% sample; 0 unauthorized peer selections",
       "status": "PENDING",
       "stage": "R08",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -759,7 +759,7 @@
       "negative_control": "HysteresisSelector suppresses flapping on <15% RTT delta and switches cleanly on 3rd >15% sample; 0 unauthorized peer selections",
       "status": "PENDING",
       "stage": "R08",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -773,7 +773,7 @@
       "negative_control": "direct/1-hop paths completely absent; config rejects max_hops overflow and loop routes; stopping R1 automatically fails over to R3->R2->E",
       "status": "PENDING",
       "stage": "R09",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -787,17 +787,17 @@
       "negative_control": "direct/1-hop paths completely absent; config rejects max_hops overflow and loop routes; stopping R1 automatically fails over to R3->R2->E",
       "status": "PENDING",
       "stage": "R09",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/adaptive.txt",
-          "sha256": "0c96fbf63eb2a2f9a708da6b850817228d1183bad47cc5b2f25bf7c5f90422e5",
+          "path": "docs/remediation-evidence/tun-helpers/adaptive.txt",
+          "sha256": "1329ad669bad4c0fab4c93774bf9e655c80ba6f7076bc30595c65f98fcf83e20",
           "exit_code": 0,
           "tests_run": 3,
           "passed": 3,
           "failed": 0,
           "skipped": 0,
-          "duration": "65.067s",
+          "duration": "65.653s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_ADAPTIVE_LAB=1 golang:1.27 go test -count=3 -timeout=3m -v -run TestAdaptiveLaneLab ./internal/session"
         }
       ]
@@ -813,17 +813,17 @@
       "negative_control": "direct/1-hop paths completely absent; config rejects max_hops overflow and loop routes; stopping R1 automatically fails over to R3->R2->E",
       "status": "PENDING",
       "stage": "R09",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/labs.txt",
-          "sha256": "5097401ad72afffe9cc04546435f5255717cc1e97b38c921ed9d8c2985cfafa3",
+          "path": "docs/remediation-evidence/tun-helpers/labs.txt",
+          "sha256": "c6aeb47fb07bec4006a84f27fa90861bbe3c2f4155b3510c8f2f790b67c94833",
           "exit_code": 0,
           "tests_run": 97,
           "passed": 97,
           "failed": 0,
           "skipped": 0,
-          "duration": "19.165s, 0.067s, 0.075s, 0.041s, 0.037s, 0.018s, 0.032s, 0.043s, 0.072s, 0.040s, 0.088s, 88.060s, 0.069s, 0.035s, 1.913s, 0.112s, 0.130s, 0.672s, 0.051s, 0.500s, 0.119s, 0.050s, 0.400s, 0.073s, 0.113s, 0.589s, 0.072s, 0.017s, 0.044s, 0.045s, 0.082s",
+          "duration": "10.968s, 0.094s, 0.020s, 0.063s, 0.026s, 0.041s, 0.014s, 0.024s, 0.040s, 0.035s, 0.037s, 77.627s, 0.076s, 0.069s, 1.665s, 0.130s, 0.103s, 0.454s, 0.028s, 0.315s, 0.043s, 0.033s, 0.181s, 0.024s, 0.043s, 0.245s, 0.103s, 0.098s, 0.120s, 0.104s, 0.078s, 0.024s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_CHAOS_CUTS=100 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestRecoveryRescues|TestProbeBackoff|TestRetireWaits|TestDatagramCannot|TestRetransmitAlternative|TestRouterPreserves|TestSourceScores|TestPeerSource|TestHealthyPlanner|TestAdaptiveBudget|TestAdaptiveDecision|TestAdaptiveReset|TestAdaptiveStep|TestMemberSource|TestQuota|TestDurable|TestAppendPorts|TestFleet|TestMembership|TestCarrierModes|TestMASQUE|TestQUICVersion|TestHTTP|TestKCP|TestRoundTrip|TestTransportsEndToEnd|TestR0|TestR12|TestSilentLaneRecovery|TestIndependentMemberHealth|TestPhase10PanelCRUDClone|TestRevocation|TestV2OverQUIC|TestTenTunnels|TestLaneAsymmetryGuard|TestPhase04TwoIsolatedSplitDNSServers|TestPhase02ShapedStreamPreservesRealDatagrams|TestPhase11Reference|TestPhase11Controlled|TestImpairedDatagramTransfer|TestResizeLiveLanes|TestWaitBeforeOpenOnly|TestAdaptivePipeBuffer|TestLiveLaneLimitAndRetirement|TestLedgerCheck|TestPanelEditPreserves|TestResponderClose|TestPrimarySelection|TestPreviewAndReserve|TestHotUpdateDoes|TestPhase07|TestPhase08' ./internal/... ./tools/ledgercheck"
         }
       ]
@@ -839,7 +839,7 @@
       "negative_control": "direct/1-hop paths completely absent; config rejects max_hops overflow and loop routes; stopping R1 automatically fails over to R3->R2->E",
       "status": "PENDING",
       "stage": "R09",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -853,7 +853,7 @@
       "negative_control": "GET /tunnels error renders v2-tunnels-error + Retry instead of empty list; rename-only omits quotaBytes/rateBps; explicit 0 emits quotaBytes:0; negative inputs rejected",
       "status": "PENDING",
       "stage": "R10",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -867,7 +867,7 @@
       "negative_control": "GET /tunnels error renders v2-tunnels-error + Retry instead of empty list; rename-only omits quotaBytes/rateBps; explicit 0 emits quotaBytes:0; negative inputs rejected",
       "status": "PENDING",
       "stage": "R10",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -881,7 +881,7 @@
       "negative_control": "GET /tunnels error renders v2-tunnels-error + Retry instead of empty list; rename-only omits quotaBytes/rateBps; explicit 0 emits quotaBytes:0; negative inputs rejected",
       "status": "PENDING",
       "stage": "R10",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -895,7 +895,7 @@
       "negative_control": "GET /tunnels error renders v2-tunnels-error + Retry instead of empty list; rename-only omits quotaBytes/rateBps; explicit 0 emits quotaBytes:0; negative inputs rejected",
       "status": "PENDING",
       "stage": "R10",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -909,7 +909,7 @@
       "negative_control": "GET /tunnels error renders v2-tunnels-error + Retry instead of empty list; rename-only omits quotaBytes/rateBps; explicit 0 emits quotaBytes:0; negative inputs rejected",
       "status": "PENDING",
       "stage": "R10",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -923,7 +923,7 @@
       "negative_control": "GET /tunnels error renders v2-tunnels-error + Retry instead of empty list; rename-only omits quotaBytes/rateBps; explicit 0 emits quotaBytes:0; negative inputs rejected",
       "status": "PENDING",
       "stage": "R10",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -937,7 +937,7 @@
       "negative_control": "GET /tunnels error renders v2-tunnels-error + Retry instead of empty list; rename-only omits quotaBytes/rateBps; explicit 0 emits quotaBytes:0; negative inputs rejected",
       "status": "PENDING",
       "stage": "R10",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -951,50 +951,50 @@
       "negative_control": "GET /tunnels error renders v2-tunnels-error + Retry instead of empty list; rename-only omits quotaBytes/rateBps; explicit 0 emits quotaBytes:0; negative inputs rejected",
       "status": "VERIFIED",
       "stage": "R10",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/chromium.txt",
-          "sha256": "3b8bb2faee904209e9a4e369c83fb2045dafccc11fe8f1525481dfe16fbee0d6",
+          "path": "docs/remediation-evidence/tun-helpers/chromium.txt",
+          "sha256": "ef0df9b817202083ab0cb1062077245239ee98088596da9859b4492517dc3f7e",
           "exit_code": 0,
           "tests_run": 1,
           "passed": 1,
           "failed": 0,
           "skipped": 0,
-          "duration": "80.548s",
+          "duration": "96.224s",
           "command": "Set-Location backend;$env:MARMOT_BROWSER='chromium';$env:NODE_PATH=\"$env:TEMP\\marmot-audit-tools\\node_modules\";go test -count=1 -timeout=5m -failfast -v -run '^TestR11Embedded' ./test/smoke"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/firefox.txt",
-          "sha256": "11b221649aacf4caca4c6ee37fb9f4336ded18fc0827d1580082b2aea4f66237",
+          "path": "docs/remediation-evidence/tun-helpers/firefox.txt",
+          "sha256": "dd3055e0fbfbb3072e9d71c4dd8fa773ec2bf71d1a04e2cf90e2377c32cec8ed",
           "exit_code": 0,
           "tests_run": 1,
           "passed": 1,
           "failed": 0,
           "skipped": 0,
-          "duration": "202.621s",
+          "duration": "258.353s",
           "command": "Set-Location backend;$env:MARMOT_BROWSER='firefox';$env:NODE_PATH=\"$env:TEMP\\marmot-audit-tools\\node_modules\";go test -count=1 -timeout=5m -failfast -v -run '^TestR11Embedded' ./test/smoke"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/cli.txt",
-          "sha256": "66b7323ad133a2a11a4f6b648fa7f578a61d10788fdb96d02b537366c255a4ea",
+          "path": "docs/remediation-evidence/tun-helpers/cli.txt",
+          "sha256": "4137009f0e4193bf664de247e97c2a23cbe455493de691d88b10375451c52347",
           "exit_code": 0,
           "tests_run": 6,
           "passed": 6,
           "failed": 0,
           "skipped": 0,
-          "duration": "1.685s",
+          "duration": "3.217s",
           "command": "Set-Location backend;go test -count=1 -v ./cmd/marmot"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/test.txt",
-          "sha256": "f2b9782b96d2fb4cab2d6445e0621c98d34ab99790b8f2dc4a702a510f0dc35f",
+          "path": "docs/remediation-evidence/tun-helpers/test.txt",
+          "sha256": "978b9a625f4c3a0115a19e00c8e05fe4da2be39f3b87c64558aaf2f21a72a665",
           "exit_code": 0,
           "tests_run": 277,
           "passed": 277,
           "failed": 0,
           "skipped": 0,
-          "duration": "10.63s",
+          "duration": "11.00s",
           "command": "npm run test"
         }
       ]
@@ -1010,7 +1010,7 @@
       "negative_control": "all_exits_dead_negative_ctrl_ok=true proves Open fails cleanly when all exits stop; pre_fault_verified=100/100 before every cut",
       "status": "PENDING",
       "stage": "R12",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -1024,7 +1024,7 @@
       "negative_control": "all_exits_dead_negative_ctrl_ok=true proves Open fails cleanly when all exits stop; pre_fault_verified=100/100 before every cut",
       "status": "PENDING",
       "stage": "R12",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -1038,7 +1038,7 @@
       "negative_control": "all_exits_dead_negative_ctrl_ok=true proves Open fails cleanly when all exits stop; pre_fault_verified=100/100 before every cut",
       "status": "PENDING",
       "stage": "R12",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -1052,7 +1052,7 @@
       "negative_control": "all_exits_dead_negative_ctrl_ok=true proves Open fails cleanly when all exits stop; pre_fault_verified=100/100 before every cut",
       "status": "PENDING",
       "stage": "R12",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -1066,28 +1066,28 @@
       "negative_control": "all_exits_dead_negative_ctrl_ok=true proves Open fails cleanly when all exits stop; pre_fault_verified=100/100 before every cut",
       "status": "VERIFIED",
       "stage": "R12",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/labs.txt",
-          "sha256": "5097401ad72afffe9cc04546435f5255717cc1e97b38c921ed9d8c2985cfafa3",
+          "path": "docs/remediation-evidence/tun-helpers/labs.txt",
+          "sha256": "c6aeb47fb07bec4006a84f27fa90861bbe3c2f4155b3510c8f2f790b67c94833",
           "exit_code": 0,
           "tests_run": 97,
           "passed": 97,
           "failed": 0,
           "skipped": 0,
-          "duration": "19.165s, 0.067s, 0.075s, 0.041s, 0.037s, 0.018s, 0.032s, 0.043s, 0.072s, 0.040s, 0.088s, 88.060s, 0.069s, 0.035s, 1.913s, 0.112s, 0.130s, 0.672s, 0.051s, 0.500s, 0.119s, 0.050s, 0.400s, 0.073s, 0.113s, 0.589s, 0.072s, 0.017s, 0.044s, 0.045s, 0.082s",
+          "duration": "10.968s, 0.094s, 0.020s, 0.063s, 0.026s, 0.041s, 0.014s, 0.024s, 0.040s, 0.035s, 0.037s, 77.627s, 0.076s, 0.069s, 1.665s, 0.130s, 0.103s, 0.454s, 0.028s, 0.315s, 0.043s, 0.033s, 0.181s, 0.024s, 0.043s, 0.245s, 0.103s, 0.098s, 0.120s, 0.104s, 0.078s, 0.024s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_CHAOS_CUTS=100 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestRecoveryRescues|TestProbeBackoff|TestRetireWaits|TestDatagramCannot|TestRetransmitAlternative|TestRouterPreserves|TestSourceScores|TestPeerSource|TestHealthyPlanner|TestAdaptiveBudget|TestAdaptiveDecision|TestAdaptiveReset|TestAdaptiveStep|TestMemberSource|TestQuota|TestDurable|TestAppendPorts|TestFleet|TestMembership|TestCarrierModes|TestMASQUE|TestQUICVersion|TestHTTP|TestKCP|TestRoundTrip|TestTransportsEndToEnd|TestR0|TestR12|TestSilentLaneRecovery|TestIndependentMemberHealth|TestPhase10PanelCRUDClone|TestRevocation|TestV2OverQUIC|TestTenTunnels|TestLaneAsymmetryGuard|TestPhase04TwoIsolatedSplitDNSServers|TestPhase02ShapedStreamPreservesRealDatagrams|TestPhase11Reference|TestPhase11Controlled|TestImpairedDatagramTransfer|TestResizeLiveLanes|TestWaitBeforeOpenOnly|TestAdaptivePipeBuffer|TestLiveLaneLimitAndRetirement|TestLedgerCheck|TestPanelEditPreserves|TestResponderClose|TestPrimarySelection|TestPreviewAndReserve|TestHotUpdateDoes|TestPhase07|TestPhase08' ./internal/... ./tools/ledgercheck"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/topology.txt",
-          "sha256": "bd451407813769b983b72d0b07d1c6e5b0eba0c5139801aea2789c9f506f28c0",
+          "path": "docs/remediation-evidence/tun-helpers/topology.txt",
+          "sha256": "a9a64970328e03455e21ad5b1071418aebc58dc555230f3511d88f5d80f35c00",
           "exit_code": 0,
           "tests_run": 6,
           "passed": 6,
           "failed": 0,
           "skipped": 0,
-          "duration": "26.741s",
+          "duration": "19.674s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_E2E_CAPACITY=1 -e MARMOT_R08_HOLD=1 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestDialDirectionMatrix|TestTenTunnels|TestPhase11Reference|TestResizeLiveLanes|TestEndToEndCapacity|TestR08Weighted' ./internal/node"
         }
       ]
@@ -1103,7 +1103,7 @@
       "negative_control": "TBD in R15",
       "status": "PENDING",
       "stage": "R15",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -1118,19 +1118,19 @@
       "negative_control": "failed red before fix (quotaBytes clobbered 10MiB->0); rejects negative values 422",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/labs.txt",
-          "sha256": "5097401ad72afffe9cc04546435f5255717cc1e97b38c921ed9d8c2985cfafa3",
+          "path": "docs/remediation-evidence/tun-helpers/labs.txt",
+          "sha256": "c6aeb47fb07bec4006a84f27fa90861bbe3c2f4155b3510c8f2f790b67c94833",
           "exit_code": 0,
           "tests_run": 97,
           "passed": 97,
           "failed": 0,
           "skipped": 0,
-          "duration": "19.165s, 0.067s, 0.075s, 0.041s, 0.037s, 0.018s, 0.032s, 0.043s, 0.072s, 0.040s, 0.088s, 88.060s, 0.069s, 0.035s, 1.913s, 0.112s, 0.130s, 0.672s, 0.051s, 0.500s, 0.119s, 0.050s, 0.400s, 0.073s, 0.113s, 0.589s, 0.072s, 0.017s, 0.044s, 0.045s, 0.082s",
+          "duration": "10.968s, 0.094s, 0.020s, 0.063s, 0.026s, 0.041s, 0.014s, 0.024s, 0.040s, 0.035s, 0.037s, 77.627s, 0.076s, 0.069s, 1.665s, 0.130s, 0.103s, 0.454s, 0.028s, 0.315s, 0.043s, 0.033s, 0.181s, 0.024s, 0.043s, 0.245s, 0.103s, 0.098s, 0.120s, 0.104s, 0.078s, 0.024s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_CHAOS_CUTS=100 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestRecoveryRescues|TestProbeBackoff|TestRetireWaits|TestDatagramCannot|TestRetransmitAlternative|TestRouterPreserves|TestSourceScores|TestPeerSource|TestHealthyPlanner|TestAdaptiveBudget|TestAdaptiveDecision|TestAdaptiveReset|TestAdaptiveStep|TestMemberSource|TestQuota|TestDurable|TestAppendPorts|TestFleet|TestMembership|TestCarrierModes|TestMASQUE|TestQUICVersion|TestHTTP|TestKCP|TestRoundTrip|TestTransportsEndToEnd|TestR0|TestR12|TestSilentLaneRecovery|TestIndependentMemberHealth|TestPhase10PanelCRUDClone|TestRevocation|TestV2OverQUIC|TestTenTunnels|TestLaneAsymmetryGuard|TestPhase04TwoIsolatedSplitDNSServers|TestPhase02ShapedStreamPreservesRealDatagrams|TestPhase11Reference|TestPhase11Controlled|TestImpairedDatagramTransfer|TestResizeLiveLanes|TestWaitBeforeOpenOnly|TestAdaptivePipeBuffer|TestLiveLaneLimitAndRetirement|TestLedgerCheck|TestPanelEditPreserves|TestResponderClose|TestPrimarySelection|TestPreviewAndReserve|TestHotUpdateDoes|TestPhase07|TestPhase08' ./internal/... ./tools/ledgercheck"
         }
       ],
       "risk_or_blocker": "",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "source": "R01.3",
@@ -1144,41 +1144,41 @@
       "negative_control": "failed red before fix (quotaBytes clobbered 10MiB->0); rejects negative values 422",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/labs.txt",
-          "sha256": "5097401ad72afffe9cc04546435f5255717cc1e97b38c921ed9d8c2985cfafa3",
+          "path": "docs/remediation-evidence/tun-helpers/labs.txt",
+          "sha256": "c6aeb47fb07bec4006a84f27fa90861bbe3c2f4155b3510c8f2f790b67c94833",
           "exit_code": 0,
           "tests_run": 97,
           "passed": 97,
           "failed": 0,
           "skipped": 0,
-          "duration": "19.165s, 0.067s, 0.075s, 0.041s, 0.037s, 0.018s, 0.032s, 0.043s, 0.072s, 0.040s, 0.088s, 88.060s, 0.069s, 0.035s, 1.913s, 0.112s, 0.130s, 0.672s, 0.051s, 0.500s, 0.119s, 0.050s, 0.400s, 0.073s, 0.113s, 0.589s, 0.072s, 0.017s, 0.044s, 0.045s, 0.082s",
+          "duration": "10.968s, 0.094s, 0.020s, 0.063s, 0.026s, 0.041s, 0.014s, 0.024s, 0.040s, 0.035s, 0.037s, 77.627s, 0.076s, 0.069s, 1.665s, 0.130s, 0.103s, 0.454s, 0.028s, 0.315s, 0.043s, 0.033s, 0.181s, 0.024s, 0.043s, 0.245s, 0.103s, 0.098s, 0.120s, 0.104s, 0.078s, 0.024s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_CHAOS_CUTS=100 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestRecoveryRescues|TestProbeBackoff|TestRetireWaits|TestDatagramCannot|TestRetransmitAlternative|TestRouterPreserves|TestSourceScores|TestPeerSource|TestHealthyPlanner|TestAdaptiveBudget|TestAdaptiveDecision|TestAdaptiveReset|TestAdaptiveStep|TestMemberSource|TestQuota|TestDurable|TestAppendPorts|TestFleet|TestMembership|TestCarrierModes|TestMASQUE|TestQUICVersion|TestHTTP|TestKCP|TestRoundTrip|TestTransportsEndToEnd|TestR0|TestR12|TestSilentLaneRecovery|TestIndependentMemberHealth|TestPhase10PanelCRUDClone|TestRevocation|TestV2OverQUIC|TestTenTunnels|TestLaneAsymmetryGuard|TestPhase04TwoIsolatedSplitDNSServers|TestPhase02ShapedStreamPreservesRealDatagrams|TestPhase11Reference|TestPhase11Controlled|TestImpairedDatagramTransfer|TestResizeLiveLanes|TestWaitBeforeOpenOnly|TestAdaptivePipeBuffer|TestLiveLaneLimitAndRetirement|TestLedgerCheck|TestPanelEditPreserves|TestResponderClose|TestPrimarySelection|TestPreviewAndReserve|TestHotUpdateDoes|TestPhase07|TestPhase08' ./internal/... ./tools/ledgercheck"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/chromium.txt",
-          "sha256": "3b8bb2faee904209e9a4e369c83fb2045dafccc11fe8f1525481dfe16fbee0d6",
+          "path": "docs/remediation-evidence/tun-helpers/chromium.txt",
+          "sha256": "ef0df9b817202083ab0cb1062077245239ee98088596da9859b4492517dc3f7e",
           "exit_code": 0,
           "tests_run": 1,
           "passed": 1,
           "failed": 0,
           "skipped": 0,
-          "duration": "80.548s",
+          "duration": "96.224s",
           "command": "Set-Location backend;$env:MARMOT_BROWSER='chromium';$env:NODE_PATH=\"$env:TEMP\\marmot-audit-tools\\node_modules\";go test -count=1 -timeout=5m -failfast -v -run '^TestR11Embedded' ./test/smoke"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/firefox.txt",
-          "sha256": "11b221649aacf4caca4c6ee37fb9f4336ded18fc0827d1580082b2aea4f66237",
+          "path": "docs/remediation-evidence/tun-helpers/firefox.txt",
+          "sha256": "dd3055e0fbfbb3072e9d71c4dd8fa773ec2bf71d1a04e2cf90e2377c32cec8ed",
           "exit_code": 0,
           "tests_run": 1,
           "passed": 1,
           "failed": 0,
           "skipped": 0,
-          "duration": "202.621s",
+          "duration": "258.353s",
           "command": "Set-Location backend;$env:MARMOT_BROWSER='firefox';$env:NODE_PATH=\"$env:TEMP\\marmot-audit-tools\\node_modules\";go test -count=1 -timeout=5m -failfast -v -run '^TestR11Embedded' ./test/smoke"
         }
       ],
       "risk_or_blocker": "",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "source": "R02.1",
@@ -1192,19 +1192,19 @@
       "negative_control": "failed red before fix (10/10 concurrent If-Match succeeded; 19/20 idempotency burst failed 422); rejects >1MiB with 413",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/labs.txt",
-          "sha256": "5097401ad72afffe9cc04546435f5255717cc1e97b38c921ed9d8c2985cfafa3",
+          "path": "docs/remediation-evidence/tun-helpers/labs.txt",
+          "sha256": "c6aeb47fb07bec4006a84f27fa90861bbe3c2f4155b3510c8f2f790b67c94833",
           "exit_code": 0,
           "tests_run": 97,
           "passed": 97,
           "failed": 0,
           "skipped": 0,
-          "duration": "19.165s, 0.067s, 0.075s, 0.041s, 0.037s, 0.018s, 0.032s, 0.043s, 0.072s, 0.040s, 0.088s, 88.060s, 0.069s, 0.035s, 1.913s, 0.112s, 0.130s, 0.672s, 0.051s, 0.500s, 0.119s, 0.050s, 0.400s, 0.073s, 0.113s, 0.589s, 0.072s, 0.017s, 0.044s, 0.045s, 0.082s",
+          "duration": "10.968s, 0.094s, 0.020s, 0.063s, 0.026s, 0.041s, 0.014s, 0.024s, 0.040s, 0.035s, 0.037s, 77.627s, 0.076s, 0.069s, 1.665s, 0.130s, 0.103s, 0.454s, 0.028s, 0.315s, 0.043s, 0.033s, 0.181s, 0.024s, 0.043s, 0.245s, 0.103s, 0.098s, 0.120s, 0.104s, 0.078s, 0.024s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_CHAOS_CUTS=100 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestRecoveryRescues|TestProbeBackoff|TestRetireWaits|TestDatagramCannot|TestRetransmitAlternative|TestRouterPreserves|TestSourceScores|TestPeerSource|TestHealthyPlanner|TestAdaptiveBudget|TestAdaptiveDecision|TestAdaptiveReset|TestAdaptiveStep|TestMemberSource|TestQuota|TestDurable|TestAppendPorts|TestFleet|TestMembership|TestCarrierModes|TestMASQUE|TestQUICVersion|TestHTTP|TestKCP|TestRoundTrip|TestTransportsEndToEnd|TestR0|TestR12|TestSilentLaneRecovery|TestIndependentMemberHealth|TestPhase10PanelCRUDClone|TestRevocation|TestV2OverQUIC|TestTenTunnels|TestLaneAsymmetryGuard|TestPhase04TwoIsolatedSplitDNSServers|TestPhase02ShapedStreamPreservesRealDatagrams|TestPhase11Reference|TestPhase11Controlled|TestImpairedDatagramTransfer|TestResizeLiveLanes|TestWaitBeforeOpenOnly|TestAdaptivePipeBuffer|TestLiveLaneLimitAndRetirement|TestLedgerCheck|TestPanelEditPreserves|TestResponderClose|TestPrimarySelection|TestPreviewAndReserve|TestHotUpdateDoes|TestPhase07|TestPhase08' ./internal/... ./tools/ledgercheck"
         }
       ],
       "risk_or_blocker": "",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "source": "R02.2-3",
@@ -1218,19 +1218,19 @@
       "negative_control": "failed red before fix (10/10 concurrent If-Match succeeded; 19/20 idempotency burst failed 422); rejects >1MiB with 413",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/labs.txt",
-          "sha256": "5097401ad72afffe9cc04546435f5255717cc1e97b38c921ed9d8c2985cfafa3",
+          "path": "docs/remediation-evidence/tun-helpers/labs.txt",
+          "sha256": "c6aeb47fb07bec4006a84f27fa90861bbe3c2f4155b3510c8f2f790b67c94833",
           "exit_code": 0,
           "tests_run": 97,
           "passed": 97,
           "failed": 0,
           "skipped": 0,
-          "duration": "19.165s, 0.067s, 0.075s, 0.041s, 0.037s, 0.018s, 0.032s, 0.043s, 0.072s, 0.040s, 0.088s, 88.060s, 0.069s, 0.035s, 1.913s, 0.112s, 0.130s, 0.672s, 0.051s, 0.500s, 0.119s, 0.050s, 0.400s, 0.073s, 0.113s, 0.589s, 0.072s, 0.017s, 0.044s, 0.045s, 0.082s",
+          "duration": "10.968s, 0.094s, 0.020s, 0.063s, 0.026s, 0.041s, 0.014s, 0.024s, 0.040s, 0.035s, 0.037s, 77.627s, 0.076s, 0.069s, 1.665s, 0.130s, 0.103s, 0.454s, 0.028s, 0.315s, 0.043s, 0.033s, 0.181s, 0.024s, 0.043s, 0.245s, 0.103s, 0.098s, 0.120s, 0.104s, 0.078s, 0.024s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_CHAOS_CUTS=100 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestRecoveryRescues|TestProbeBackoff|TestRetireWaits|TestDatagramCannot|TestRetransmitAlternative|TestRouterPreserves|TestSourceScores|TestPeerSource|TestHealthyPlanner|TestAdaptiveBudget|TestAdaptiveDecision|TestAdaptiveReset|TestAdaptiveStep|TestMemberSource|TestQuota|TestDurable|TestAppendPorts|TestFleet|TestMembership|TestCarrierModes|TestMASQUE|TestQUICVersion|TestHTTP|TestKCP|TestRoundTrip|TestTransportsEndToEnd|TestR0|TestR12|TestSilentLaneRecovery|TestIndependentMemberHealth|TestPhase10PanelCRUDClone|TestRevocation|TestV2OverQUIC|TestTenTunnels|TestLaneAsymmetryGuard|TestPhase04TwoIsolatedSplitDNSServers|TestPhase02ShapedStreamPreservesRealDatagrams|TestPhase11Reference|TestPhase11Controlled|TestImpairedDatagramTransfer|TestResizeLiveLanes|TestWaitBeforeOpenOnly|TestAdaptivePipeBuffer|TestLiveLaneLimitAndRetirement|TestLedgerCheck|TestPanelEditPreserves|TestResponderClose|TestPrimarySelection|TestPreviewAndReserve|TestHotUpdateDoes|TestPhase07|TestPhase08' ./internal/... ./tools/ledgercheck"
         }
       ],
       "risk_or_blocker": "",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "source": "R03.1-2",
@@ -1244,19 +1244,19 @@
       "negative_control": "failed red before fix (TCP/UDP silently dropped in steering); rejects conflicting same-proto bindings",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/labs.txt",
-          "sha256": "5097401ad72afffe9cc04546435f5255717cc1e97b38c921ed9d8c2985cfafa3",
+          "path": "docs/remediation-evidence/tun-helpers/labs.txt",
+          "sha256": "c6aeb47fb07bec4006a84f27fa90861bbe3c2f4155b3510c8f2f790b67c94833",
           "exit_code": 0,
           "tests_run": 97,
           "passed": 97,
           "failed": 0,
           "skipped": 0,
-          "duration": "19.165s, 0.067s, 0.075s, 0.041s, 0.037s, 0.018s, 0.032s, 0.043s, 0.072s, 0.040s, 0.088s, 88.060s, 0.069s, 0.035s, 1.913s, 0.112s, 0.130s, 0.672s, 0.051s, 0.500s, 0.119s, 0.050s, 0.400s, 0.073s, 0.113s, 0.589s, 0.072s, 0.017s, 0.044s, 0.045s, 0.082s",
+          "duration": "10.968s, 0.094s, 0.020s, 0.063s, 0.026s, 0.041s, 0.014s, 0.024s, 0.040s, 0.035s, 0.037s, 77.627s, 0.076s, 0.069s, 1.665s, 0.130s, 0.103s, 0.454s, 0.028s, 0.315s, 0.043s, 0.033s, 0.181s, 0.024s, 0.043s, 0.245s, 0.103s, 0.098s, 0.120s, 0.104s, 0.078s, 0.024s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_CHAOS_CUTS=100 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestRecoveryRescues|TestProbeBackoff|TestRetireWaits|TestDatagramCannot|TestRetransmitAlternative|TestRouterPreserves|TestSourceScores|TestPeerSource|TestHealthyPlanner|TestAdaptiveBudget|TestAdaptiveDecision|TestAdaptiveReset|TestAdaptiveStep|TestMemberSource|TestQuota|TestDurable|TestAppendPorts|TestFleet|TestMembership|TestCarrierModes|TestMASQUE|TestQUICVersion|TestHTTP|TestKCP|TestRoundTrip|TestTransportsEndToEnd|TestR0|TestR12|TestSilentLaneRecovery|TestIndependentMemberHealth|TestPhase10PanelCRUDClone|TestRevocation|TestV2OverQUIC|TestTenTunnels|TestLaneAsymmetryGuard|TestPhase04TwoIsolatedSplitDNSServers|TestPhase02ShapedStreamPreservesRealDatagrams|TestPhase11Reference|TestPhase11Controlled|TestImpairedDatagramTransfer|TestResizeLiveLanes|TestWaitBeforeOpenOnly|TestAdaptivePipeBuffer|TestLiveLaneLimitAndRetirement|TestLedgerCheck|TestPanelEditPreserves|TestResponderClose|TestPrimarySelection|TestPreviewAndReserve|TestHotUpdateDoes|TestPhase07|TestPhase08' ./internal/... ./tools/ledgercheck"
         }
       ],
       "risk_or_blocker": "",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "source": "R03.3",
@@ -1270,19 +1270,19 @@
       "negative_control": "failed red before fix (TCP/UDP silently dropped in steering); rejects conflicting same-proto bindings",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/labs.txt",
-          "sha256": "5097401ad72afffe9cc04546435f5255717cc1e97b38c921ed9d8c2985cfafa3",
+          "path": "docs/remediation-evidence/tun-helpers/labs.txt",
+          "sha256": "c6aeb47fb07bec4006a84f27fa90861bbe3c2f4155b3510c8f2f790b67c94833",
           "exit_code": 0,
           "tests_run": 97,
           "passed": 97,
           "failed": 0,
           "skipped": 0,
-          "duration": "19.165s, 0.067s, 0.075s, 0.041s, 0.037s, 0.018s, 0.032s, 0.043s, 0.072s, 0.040s, 0.088s, 88.060s, 0.069s, 0.035s, 1.913s, 0.112s, 0.130s, 0.672s, 0.051s, 0.500s, 0.119s, 0.050s, 0.400s, 0.073s, 0.113s, 0.589s, 0.072s, 0.017s, 0.044s, 0.045s, 0.082s",
+          "duration": "10.968s, 0.094s, 0.020s, 0.063s, 0.026s, 0.041s, 0.014s, 0.024s, 0.040s, 0.035s, 0.037s, 77.627s, 0.076s, 0.069s, 1.665s, 0.130s, 0.103s, 0.454s, 0.028s, 0.315s, 0.043s, 0.033s, 0.181s, 0.024s, 0.043s, 0.245s, 0.103s, 0.098s, 0.120s, 0.104s, 0.078s, 0.024s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_CHAOS_CUTS=100 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestRecoveryRescues|TestProbeBackoff|TestRetireWaits|TestDatagramCannot|TestRetransmitAlternative|TestRouterPreserves|TestSourceScores|TestPeerSource|TestHealthyPlanner|TestAdaptiveBudget|TestAdaptiveDecision|TestAdaptiveReset|TestAdaptiveStep|TestMemberSource|TestQuota|TestDurable|TestAppendPorts|TestFleet|TestMembership|TestCarrierModes|TestMASQUE|TestQUICVersion|TestHTTP|TestKCP|TestRoundTrip|TestTransportsEndToEnd|TestR0|TestR12|TestSilentLaneRecovery|TestIndependentMemberHealth|TestPhase10PanelCRUDClone|TestRevocation|TestV2OverQUIC|TestTenTunnels|TestLaneAsymmetryGuard|TestPhase04TwoIsolatedSplitDNSServers|TestPhase02ShapedStreamPreservesRealDatagrams|TestPhase11Reference|TestPhase11Controlled|TestImpairedDatagramTransfer|TestResizeLiveLanes|TestWaitBeforeOpenOnly|TestAdaptivePipeBuffer|TestLiveLaneLimitAndRetirement|TestLedgerCheck|TestPanelEditPreserves|TestResponderClose|TestPrimarySelection|TestPreviewAndReserve|TestHotUpdateDoes|TestPhase07|TestPhase08' ./internal/... ./tools/ledgercheck"
         }
       ],
       "risk_or_blocker": "",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
     },
     {
       "source": "R04.1-4",
@@ -1291,20 +1291,20 @@
       "contract": "نقطه واحد snapshot نشست‌ها بدون دوباره‌شماری، بدون صدور فرمان روی نسل منقضی و جداسازی تصمیم Controller بین A و B",
       "stage": "R04",
       "status": "VERIFIED",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "real_path": "backend/internal/node/inventory.go, control.go, status.go, config/tunnels.go",
       "test_name": "TestR04SingleInventoryOwnershipAndZeroDoubleCount, TestR04DelayedCommandsCannotReachSuccessor",
       "negative_control": "deduplicates (SessionID, outbound), healthWeight(0)==0, stop tun-a preserves tun-b",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/labs.txt",
-          "sha256": "5097401ad72afffe9cc04546435f5255717cc1e97b38c921ed9d8c2985cfafa3",
+          "path": "docs/remediation-evidence/tun-helpers/labs.txt",
+          "sha256": "c6aeb47fb07bec4006a84f27fa90861bbe3c2f4155b3510c8f2f790b67c94833",
           "exit_code": 0,
           "tests_run": 97,
           "passed": 97,
           "failed": 0,
           "skipped": 0,
-          "duration": "19.165s, 0.067s, 0.075s, 0.041s, 0.037s, 0.018s, 0.032s, 0.043s, 0.072s, 0.040s, 0.088s, 88.060s, 0.069s, 0.035s, 1.913s, 0.112s, 0.130s, 0.672s, 0.051s, 0.500s, 0.119s, 0.050s, 0.400s, 0.073s, 0.113s, 0.589s, 0.072s, 0.017s, 0.044s, 0.045s, 0.082s",
+          "duration": "10.968s, 0.094s, 0.020s, 0.063s, 0.026s, 0.041s, 0.014s, 0.024s, 0.040s, 0.035s, 0.037s, 77.627s, 0.076s, 0.069s, 1.665s, 0.130s, 0.103s, 0.454s, 0.028s, 0.315s, 0.043s, 0.033s, 0.181s, 0.024s, 0.043s, 0.245s, 0.103s, 0.098s, 0.120s, 0.104s, 0.078s, 0.024s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_CHAOS_CUTS=100 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestRecoveryRescues|TestProbeBackoff|TestRetireWaits|TestDatagramCannot|TestRetransmitAlternative|TestRouterPreserves|TestSourceScores|TestPeerSource|TestHealthyPlanner|TestAdaptiveBudget|TestAdaptiveDecision|TestAdaptiveReset|TestAdaptiveStep|TestMemberSource|TestQuota|TestDurable|TestAppendPorts|TestFleet|TestMembership|TestCarrierModes|TestMASQUE|TestQUICVersion|TestHTTP|TestKCP|TestRoundTrip|TestTransportsEndToEnd|TestR0|TestR12|TestSilentLaneRecovery|TestIndependentMemberHealth|TestPhase10PanelCRUDClone|TestRevocation|TestV2OverQUIC|TestTenTunnels|TestLaneAsymmetryGuard|TestPhase04TwoIsolatedSplitDNSServers|TestPhase02ShapedStreamPreservesRealDatagrams|TestPhase11Reference|TestPhase11Controlled|TestImpairedDatagramTransfer|TestResizeLiveLanes|TestWaitBeforeOpenOnly|TestAdaptivePipeBuffer|TestLiveLaneLimitAndRetirement|TestLedgerCheck|TestPanelEditPreserves|TestResponderClose|TestPrimarySelection|TestPreviewAndReserve|TestHotUpdateDoes|TestPhase07|TestPhase08' ./internal/... ./tools/ledgercheck"
         }
       ],
@@ -1321,28 +1321,28 @@
       "negative_control": "unauthorized port & disabled member rejected with ReplyDenied and forbiddenAccepts==0; ErrUnsafeDowngrade blocks unsafe downgrade",
       "status": "PENDING",
       "stage": "R05",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/labs.txt",
-          "sha256": "5097401ad72afffe9cc04546435f5255717cc1e97b38c921ed9d8c2985cfafa3",
+          "path": "docs/remediation-evidence/tun-helpers/labs.txt",
+          "sha256": "c6aeb47fb07bec4006a84f27fa90861bbe3c2f4155b3510c8f2f790b67c94833",
           "exit_code": 0,
           "tests_run": 97,
           "passed": 97,
           "failed": 0,
           "skipped": 0,
-          "duration": "19.165s, 0.067s, 0.075s, 0.041s, 0.037s, 0.018s, 0.032s, 0.043s, 0.072s, 0.040s, 0.088s, 88.060s, 0.069s, 0.035s, 1.913s, 0.112s, 0.130s, 0.672s, 0.051s, 0.500s, 0.119s, 0.050s, 0.400s, 0.073s, 0.113s, 0.589s, 0.072s, 0.017s, 0.044s, 0.045s, 0.082s",
+          "duration": "10.968s, 0.094s, 0.020s, 0.063s, 0.026s, 0.041s, 0.014s, 0.024s, 0.040s, 0.035s, 0.037s, 77.627s, 0.076s, 0.069s, 1.665s, 0.130s, 0.103s, 0.454s, 0.028s, 0.315s, 0.043s, 0.033s, 0.181s, 0.024s, 0.043s, 0.245s, 0.103s, 0.098s, 0.120s, 0.104s, 0.078s, 0.024s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_CHAOS_CUTS=100 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestRecoveryRescues|TestProbeBackoff|TestRetireWaits|TestDatagramCannot|TestRetransmitAlternative|TestRouterPreserves|TestSourceScores|TestPeerSource|TestHealthyPlanner|TestAdaptiveBudget|TestAdaptiveDecision|TestAdaptiveReset|TestAdaptiveStep|TestMemberSource|TestQuota|TestDurable|TestAppendPorts|TestFleet|TestMembership|TestCarrierModes|TestMASQUE|TestQUICVersion|TestHTTP|TestKCP|TestRoundTrip|TestTransportsEndToEnd|TestR0|TestR12|TestSilentLaneRecovery|TestIndependentMemberHealth|TestPhase10PanelCRUDClone|TestRevocation|TestV2OverQUIC|TestTenTunnels|TestLaneAsymmetryGuard|TestPhase04TwoIsolatedSplitDNSServers|TestPhase02ShapedStreamPreservesRealDatagrams|TestPhase11Reference|TestPhase11Controlled|TestImpairedDatagramTransfer|TestResizeLiveLanes|TestWaitBeforeOpenOnly|TestAdaptivePipeBuffer|TestLiveLaneLimitAndRetirement|TestLedgerCheck|TestPanelEditPreserves|TestResponderClose|TestPrimarySelection|TestPreviewAndReserve|TestHotUpdateDoes|TestPhase07|TestPhase08' ./internal/... ./tools/ledgercheck"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/config.txt",
-          "sha256": "1b035afcb7c27355e0688ac847e84a30cb16cab3298fdd8322b2164b069bfe86",
+          "path": "docs/remediation-evidence/tun-helpers/config.txt",
+          "sha256": "f958b3875fc6af1ec26431fc0a07ff16cd1add709e0bfe94373bb94e3187c779",
           "exit_code": 0,
           "tests_run": 3,
           "passed": 3,
           "failed": 0,
           "skipped": 0,
-          "duration": "1.960s",
+          "duration": "2.983s",
           "command": "Set-Location backend;go test -count=1 -v -run '^TestPhase03' ./internal/config"
         }
       ]
@@ -1358,28 +1358,28 @@
       "negative_control": "dead backend rejected promptly; multi-cap inner rejection rolls back outer reservation to 0; short-write commits only actual bytes",
       "status": "VERIFIED",
       "stage": "R06",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/labs.txt",
-          "sha256": "5097401ad72afffe9cc04546435f5255717cc1e97b38c921ed9d8c2985cfafa3",
+          "path": "docs/remediation-evidence/tun-helpers/labs.txt",
+          "sha256": "c6aeb47fb07bec4006a84f27fa90861bbe3c2f4155b3510c8f2f790b67c94833",
           "exit_code": 0,
           "tests_run": 97,
           "passed": 97,
           "failed": 0,
           "skipped": 0,
-          "duration": "19.165s, 0.067s, 0.075s, 0.041s, 0.037s, 0.018s, 0.032s, 0.043s, 0.072s, 0.040s, 0.088s, 88.060s, 0.069s, 0.035s, 1.913s, 0.112s, 0.130s, 0.672s, 0.051s, 0.500s, 0.119s, 0.050s, 0.400s, 0.073s, 0.113s, 0.589s, 0.072s, 0.017s, 0.044s, 0.045s, 0.082s",
+          "duration": "10.968s, 0.094s, 0.020s, 0.063s, 0.026s, 0.041s, 0.014s, 0.024s, 0.040s, 0.035s, 0.037s, 77.627s, 0.076s, 0.069s, 1.665s, 0.130s, 0.103s, 0.454s, 0.028s, 0.315s, 0.043s, 0.033s, 0.181s, 0.024s, 0.043s, 0.245s, 0.103s, 0.098s, 0.120s, 0.104s, 0.078s, 0.024s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_CHAOS_CUTS=100 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestRecoveryRescues|TestProbeBackoff|TestRetireWaits|TestDatagramCannot|TestRetransmitAlternative|TestRouterPreserves|TestSourceScores|TestPeerSource|TestHealthyPlanner|TestAdaptiveBudget|TestAdaptiveDecision|TestAdaptiveReset|TestAdaptiveStep|TestMemberSource|TestQuota|TestDurable|TestAppendPorts|TestFleet|TestMembership|TestCarrierModes|TestMASQUE|TestQUICVersion|TestHTTP|TestKCP|TestRoundTrip|TestTransportsEndToEnd|TestR0|TestR12|TestSilentLaneRecovery|TestIndependentMemberHealth|TestPhase10PanelCRUDClone|TestRevocation|TestV2OverQUIC|TestTenTunnels|TestLaneAsymmetryGuard|TestPhase04TwoIsolatedSplitDNSServers|TestPhase02ShapedStreamPreservesRealDatagrams|TestPhase11Reference|TestPhase11Controlled|TestImpairedDatagramTransfer|TestResizeLiveLanes|TestWaitBeforeOpenOnly|TestAdaptivePipeBuffer|TestLiveLaneLimitAndRetirement|TestLedgerCheck|TestPanelEditPreserves|TestResponderClose|TestPrimarySelection|TestPreviewAndReserve|TestHotUpdateDoes|TestPhase07|TestPhase08' ./internal/... ./tools/ledgercheck"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/mixed.txt",
-          "sha256": "6d68d53fbb8e6d8dfa0da4530d151dd6f54a9ffae348173fc2716d4bf77295dc",
+          "path": "docs/remediation-evidence/tun-helpers/mixed.txt",
+          "sha256": "00fe1f095715120aefd7f78cf88fee3145591a69559e3bf78beda95b6315232c",
           "exit_code": 0,
           "tests_run": 3,
           "passed": 3,
           "failed": 0,
           "skipped": 0,
-          "duration": "91.210s",
+          "duration": "90.881s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_MIXED_LOAD=1 golang:1.27 go test -count=3 -timeout=8m -v -run '^TestR07Hundred' ./internal/node"
         }
       ]
@@ -1395,28 +1395,28 @@
       "negative_control": "busy port returns 409 reload_failed and rolls back disk+runtime; combined revocation+bind-failure keeps revoked peer removed; corrupted config recovers from .lkg",
       "status": "VERIFIED",
       "stage": "R07",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/labs.txt",
-          "sha256": "5097401ad72afffe9cc04546435f5255717cc1e97b38c921ed9d8c2985cfafa3",
+          "path": "docs/remediation-evidence/tun-helpers/labs.txt",
+          "sha256": "c6aeb47fb07bec4006a84f27fa90861bbe3c2f4155b3510c8f2f790b67c94833",
           "exit_code": 0,
           "tests_run": 97,
           "passed": 97,
           "failed": 0,
           "skipped": 0,
-          "duration": "19.165s, 0.067s, 0.075s, 0.041s, 0.037s, 0.018s, 0.032s, 0.043s, 0.072s, 0.040s, 0.088s, 88.060s, 0.069s, 0.035s, 1.913s, 0.112s, 0.130s, 0.672s, 0.051s, 0.500s, 0.119s, 0.050s, 0.400s, 0.073s, 0.113s, 0.589s, 0.072s, 0.017s, 0.044s, 0.045s, 0.082s",
+          "duration": "10.968s, 0.094s, 0.020s, 0.063s, 0.026s, 0.041s, 0.014s, 0.024s, 0.040s, 0.035s, 0.037s, 77.627s, 0.076s, 0.069s, 1.665s, 0.130s, 0.103s, 0.454s, 0.028s, 0.315s, 0.043s, 0.033s, 0.181s, 0.024s, 0.043s, 0.245s, 0.103s, 0.098s, 0.120s, 0.104s, 0.078s, 0.024s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_CHAOS_CUTS=100 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestRecoveryRescues|TestProbeBackoff|TestRetireWaits|TestDatagramCannot|TestRetransmitAlternative|TestRouterPreserves|TestSourceScores|TestPeerSource|TestHealthyPlanner|TestAdaptiveBudget|TestAdaptiveDecision|TestAdaptiveReset|TestAdaptiveStep|TestMemberSource|TestQuota|TestDurable|TestAppendPorts|TestFleet|TestMembership|TestCarrierModes|TestMASQUE|TestQUICVersion|TestHTTP|TestKCP|TestRoundTrip|TestTransportsEndToEnd|TestR0|TestR12|TestSilentLaneRecovery|TestIndependentMemberHealth|TestPhase10PanelCRUDClone|TestRevocation|TestV2OverQUIC|TestTenTunnels|TestLaneAsymmetryGuard|TestPhase04TwoIsolatedSplitDNSServers|TestPhase02ShapedStreamPreservesRealDatagrams|TestPhase11Reference|TestPhase11Controlled|TestImpairedDatagramTransfer|TestResizeLiveLanes|TestWaitBeforeOpenOnly|TestAdaptivePipeBuffer|TestLiveLaneLimitAndRetirement|TestLedgerCheck|TestPanelEditPreserves|TestResponderClose|TestPrimarySelection|TestPreviewAndReserve|TestHotUpdateDoes|TestPhase07|TestPhase08' ./internal/... ./tools/ledgercheck"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/mixed.txt",
-          "sha256": "6d68d53fbb8e6d8dfa0da4530d151dd6f54a9ffae348173fc2716d4bf77295dc",
+          "path": "docs/remediation-evidence/tun-helpers/mixed.txt",
+          "sha256": "00fe1f095715120aefd7f78cf88fee3145591a69559e3bf78beda95b6315232c",
           "exit_code": 0,
           "tests_run": 3,
           "passed": 3,
           "failed": 0,
           "skipped": 0,
-          "duration": "91.210s",
+          "duration": "90.881s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_MIXED_LOAD=1 golang:1.27 go test -count=3 -timeout=8m -v -run '^TestR07Hundred' ./internal/node"
         }
       ]
@@ -1432,28 +1432,28 @@
       "negative_control": "HysteresisSelector suppresses flapping on <15% RTT delta and switches cleanly on 3rd >15% sample; 0 unauthorized peer selections",
       "status": "VERIFIED",
       "stage": "R08",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/labs.txt",
-          "sha256": "5097401ad72afffe9cc04546435f5255717cc1e97b38c921ed9d8c2985cfafa3",
+          "path": "docs/remediation-evidence/tun-helpers/labs.txt",
+          "sha256": "c6aeb47fb07bec4006a84f27fa90861bbe3c2f4155b3510c8f2f790b67c94833",
           "exit_code": 0,
           "tests_run": 97,
           "passed": 97,
           "failed": 0,
           "skipped": 0,
-          "duration": "19.165s, 0.067s, 0.075s, 0.041s, 0.037s, 0.018s, 0.032s, 0.043s, 0.072s, 0.040s, 0.088s, 88.060s, 0.069s, 0.035s, 1.913s, 0.112s, 0.130s, 0.672s, 0.051s, 0.500s, 0.119s, 0.050s, 0.400s, 0.073s, 0.113s, 0.589s, 0.072s, 0.017s, 0.044s, 0.045s, 0.082s",
+          "duration": "10.968s, 0.094s, 0.020s, 0.063s, 0.026s, 0.041s, 0.014s, 0.024s, 0.040s, 0.035s, 0.037s, 77.627s, 0.076s, 0.069s, 1.665s, 0.130s, 0.103s, 0.454s, 0.028s, 0.315s, 0.043s, 0.033s, 0.181s, 0.024s, 0.043s, 0.245s, 0.103s, 0.098s, 0.120s, 0.104s, 0.078s, 0.024s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_CHAOS_CUTS=100 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestRecoveryRescues|TestProbeBackoff|TestRetireWaits|TestDatagramCannot|TestRetransmitAlternative|TestRouterPreserves|TestSourceScores|TestPeerSource|TestHealthyPlanner|TestAdaptiveBudget|TestAdaptiveDecision|TestAdaptiveReset|TestAdaptiveStep|TestMemberSource|TestQuota|TestDurable|TestAppendPorts|TestFleet|TestMembership|TestCarrierModes|TestMASQUE|TestQUICVersion|TestHTTP|TestKCP|TestRoundTrip|TestTransportsEndToEnd|TestR0|TestR12|TestSilentLaneRecovery|TestIndependentMemberHealth|TestPhase10PanelCRUDClone|TestRevocation|TestV2OverQUIC|TestTenTunnels|TestLaneAsymmetryGuard|TestPhase04TwoIsolatedSplitDNSServers|TestPhase02ShapedStreamPreservesRealDatagrams|TestPhase11Reference|TestPhase11Controlled|TestImpairedDatagramTransfer|TestResizeLiveLanes|TestWaitBeforeOpenOnly|TestAdaptivePipeBuffer|TestLiveLaneLimitAndRetirement|TestLedgerCheck|TestPanelEditPreserves|TestResponderClose|TestPrimarySelection|TestPreviewAndReserve|TestHotUpdateDoes|TestPhase07|TestPhase08' ./internal/... ./tools/ledgercheck"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/topology.txt",
-          "sha256": "bd451407813769b983b72d0b07d1c6e5b0eba0c5139801aea2789c9f506f28c0",
+          "path": "docs/remediation-evidence/tun-helpers/topology.txt",
+          "sha256": "a9a64970328e03455e21ad5b1071418aebc58dc555230f3511d88f5d80f35c00",
           "exit_code": 0,
           "tests_run": 6,
           "passed": 6,
           "failed": 0,
           "skipped": 0,
-          "duration": "26.741s",
+          "duration": "19.674s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_E2E_CAPACITY=1 -e MARMOT_R08_HOLD=1 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestDialDirectionMatrix|TestTenTunnels|TestPhase11Reference|TestResizeLiveLanes|TestEndToEndCapacity|TestR08Weighted' ./internal/node"
         }
       ]
@@ -1469,28 +1469,28 @@
       "negative_control": "direct/1-hop paths completely absent; config rejects max_hops overflow and loop routes; stopping R1 automatically fails over to R3->R2->E",
       "status": "VERIFIED",
       "stage": "R09",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/labs.txt",
-          "sha256": "5097401ad72afffe9cc04546435f5255717cc1e97b38c921ed9d8c2985cfafa3",
+          "path": "docs/remediation-evidence/tun-helpers/labs.txt",
+          "sha256": "c6aeb47fb07bec4006a84f27fa90861bbe3c2f4155b3510c8f2f790b67c94833",
           "exit_code": 0,
           "tests_run": 97,
           "passed": 97,
           "failed": 0,
           "skipped": 0,
-          "duration": "19.165s, 0.067s, 0.075s, 0.041s, 0.037s, 0.018s, 0.032s, 0.043s, 0.072s, 0.040s, 0.088s, 88.060s, 0.069s, 0.035s, 1.913s, 0.112s, 0.130s, 0.672s, 0.051s, 0.500s, 0.119s, 0.050s, 0.400s, 0.073s, 0.113s, 0.589s, 0.072s, 0.017s, 0.044s, 0.045s, 0.082s",
+          "duration": "10.968s, 0.094s, 0.020s, 0.063s, 0.026s, 0.041s, 0.014s, 0.024s, 0.040s, 0.035s, 0.037s, 77.627s, 0.076s, 0.069s, 1.665s, 0.130s, 0.103s, 0.454s, 0.028s, 0.315s, 0.043s, 0.033s, 0.181s, 0.024s, 0.043s, 0.245s, 0.103s, 0.098s, 0.120s, 0.104s, 0.078s, 0.024s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_CHAOS_CUTS=100 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestRecoveryRescues|TestProbeBackoff|TestRetireWaits|TestDatagramCannot|TestRetransmitAlternative|TestRouterPreserves|TestSourceScores|TestPeerSource|TestHealthyPlanner|TestAdaptiveBudget|TestAdaptiveDecision|TestAdaptiveReset|TestAdaptiveStep|TestMemberSource|TestQuota|TestDurable|TestAppendPorts|TestFleet|TestMembership|TestCarrierModes|TestMASQUE|TestQUICVersion|TestHTTP|TestKCP|TestRoundTrip|TestTransportsEndToEnd|TestR0|TestR12|TestSilentLaneRecovery|TestIndependentMemberHealth|TestPhase10PanelCRUDClone|TestRevocation|TestV2OverQUIC|TestTenTunnels|TestLaneAsymmetryGuard|TestPhase04TwoIsolatedSplitDNSServers|TestPhase02ShapedStreamPreservesRealDatagrams|TestPhase11Reference|TestPhase11Controlled|TestImpairedDatagramTransfer|TestResizeLiveLanes|TestWaitBeforeOpenOnly|TestAdaptivePipeBuffer|TestLiveLaneLimitAndRetirement|TestLedgerCheck|TestPanelEditPreserves|TestResponderClose|TestPrimarySelection|TestPreviewAndReserve|TestHotUpdateDoes|TestPhase07|TestPhase08' ./internal/... ./tools/ledgercheck"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/compare.txt",
-          "sha256": "e7a254fcaf4e83a17d4b1afe60755590343ec0aa8f3441c13b2b4749f5c0e2aa",
+          "path": "docs/remediation-evidence/tun-helpers/compare.txt",
+          "sha256": "5a653cc9547383b7ea2491d5ddfbc3ecfeb00acf6415b0c0f8e65180b51c4cfd",
           "exit_code": 0,
           "tests_run": 1,
           "passed": 1,
           "failed": 0,
           "skipped": 0,
-          "duration": "30.819s",
+          "duration": "29.695s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_LANE_COMPARE=1 golang:1.27 go test -count=1 -timeout=8m -v -run '^TestLaneComparison$' ./internal/session"
         }
       ]
@@ -1506,50 +1506,50 @@
       "negative_control": "GET /tunnels error renders v2-tunnels-error + Retry instead of empty list; rename-only omits quotaBytes/rateBps; explicit 0 emits quotaBytes:0; negative inputs rejected",
       "status": "VERIFIED",
       "stage": "R10",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/chromium.txt",
-          "sha256": "3b8bb2faee904209e9a4e369c83fb2045dafccc11fe8f1525481dfe16fbee0d6",
+          "path": "docs/remediation-evidence/tun-helpers/chromium.txt",
+          "sha256": "ef0df9b817202083ab0cb1062077245239ee98088596da9859b4492517dc3f7e",
           "exit_code": 0,
           "tests_run": 1,
           "passed": 1,
           "failed": 0,
           "skipped": 0,
-          "duration": "80.548s",
+          "duration": "96.224s",
           "command": "Set-Location backend;$env:MARMOT_BROWSER='chromium';$env:NODE_PATH=\"$env:TEMP\\marmot-audit-tools\\node_modules\";go test -count=1 -timeout=5m -failfast -v -run '^TestR11Embedded' ./test/smoke"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/firefox.txt",
-          "sha256": "11b221649aacf4caca4c6ee37fb9f4336ded18fc0827d1580082b2aea4f66237",
+          "path": "docs/remediation-evidence/tun-helpers/firefox.txt",
+          "sha256": "dd3055e0fbfbb3072e9d71c4dd8fa773ec2bf71d1a04e2cf90e2377c32cec8ed",
           "exit_code": 0,
           "tests_run": 1,
           "passed": 1,
           "failed": 0,
           "skipped": 0,
-          "duration": "202.621s",
+          "duration": "258.353s",
           "command": "Set-Location backend;$env:MARMOT_BROWSER='firefox';$env:NODE_PATH=\"$env:TEMP\\marmot-audit-tools\\node_modules\";go test -count=1 -timeout=5m -failfast -v -run '^TestR11Embedded' ./test/smoke"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/cli.txt",
-          "sha256": "66b7323ad133a2a11a4f6b648fa7f578a61d10788fdb96d02b537366c255a4ea",
+          "path": "docs/remediation-evidence/tun-helpers/cli.txt",
+          "sha256": "4137009f0e4193bf664de247e97c2a23cbe455493de691d88b10375451c52347",
           "exit_code": 0,
           "tests_run": 6,
           "passed": 6,
           "failed": 0,
           "skipped": 0,
-          "duration": "1.685s",
+          "duration": "3.217s",
           "command": "Set-Location backend;go test -count=1 -v ./cmd/marmot"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/test.txt",
-          "sha256": "f2b9782b96d2fb4cab2d6445e0621c98d34ab99790b8f2dc4a702a510f0dc35f",
+          "path": "docs/remediation-evidence/tun-helpers/test.txt",
+          "sha256": "978b9a625f4c3a0115a19e00c8e05fe4da2be39f3b87c64558aaf2f21a72a665",
           "exit_code": 0,
           "tests_run": 277,
           "passed": 277,
           "failed": 0,
           "skipped": 0,
-          "duration": "10.63s",
+          "duration": "11.00s",
           "command": "npm run test"
         }
       ]
@@ -1565,50 +1565,50 @@
       "negative_control": "viewer POST /peers returns 403; stale If-Match returns 409; stopping/deleting tun-a leaves tun-b alive before & after binary restart; 0 browser console errors",
       "status": "VERIFIED",
       "stage": "R11",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/chromium.txt",
-          "sha256": "3b8bb2faee904209e9a4e369c83fb2045dafccc11fe8f1525481dfe16fbee0d6",
+          "path": "docs/remediation-evidence/tun-helpers/chromium.txt",
+          "sha256": "ef0df9b817202083ab0cb1062077245239ee98088596da9859b4492517dc3f7e",
           "exit_code": 0,
           "tests_run": 1,
           "passed": 1,
           "failed": 0,
           "skipped": 0,
-          "duration": "80.548s",
+          "duration": "96.224s",
           "command": "Set-Location backend;$env:MARMOT_BROWSER='chromium';$env:NODE_PATH=\"$env:TEMP\\marmot-audit-tools\\node_modules\";go test -count=1 -timeout=5m -failfast -v -run '^TestR11Embedded' ./test/smoke"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/firefox.txt",
-          "sha256": "11b221649aacf4caca4c6ee37fb9f4336ded18fc0827d1580082b2aea4f66237",
+          "path": "docs/remediation-evidence/tun-helpers/firefox.txt",
+          "sha256": "dd3055e0fbfbb3072e9d71c4dd8fa773ec2bf71d1a04e2cf90e2377c32cec8ed",
           "exit_code": 0,
           "tests_run": 1,
           "passed": 1,
           "failed": 0,
           "skipped": 0,
-          "duration": "202.621s",
+          "duration": "258.353s",
           "command": "Set-Location backend;$env:MARMOT_BROWSER='firefox';$env:NODE_PATH=\"$env:TEMP\\marmot-audit-tools\\node_modules\";go test -count=1 -timeout=5m -failfast -v -run '^TestR11Embedded' ./test/smoke"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/cli.txt",
-          "sha256": "66b7323ad133a2a11a4f6b648fa7f578a61d10788fdb96d02b537366c255a4ea",
+          "path": "docs/remediation-evidence/tun-helpers/cli.txt",
+          "sha256": "4137009f0e4193bf664de247e97c2a23cbe455493de691d88b10375451c52347",
           "exit_code": 0,
           "tests_run": 6,
           "passed": 6,
           "failed": 0,
           "skipped": 0,
-          "duration": "1.685s",
+          "duration": "3.217s",
           "command": "Set-Location backend;go test -count=1 -v ./cmd/marmot"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/test.txt",
-          "sha256": "f2b9782b96d2fb4cab2d6445e0621c98d34ab99790b8f2dc4a702a510f0dc35f",
+          "path": "docs/remediation-evidence/tun-helpers/test.txt",
+          "sha256": "978b9a625f4c3a0115a19e00c8e05fe4da2be39f3b87c64558aaf2f21a72a665",
           "exit_code": 0,
           "tests_run": 277,
           "passed": 277,
           "failed": 0,
           "skipped": 0,
-          "duration": "10.63s",
+          "duration": "11.00s",
           "command": "npm run test"
         }
       ]
@@ -1624,17 +1624,17 @@
       "negative_control": "all_exits_dead_negative_ctrl_ok=true proves Open fails cleanly when all exits stop; pre_fault_verified=100/100 before every cut",
       "status": "VERIFIED",
       "stage": "R12",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/labs.txt",
-          "sha256": "5097401ad72afffe9cc04546435f5255717cc1e97b38c921ed9d8c2985cfafa3",
+          "path": "docs/remediation-evidence/tun-helpers/labs.txt",
+          "sha256": "c6aeb47fb07bec4006a84f27fa90861bbe3c2f4155b3510c8f2f790b67c94833",
           "exit_code": 0,
           "tests_run": 97,
           "passed": 97,
           "failed": 0,
           "skipped": 0,
-          "duration": "19.165s, 0.067s, 0.075s, 0.041s, 0.037s, 0.018s, 0.032s, 0.043s, 0.072s, 0.040s, 0.088s, 88.060s, 0.069s, 0.035s, 1.913s, 0.112s, 0.130s, 0.672s, 0.051s, 0.500s, 0.119s, 0.050s, 0.400s, 0.073s, 0.113s, 0.589s, 0.072s, 0.017s, 0.044s, 0.045s, 0.082s",
+          "duration": "10.968s, 0.094s, 0.020s, 0.063s, 0.026s, 0.041s, 0.014s, 0.024s, 0.040s, 0.035s, 0.037s, 77.627s, 0.076s, 0.069s, 1.665s, 0.130s, 0.103s, 0.454s, 0.028s, 0.315s, 0.043s, 0.033s, 0.181s, 0.024s, 0.043s, 0.245s, 0.103s, 0.098s, 0.120s, 0.104s, 0.078s, 0.024s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_CHAOS_CUTS=100 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestRecoveryRescues|TestProbeBackoff|TestRetireWaits|TestDatagramCannot|TestRetransmitAlternative|TestRouterPreserves|TestSourceScores|TestPeerSource|TestHealthyPlanner|TestAdaptiveBudget|TestAdaptiveDecision|TestAdaptiveReset|TestAdaptiveStep|TestMemberSource|TestQuota|TestDurable|TestAppendPorts|TestFleet|TestMembership|TestCarrierModes|TestMASQUE|TestQUICVersion|TestHTTP|TestKCP|TestRoundTrip|TestTransportsEndToEnd|TestR0|TestR12|TestSilentLaneRecovery|TestIndependentMemberHealth|TestPhase10PanelCRUDClone|TestRevocation|TestV2OverQUIC|TestTenTunnels|TestLaneAsymmetryGuard|TestPhase04TwoIsolatedSplitDNSServers|TestPhase02ShapedStreamPreservesRealDatagrams|TestPhase11Reference|TestPhase11Controlled|TestImpairedDatagramTransfer|TestResizeLiveLanes|TestWaitBeforeOpenOnly|TestAdaptivePipeBuffer|TestLiveLaneLimitAndRetirement|TestLedgerCheck|TestPanelEditPreserves|TestResponderClose|TestPrimarySelection|TestPreviewAndReserve|TestHotUpdateDoes|TestPhase07|TestPhase08' ./internal/... ./tools/ledgercheck"
         }
       ]
@@ -1650,28 +1650,28 @@
       "negative_control": "initial run exposed real maxPeerStreams=8192 cap (1808 rejected); post-fix 10000/10000 concurrent passed and drained to 4 goroutines",
       "status": "VERIFIED",
       "stage": "R13",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": [
         {
-          "path": "docs/remediation-evidence/xray-lanes/topology.txt",
-          "sha256": "bd451407813769b983b72d0b07d1c6e5b0eba0c5139801aea2789c9f506f28c0",
+          "path": "docs/remediation-evidence/tun-helpers/topology.txt",
+          "sha256": "a9a64970328e03455e21ad5b1071418aebc58dc555230f3511d88f5d80f35c00",
           "exit_code": 0,
           "tests_run": 6,
           "passed": 6,
           "failed": 0,
           "skipped": 0,
-          "duration": "26.741s",
+          "duration": "19.674s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_E2E_CAPACITY=1 -e MARMOT_R08_HOLD=1 golang:1.27 go test -count=1 -timeout=8m -v -run 'TestDialDirectionMatrix|TestTenTunnels|TestPhase11Reference|TestResizeLiveLanes|TestEndToEndCapacity|TestR08Weighted' ./internal/node"
         },
         {
-          "path": "docs/remediation-evidence/xray-lanes/profile.txt",
-          "sha256": "4f832ecb45aa9b6b42e8b3dc5415efe8adcece9a151359bc16215c601cf665d8",
+          "path": "docs/remediation-evidence/tun-helpers/profile.txt",
+          "sha256": "0d62605298fc502c90d035573518e0ddcacb0064c7950d77fb599d733f000196",
           "exit_code": 0,
           "tests_run": 1,
           "passed": 1,
           "failed": 0,
           "skipped": 0,
-          "duration": "19.120s",
+          "duration": "20.157s",
           "command": "docker run --pull=never --rm --network none --ulimit nofile=131072:131072 --memory=7g --cpus=6 -v \"${PWD}/backend:/src:ro\" -w /src -v marmot-gomod:/go/pkg/mod -v marmot-gobuild-cache:/root/.cache/go-build -e GOTOOLCHAIN=local -e MARMOT_E2E_CAPACITY=1 golang:1.27 sh -ec 'go test -count=1 -timeout=8m -v -run ^TestEndToEndCapacity$ -o /tmp/node.test -cpuprofile=/tmp/cpu -memprofile=/tmp/heap -mutexprofile=/tmp/mutex -blockprofile=/tmp/block ./internal/node; for n in cpu heap mutex block; do go tool pprof -top -nodecount=12 /tmp/node.test /tmp/$n; done; go tool pprof -top -inuse_space -nodecount=12 /tmp/node.test /tmp/heap'"
         }
       ]
@@ -1687,7 +1687,7 @@
       "negative_control": "invalid duration, negative duration, missing release duration, and 2s release duration all strictly fail; 72h wall-clock soak not fabricated",
       "status": "BLOCKED",
       "stage": "R14",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     },
     {
@@ -1701,18 +1701,18 @@
       "negative_control": "TBD",
       "status": "PENDING",
       "stage": "R15",
-      "input_manifest_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64",
+      "input_manifest_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254",
       "evidence": []
     }
   ],
   "environment": {
-    "commit": "a043f3e428df6d88b46af096e40417b3509fd945",
+    "commit": "bd3f560bd4d522c66f00c5928484d345d0c578a7",
     "started_at": "2026-12-17T13:40:24Z",
     "lint_version": "golangci-lint 2.15.0",
     "node_version": "v24.16.0",
     "go_version": "go1.27.0",
     "os": "Windows 11 amd64 + Docker golang:1.27",
-    "updated_at": "2026-12-18T20:47:09+01:00"
+    "updated_at": "2026-12-18T23:11:17+01:00"
   },
   "schema_version": 1,
   "old_ledger_discrepancies": [
@@ -1731,7 +1731,8 @@
     "[مقایسهٔ رخش و BackPack و افزودن گروهی پورت](marmot-parity.fa.md) و [اجرای مجدد آزمون‌ها](remediation-evidence/parity/)",
     "[انتقال HTTP/2 و نگاشت بازه‌ای](marmot-http2.fa.md) و [اجرای مجدد آزمون‌ها](remediation-evidence/http2/)",
     "[انتقال‌های QUIC v2 و MASQUE و ورودی‌های محلی](marmot-quicv2-connect.fa.md) و [اجرای مجدد آزمون‌ها](remediation-evidence/quic-connect-masque/)",
-    "[انتقال‌های Xray و تنظیم لاین‌ها](marmot-xray.fa.md) و [اجرای مجدد آزمون‌ها](remediation-evidence/xray-lanes/)"
+    "[انتقال‌های Xray و تنظیم لاین‌ها](marmot-xray.fa.md) و [اجرای مجدد آزمون‌ها](remediation-evidence/xray-lanes/)",
+    "[رابط TUN و مدیر پردازش‌ها](marmot-tun.fa.md) و [اجرای مجدد آزمون‌ها](remediation-evidence/tun-helpers/)"
   ],
   "required_reqs": [
     "REQ-01-01",
@@ -1794,5 +1795,5 @@
     "REQ-07-05",
     "REQ-08-01"
   ],
-  "effective_input_hash": "5e91bbe45a3fb300c0f4576dd964e0e1a907c90ab9732992d37f5bafa8b31c64"
+  "effective_input_hash": "326e7734366a32847e5b4be48b4f7fb158a0bb5d09585d02088aa89c53367254"
 }
