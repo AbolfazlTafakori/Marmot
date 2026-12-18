@@ -1,0 +1,32 @@
+=== RUN   TestCarrierValidation
+--- PASS: TestCarrierValidation (0.00s)
+=== RUN   TestCarrierWire
+=== RUN   TestCarrierWire/xhttp
+--- PASS: TestCarrierWire (0.76s)
+    --- PASS: TestCarrierWire/xhttp (0.76s)
+=== RUN   TestCarrierValidation
+--- PASS: TestCarrierValidation (0.00s)
+=== RUN   TestCarrierWire
+=== RUN   TestCarrierWire/xhttp
+--- PASS: TestCarrierWire (0.99s)
+    --- PASS: TestCarrierWire/xhttp (0.99s)
+=== RUN   TestCarrierValidation
+--- PASS: TestCarrierValidation (0.00s)
+=== RUN   TestCarrierWire
+=== RUN   TestCarrierWire/xhttp
+--- PASS: TestCarrierWire (0.31s)
+    --- PASS: TestCarrierWire/xhttp (0.31s)
+=== RUN   TestCarrierValidation
+--- PASS: TestCarrierValidation (0.00s)
+=== RUN   TestCarrierWire
+=== RUN   TestCarrierWire/xhttp
+--- PASS: TestCarrierWire (0.20s)
+    --- PASS: TestCarrierWire/xhttp (0.20s)
+=== RUN   TestCarrierValidation
+--- PASS: TestCarrierValidation (0.00s)
+=== RUN   TestCarrierWire
+=== RUN   TestCarrierWire/xhttp
+--- PASS: TestCarrierWire (0.21s)
+    --- PASS: TestCarrierWire/xhttp (0.21s)
+PASS
+ok  	marmot/cmd/marmot-carrier	5.044s

@@ -1,0 +1,11 @@
+=== RUN   TestExternalCarrierPair
+=== RUN   TestExternalCarrierPair/xhttp
+    carrier_pair_test.go:90: condition not met in time
+=== RUN   TestExternalCarrierPair/vision
+    carrier_pair_test.go:100: same user socket verified after loss of vision
+--- FAIL: TestExternalCarrierPair (12.64s)
+    --- FAIL: TestExternalCarrierPair/xhttp (11.69s)
+    --- PASS: TestExternalCarrierPair/vision (0.94s)
+FAIL
+FAIL	marmot/internal/node	13.595s
+FAIL

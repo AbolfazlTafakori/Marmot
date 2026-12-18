@@ -1,0 +1,5 @@
+--- FAIL: TestAdaptiveDecisionRecordedPressure (0.00s)
+    --- FAIL: TestAdaptiveDecisionRecordedPressure/observed (0.00s)
+        adaptive_test.go:132: {limit:2 active:1 stable:1 count:0 testLower:false last:{wall:0 ext:62135596809 loc:0x7ff6ba0d8d40} retry:{wall:0 ext:62135596839 loc:0x7ff6ba0d8d40} ack:69920000 pathSet:1 base:{rate:[6.96e+06 6.96e+06 6.96e+06] delay:[27341850 27341850 27341850] fastest:[0 0 0]} probe:{rate:[8.54e+06 1.5e+07 8.54e+06] delay:[37446485 1000000 37446485] fastest:[37446485 1000000 37446485]} reason:latency-cost}
+FAIL
+FAIL	marmot/internal/session	0.243s

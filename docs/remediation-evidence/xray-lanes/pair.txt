@@ -1,0 +1,42 @@
+=== RUN   TestExternalCarrierPair
+=== RUN   TestExternalCarrierPair/xhttp
+    carrier_pair_test.go:126: same user socket verified after loss of xhttp paths on survivor 2
+=== RUN   TestExternalCarrierPair/vision
+    carrier_pair_test.go:126: same user socket verified after loss of vision paths on survivor 2
+--- PASS: TestExternalCarrierPair (2.67s)
+    --- PASS: TestExternalCarrierPair/xhttp (1.10s)
+    --- PASS: TestExternalCarrierPair/vision (1.57s)
+=== RUN   TestExternalCarrierPair
+=== RUN   TestExternalCarrierPair/xhttp
+    carrier_pair_test.go:126: same user socket verified after loss of xhttp paths on survivor 2
+=== RUN   TestExternalCarrierPair/vision
+    carrier_pair_test.go:126: same user socket verified after loss of vision paths on survivor 2
+--- PASS: TestExternalCarrierPair (1.94s)
+    --- PASS: TestExternalCarrierPair/xhttp (1.52s)
+    --- PASS: TestExternalCarrierPair/vision (0.42s)
+=== RUN   TestExternalCarrierPair
+=== RUN   TestExternalCarrierPair/xhttp
+    carrier_pair_test.go:126: same user socket verified after loss of xhttp paths on survivor 2
+=== RUN   TestExternalCarrierPair/vision
+    carrier_pair_test.go:126: same user socket verified after loss of vision paths on survivor 2
+--- PASS: TestExternalCarrierPair (2.03s)
+    --- PASS: TestExternalCarrierPair/xhttp (1.49s)
+    --- PASS: TestExternalCarrierPair/vision (0.53s)
+=== RUN   TestExternalCarrierPair
+=== RUN   TestExternalCarrierPair/xhttp
+    carrier_pair_test.go:126: same user socket verified after loss of xhttp paths on survivor 2
+=== RUN   TestExternalCarrierPair/vision
+    carrier_pair_test.go:126: same user socket verified after loss of vision paths on survivor 2
+--- PASS: TestExternalCarrierPair (2.01s)
+    --- PASS: TestExternalCarrierPair/xhttp (1.51s)
+    --- PASS: TestExternalCarrierPair/vision (0.50s)
+=== RUN   TestExternalCarrierPair
+=== RUN   TestExternalCarrierPair/xhttp
+    carrier_pair_test.go:126: same user socket verified after loss of xhttp paths on survivor 2
+=== RUN   TestExternalCarrierPair/vision
+    carrier_pair_test.go:126: same user socket verified after loss of vision paths on survivor 2
+--- PASS: TestExternalCarrierPair (2.00s)
+    --- PASS: TestExternalCarrierPair/xhttp (0.52s)
+    --- PASS: TestExternalCarrierPair/vision (1.48s)
+PASS
+ok  	marmot/internal/node	11.052s
