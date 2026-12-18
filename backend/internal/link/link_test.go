@@ -391,3 +391,31 @@ func countErrors(issues []config.Issue) int {
 	}
 	return n
 }
+
+func TestCarrierModesAndLocalCertificates(t *testing.T) {
+	cfg := &config.Config{}
+	modes := []string{"kcp", "kcp-fec", "ws", "ws-plain"}
+	for range 2 {
+		ls := ensureListeners(cfg, modes, "", collectUsedPorts(cfg, nil))
+		if len(cfg.TransportListen) != len(modes) {
+			t.Fatal("duplicate listeners")
+		}
+		seen := map[uint16]bool{}
+		for i, ep := range endpointsFromListeners(ls, "both") {
+			if listenerMode(ep.Transport, ep.Options) != modes[i] || seen[ls[i].Port] {
+				t.Fatalf("bad mode %d: %+v", i, ep)
+			}
+			seen[ls[i].Port] = true
+		}
+	}
+	opts := map[string]any{"cert_file": "local", "key_file": "private", "ca_pem": "trust", "path": "/m"}
+	specs := toListenerSpecs([]config.TransportListen{{Transport: "https", Options: opts}})
+	if len(specs[0].Options) != 1 || specs[0].Options["path"] != "/m" || len(opts) != 4 {
+		t.Fatal("certificate settings crossed pairing boundary")
+	}
+	for _, mode := range []string{"https", "typo"} {
+		if _, err := BuildTunnel(cfg, nil, nil, TunnelSpec{Name: "remote", Preset: "custom", Carriers: []string{mode}}); err == nil {
+			t.Fatal(mode)
+		}
+	}
+}

@@ -8,6 +8,8 @@ type Peer = Schemas['Peer'];
 type Endpoint = Schemas['Endpoint'];
 
 interface EndpointDraft {
+  base?: Endpoint;
+  ca?: string;
   transport: string;
   /** A list ("9443, 2083") or a range ("40000-40099"). */
   ports: string;
@@ -20,21 +22,38 @@ interface EndpointDraft {
 type Direction = 'outbound' | 'inbound' | 'both';
 const directions: Direction[] = ['outbound', 'inbound', 'both'];
 
-// Transports in this build (Phase 5).
-const transports = ['tls', 'tcp', 'ws', 'grpc', 'quic', 'udp', 'cover'];
+const transports = [
+  'tls',
+  'tcp',
+  'ws',
+  'ws-plain',
+  'https',
+  'kcp',
+  'kcp-fec',
+  'grpc',
+  'quic',
+  'udp',
+  'cover',
+];
 
 /** The option each transport keeps in the extra field. */
 const extraOption: Record<string, string | undefined> = {
   ws: 'path',
+  'ws-plain': 'path',
+  https: 'path',
   cover: 'path',
   grpc: 'service',
   quic: 'alpn',
 };
 const extraKeys = new Set(Object.values(extraOption));
 
-const extraPlaceholder: Record<string, string | undefined> = { grpc: 'marmot.Tunnel', quic: 'h3' };
+const extraPlaceholder: Record<string, string | undefined> = {
+  https: '/marmot',
+  grpc: 'marmot.Tunnel',
+  quic: 'h3',
+};
 
-const usesTLS = (t: string) => t !== 'tcp' && t !== 'udp';
+const usesTLS = (t: string) => !['tcp', 'udp', 'kcp', 'kcp-fec', 'ws-plain'].includes(t);
 
 function optionString(e: Endpoint, key: string | undefined): string {
   const v = key ? e.options?.[key] : undefined;
@@ -43,7 +62,14 @@ function optionString(e: Endpoint, key: string | undefined): string {
 
 function toDraft(e: Endpoint): EndpointDraft {
   return {
-    transport: e.transport,
+    base: e,
+    ca: optionString(e, 'ca_pem'),
+    transport:
+      e.transport === 'ws' && e.options?.tls === false
+        ? 'ws-plain'
+        : e.transport === 'kcp' && e.options?.kcp_fec === true
+          ? 'kcp-fec'
+          : e.transport,
     ports: e.portRange ?? (e.ports ?? []).join(', '),
     sni: optionString(e, 'sni'),
     extra: optionString(e, extraOption[e.transport]),
@@ -51,19 +77,29 @@ function toDraft(e: Endpoint): EndpointDraft {
   };
 }
 
-function fromDraft(d: EndpointDraft, base?: Endpoint): Endpoint {
+function fromDraft(d: EndpointDraft): Endpoint {
+  const base = d.base;
+  const transport = d.transport === 'ws-plain' ? 'ws' : d.transport === 'kcp-fec' ? 'kcp' : d.transport;
   // Keep options this form does not edit; drop path/service/alpn of
   // another transport so a changed transport carries none of them.
   const options: Record<string, unknown> = Object.fromEntries(
-    Object.entries(base?.options ?? {}).filter(([k]) => !extraKeys.has(k)),
+    Object.entries(transport === base?.transport ? (base.options ?? {}) : {}).filter(
+      ([k]) => !extraKeys.has(k),
+    ),
   );
+  if (transport === 'ws') options.tls = d.transport === 'ws';
+  if (transport === 'kcp') options.kcp_fec = d.transport === 'kcp-fec';
+  if (transport === 'https') {
+    if (d.ca?.trim()) options.ca_pem = d.ca.trim();
+    else delete options.ca_pem;
+  }
   if (d.sni && usesTLS(d.transport)) options.sni = d.sni;
   else delete options.sni;
   const extraKey = extraOption[d.transport];
   if (extraKey && d.extra) options[extraKey] = d.extra;
   const range = /^\s*(\d{1,5})\s*-\s*(\d{1,5})\s*$/.exec(d.ports);
   return {
-    transport: d.transport,
+    transport,
     direction: d.direction,
     family: base?.family ?? 'any',
     ...(range
@@ -126,7 +162,7 @@ export function PeerForm({
       ipv4Pool: pool.split(/[,\s]+/).filter(Boolean),
       ...(ipv6Pool.length ? { ipv6Pool } : {}),
       ...(initial?.ipv6Subnet ? { ipv6Subnet: initial.ipv6Subnet } : {}),
-      endpoints: endpoints.map((d, i) => fromDraft(d, initial?.endpoints[i])),
+      endpoints: endpoints.map(fromDraft),
     });
   };
   const setEp = (i: number, patch: Partial<EndpointDraft>) => {
@@ -250,12 +286,16 @@ export function PeerForm({
                 name="peer-transport"
                 value={d.transport}
                 onChange={(e) => {
-                  setEp(i, { transport: e.target.value });
+                  const next = e.target.value;
+                  setEp(i, {
+                    transport: next,
+                    extra: extraOption[next] === extraOption[d.transport] ? d.extra : '',
+                  });
                 }}
               >
                 {transports.map((t) => (
                   <option key={t} value={t}>
-                    {t}
+                    {t === 'ws' ? 'WSS' : t === 'ws-plain' ? 'WS' : t === 'kcp-fec' ? 'KCP + FEC' : t}
                   </option>
                 ))}
               </Select>
@@ -315,6 +355,19 @@ export function PeerForm({
             >
               {m.common.delete}
             </Button>
+            {d.transport === 'https' && (
+              <label className="sm:col-span-full">
+                CA (PEM)
+                <textarea
+                  dir="ltr"
+                  className="w-full font-mono text-xs"
+                  value={d.ca ?? ''}
+                  onChange={(e) => {
+                    setEp(i, { ca: e.target.value });
+                  }}
+                />
+              </label>
+            )}
           </div>
         ))}
         <Button

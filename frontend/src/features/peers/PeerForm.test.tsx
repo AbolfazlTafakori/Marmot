@@ -30,6 +30,25 @@ const peer: Peer = {
 };
 
 describe('PeerForm', () => {
+  it.each([
+    ['ws-plain', 'ws', { tls: false }],
+    ['ws', 'ws', { tls: true }],
+    ['kcp-fec', 'kcp', { kcp_fec: true }],
+    ['kcp', 'kcp', { kcp_fec: false }],
+  ] as const)('saves %s after removal', async (mode, transport, options) => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    renderWithProviders(<PeerForm initial={peer} busy={false} onSubmit={onSubmit} onCancel={() => {}} />);
+    const remove = screen.getAllByRole('button', { name: 'حذف' })[0];
+    if (!remove) throw Error('remove');
+    await user.click(remove);
+    const select = screen.getAllByRole('combobox')[0];
+    if (!select) throw Error('select');
+    await user.selectOptions(select, mode);
+    await user.click(screen.getByRole('button', { name: 'ذخیره و اعمال' }));
+    const saved = onSubmit.mock.calls[0]?.[0] as Peer;
+    expect(saved.endpoints[0]).toMatchObject({ transport, ports: [9443, 2083], options });
+  });
   it('edits source addresses without changing the remote pool and clears explicitly', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
@@ -80,7 +99,7 @@ describe('PeerForm', () => {
     await user.selectOptions(transport, 'tls');
     await user.click(screen.getByRole('button', { name: 'ذخیره و اعمال' }));
     const saved = onSubmit.mock.calls[0]?.[0] as Peer;
-    expect(saved.endpoints[0]?.options).toEqual({ datagrams: false });
+    expect(saved.endpoints[0]?.options).toBeUndefined();
   });
 
   it('keeps the direction and hop interval of a reverse udp endpoint', async () => {

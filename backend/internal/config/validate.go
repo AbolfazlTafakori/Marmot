@@ -1,6 +1,7 @@
 package config
 
 import (
+	"crypto/x509"
 	"fmt"
 	"net"
 	"net/netip"
@@ -509,6 +510,22 @@ func validateSourceIPs(is *issues, path string, ips []string) {
 
 func validateWireOptions(is *issues, path, name string, opts map[string]any) {
 	if name == "https" {
+		if v, ok := opts["path"]; ok {
+			p, _ := v.(string)
+			if !strings.HasPrefix(p, "/") || strings.ContainsAny(p, "?#\\ \r\n") {
+				is.errf(path+".options.path", "invalid HTTPS path")
+			}
+		}
+		if v, ok := opts["sni"]; ok {
+			if s, _ := v.(string); s == "" || strings.ContainsAny(s, "/\\ \r\n") {
+				is.errf(path+".options.sni", "invalid server name")
+			}
+		}
+		if v, ok := opts["ca_pem"]; ok {
+			if s, valid := v.(string); !valid || !x509.NewCertPool().AppendCertsFromPEM([]byte(s)) {
+				is.errf(path+".options.ca_pem", "invalid CA certificate")
+			}
+		}
 		if v, ok := opts["tls"]; ok && v != true {
 			is.errf(path+".options.tls", "https requires TLS")
 		}

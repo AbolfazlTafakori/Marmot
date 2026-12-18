@@ -15,7 +15,7 @@ import (
 	"marmot/internal/transport"
 	_ "marmot/internal/transport/grpc"
 	_ "marmot/internal/transport/https"
- _ "marmot/internal/transport/kcp"
+	_ "marmot/internal/transport/kcp"
 	_ "marmot/internal/transport/quic"
 	_ "marmot/internal/transport/tcp"
 	_ "marmot/internal/transport/tls"

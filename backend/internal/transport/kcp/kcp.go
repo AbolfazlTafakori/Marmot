@@ -9,16 +9,22 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"sync/atomic"
 
 	wire "github.com/xtaci/kcp-go/v5"
+
 	"marmot/internal/transport"
 )
 
+// Name identifies this transport in endpoint configuration.
 const Name = "kcp"
 
+// Transport creates ordered streams for authenticated Marmot sessions.
 type Transport struct{}
 
-func init()                    { transport.Register(Transport{}) }
+func init() { transport.Register(Transport{}) }
+
+// Name returns the registered identifier.
 func (Transport) Name() string { return Name }
 
 // Kind describes the listener socket. Session traffic uses the reliable
@@ -40,12 +46,13 @@ func stream(s *wire.UDPSession) (transport.Conn, error) {
 		_ = s.Close()
 		return nil, fmt.Errorf("kcp: rejected mtu")
 	}
-	s.SetStreamMode(true)
+	// UDPSession already splits writes at MSS and buffers partial reads.
 	s.SetWindowSize(128, 128)
 	s.SetNoDelay(0, 20, 2, 0)
 	return s, nil
 }
 
+// Dial opens a stream using the requested source address.
 func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Addr) (transport.Conn, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -92,15 +99,33 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 	return stream(s)
 }
 
-type listener struct{ *wire.Listener }
+type listener struct {
+	*wire.Listener
+	closed atomic.Bool
+}
 
-func (l listener) Accept() (transport.Conn, error) {
+func (l *listener) Close() error {
+	if l.closed.Swap(true) {
+		return nil
+	}
+	return l.Listener.Close()
+}
+
+func (l *listener) Accept() (transport.Conn, error) {
 	s, err := l.AcceptKCP()
+	if l.closed.Load() {
+		if s != nil {
+			_ = s.Close()
+		}
+		return nil, net.ErrClosed
+	}
 	if err != nil {
 		return nil, err
 	}
 	return stream(s)
 }
+
+// Listen creates a listener on the configured local address.
 func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transport.Listener, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -113,5 +138,5 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 	if err != nil {
 		return nil, err
 	}
-	return listener{l}, nil
+	return &listener{Listener: l}, nil
 }

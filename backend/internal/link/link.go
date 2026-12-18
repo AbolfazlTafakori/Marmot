@@ -124,6 +124,20 @@ func BuildTunnelAt(cfg *config.Config, localPub ed25519.PublicKey, sign func([]b
 	}
 
 	carriers := carriersForPreset(spec.Preset, spec.Carriers)
+	if spec.Preset == "custom" && len(spec.Carriers) == 0 {
+		return "", errors.New("select at least one carrier")
+	}
+	for _, c := range carriers {
+		switch c {
+		case "https":
+			if !hasTransportListener(cfg, c) {
+				return "", errors.New("configure an HTTPS listener with a local certificate first")
+			}
+		case "ws", "ws-plain", "kcp", "kcp-fec", "quic", "tcp", "udp", "tls", "cover", "grpc":
+		default:
+			return "", fmt.Errorf("unknown carrier %q", c)
+		}
+	}
 	usedPorts := collectUsedPorts(cfg, spec.Ports)
 	listeners := ensureListeners(cfg, carriers, maskSecret, usedPorts)
 
@@ -344,9 +358,9 @@ func ApplyEnvelope(cfg *config.Config, env Envelope) error {
 				Transport: ls.Transport,
 				Port:      ls.Port,
 				PortRange: ls.PortRange,
-				Options:   maps.Clone(ls.Options),
+				Options:   pairingOptions(ls.Options),
 			}
-			if hasTransportListener(cfg, tl.Transport) {
+			if tl.Transport == "https" || hasTransportListener(cfg, listenerMode(tl.Transport, tl.Options)) {
 				continue
 			}
 			if tl.Port > 0 {
@@ -493,6 +507,23 @@ func setPeerAddresses(peer *config.Peer, addrs []string) {
 	}
 }
 
+// Certificate locations and trust roots are local deployment settings.
+func pairingOptions(opts map[string]any) map[string]any {
+	out := maps.Clone(opts)
+	for _, key := range []string{"cert_file", "key_file", "ca_pem"} {
+		delete(out, key)
+	}
+	return out
+}
+func listenerMode(name string, opts map[string]any) string {
+	if name == "ws" && opts["tls"] == false {
+		return "ws-plain"
+	}
+	if name == "kcp" && opts["kcp_fec"] == true {
+		return "kcp-fec"
+	}
+	return name
+}
 func toListenerSpecs(tls []config.TransportListen) []ListenerSpec {
 	out := make([]ListenerSpec, len(tls))
 	for i, tl := range tls {
@@ -500,7 +531,7 @@ func toListenerSpecs(tls []config.TransportListen) []ListenerSpec {
 			Transport: tl.Transport,
 			Port:      tl.Port,
 			PortRange: tl.PortRange,
-			Options:   maps.Clone(tl.Options),
+			Options:   pairingOptions(tl.Options),
 		}
 	}
 	return out
@@ -513,7 +544,7 @@ func fromListenerSpecs(lss []ListenerSpec) []config.TransportListen {
 			Transport: ls.Transport,
 			Port:      ls.Port,
 			PortRange: ls.PortRange,
-			Options:   maps.Clone(ls.Options),
+			Options:   pairingOptions(ls.Options),
 		}
 	}
 	return out
@@ -581,7 +612,7 @@ func portUsed(used map[uint16]bool, tl config.TransportListen) bool {
 
 func hasTransportListener(cfg *config.Config, tr string) bool {
 	for _, tl := range cfg.TransportListen {
-		if tl.Transport == tr {
+		if listenerMode(tl.Transport, tl.Options) == tr {
 			return true
 		}
 	}
@@ -602,7 +633,7 @@ func ensureListeners(cfg *config.Config, carriers []string, maskSecret string, u
 	for _, tr := range carriers {
 		var existing *config.TransportListen
 		for i := range cfg.TransportListen {
-			if cfg.TransportListen[i].Transport == tr {
+			if listenerMode(cfg.TransportListen[i].Transport, cfg.TransportListen[i].Options) == tr {
 				existing = &cfg.TransportListen[i]
 				break
 			}
@@ -616,8 +647,13 @@ func ensureListeners(cfg *config.Config, carriers []string, maskSecret string, u
 		case "udp":
 			p := freeSinglePort(used, 41000)
 			tl = config.TransportListen{Transport: "udp", Port: p, Options: map[string]any{"mask": maskSecret, "pad_max": 32}}
-		case "kcp":
+		case "kcp", "kcp-fec":
 			tl = config.TransportListen{Transport: "kcp", Port: freeSinglePort(used, 42000)}
+			if tr == "kcp-fec" {
+				tl.Options = map[string]any{"kcp_fec": true}
+			}
+		case "ws-plain":
+			tl = config.TransportListen{Transport: "ws", Port: freeSinglePort(used, 2082), Options: map[string]any{"tls": false, "path": "/ws"}}
 		case "quic":
 			p := freeSinglePort(used, 40000)
 			tl = config.TransportListen{Transport: "quic", Port: p}
@@ -633,7 +669,7 @@ func ensureListeners(cfg *config.Config, carriers []string, maskSecret string, u
 		case "tcp":
 			p := freeSinglePort(used, 9440)
 			tl = config.TransportListen{Transport: "tcp", Port: p, Options: map[string]any{"mask": maskSecret}}
-		default: // tls
+		case "tls":
 			p := freeSinglePort(used, 9443)
 			tl = config.TransportListen{Transport: "tls", Port: p}
 		}

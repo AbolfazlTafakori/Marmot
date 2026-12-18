@@ -21,13 +21,19 @@ import (
 	"marmot/internal/transport/tcp"
 )
 
+// Name identifies this transport in endpoint configuration.
 const Name = "https"
 const protocol = "marmot/1"
 
+// Transport creates ordered streams for authenticated Marmot sessions.
 type Transport struct{}
 
-func init()                            { transport.Register(Transport{}) }
-func (Transport) Name() string         { return Name }
+func init() { transport.Register(Transport{}) }
+
+// Name returns the registered identifier.
+func (Transport) Name() string { return Name }
+
+// Kind reports the underlying TCP socket family.
 func (Transport) Kind() transport.Kind { return transport.Stream }
 
 func pathFor(opts map[string]any) (string, error) {
@@ -42,6 +48,7 @@ func pathFor(opts map[string]any) (string, error) {
 	return path, nil
 }
 
+// Dial opens a stream using the requested source address.
 func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Addr) (transport.Conn, error) {
 	path, err := pathFor(ep.Options)
 	if err != nil {
@@ -104,6 +111,7 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 	return &httpx.Conn{ReadWriteCloser: rw, Local: sock.LocalAddr(), Remote: sock.RemoteAddr(), Deadline: sock.SetDeadline}, nil
 }
 
+// Listen creates a listener on the configured local address.
 func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transport.Listener, error) {
 	path, err := pathFor(cfg.Options)
 	if err != nil {

@@ -27,7 +27,19 @@ interface PortDraft {
   vip: boolean;
 }
 
-const ALL_CARRIERS = ['udp', 'tls', 'quic', 'ws', 'grpc', 'cover', 'tcp'] as const;
+const ALL_CARRIERS = [
+  'udp',
+  'tls',
+  'quic',
+  'https',
+  'kcp',
+  'ws',
+  'ws-plain',
+  'kcp-fec',
+  'grpc',
+  'cover',
+  'tcp',
+] as const;
 
 export function CreateTunnelWizard({
   onClose,
@@ -337,7 +349,7 @@ export function CreateTunnelWizard({
                                 : 'border-zinc-200 bg-zinc-50 text-zinc-500 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-400'
                             }`}
                           >
-                            {c}
+                            {c === 'ws' ? 'WSS' : c === 'ws-plain' ? 'WS' : c === 'kcp-fec' ? 'KCP + FEC' : c}
                           </button>
                         );
                       })}
