@@ -1,9 +1,8 @@
-// Package tun carries one private IPv4 point-to-point link over an authenticated Marmot stream.
+// Package tun carries one private IPv4 or IPv6 point-to-point link over an authenticated Marmot stream.
 package tun
 
 import (
 	"context"
-	"encoding/binary"
 	"errors"
 	"io"
 	"net/netip"
@@ -16,21 +15,23 @@ var validName = regexp.MustCompile("^[A-Za-z][A-Za-z0-9_-]{0,14}$")
 
 // Validate checks device name, point-to-point addresses and packet size.
 func Validate(name string, local, peer netip.Addr, mtu int) error {
-	if !validName.MatchString(name) || !local.Is4() || !peer.Is4() || !local.IsPrivate() || !peer.IsPrivate() || local == peer || mtu < 576 || mtu > 9000 {
-		return errors.New("need a distinct private IPv4 pair, valid interface name and MTU 576..9000")
+	if !validName.MatchString(name) || local.BitLen() != peer.BitLen() || local.Is4In6() || peer.Is4In6() || local.Zone() != "" || peer.Zone() != "" || local.Is6() && mtu < 1280 || !local.IsPrivate() || !peer.IsPrivate() || local == peer || mtu < 576 || mtu > 9000 {
+		return errors.New("need a distinct private IPv4 or IPv6 pair, valid interface name and MTU 576..9000 (IPv6 minimum 1280)")
 	}
 	return nil
 }
 
 func valid(b []byte, src, dst netip.Addr) bool {
-	if len(b) < 20 || b[0]>>4 != 4 || b[0]&15 < 5 || int(b[0]&15)*4 > len(b) || int(binary.BigEndian.Uint16(b[2:4])) != len(b) {
-		return false
-	}
-	return netip.AddrFrom4([4]byte(b[12:16])) == src && netip.AddrFrom4([4]byte(b[16:20])) == dst
+	return packetAllowed(b, src, dst, nil, nil)
 }
 
 // Bridge owns both descriptors and joins both pumps on cancellation or EOF.
 func Bridge(ctx context.Context, dev, stream io.ReadWriteCloser, local, peer netip.Addr, mtu int) error {
+	return BridgeRoutes(ctx, dev, stream, local, peer, mtu, Routes{})
+}
+
+// BridgeRoutes applies the configured networks in opposite directions.
+func BridgeRoutes(ctx context.Context, dev, stream io.ReadWriteCloser, local, peer netip.Addr, mtu int, routes Routes) error {
 	if err := Validate("tun", local, peer, mtu); err != nil {
 		_ = stream.Close()
 		_ = dev.Close()
@@ -46,7 +47,7 @@ func Bridge(ctx context.Context, dev, stream io.ReadWriteCloser, local, peer net
 				done <- err
 				return
 			}
-			if n > mtu || !valid(buf[:n], local, peer) {
+			if n > mtu || !packetAllowed(buf[:n], local, peer, routes.local, routes.remote) {
 				continue
 			}
 			if err := frame.WriteDatagram(stream, scratch, buf[:n]); err != nil {
@@ -63,7 +64,7 @@ func Bridge(ctx context.Context, dev, stream io.ReadWriteCloser, local, peer net
 				done <- err
 				return
 			}
-			if !valid(buf[:n], peer, local) {
+			if !packetAllowed(buf[:n], peer, local, routes.remote, routes.local) {
 				done <- errors.New("invalid peer packet")
 				return
 			}

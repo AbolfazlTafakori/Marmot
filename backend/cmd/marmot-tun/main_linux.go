@@ -30,14 +30,16 @@ func main() {
 
 func run() error {
 	name := flag.String("name", "", "exclusive Linux TUN name")
-	local := flag.String("local", "", "local private IPv4")
-	remote := flag.String("peer", "", "peer private IPv4")
+	local := flag.String("local", "", "local private IP")
+	remote := flag.String("peer", "", "peer private IP")
 	addr := flag.String("addr", "", "loopback Marmot TCP mapping or local backend address")
 	listen := flag.Bool("listen", false, "serve the local backend")
 	mtu := flag.Int("mtu", 1400, "packet size")
 	cert := flag.String("cert", "", "own certificate PEM")
 	key := flag.String("key", "", "own key PEM")
 	pin := flag.String("peer-cert", "", "peer public leaf PEM")
+	near := flag.String("local-nets", "", "comma-separated private local prefixes")
+	far := flag.String("remote-nets", "", "comma-separated private peer prefixes")
 	flag.Parse()
 	a, err := netip.ParseAddr(*local)
 	if err != nil {
@@ -48,6 +50,10 @@ func run() error {
 		return err
 	}
 	if err := tun.Validate(*name, a, b, *mtu); err != nil {
+		return err
+	}
+	routes, err := tun.ParseRoutes(a, b, *near, *far)
+	if err != nil {
 		return err
 	}
 	ep, err := netip.ParseAddrPort(*addr)
@@ -88,12 +94,12 @@ func run() error {
 			err = link.HandshakeContext(deadline)
 			cancel()
 			if err == nil {
-				dev, openErr := tun.Open(*name, a, b, *mtu)
+				dev, openErr := tun.OpenRoutes(*name, a, b, *mtu, routes)
 				if openErr != nil {
 					_ = link.Close()
 					return openErr
 				}
-				err = tun.Bridge(ctx, dev, link, a, b, *mtu)
+				err = tun.BridgeRoutes(ctx, dev, link, a, b, *mtu, routes)
 			} else {
 				_ = raw.Close()
 			}

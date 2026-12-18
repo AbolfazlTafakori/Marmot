@@ -2,15 +2,22 @@ package tun
 
 import (
 	"fmt"
+	"net"
 	"net/netip"
 	"os"
 
+	"github.com/vishvananda/netlink"
 	"golang.org/x/sys/unix"
 )
 
 // Open creates a non-persistent, exclusive point-to-point Linux TUN.
 // Closing the file removes the interface and its connected route.
 func Open(name string, local, peer netip.Addr, mtu int) (*os.File, error) {
+	return OpenRoutes(name, local, peer, mtu, Routes{})
+}
+
+// OpenRoutes creates a link and adds only peer and remote network routes.
+func OpenRoutes(name string, local, peer netip.Addr, mtu int, routes Routes) (*os.File, error) {
 	if err := Validate(name, local, peer, mtu); err != nil {
 		return nil, err
 	}
@@ -32,34 +39,28 @@ func Open(name string, local, peer netip.Addr, mtu int) (*os.File, error) {
 	if err := unix.IoctlIfreq(fd, unix.TUNSETIFF, req); err != nil {
 		return nil, fmt.Errorf("create %s: %w", name, err)
 	}
-	sock, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
+	link, err := netlink.LinkByName(name)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = unix.Close(sock) }()
-	req.SetUint32(uint32(mtu))
-	if err := unix.IoctlIfreq(sock, unix.SIOCSIFMTU, req); err != nil {
+	if err := netlink.LinkSetMTU(link, mtu); err != nil {
 		return nil, err
 	}
-	for _, item := range []struct {
-		op uint
-		ip netip.Addr
-	}{
-		{unix.SIOCSIFADDR, local}, {unix.SIOCSIFNETMASK, netip.AddrFrom4([4]byte{255, 255, 255, 255})}, {unix.SIOCSIFDSTADDR, peer},
-	} {
-		if err := req.SetInet4Addr(item.ip.AsSlice()); err != nil {
-			return nil, err
+	addr := &netlink.Addr{IPNet: &net.IPNet{IP: local.AsSlice(), Mask: net.CIDRMask(local.BitLen(), local.BitLen())}}
+	if local.Is6() {
+		addr.Flags = unix.IFA_F_NODAD
+	}
+	if err := netlink.AddrAdd(link, addr); err != nil {
+		return nil, err
+	}
+	if err := netlink.LinkSetUp(link); err != nil {
+		return nil, err
+	}
+	for _, prefix := range append([]netip.Prefix{netip.PrefixFrom(peer, peer.BitLen())}, routes.remote...) {
+		route := &netlink.Route{LinkIndex: link.Attrs().Index, Dst: &net.IPNet{IP: prefix.Addr().AsSlice(), Mask: net.CIDRMask(prefix.Bits(), peer.BitLen())}, Src: local.AsSlice(), Scope: netlink.SCOPE_LINK}
+		if err := netlink.RouteAdd(route); err != nil {
+			return nil, fmt.Errorf("add route %s: %w", prefix, err)
 		}
-		if err := unix.IoctlIfreq(sock, item.op, req); err != nil {
-			return nil, err
-		}
-	}
-	if err := unix.IoctlIfreq(sock, unix.SIOCGIFFLAGS, req); err != nil {
-		return nil, err
-	}
-	req.SetUint16(req.Uint16() | unix.IFF_UP)
-	if err := unix.IoctlIfreq(sock, unix.SIOCSIFFLAGS, req); err != nil {
-		return nil, err
 	}
 	ok = true
 	// Register with the Go poller only after TUNSETIFF attaches the queue.
