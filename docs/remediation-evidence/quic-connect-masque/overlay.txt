@@ -1,0 +1,17 @@
+=== RUN   TestMASQUEAndQUICv2Pair
+    multi_carrier_test.go:56: verified 2 datagram paths, QUIC v2 + MASQUE, session v2, FEC 4+2
+--- PASS: TestMASQUEAndQUICv2Pair (1.02s)
+=== RUN   TestMASQUEAndQUICv2Pair
+    multi_carrier_test.go:56: verified 2 datagram paths, QUIC v2 + MASQUE, session v2, FEC 4+2
+--- PASS: TestMASQUEAndQUICv2Pair (0.41s)
+=== RUN   TestMASQUEAndQUICv2Pair
+    multi_carrier_test.go:56: verified 2 datagram paths, QUIC v2 + MASQUE, session v2, FEC 4+2
+--- PASS: TestMASQUEAndQUICv2Pair (0.55s)
+=== RUN   TestMASQUEAndQUICv2Pair
+    multi_carrier_test.go:56: verified 2 datagram paths, QUIC v2 + MASQUE, session v2, FEC 4+2
+--- PASS: TestMASQUEAndQUICv2Pair (0.27s)
+=== RUN   TestMASQUEAndQUICv2Pair
+    multi_carrier_test.go:56: verified 2 datagram paths, QUIC v2 + MASQUE, session v2, FEC 4+2
+--- PASS: TestMASQUEAndQUICv2Pair (0.28s)
+PASS
+ok  	marmot/internal/node	3.154s

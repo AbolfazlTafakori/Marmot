@@ -1,0 +1,57 @@
+package node
+
+import (
+	"fmt"
+	"marmot/internal/testcert"
+	"path/filepath"
+	"testing"
+)
+
+func TestMASQUEAndQUICv2Pair(t *testing.T) {
+	opts, ca := testcert.Loopback(t)
+	q1, q2 := freeUDPPort(t), freeUDPPort(t)
+	f, port := twoNodes(t, `[session]
+probe_interval = "200ms"
+standby_paths = 1
+[fec]
+mode = "fixed"
+data_shards = 4
+max_parity_shards = 2`, fmt.Sprintf(`  [[peers.endpoints]]
+  transport = "quicv2"
+  ports = [%d]
+  [[peers.endpoints]]
+  transport = "masque"
+  ports = [%d]
+  options = {ca_pem=%q}`, q1, q2, string(ca)), `[fec]
+mode = "fixed"
+data_shards = 4
+max_parity_shards = 2`, fmt.Sprintf(`[[transport_listen]]
+transport = "quicv2"
+port = %d
+[[transport_listen]]
+transport = "masque"
+port = %d
+options = {cert_file=%q,key_file=%q}`, q1, q2, filepath.ToSlash(opts["cert_file"].(string)), filepath.ToSlash(opts["key_file"].(string))))
+	c, err := userRoundTrip(t, port, "hello over quic datagrams")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = c.Close()
+	<-f.panelHeaders
+	waitUntil(t, func() bool { return len(onlySession(t, f.iran).Paths) == 2 })
+	ss := onlySession(t, f.iran)
+	if ss.Version != 2 || ss.FECData != 4 || ss.FECParity != 2 {
+		t.Fatalf("session version %d fec %d+%d", ss.Version, ss.FECData, ss.FECParity)
+	}
+	seen := map[string]bool{}
+	for _, p := range ss.Paths {
+		if !p.Datagram {
+			t.Fatal(p.Meta)
+		}
+		seen[p.Meta.Transport] = true
+	}
+	if !seen["masque"] || !seen["quicv2"] {
+		t.Fatal(seen)
+	}
+	t.Log("verified 2 datagram paths, QUIC v2 + MASQUE, session v2, FEC 4+2")
+}

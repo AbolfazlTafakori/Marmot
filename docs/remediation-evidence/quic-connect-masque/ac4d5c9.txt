@@ -1,0 +1,405 @@
+topology
+--- PASS: TestEndToEndCapacity (15.26s)
+--- PASS: TestResizeLiveLanes (0.15s)
+--- PASS: TestDialDirectionMatrix (0.33s)
+--- PASS: TestPhase11Reference3x3TopologyAndABCDTunnels (0.09s)
+--- PASS: TestR08Weighted1To3TenThousandConnections (5.72s)
+--- PASS: TestTenTunnelsThreeByThreeReload (2.17s)
+PASS
+ok  	marmot/internal/node	24.224s
+
+labs
+--- PASS: TestPeerSourceOverrides (2.38s)
+--- PASS: TestAppendPorts (0.98s)
+--- PASS: TestAppendPortsPreservesPolicy (0.00s)
+--- PASS: TestFleetLifecycle (1.90s)
+--- PASS: TestFleetTransportLimits (0.94s)
+--- PASS: TestMembershipBatchGuards (0.00s)
+--- PASS: TestMembershipRevision (0.63s)
+--- PASS: TestPanelEditPreservesMemberAndServiceRestrictions (0.00s)
+--- PASS: TestPhase10PanelCRUDCloneConflictRBACAndSharedPeerPreservation (0.85s)
+--- PASS: TestR01PartialUpdatePreservesOmittedAndAppliesExplicitZero (0.95s)
+--- PASS: TestR02ConcurrentIdempotency20RequestsSingleSideEffect (0.84s)
+--- PASS: TestR02AtomicIfMatchConcurrentUpdates (0.84s)
+--- PASS: TestR02IdempotencySurvivesRestart (0.01s)
+--- PASS: TestR07BusyPortReloadRollsBackDiskAndReturnsError (1.05s)
+--- PASS: TestR07RevocationNotUndoneByRollback (1.08s)
+--- PASS: TestR07CrashRecoveryLastKnownGood (0.59s)
+PASS
+ok  	marmot/internal/api	13.209s
+PASS
+ok  	marmot/internal/config	0.084s [no tests to run]
+--- PASS: TestIndependentMemberHealth (0.00s)
+PASS
+ok  	marmot/internal/controller	0.033s
+--- PASS: TestAdaptivePipeBuffer (0.00s)
+--- PASS: TestQuotaCounterConcurrentNoOvershoot (0.00s)
+--- PASS: TestQuotaCounterOverflowAndDynamicLimit (0.00s)
+--- PASS: TestQuotaCounterReserveHierarchyRollback (0.00s)
+PASS
+ok  	marmot/internal/core	0.066s
+PASS
+ok  	marmot/internal/crypto	0.066s [no tests to run]
+PASS
+ok  	marmot/internal/doctor	0.065s [no tests to run]
+PASS
+ok  	marmot/internal/fec	0.029s [no tests to run]
+PASS
+ok  	marmot/internal/forwarder	0.029s [no tests to run]
+--- PASS: TestPhase08FramerContractInventoryAndBounds (0.00s)
+--- PASS: TestPhase08GoldenVectorsAndMalformedInput (0.00s)
+--- PASS: TestPhase08StreamFramerFragmentedReadsMultiFrameMTUAndWriteError (0.01s)
+PASS
+ok  	marmot/internal/frame	0.055s
+--- PASS: TestCarrierModesAndLocalCertificates (0.00s)
+PASS
+ok  	marmot/internal/link	0.025s
+--- PASS: TestHealthyPlannerAvoidsPoolCopies (0.00s)
+PASS
+ok  	marmot/internal/mesh	0.026s
+--- PASS: TestResizeLiveLanes (0.15s)
+--- PASS: TestHTTPConnectExit (0.04s)
+--- PASS: TestDurableQuotaRestart (1.27s)
+--- PASS: TestDurableQuotaConcurrent (0.00s)
+--- PASS: TestWaitBeforeOpenOnly (0.18s)
+--- PASS: TestRouterPreservesDirectTierAndUsesObservedQuality (0.00s)
+--- PASS: TestPhase02ShapedStreamPreservesRealDatagrams (0.09s)
+--- PASS: TestPhase04TwoIsolatedSplitDNSServers (0.05s)
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.05s)
+--- PASS: TestPhase11Reference3x3TopologyAndABCDTunnels (0.09s)
+--- PASS: TestPhase11ControlledChaosLaneCutRecovery (0.36s)
+--- PASS: TestSourceScoresAreIndependent (0.00s)
+--- PASS: TestR03MinReadyLanesAndMaxTotalLanesBehavioralWiring (0.20s)
+--- PASS: TestR04SingleInventoryOwnershipAndZeroDoubleCount (0.04s)
+--- PASS: TestR04DelayedCommandsCannotReachSuccessor (0.00s)
+--- PASS: TestR05AuthzMatrixZeroDestinationImpact (0.05s)
+--- PASS: TestR06TCPEndToEndMatrix (0.11s)
+--- PASS: TestR06UDPSequencedFlowsZeroCrossTalk (0.06s)
+--- PASS: TestR06ShortWriteRollbackAndMultiCapQuota (0.00s)
+--- PASS: TestR06ConcurrentReadHierarchy (0.00s)
+--- PASS: TestR07HundredSelectiveReloadsPreserveTCPAndUDP (0.20s)
+--- PASS: TestR08Weighted1To3TenThousandConnections (2.83s)
+--- PASS: TestR08HysteresisWiredInRealRouter (0.00s)
+--- PASS: TestPrimarySelectionIsolatedByServiceAndClass (0.00s)
+--- PASS: TestHotUpdateDoesNotMutateRoutingSnapshot (0.00s)
+--- PASS: TestR09MultiHopRelayEndToEndFromConfig (0.06s)
+--- PASS: TestR09TwoTunnelsEachTwoActiveLanesSharedPeer (0.10s)
+--- PASS: TestR12ChaosLabExplicitAndExitFailover (4.97s)
+--- PASS: TestSilentLaneRecovery (69.45s)
+--- PASS: TestTransportsEndToEnd (0.50s)
+--- PASS: TestTenTunnelsThreeByThreeReload (1.79s)
+--- PASS: TestMemberSourceIsolation (0.00s)
+PASS
+ok  	marmot/internal/node	82.798s
+--- PASS: TestRoundTrip (0.00s)
+PASS
+ok  	marmot/internal/proxyproto	0.020s
+--- PASS: TestPreviewAndReserveRecovery (0.00s)
+PASS
+ok  	marmot/internal/scheduler	0.058s
+--- PASS: TestAdaptiveDecision (0.00s)
+--- PASS: TestAdaptiveResetAndIsolation (0.00s)
+--- PASS: TestAdaptiveStepDownMultiple (0.00s)
+--- PASS: TestImpairedDatagramTransfer (0.00s)
+--- PASS: TestDatagramCannotOvertakeOpeningStream (0.00s)
+--- PASS: TestRetransmitAlternativeNeedsCapacity (0.00s)
+--- PASS: TestRetireWaitsForPeerWriter (0.09s)
+--- PASS: TestRecoveryRescuesDataSentDuringBackoff (0.00s)
+--- PASS: TestProbeBackoffNeverSpinsAtCap (0.00s)
+--- PASS: TestV2OverQUIC (0.20s)
+--- PASS: TestLiveLaneLimitAndRetirement (0.16s)
+--- PASS: TestLaneAsymmetryGuard (0.00s)
+--- PASS: TestRevocationDoesNotWaitForSilentPeer (0.40s)
+--- PASS: TestResponderCloseRemovesHealthyRoute (0.00s)
+--- PASS: TestRevocationClosesSession (0.02s)
+--- PASS: TestPhase07NewlyCoveredLenNoDoubleCount (0.00s)
+--- PASS: TestPhase07HonestAckedOffStopsWhenAcksStall (0.21s)
+--- PASS: TestPhase07ActiveActiveTwoLanesRealUsefulPayload (0.02s)
+--- PASS: TestPhase07WarmStandbyFailoverDuringFINAndHalfClose (0.01s)
+--- PASS: TestPhase07VIPAndBulkFairnessBothMakeProgress (0.01s)
+PASS
+ok  	marmot/internal/session	1.621s
+--- PASS: TestHTTPConnectModes (0.03s)
+PASS
+ok  	marmot/internal/socks5	0.129s
+--- PASS: TestQuotaSimultaneousServiceReads (0.00s)
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.01s)
+PASS
+ok  	marmot/internal/steering	0.021s
+--- PASS: TestQuotaCreditRejectsStaleCheckpoint (1.03s)
+--- PASS: TestQuotaCreditAfterProcessExit (0.47s)
+PASS
+ok  	marmot/internal/store	1.584s
+PASS
+ok  	marmot/internal/telemetry	0.216s [no tests to run]
+--- PASS: TestRoundTrip (0.20s)
+--- PASS: TestHTTPTransportsLookOrdinary (0.01s)
+--- PASS: TestHTTPTransportBadOptions (0.00s)
+PASS
+ok  	marmot/internal/transport	0.451s
+PASS
+ok  	marmot/internal/transport/cover	0.401s [no tests to run]
+PASS
+ok  	marmot/internal/transport/grpc	0.065s [no tests to run]
+--- PASS: TestHTTPSUpgrade (0.02s)
+--- PASS: TestHTTP2Stream (0.03s)
+--- PASS: TestHTTP2CancelBeforeHeaders (0.01s)
+PASS
+ok  	marmot/internal/transport/https	0.073s
+PASS
+ok  	marmot/internal/transport/httpx	0.028s [no tests to run]
+--- PASS: TestKCPShutdown (0.00s)
+PASS
+ok  	marmot/internal/transport/kcp	0.034s
+--- PASS: TestQUICVersion2 (0.01s)
+PASS
+ok  	marmot/internal/transport/quic	0.073s
+PASS
+ok  	marmot/internal/transport/tcp	0.058s [no tests to run]
+PASS
+ok  	marmot/internal/transport/tls	0.022s [no tests to run]
+PASS
+ok  	marmot/internal/transport/udp	0.041s [no tests to run]
+--- PASS: TestLedgerCheckValidAndBrokenFixtures (0.00s)
+PASS
+ok  	marmot/tools/ledgercheck	0.013s
+
+ports
+--- PASS: TestDialDirectionMatrix (0.80s)
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.20s)
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.13s)
+--- PASS: TestDialDirectionMatrix (0.80s)
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.26s)
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.12s)
+--- PASS: TestDialDirectionMatrix (0.92s)
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.28s)
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.08s)
+--- PASS: TestDialDirectionMatrix (1.02s)
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.27s)
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.10s)
+--- PASS: TestDialDirectionMatrix (0.83s)
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.22s)
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.13s)
+--- PASS: TestDialDirectionMatrix (0.91s)
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.24s)
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.12s)
+--- PASS: TestDialDirectionMatrix (0.85s)
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.30s)
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.07s)
+--- PASS: TestDialDirectionMatrix (0.69s)
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.21s)
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.06s)
+--- PASS: TestDialDirectionMatrix (0.59s)
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.21s)
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.33s)
+--- PASS: TestDialDirectionMatrix (1.33s)
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.20s)
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.15s)
+PASS
+ok  	marmot/internal/node	22.793s
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.04s)
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.02s)
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.02s)
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.02s)
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.03s)
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.02s)
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.03s)
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.03s)
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.03s)
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.03s)
+PASS
+ok  	marmot/internal/steering	1.543s
+
+adaptive
+--- PASS: TestAdaptiveLaneLab (22.01s)
+--- PASS: TestAdaptiveLaneLab (21.47s)
+--- PASS: TestAdaptiveLaneLab (21.60s)
+PASS
+ok  	marmot/internal/session	65.112s
+
+chromium
+--- PASS: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns (64.03s)
+PASS
+ok  	marmot/test/smoke	65.589s
+
+firefox
+--- PASS: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns (161.91s)
+PASS
+ok  	marmot/test/smoke	165.032s
+
+cli
+--- PASS: TestCmdDoctorJSON (0.20s)
+--- PASS: TestKeyAndConfigCommands (0.04s)
+--- PASS: TestHealthCommand (0.05s)
+--- PASS: TestAdminCommands (0.78s)
+--- PASS: TestCmdSetupWritesValidConfig (0.02s)
+--- PASS: TestEmptyPanelSetup (0.05s)
+PASS
+ok  	marmot/cmd/marmot	1.478s
+
+test
+> marmot-panel@0.1.0 test
+> vitest run
+
+
+ RUN  v5.0.5 D:/Project File/Marmot/frontend
+
+
+ Test Files  14 passed (14)
+      Tests  276 passed (276)
+   Start at  19:36:33
+   Duration  8.20s (environment 58%, tests 22%, import 12%, setup 6%, transform 2%, worker 1%)
+
+config
+--- PASS: TestPhase03LegacyMigrationRoundTripAndIdempotency (0.00s)
+--- PASS: TestPhase03ValidationRejectsConflictsEmptyMembersAndBrokenRefs (0.00s)
+--- PASS: TestPhase03SafeDowngradeAndRuntimeGuard (0.00s)
+PASS
+ok  	marmot/internal/config	1.713s
+
+mixed
+--- PASS: TestR07HundredSelectiveReloadsPreserveTCPAndUDP (30.32s)
+--- PASS: TestR07HundredSelectiveReloadsPreserveTCPAndUDP (30.22s)
+--- PASS: TestR07HundredSelectiveReloadsPreserveTCPAndUDP (30.24s)
+PASS
+ok  	marmot/internal/node	90.899s
+
+compare
+--- PASS: TestLaneComparison (30.12s)
+PASS
+ok  	marmot/internal/session	30.138s
+
+profile
+--- PASS: TestEndToEndCapacity (10.54s)
+PASS
+ok  	marmot/internal/node	10.765s
+
+winfinal
+ok  	marmot/cmd/marmot	2.250s
+ok  	marmot/internal/api	23.750s
+ok  	marmot/internal/config	1.835s
+ok  	marmot/internal/controller	1.054s
+ok  	marmot/internal/core	1.445s
+ok  	marmot/internal/crypto	1.944s
+ok  	marmot/internal/doctor	3.168s
+ok  	marmot/internal/fec	1.940s
+ok  	marmot/internal/forwarder	2.378s
+ok  	marmot/internal/frame	2.349s
+ok  	marmot/internal/link	1.207s
+ok  	marmot/internal/mesh	1.457s
+ok  	marmot/internal/node	89.607s
+ok  	marmot/internal/proxyproto	2.873s
+ok  	marmot/internal/scheduler	1.788s
+ok  	marmot/internal/session	17.700s
+ok  	marmot/internal/socks5	4.151s
+ok  	marmot/internal/steering	3.095s
+ok  	marmot/internal/store	5.840s
+ok  	marmot/internal/telemetry	2.305s
+?   	marmot/internal/testcert	[no test files]
+?   	marmot/internal/testports	[no test files]
+ok  	marmot/internal/transport	1.235s
+ok  	marmot/internal/transport/cover	3.672s
+ok  	marmot/internal/transport/grpc	0.363s
+ok  	marmot/internal/transport/https	2.812s
+ok  	marmot/internal/transport/httpx	2.100s
+ok  	marmot/internal/transport/kcp	2.471s
+ok  	marmot/internal/transport/quic	5.362s
+ok  	marmot/internal/transport/tcp	1.831s
+ok  	marmot/internal/transport/tls	3.006s
+ok  	marmot/internal/transport/udp	2.367s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+ok  	marmot/test/smoke	16.908s
+ok  	marmot/tools/ledgercheck	1.169s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+
+racefinal
+ok  	marmot/cmd/marmot	5.368s
+ok  	marmot/internal/api	57.069s
+ok  	marmot/internal/config	1.220s
+ok  	marmot/internal/controller	1.079s
+ok  	marmot/internal/core	1.428s
+ok  	marmot/internal/crypto	1.204s
+ok  	marmot/internal/doctor	1.330s
+ok  	marmot/internal/fec	2.306s
+ok  	marmot/internal/forwarder	1.599s
+ok  	marmot/internal/frame	1.209s
+ok  	marmot/internal/link	1.128s
+ok  	marmot/internal/mesh	1.029s
+ok  	marmot/internal/node	34.074s
+ok  	marmot/internal/proxyproto	1.053s
+ok  	marmot/internal/scheduler	1.095s
+ok  	marmot/internal/session	25.752s
+ok  	marmot/internal/socks5	1.288s
+ok  	marmot/internal/steering	2.182s
+ok  	marmot/internal/store	2.019s
+ok  	marmot/internal/telemetry	1.043s
+?   	marmot/internal/testcert	[no test files]
+?   	marmot/internal/testports	[no test files]
+ok  	marmot/internal/transport	2.245s
+ok  	marmot/internal/transport/cover	1.053s
+ok  	marmot/internal/transport/grpc	1.106s
+ok  	marmot/internal/transport/https	1.184s
+ok  	marmot/internal/transport/httpx	1.051s
+ok  	marmot/internal/transport/kcp	1.085s
+ok  	marmot/internal/transport/quic	3.199s
+ok  	marmot/internal/transport/tcp	1.044s
+ok  	marmot/internal/transport/tls	1.181s
+ok  	marmot/internal/transport/udp	1.908s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+ok  	marmot/test/smoke	41.344s
+ok  	marmot/tools/ledgercheck	1.155s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+
+panel
+chromium enrollment and revocation passed
+chromium duplicate rejected and two ports appended
+chromium http_connect saved and listening on loopback
+firefox enrollment and revocation passed
+firefox duplicate rejected and two ports appended
+firefox mixed saved and listening on loopback
+
+golint
+0 issues.
+
+build
+> marmot-panel@0.1.0 build
+> npm run gen:api && tsc -b && vite build
+
+
+> marmot-panel@0.1.0 gen:api
+> openapi-typescript ../backend/api/openapi.yaml -o src/shared/api/schema.d.ts
+
+✨ openapi-typescript 7.13.0
+🚀 ../backend/api/openapi.yaml → src/shared/api/schema.d.ts [144.3ms]
+vite v8.3.4 building client environment for production...
+transforming...
+✓ 145 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                               0.68 kB │ gzip:   0.40 kB
+dist/assets/vazirmatn-latin-ext-wght-normal-tDTa1Fj6.woff2   21.86 kB
+dist/assets/vazirmatn-latin-wght-normal-BFexNX-K.woff2       34.52 kB
+dist/assets/vazirmatn-arabic-wght-normal-Cafbb7Zc.woff2      46.30 kB
+dist/assets/index-B2j-vVo_.css                               53.99 kB │ gzip:   9.91 kB
+dist/assets/index-D4YeWETN.js                               457.32 kB │ gzip: 135.75 kB
+
+✓ built in 761ms
+
+formatcheck
+> marmot-panel@0.1.0 format:check
+> prettier --check .
+
+Checking formatting...
+All matched files use Prettier code style!
+
+typecheck
+> marmot-panel@0.1.0 typecheck
+> tsc -b
+
+lint
+> marmot-panel@0.1.0 lint
+> eslint . --max-warnings 0
