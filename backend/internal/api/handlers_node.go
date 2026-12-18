@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"runtime"
 	"time"
 
 	"marmot/internal/config"
@@ -31,13 +32,14 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, a *authCtx
 func statusView(st node.Status, now time.Time) nodeStatusView {
 	hm := sampleHostMetrics()
 	v := nodeStatusView{
-		NodeID:    st.NodeID,
-		Role:      st.Role,
-		Version:   st.Version,
-		CPUPct:    hm.CPUPct,
-		MemPct:    hm.MemPct,
-		KernelBBR: hm.KernelBBR,
-		Peers:     []peerHealthView{},
+		NodeID:      st.NodeID,
+		Role:        st.Role,
+		Version:     st.Version,
+		Parallelism: runtime.GOMAXPROCS(0),
+		CPUPct:      hm.CPUPct,
+		MemPct:      hm.MemPct,
+		KernelBBR:   hm.KernelBBR,
+		Peers:       []peerHealthView{},
 	}
 	if st.Running {
 		v.UptimeSec = int64(now.Sub(st.Started).Seconds())

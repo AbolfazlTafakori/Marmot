@@ -988,6 +988,7 @@ components:
         streams: { type: integer }
         bytesIn: { type: integer }
         bytesOut: { type: integer }
+        parallelism: { type: integer, minimum: 1, description: Effective concurrent Go execution slots under current CPU limits }
         cpuPct: { type: number }
         memPct: { type: number }
         kernelBbr: { type: boolean }

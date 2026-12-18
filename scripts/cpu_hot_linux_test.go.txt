@@ -1,0 +1,29 @@
+package api
+
+import (
+	"fmt"
+	"runtime"
+	"testing"
+	"time"
+
+	"marmot/internal/node"
+)
+
+func TestLiveCPUSizing(t *testing.T) {
+	// testing pins GOMAXPROCS for -cpu. Restore the unpinned daemon policy.
+	runtime.SetDefaultGOMAXPROCS()
+	for _, want := range []int{2, 4, 2} {
+		deadline := time.Now().Add(60 * time.Second)
+		for {
+			got := statusView(node.Status{}, time.Now()).Parallelism
+			if got == want {
+				fmt.Printf("procs=%d\n", got)
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("got %d, want %d", got, want)
+			}
+			time.Sleep(250 * time.Millisecond)
+		}
+	}
+}

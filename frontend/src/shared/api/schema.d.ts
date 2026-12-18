@@ -2106,6 +2106,8 @@ export interface components {
             streams: number;
             bytesIn: number;
             bytesOut: number;
+            /** @description Effective concurrent Go execution slots under current CPU limits */
+            parallelism?: number;
             cpuPct?: number;
             memPct?: number;
             kernelBbr?: boolean;

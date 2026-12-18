@@ -57,6 +57,7 @@ type nodeStatusView struct {
 	Streams      int              `json:"streams"`
 	BytesIn      uint64           `json:"bytesIn"`
 	BytesOut     uint64           `json:"bytesOut"`
+	Parallelism  int              `json:"parallelism"`
 	CPUPct       float64          `json:"cpuPct"`
 	MemPct       float64          `json:"memPct"`
 	KernelBBR    bool             `json:"kernelBbr"`

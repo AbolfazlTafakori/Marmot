@@ -136,6 +136,14 @@ export function Layout() {
           <div className="flex items-center gap-3 text-[11px]">
             <div className="flex items-center gap-1.5">
               <CpuIcon className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
+              {s?.parallelism && (
+                <span
+                  dir="ltr"
+                  title={locale === 'fa' ? 'ظرفیت پردازش هم‌زمان هسته' : 'Go scheduler parallelism'}
+                >
+                  ×{s.parallelism}
+                </span>
+              )}
               <LtrMetric className="w-8 text-end">{cpuPct}%</LtrMetric>
               <div className="h-1.5 w-12 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
                 <div
