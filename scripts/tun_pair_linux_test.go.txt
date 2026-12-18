@@ -1,0 +1,114 @@
+package node
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"net/netip"
+	"testing"
+	"time"
+
+	"marmot/internal/config"
+	"marmot/internal/crypto"
+	"marmot/internal/frame"
+	"marmot/internal/tun"
+)
+
+func TestRealTUNOverMarmot(t *testing.T) {
+	a, b := netip.MustParseAddr("10.218.10.1"), netip.MustParseAddr("10.218.10.2")
+	dev, err := tun.Open("marmot0", a, b, 1400)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dev.Close()
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	id1, _ := crypto.GenerateIdentity()
+	id2, _ := crypto.GenerateIdentity()
+	user, path := freePort(t), freeUDPPort(t)
+	startTestNode(t, fmt.Sprintf(`
+[node]
+id="kharej-01"
+identity_key_file="unused"
+[panel_integration]
+preserve_client_ip="none"
+[[transport_listen]]
+transport="quicv2"
+port=%d
+[[peers]]
+id="iran-01"
+public_key=%q
+[api]
+listen="127.0.0.1:%d"
+`, path, config.FormatPublicKey(id1.PublicKey()), freePort(t)), id2)
+	n := startTestNode(t, fmt.Sprintf(`
+[node]
+id="iran-01"
+identity_key_file="unused"
+[steering]
+tunneled_ports=[%d]
+protocols=["tcp"]
+[steering.port_map]
+%d=%d
+[[peers]]
+id="kharej-01"
+public_key=%q
+ipv4_pool=["127.0.0.1"]
+[[peers.endpoints]]
+transport="quicv2"
+ports=[%d]
+[api]
+listen="127.0.0.1:%d"
+`, user, user, ln.Addr().(*net.TCPAddr).Port, config.FormatPublicKey(id2.PublicKey()), path, freePort(t)), id1)
+	waitPeerState(t, n, "kharej-01", PeerUp, 10*time.Second)
+	conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", user), 3*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- tun.Bridge(ctx, dev, conn, a, b, 1400) }()
+	s, err := net.ListenUDP("udp4", &net.UDPAddr{IP: a.AsSlice()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	deadline := time.Now().Add(8 * time.Second)
+	_ = s.SetDeadline(deadline)
+	_ = ln.(*net.TCPListener).SetDeadline(deadline)
+	target := &net.UDPAddr{IP: b.AsSlice(), Port: s.LocalAddr().(*net.UDPAddr).Port}
+	if _, err = s.WriteToUDP([]byte("marmot"), target); err != nil {
+		t.Fatal(err)
+	}
+	remote, err := ln.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remote.Close()
+	_ = remote.SetDeadline(deadline)
+	buf := make([]byte, 1400)
+	size, err := frame.ReadDatagram(remote, buf)
+	if err != nil || size != 34 || string(buf[28:size]) != "marmot" {
+		t.Fatal(size, err)
+	}
+	copy(buf[12:], b.AsSlice())
+	copy(buf[16:], a.AsSlice())
+	if err = frame.WriteDatagram(remote, make([]byte, 1402), buf[:size]); err != nil {
+		t.Fatal(err)
+	}
+	size, src, err := s.ReadFromUDP(buf)
+	if err != nil || !src.IP.Equal(target.IP) || string(buf[:size]) != "marmot" {
+		t.Fatal(size, src, err)
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(4 * time.Second):
+		t.Fatal("blocked bridge")
+	}
+}

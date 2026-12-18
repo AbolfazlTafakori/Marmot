@@ -1,0 +1,142 @@
+// Command marmot-tun connects a point-to-point Linux TUN to a local
+// TCP port mapping. The end nodes pin one another's public certificates.
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
+	"errors"
+	"flag"
+	"fmt"
+	"net"
+	"net/netip"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"marmot/internal/tun"
+)
+
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	name := flag.String("name", "", "exclusive Linux TUN name")
+	local := flag.String("local", "", "local private IPv4")
+	remote := flag.String("peer", "", "peer private IPv4")
+	addr := flag.String("addr", "", "loopback Marmot TCP mapping or local backend address")
+	listen := flag.Bool("listen", false, "serve the local backend")
+	mtu := flag.Int("mtu", 1400, "packet size")
+	cert := flag.String("cert", "", "own certificate PEM")
+	key := flag.String("key", "", "own key PEM")
+	pin := flag.String("peer-cert", "", "peer public leaf PEM")
+	flag.Parse()
+	a, err := netip.ParseAddr(*local)
+	if err != nil {
+		return err
+	}
+	b, err := netip.ParseAddr(*remote)
+	if err != nil {
+		return err
+	}
+	if err := tun.Validate(*name, a, b, *mtu); err != nil {
+		return err
+	}
+	ep, err := netip.ParseAddrPort(*addr)
+	if err != nil || !ep.Addr().IsLoopback() || ep.Port() == 0 {
+		return errors.New("need loopback host and nonzero port")
+	}
+	cfg, err := credentials(*cert, *key, *pin)
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	var ln net.Listener
+	if *listen {
+		var lc net.ListenConfig
+		ln, err = lc.Listen(ctx, "tcp", ep.String())
+		if err != nil {
+			return err
+		}
+		defer func() { _ = ln.Close() }()
+		cancel := context.AfterFunc(ctx, func() { _ = ln.Close() })
+		defer cancel()
+	}
+	for ctx.Err() == nil {
+		var raw net.Conn
+		if *listen {
+			raw, err = ln.Accept()
+		} else {
+			d := net.Dialer{Timeout: 5 * time.Second}
+			raw, err = d.DialContext(ctx, "tcp", ep.String())
+		}
+		if err == nil {
+			link := tls.Client(raw, cfg)
+			if *listen {
+				link = tls.Server(raw, cfg)
+			}
+			deadline, cancel := context.WithTimeout(ctx, 5*time.Second)
+			err = link.HandshakeContext(deadline)
+			cancel()
+			if err == nil {
+				dev, openErr := tun.Open(*name, a, b, *mtu)
+				if openErr != nil {
+					_ = link.Close()
+					return openErr
+				}
+				err = tun.Bridge(ctx, dev, link, a, b, *mtu)
+			} else {
+				_ = raw.Close()
+			}
+		}
+		if ctx.Err() != nil {
+			break
+		}
+		fmt.Fprintln(os.Stderr, "link down", err)
+		select {
+		case <-ctx.Done():
+		case <-time.After(time.Second):
+		}
+	}
+	return nil
+}
+
+func credentials(cert, key, pin string) (*tls.Config, error) {
+	pair, err := tls.LoadX509KeyPair(cert, key)
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(pin)
+	if err != nil {
+		return nil, err
+	}
+	block, rest := pem.Decode(data)
+	if block == nil || block.Type != "CERTIFICATE" || len(bytes.TrimSpace(rest)) != 0 {
+		return nil, errors.New("expected one peer certificate")
+	}
+	peer, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return nil, err
+	}
+	if bytes.Equal(pair.Certificate[0], peer.Raw) {
+		return nil, errors.New("distinct peer certificate required")
+	}
+	return &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{pair}, ClientAuth: tls.RequireAnyClientCert,
+		InsecureSkipVerify: true, //nolint:gosec // Exact leaf pin and validity checked in VerifyConnection for both roles.
+		VerifyConnection: func(cs tls.ConnectionState) error {
+			now := time.Now()
+			if len(cs.PeerCertificates) == 0 || !bytes.Equal(cs.PeerCertificates[0].Raw, peer.Raw) || now.Before(peer.NotBefore) || now.After(peer.NotAfter) {
+				return errors.New("unexpected or expired peer certificate")
+			}
+			return nil
+		}}, nil
+}

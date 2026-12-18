@@ -5,7 +5,6 @@ package doctor
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -44,8 +43,8 @@ func TuneKernel(apply bool) []SysctlChange {
 	changed := false
 
 	for _, s := range desiredSysctls {
-		p := filepath.Join("/proc/sys", strings.ReplaceAll(s.key, ".", "/"))
-		raw, err := os.ReadFile(p) //nolint:gosec // fixed /proc/sys paths from desiredSysctls
+		p := "/proc/sys/" + strings.ReplaceAll(s.key, ".", "/")
+		raw, err := os.ReadFile(p)
 		if err != nil {
 			out = append(out, SysctlChange{Key: s.key, Status: "error", Error: err.Error()})
 			continue
@@ -64,7 +63,7 @@ func TuneKernel(apply bool) []SysctlChange {
 			out = append(out, SysctlChange{Key: s.key, Before: before, Status: "error", Error: err.Error()})
 			continue
 		}
-		afterRaw, _ := os.ReadFile(p) //nolint:gosec // fixed /proc/sys path
+		afterRaw, _ := os.ReadFile(p)
 		after := strings.TrimSpace(string(afterRaw))
 		out = append(out, SysctlChange{Key: s.key, Before: before, After: after, Status: "changed"})
 		confLines = append(confLines, fmt.Sprintf("%s = %s", s.key, s.want))
