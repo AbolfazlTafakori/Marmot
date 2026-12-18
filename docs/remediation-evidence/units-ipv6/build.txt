@@ -1,0 +1,22 @@
+> marmot-panel@0.1.0 build
+> npm run gen:api && tsc -b && vite build
+
+
+> marmot-panel@0.1.0 gen:api
+> openapi-typescript ../backend/api/openapi.yaml -o src/shared/api/schema.d.ts
+
+✨ openapi-typescript 7.13.0
+🚀 ../backend/api/openapi.yaml → src/shared/api/schema.d.ts [255.5ms]
+vite v8.3.4 building client environment for production...
+transforming...
+✓ 146 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                               0.68 kB │ gzip:   0.40 kB
+dist/assets/vazirmatn-latin-ext-wght-normal-tDTa1Fj6.woff2   21.86 kB
+dist/assets/vazirmatn-latin-wght-normal-BFexNX-K.woff2       34.52 kB
+dist/assets/vazirmatn-arabic-wght-normal-Cafbb7Zc.woff2      46.30 kB
+dist/assets/index-DQiKpQ9P.css                               54.37 kB │ gzip:   9.95 kB
+dist/assets/index-JtmkwB7l.js                               459.76 kB │ gzip: 136.52 kB
+
+✓ built in 651ms

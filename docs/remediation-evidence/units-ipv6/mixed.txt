@@ -1,0 +1,26 @@
+=== RUN   TestR07HundredSelectiveReloadsPreserveTCPAndUDP
+    mixed_load_test.go:123: UDP out-of-order positions=72
+    r07_selective_reload_test.go:312: worker=6 samples=3000 p99_ms=71.531
+    r07_selective_reload_test.go:312: worker=4 samples=1311 p99_ms=67.246
+    r07_selective_reload_test.go:312: verified bulk MiB=2158.38 elapsed=30.045855974s
+    r07_selective_reload_test.go:304: mixed backend UDP received=3000/3000 entry native sent/received=2904/3075
+    r07_selective_reload_test.go:308: exit native sent/received=3075/2904
+--- PASS: TestR07HundredSelectiveReloadsPreserveTCPAndUDP (30.24s)
+=== RUN   TestR07HundredSelectiveReloadsPreserveTCPAndUDP
+    mixed_load_test.go:123: UDP out-of-order positions=69
+    r07_selective_reload_test.go:312: worker=6 samples=3000 p99_ms=71.296
+    r07_selective_reload_test.go:312: worker=4 samples=1269 p99_ms=65.100
+    r07_selective_reload_test.go:312: verified bulk MiB=1767.44 elapsed=30.020189211s
+    r07_selective_reload_test.go:304: mixed backend UDP received=3000/3000 entry native sent/received=2883/3092
+    r07_selective_reload_test.go:308: exit native sent/received=3092/2883
+--- PASS: TestR07HundredSelectiveReloadsPreserveTCPAndUDP (30.33s)
+=== RUN   TestR07HundredSelectiveReloadsPreserveTCPAndUDP
+    mixed_load_test.go:123: UDP out-of-order positions=39
+    r07_selective_reload_test.go:312: worker=6 samples=3000 p99_ms=67.583
+    r07_selective_reload_test.go:312: worker=4 samples=1362 p99_ms=59.740
+    r07_selective_reload_test.go:312: verified bulk MiB=1981.19 elapsed=30.00663054s
+    r07_selective_reload_test.go:304: mixed backend UDP received=3000/3000 entry native sent/received=2963/3082
+    r07_selective_reload_test.go:308: exit native sent/received=3082/2963
+--- PASS: TestR07HundredSelectiveReloadsPreserveTCPAndUDP (30.31s)
+PASS
+ok  	marmot/internal/node	90.955s

@@ -1,0 +1,70 @@
+=== RUN   TestTunnelBridge
+--- PASS: TestTunnelBridge (0.00s)
+=== RUN   TestTunnelCancel
+--- PASS: TestTunnelCancel (0.00s)
+=== RUN   TestLinuxTUN
+--- PASS: TestLinuxTUN (0.05s)
+=== RUN   TestLinuxIPv6Routes
+--- PASS: TestLinuxIPv6Routes (0.08s)
+=== RUN   TestKernelModes
+=== RUN   TestKernelModes/ipip
+=== RUN   TestKernelModes/gre
+=== RUN   TestKernelModes/sit
+=== RUN   TestKernelModes/ip6gre
+--- PASS: TestKernelModes (0.22s)
+    --- PASS: TestKernelModes/ipip (0.05s)
+    --- PASS: TestKernelModes/gre (0.05s)
+    --- PASS: TestKernelModes/sit (0.06s)
+    --- PASS: TestKernelModes/ip6gre (0.06s)
+=== RUN   TestRoutes
+--- PASS: TestRoutes (0.00s)
+=== RUN   TestTunnelBridge
+--- PASS: TestTunnelBridge (0.00s)
+=== RUN   TestTunnelCancel
+--- PASS: TestTunnelCancel (0.00s)
+=== RUN   TestLinuxTUN
+--- PASS: TestLinuxTUN (0.02s)
+=== RUN   TestLinuxIPv6Routes
+--- PASS: TestLinuxIPv6Routes (0.05s)
+=== RUN   TestKernelModes
+=== RUN   TestKernelModes/ipip
+=== RUN   TestKernelModes/gre
+=== RUN   TestKernelModes/sit
+=== RUN   TestKernelModes/ip6gre
+--- PASS: TestKernelModes (0.14s)
+    --- PASS: TestKernelModes/ipip (0.03s)
+    --- PASS: TestKernelModes/gre (0.04s)
+    --- PASS: TestKernelModes/sit (0.03s)
+    --- PASS: TestKernelModes/ip6gre (0.04s)
+=== RUN   TestRoutes
+--- PASS: TestRoutes (0.00s)
+=== RUN   TestTunnelBridge
+--- PASS: TestTunnelBridge (0.00s)
+=== RUN   TestTunnelCancel
+--- PASS: TestTunnelCancel (0.00s)
+=== RUN   TestLinuxTUN
+--- PASS: TestLinuxTUN (0.02s)
+=== RUN   TestLinuxIPv6Routes
+--- PASS: TestLinuxIPv6Routes (0.06s)
+=== RUN   TestKernelModes
+=== RUN   TestKernelModes/ipip
+=== RUN   TestKernelModes/gre
+=== RUN   TestKernelModes/sit
+=== RUN   TestKernelModes/ip6gre
+--- PASS: TestKernelModes (0.14s)
+    --- PASS: TestKernelModes/ipip (0.04s)
+    --- PASS: TestKernelModes/gre (0.03s)
+    --- PASS: TestKernelModes/sit (0.04s)
+    --- PASS: TestKernelModes/ip6gre (0.03s)
+=== RUN   TestRoutes
+--- PASS: TestRoutes (0.00s)
+PASS
+ok  	marmot/internal/tun	1.801s
+=== RUN   TestTunnelMutualPin
+--- PASS: TestTunnelMutualPin (0.05s)
+=== RUN   TestTunnelMutualPin
+--- PASS: TestTunnelMutualPin (0.04s)
+=== RUN   TestTunnelMutualPin
+--- PASS: TestTunnelMutualPin (0.04s)
+PASS
+ok  	marmot/cmd/marmot-tun	1.146s

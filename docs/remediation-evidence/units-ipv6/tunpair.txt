@@ -1,0 +1,8 @@
+=== RUN   TestRealTUNOverMarmot
+--- PASS: TestRealTUNOverMarmot (0.35s)
+=== RUN   TestRealTUNOverMarmot
+--- PASS: TestRealTUNOverMarmot (0.45s)
+=== RUN   TestRealTUNOverMarmot
+--- PASS: TestRealTUNOverMarmot (0.49s)
+PASS
+ok  	marmot/internal/node	2.409s

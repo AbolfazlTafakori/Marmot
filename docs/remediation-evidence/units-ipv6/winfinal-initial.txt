@@ -1,0 +1,5 @@
+--- FAIL: TestV2ManyStreamsAndRotation (5.43s)
+mp_session_test.go:185: read echo: session: no path became active within the resume timeout
+--- FAIL: TestV2BlackholeNoStall (4.08s)
+--- FAIL: TestV2BlackholeNoStall/writes_block (2.30s)
+mp_session_test.go:247: longest stall 615.2039ms with paths blackholed

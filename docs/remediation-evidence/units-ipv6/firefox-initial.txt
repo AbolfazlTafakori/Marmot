@@ -1,0 +1,6 @@
+"  - waiting for getByTestId('manage-peers')",
+'    - locator resolved to <a href="/peers" data-testid="manage-peers" class="inline-block px-3 py-2 text-sm underline">افزودن و مدیریت سرورها</a>',
+'    - waiting for scheduled navigations to finish'
+name: 'TimeoutError'
+--- FAIL: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns (55.29s)
+--- FAIL: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_1 (45.88s)
