@@ -75,6 +75,7 @@ func (s *Server) routes() http.Handler {
 	authed("GET "+v1+"/peers/{peerId}", store.RoleViewer, s.handlePeerGet)
 	authed("PUT "+v1+"/peers/{peerId}", store.RoleOperator, s.handlePeerUpdate)
 	authed("DELETE "+v1+"/peers/{peerId}", store.RoleOperator, s.handlePeerDelete)
+	authed("PUT "+v1+"/peers/{peerId}/memberships", store.RoleOperator, s.handlePeerMemberships)
 	authed("GET "+v1+"/peers/{peerId}/paths", store.RoleViewer, s.handlePeerPaths)
 
 	authed("GET "+v1+"/stats/traffic", store.RoleViewer, s.handleTraffic)

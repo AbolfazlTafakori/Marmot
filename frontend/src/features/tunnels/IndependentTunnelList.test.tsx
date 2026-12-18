@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/shared/i18n/I18nProvider';
 import type { Schemas } from '@/shared/api/client';
+import { renderWithProviders } from '@/test/render';
+import { ServerMemberships } from './ServerMemberships';
 import { IndependentTunnelList } from './IndependentTunnelList';
 
 type TunnelView = Schemas['TunnelView'];
@@ -131,4 +133,42 @@ it('groups ACK shares by session, preserves exact 64-bit IDs and omits unknown s
   const text = view.container.querySelector('details')?.textContent;
   for (const value of ['#18014398509481985', '25.0%', '75.0%', '100.0%', 'ACK — · —'])
     expect(text).toContain(value);
+});
+
+describe('Server memberships', () => {
+  const primary = {
+    peerId: 'a',
+    role: 'exit',
+    weight: 1,
+    priority: 1,
+    enabled: true,
+    ready: true,
+    lanes: 1,
+    bytesUsed: 0,
+  } as const;
+  const secondary = { ...primary, peerId: 'b' };
+  const pair = { ...tunA, members: [primary, secondary] };
+  function show(tunnel: TunnelView, writable = true) {
+    renderWithProviders(
+      <ServerMemberships fa={false} tunnels={[tunnel]} revision="r1" writable={writable} onSaved={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByText(/Server memberships/));
+  }
+  it('does not expose mutations to viewers', () => {
+    show(pair, false);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+  it('requires a ready replacement with enough lanes', () => {
+    show({ ...pair, minReadyLanes: 2 });
+    expect(screen.getByRole('checkbox')).toBeDisabled();
+  });
+  it('reviews explicit selections and resets on server change', () => {
+    show(pair);
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByText(/Review/));
+    expect(screen.getByRole('button', { name: 'Confirm and apply' })).toBeEnabled();
+    fireEvent.click(screen.getByText('Cancel'));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Server' }), { target: { value: 'b' } });
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+  });
 });

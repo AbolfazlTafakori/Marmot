@@ -558,6 +558,41 @@ paths:
       responses:
         '204': { description: Removed }
         '404': { $ref: '#/components/responses/NotFound' }
+  /peers/{peerId}/memberships:
+    parameters:
+      - $ref: '#/components/parameters/PeerId'
+    put:
+      tags: [peers]
+      summary: Set selected local tunnel memberships atomically
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, tunnelIds]
+              properties:
+                enabled: { type: boolean }
+                tunnelIds: { type: array, items: { type: string }, uniqueItems: true, minItems: 1, maxItems: 256 }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [warnings]
+                properties:
+                  warnings: { $ref: '#/components/schemas/ApplyWarnings' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Revision conflict or unavailable replacement }
+        '422': { $ref: '#/components/responses/InvalidConfig' }
+        '428': { description: Missing revision }
   /peers/{peerId}/paths:
     parameters:
       - $ref: '#/components/parameters/PeerId'

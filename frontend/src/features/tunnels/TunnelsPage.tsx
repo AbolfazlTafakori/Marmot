@@ -26,6 +26,7 @@ import { LtrMetric } from '@/shared/ui/Sparkline';
 import { ValidationIssues } from '@/shared/ui/ValidationIssues';
 import { CloneTunnel } from './CloneTunnel';
 import { NewIndependentTunnel } from './NewIndependentTunnel';
+import { ServerMemberships } from './ServerMemberships';
 import { IndependentTunnelList } from './IndependentTunnelList';
 import { TunnelEditDrawer } from './TunnelEditDrawer';
 import type { TunnelPatchPayload } from './tunnelFormMapper';
@@ -262,6 +263,16 @@ export function TunnelsPage() {
           close={() => {
             setCloning(null);
           }}
+        />
+      )}
+      {tunnels.data?.version && !tunnels.isError && (
+        <ServerMemberships
+          key={tunnels.data.version}
+          revision={tunnels.data.version}
+          tunnels={tunnels.data.tunnels}
+          fa={locale === 'fa'}
+          writable={can('operator')}
+          onSaved={setWarnings}
         />
       )}
       <IndependentTunnelList

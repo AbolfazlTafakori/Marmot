@@ -1250,6 +1250,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/peers/{peerId}/memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                peerId: components["parameters"]["PeerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Set selected local tunnel memberships atomically */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "If-Match": string;
+                };
+                path: {
+                    peerId: components["parameters"]["PeerId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        tunnelIds: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            warnings: components["schemas"]["ApplyWarnings"];
+                        };
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                /** @description Revision conflict or unavailable replacement */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["InvalidConfig"];
+                /** @description Missing revision */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/peers/{peerId}/paths": {
         parameters: {
             query?: never;
