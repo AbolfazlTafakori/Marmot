@@ -111,3 +111,53 @@ func TestAdaptiveStepDownMultiple(t *testing.T) {
 		t.Fatal(a)
 	}
 }
+
+func TestAdaptiveDecisionRecordedPressure(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		probe uint64
+		delay time.Duration
+		want  int
+	}{
+		{"observed", 8540000, 37446485, 2},
+		{"queue despite improvement", 8540000, 60000000, 1},
+		{"plateau", 7000000, 37446485, 1},
+		{"small gain cannot excuse queue", 7850000, 37446485, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var a laneTrial
+			now := time.Unix(1, 0)
+			var ack uint64
+			sample := func(rate uint64, d time.Duration) {
+				ack += rate
+				now = now.Add(time.Second)
+				a.tick(now, ack, 1, 2, d, d)
+			}
+			for range 4 {
+				sample(6960000, 27341850)
+			}
+			sample(10000000, time.Millisecond)
+			sample(tc.probe, tc.delay)
+			sample(15000000, time.Millisecond)
+			sample(tc.probe, tc.delay)
+			if a.active != tc.want || a.stable != tc.want || a.retry.IsZero() {
+				t.Fatalf("%+v", a)
+			}
+		})
+	}
+}
+
+func TestAdaptiveBudgetContinuity(t *testing.T) {
+	const base = 20 * time.Millisecond
+	last := laneDelayBudget(base, 100000, 100000)
+	for rate := 100001; rate <= 150000; rate++ {
+		got := laneDelayBudget(base, 100000, float64(rate))
+		if got < last || got-last > 2*time.Microsecond || got > 5*time.Millisecond+maxAckDelay || rate <= 112000 && got != 5*time.Millisecond {
+			t.Fatalf("rate %d budget %s -> %s", rate, last, got)
+		}
+		last = got
+	}
+	if last != 5*time.Millisecond+maxAckDelay {
+		t.Fatal(last)
+	}
+}

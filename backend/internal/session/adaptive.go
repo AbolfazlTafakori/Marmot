@@ -23,6 +23,24 @@ func middle[T float64 | time.Duration](v [3]T) T {
 	return max(min(v[0], v[1]), min(max(v[0], v[1]), v[2]))
 }
 
+const minLaneRatio = 1.12
+
+// Use a continuous allowance instead of a whole delayed ACK interval
+// appearing at 30% gain. Both rates are medians, so a single burst cannot
+// earn credit. A plateau earns none, and the original upper bound holds.
+func laneDelayBudget(base time.Duration, before, after float64) time.Duration {
+	budget := max(5*time.Millisecond, base/4)
+	if before <= 0 || after <= minLaneRatio*before {
+		return budget
+	}
+	const fullRatio = 1.30
+	if after >= fullRatio*before {
+		return budget + maxAckDelay
+	}
+	fraction := (after/before - minLaneRatio) / (fullRatio - minLaneRatio)
+	return budget + time.Duration(fraction*float64(maxAckDelay))
+}
+
 // Compare adjacent lane counts under sustained demand. A throughput plateau
 // plus extra queueing is evidence of contention, not proof of physical topology.
 func (a *laneTrial) tick(now time.Time, ack, set uint64, limit int, delay, fastest time.Duration) {
@@ -81,13 +99,8 @@ func (a *laneTrial) tick(now time.Time, ack, set uint64, limit int, delay, faste
 		}
 		before, after := middle(a.base.rate), middle(a.probe.rate)
 		low, high := middle(a.base.delay), middle(a.probe.delay)
-		gain := after >= 1.12*before
-		budget := max(5*time.Millisecond, low/4)
-		// Splitting a busy flow may add one delayed ACK interval. Allow
-		// this only for a substantial rate gain, never for a plateau.
-		if after >= 1.30*before {
-			budget += maxAckDelay
-		}
+		gain := after >= minLaneRatio*before
+		budget := laneDelayBudget(low, before, after)
 		inflated := high >= low+budget
 		switch {
 		// A slow lane alone does not implicate the common queue. Require
