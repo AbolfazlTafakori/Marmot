@@ -26,6 +26,7 @@ import { LtrMetric } from '@/shared/ui/Sparkline';
 import { ValidationIssues } from '@/shared/ui/ValidationIssues';
 import { CloneTunnel } from './CloneTunnel';
 import { NewIndependentTunnel } from './NewIndependentTunnel';
+import { FleetPanel } from './FleetPanel';
 import { ServerMemberships } from './ServerMemberships';
 import { IndependentTunnelList } from './IndependentTunnelList';
 import { TunnelEditDrawer } from './TunnelEditDrawer';
@@ -218,6 +219,7 @@ export function TunnelsPage() {
       </div>
 
       <ApplyWarnings warnings={warnings} />
+      <FleetPanel fa={locale === 'fa'} owner={can('owner')} />
       <ErrorMessage
         error={
           peers.error ??

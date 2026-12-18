@@ -1,0 +1,133 @@
+// Local integration check. Run from repository root with Playwright available.
+const { chromium, firefox } = require("playwright");
+const { spawn, execFileSync } = require("node:child_process");
+const { randomBytes } = require("node:crypto");
+const { mkdtempSync, writeFileSync, rmSync } = require("node:fs");
+const path = require("node:path");
+const { tmpdir } = require("node:os");
+const { once } = require("node:events");
+const net = require("node:net");
+
+async function main() {
+  const dir = mkdtempSync(path.join(tmpdir(), "marmot-panel-"));
+  let service;
+  try {
+    const bin = path.join(
+      dir,
+      process.platform === "win32" ? "marmot.exe" : "marmot",
+    );
+    const env = { ...process.env, MARMOT_FLEET_URL: "", GOPROXY: "off" };
+    const opts = { cwd: dir, env, windowsHide: true };
+    execFileSync("go", ["build", "-o", bin, "./cmd/marmot"], {
+      ...opts,
+      cwd: "backend",
+    });
+    const reserve = net.createServer().listen(0, "127.0.0.1");
+    await once(reserve, "listening");
+    const addr = "127.0.0.1:" + reserve.address().port;
+    reserve.close();
+    execFileSync(bin, ["keygen", "-out", "local.key"], opts);
+    const key = execFileSync(bin, ["keygen", "-out", "remote.key"], opts)
+      .toString()
+      .trim();
+    writeFileSync(
+      path.join(dir, "node.toml"),
+      `[node]
+id="manager"
+identity_key_file="local.key"
+[api]
+listen="${addr}"
+data_dir="data"
+`,
+    );
+    const password = randomBytes(24).toString("hex");
+    execFileSync(
+      bin,
+      [
+        "admin",
+        "create",
+        "-config",
+        "node.toml",
+        "-username",
+        "testowner",
+        "-role",
+        "owner",
+      ],
+      { ...opts, env: { ...env, MARMOT_ADMIN_PASSWORD: password } },
+    );
+    service = spawn(bin, ["run", "-config", "node.toml"], {
+      ...opts,
+      stdio: "ignore",
+    });
+    const url = "http://" + addr;
+    for (let i = 0; i < 100; i++) {
+      if (
+        await fetch(url + "/readyz")
+          .then((r) => r.ok)
+          .catch(() => false)
+      )
+        break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    for (const [engine, fa] of [
+      [chromium, false],
+      [firefox, true],
+    ]) {
+      const browser = await engine.launch({ headless: true });
+      try {
+        const page = await browser.newPage({
+          viewport: { width: fa ? 360 : 1280, height: 850 },
+        });
+        page.setDefaultTimeout(12000);
+        await page.addInitScript(
+          (v) => localStorage.setItem("marmot.locale", v),
+          fa ? "fa" : "en",
+        );
+        await page.goto(url + "/tunnels");
+        await page.locator("[autocomplete=username]").fill("testowner");
+        await page.locator("[type=password]").fill(password);
+        await page.locator("button[type=submit]").click();
+        await page
+          .getByText(fa ? /پایش سرورهای راه دور/ : /Remote server monitoring/)
+          .click();
+        await page
+          .getByText(fa ? "ثبت سرور برای پایش" : "Enroll reporting server", {
+            exact: true,
+          })
+          .click();
+        await page
+          .getByLabel(fa ? "شناسه سرور" : "Node ID", { exact: true })
+          .fill("remote-test");
+        await page
+          .getByLabel(fa ? "کلید عمومی" : "Public key", { exact: true })
+          .fill(key);
+        const click = (name) =>
+          page.getByRole("button", { name, exact: true }).click();
+        await click(fa ? "ثبت" : "Enroll");
+        await page.getByText("remote-test", { exact: true }).waitFor();
+        await click(fa ? "حذف از پایش" : "Remove from monitoring");
+        await click(fa ? "تأیید حذف" : "Confirm removal");
+        await page
+          .getByText(
+            fa ? "هیچ سروری برای پایش ثبت نشده." : "No enrolled servers.",
+            { exact: true },
+          )
+          .waitFor();
+        console.log(engine.name(), "enrollment and revocation passed");
+      } finally {
+        await browser.close();
+      }
+    }
+  } finally {
+    if (service && service.exitCode === null && service.signalCode === null) {
+      const exited = once(service, "exit");
+      service.kill();
+      await exited;
+    }
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+main().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

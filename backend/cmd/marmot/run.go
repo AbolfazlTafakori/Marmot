@@ -72,7 +72,7 @@ func cmdRun(args []string) error {
 	if err := n.Start(); err != nil {
 		return err
 	}
-	srv, err := api.New(api.Config{Node: n, Store: st, ConfigPath: path, WebFS: webui.DistFS(), Logs: logs,
+	srv, err := api.New(api.Config{FleetURL: os.Getenv("MARMOT_FLEET_URL"), Node: n, Store: st, ConfigPath: path, WebFS: webui.DistFS(), Logs: logs,
 		Logger: log.With("component", "api"), Version: version})
 	if err != nil {
 		_ = n.Stop()

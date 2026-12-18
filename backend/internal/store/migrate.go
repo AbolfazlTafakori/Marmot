@@ -46,6 +46,7 @@ var migrations = []string{
 	) WITHOUT ROWID;`,
 	`ALTER TABLE admins ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0;`,
 	`CREATE TABLE quota_credit (scope TEXT PRIMARY KEY, upper_bytes TEXT NOT NULL);`,
+	`CREATE TABLE fleet_nodes (id TEXT PRIMARY KEY, public_key TEXT NOT NULL UNIQUE);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

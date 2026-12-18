@@ -46,7 +46,8 @@ type fixture struct {
 func freePort(t *testing.T) uint16       { t.Helper(); return testports.Available(t) }
 func freeTCPUDPPort(t *testing.T) uint16 { t.Helper(); return testports.Available(t) }
 
-func newFixture(t *testing.T) *fixture {
+func newFixture(t *testing.T) *fixture { return namedFixture(t, "iran-01") }
+func namedFixture(t *testing.T, nodeID string) *fixture {
 	t.Helper()
 	f := &fixture{t: t, dir: t.TempDir()}
 	web := filepath.Join(f.dir, "web")
@@ -65,7 +66,7 @@ func newFixture(t *testing.T) *fixture {
 	f.userPrt = reserve()
 	toml := fmt.Sprintf(`# hand-written comment
 [node]
-id = "iran-01"
+id = %q
 identity_key_file = %q
 [steering]
 tunneled_ports = [%d]
@@ -79,7 +80,7 @@ options = { sni = "cdn.example.com" }
 listen = "127.0.0.1:%d"
 data_dir = %q
 web_root = %q
-`, filepath.ToSlash(keyFile), f.userPrt, reserve(), reserve(), filepath.ToSlash(filepath.Join(f.dir, "data")), filepath.ToSlash(web))
+`, nodeID, filepath.ToSlash(keyFile), f.userPrt, reserve(), reserve(), filepath.ToSlash(filepath.Join(f.dir, "data")), filepath.ToSlash(web))
 	f.cfgPath = filepath.Join(f.dir, "marmot.toml")
 	if err := os.WriteFile(f.cfgPath, []byte(toml), 0o600); err != nil {
 		t.Fatal(err)

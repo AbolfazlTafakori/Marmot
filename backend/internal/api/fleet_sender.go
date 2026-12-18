@@ -1,0 +1,98 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"time"
+
+	"marmot/internal/node"
+)
+
+func (s *Server) reportLoop(ctx context.Context) {
+	client := &http.Client{Transport: &http.Transport{MaxResponseHeaderBytes: 16384, IdleConnTimeout: reportPeriod * 2}}
+	defer client.CloseIdleConnections()
+	ticker := time.NewTicker(reportPeriod)
+	defer ticker.Stop()
+	failed := false
+	for ctx.Err() == nil {
+		err := s.pushReport(ctx, client)
+		if err != nil && !failed && ctx.Err() == nil {
+			s.log.Warn("fleet report failed", "err", err)
+		}
+		if err == nil && failed {
+			s.log.Info("fleet reporting resumed")
+		}
+		failed = err != nil
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+func (s *Server) pushReport(parent context.Context, client *http.Client) error {
+	ctx, cancel := context.WithTimeout(parent, 8*time.Second)
+	defer cancel()
+	c := *client
+	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	base := s.fleet.url + "/api/v1/fleet/"
+	id := s.cfg.Node.Config().Node.ID
+	get, err := http.NewRequestWithContext(ctx, http.MethodGet, base+url.PathEscape(id)+"/challenge", nil)
+	if err != nil {
+		return err
+	}
+	res, err := c.Do(get)
+	if err != nil {
+		return err
+	}
+	data, err := io.ReadAll(io.LimitReader(res.Body, 256))
+	_ = res.Body.Close()
+	var challenge string
+	if err != nil || res.StatusCode != 200 || len(data) >= 256 || json.Unmarshal(data, &challenge) != nil || len(challenge) < 20 || len(challenge) > 64 {
+		return errors.New("invalid fleet challenge")
+	}
+	st := s.cfg.Node.Snapshot()
+	report := fleetReport{ID: st.NodeID, At: s.now().Unix(), Version: st.Version, Running: st.Running, Challenge: challenge}
+	for i := range st.Peers {
+		sessions := st.Peers[i].Sessions
+		report.Sessions += len(sessions)
+		for j := range sessions {
+			report.Streams += sessions[j].Streams
+		}
+	}
+	tunnels := s.cfg.Node.Tunnels()
+	report.Tunnels = len(tunnels)
+	for i := range tunnels {
+		if tunnels[i].State == node.TunnelStateReady {
+			report.Ready++
+		}
+	}
+	body, err := json.Marshal(signedReport{Report: report, Signature: s.cfg.Node.Sign(report.message())})
+	if err != nil {
+		return err
+	}
+	post, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"report", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	post.Header.Set("Content-Type", "application/json")
+	ack, err := c.Do(post)
+	if err != nil {
+		return err
+	}
+	_ = ack.Body.Close()
+	if ack.StatusCode != http.StatusNoContent {
+		return fmt.Errorf("fleet report status %d", ack.StatusCode)
+	}
+	s.fleet.mu.Lock()
+	s.fleet.sent = s.now()
+	s.fleet.mu.Unlock()
+	return nil
+}

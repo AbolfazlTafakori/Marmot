@@ -110,6 +110,74 @@ paths:
       responses:
         '204': { description: Disabled }
 
+  /fleet:
+    get:
+      summary: Read enrolled remote health and local reporting state
+      responses:
+        '200':
+          description: Last authenticated reports
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nodes, local, reporting, lastSent]
+                properties:
+                  local: { $ref: '#/components/schemas/FleetIdentity' }
+                  reporting: { type: boolean }
+                  lastSent: { type: integer }
+                  nodes:
+                    type: array
+                    items: { $ref: '#/components/schemas/FleetNode' }
+    post:
+      summary: Enroll a remote reporting identity (owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FleetIdentity' }
+      responses:
+        '204': { description: Enrolled }
+        '409': { description: Duplicate identity }
+        '422': { description: Invalid identity }
+  /fleet/{nodeId}:
+    delete:
+      summary: Revoke a reporting identity (owner)
+      parameters:
+        - { name: nodeId, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Revoked }
+        '409': { description: Enrollment changed }
+        '428': { description: Missing pinned key }
+  /fleet/{nodeId}/challenge:
+    get:
+      security: []
+      summary: Get a single-use challenge over TLS
+      parameters:
+        - { name: nodeId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Random challenge
+          content:
+            application/json:
+              schema: { type: string }
+  /fleet/report:
+    post:
+      security: []
+      summary: Submit a signed node report over TLS
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [report, signature]
+              properties:
+                report: { $ref: '#/components/schemas/FleetReport' }
+                signature: { type: string, format: byte }
+      responses:
+        '204': { description: Accepted }
+        '403': { description: Report rejected }
   /node/status:
     get:
       tags: [node]
@@ -1087,6 +1155,34 @@ components:
         rateBps: { type: integer }
         quotaExceeded: { type: boolean }
 
+    FleetIdentity:
+      type: object
+      required: [id, publicKey]
+      properties:
+        id: { type: string }
+        publicKey: { type: string }
+    FleetReport:
+      type: object
+      required: [id, challenge, version, at, running, sessions, streams, tunnels, ready]
+      properties:
+        id: { type: string }
+        challenge: { type: string }
+        version: { type: string }
+        at: { type: integer }
+        running: { type: boolean }
+        sessions: { type: integer }
+        streams: { type: integer }
+        tunnels: { type: integer }
+        ready: { type: integer }
+    FleetNode:
+      allOf:
+        - $ref: '#/components/schemas/FleetIdentity'
+        - type: object
+          required: [state]
+          properties:
+            state: { type: string, enum: [pending, fresh, stale] }
+            lastSeen: { type: integer }
+            report: { $ref: '#/components/schemas/FleetReport' }
     PeerView:
       allOf:
         - $ref: '#/components/schemas/Peer'

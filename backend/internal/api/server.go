@@ -23,6 +23,7 @@ import (
 
 // Config holds what the API needs. Node, Store and ConfigPath are required.
 type Config struct {
+	FleetURL   string // optional HTTPS base URL for signed status reporting
 	Node       *node.Node
 	Store      *store.Store
 	ConfigPath string // marmot.toml, read and written by the config endpoints
@@ -45,6 +46,7 @@ const (
 
 // Server serves the panel API.
 type Server struct {
+	fleet     *fleetRegistry
 	cfg       Config
 	log       *slog.Logger
 	decoy     *httpx.Decoy
@@ -80,6 +82,11 @@ func New(cfg Config) (*Server, error) {
 		usedLinks: make(map[string]time.Time),
 		idemp:     newIdempotencyStore(filepath.Join(filepath.Dir(cfg.ConfigPath), ".marmot-idempotency.json")),
 	}
+	fleet, err := loadFleet(cfg.Store, cfg.FleetURL)
+	if err != nil {
+		return nil, err
+	}
+	s.fleet = fleet
 	s.traffic = newTrafficSampler(cfg.Node, cfg.Store, log)
 	s.handler = s.routes()
 	return s, nil
@@ -108,6 +115,8 @@ func (s *Server) Run(ctx context.Context) error {
 }
 
 func (s *Server) serve(ctx context.Context, ln net.Listener) error {
+	ctx, stopWorkers := context.WithCancel(ctx)
+	defer stopWorkers()
 	srv := &http.Server{
 		Handler:           s.handler,
 		ReadHeaderTimeout: readHeaderTimeout,
@@ -115,6 +124,9 @@ func (s *Server) serve(ctx context.Context, ln net.Listener) error {
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 	}
 	var wg sync.WaitGroup
+	if s.fleet.url != "" {
+		wg.Go(func() { s.reportLoop(ctx) })
+	}
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
@@ -140,6 +152,7 @@ func (s *Server) serve(ctx context.Context, ln net.Listener) error {
 		}
 	case err = <-errc:
 	}
+	stopWorkers()
 	wg.Wait()
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
