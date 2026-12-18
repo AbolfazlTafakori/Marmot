@@ -26,31 +26,49 @@ type profile struct {
 type obj = map[string]any
 
 func main() {
-	if err := render(os.Stdin, os.Stdout); err != nil {
+	if err := dispatch(os.Args[1:], os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
 func render(in io.Reader, out io.Writer) error {
+	profiles, err := decode(in)
+	if err != nil {
+		return err
+	}
+	return encode(profiles, out)
+}
+func decode(in io.Reader) ([]profile, error) {
 	var profiles []profile
 	dec := json.NewDecoder(in)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&profiles); err != nil {
-		return errors.New("invalid profile JSON")
+		return nil, errors.New("invalid profile JSON")
 	}
 	if dec.Decode(new(any)) != io.EOF || len(profiles) == 0 {
-		return errors.New("expected one nonempty profile array")
+		return nil, errors.New("expected one nonempty profile array")
 	}
+	if len(profiles) > 128 {
+		return nil, errors.New("too many profiles")
+	}
+	for i := range profiles {
+		a := profiles[i].Listen
+		for j := 0; j < i; j++ {
+			b := profiles[j].Listen
+			if a.Port() == b.Port() && (a.Addr().Unmap() == b.Addr().Unmap() || a.Addr().IsUnspecified() || b.Addr().IsUnspecified()) {
+				return nil, fmt.Errorf("listener conflict between profiles %d and %d", j+1, i+1)
+			}
+		}
+	}
+	return profiles, nil
+}
+func encode(profiles []profile, out io.Writer) error {
 	var inputs, rules []obj
 	outputs := []obj{{"tag": "reject", "protocol": "blackhole"}}
-	seen := map[netip.AddrPort]bool{}
+
 	for i := range profiles {
 		p := &profiles[i]
-		if seen[p.Listen] {
-			return fmt.Errorf("duplicate listener in profile %d", i+1)
-		}
-		seen[p.Listen] = true
 		tag := fmt.Sprintf("path-%d", i+1)
 		input, output, err := p.compile(tag)
 		if err != nil {

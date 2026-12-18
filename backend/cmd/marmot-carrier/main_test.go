@@ -8,7 +8,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
-	"os/exec"
+	"strings"
 	"testing"
 	"time"
 
@@ -122,40 +122,35 @@ func exercise(t *testing.T, mode, bin string) {
 	bad.Listen = reserve()
 	bad.ID = "2093593f-dafc-47ca-99e9-95edc6762a36"
 	b, _ := json.Marshal([]profile{s, c, bad})
-	var cfg, log bytes.Buffer
-	if err = render(bytes.NewReader(b), &cfg); err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(ctx, bin, "run", "-config", "stdin:")
-	cmd.Stdin = &cfg
-	cmd.Stdout = &log
-	cmd.Stderr = &log
-	if err = cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
+	var log bytes.Buffer
+	done := make(chan error, 1)
+	go func() { done <- manage(ctx, bin, bytes.NewReader(b), &log) }()
 	defer func() {
 		cancel()
-		_ = cmd.Wait()
-		if t.Failed() {
-			t.Log(log.String())
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+		if strings.Count(log.String(), "state=started") != 3 || strings.Count(log.String(), "state=stopped") != 3 || strings.Contains(log.String(), c.ID) {
+			t.Error("unexpected helper lifecycle", log.String())
 		}
 	}()
-	var conn net.Conn
-	for range 100 {
-		conn, err = net.DialTimeout("tcp", c.Listen.String(), time.Second)
-		if err == nil {
-			break
+	dial := func(addr netip.AddrPort) net.Conn {
+		t.Helper()
+		var d net.Dialer
+		for ctx.Err() == nil {
+			conn, err := d.DialContext(ctx, "tcp", addr.String())
+			if err == nil {
+				return conn
+			}
+			time.Sleep(30 * time.Millisecond)
 		}
-		time.Sleep(30 * time.Millisecond)
+		t.Fatal(ctx.Err())
+		return nil
 	}
-	if err != nil {
-		t.Fatal(err)
-	}
+	_ = dial(c.Remote).Close()
+	conn := dial(c.Listen)
 	defer conn.Close()
-	unauthorized, err := net.DialTimeout("tcp", bad.Listen.String(), time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
+	unauthorized := dial(bad.Listen)
 	defer unauthorized.Close()
 	_ = unauthorized.SetDeadline(time.Now().Add(4 * time.Second))
 	if _, err = unauthorized.Write([]byte("reject")); err != nil {
@@ -175,5 +170,32 @@ func exercise(t *testing.T, mode, bin string) {
 		if _, err = io.ReadFull(conn, got); err != nil || !bytes.Equal(got, data) {
 			t.Fatal(size, err)
 		}
+	}
+}
+
+func TestSupervisor(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	calls := 0
+	var events []string
+	supervise(ctx, func() error {
+		calls++
+		if calls == 3 {
+			cancel()
+		}
+		return io.EOF
+	}, func(s string) { events = append(events, s) }, time.Millisecond)
+	if calls != 3 || strings.Join(events, ",") != "failed,failed,stopped" {
+		t.Fatal(calls, events)
+	}
+	if dispatch([]string{"run", "relative"}, strings.NewReader("[]"), io.Discard) == nil {
+		t.Fatal("relative executable accepted")
+	}
+	p := client()
+	other := p
+	other.Listen = netip.MustParseAddrPort("0.0.0.0:19000")
+	b, _ := json.Marshal([]profile{p, other})
+	if _, err := decode(bytes.NewReader(b)); err == nil {
+		t.Fatal("wildcard collision")
 	}
 }
