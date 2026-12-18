@@ -133,7 +133,7 @@ func BuildTunnelAt(cfg *config.Config, localPub ed25519.PublicKey, sign func([]b
 			if !hasTransportListener(cfg, c) {
 				return "", fmt.Errorf("configure a %s listener with a local certificate first", c)
 			}
-		case "ws", "ws-plain", "kcp", "kcp-fec", "quic", "tcp", "udp", "tls", "cover", "grpc":
+		case "ws", "ws-plain", "kcp", "kcp-fec", "quic", "quicv2", "tcp", "udp", "tls", "cover", "grpc":
 		default:
 			return "", fmt.Errorf("unknown carrier %q", c)
 		}
@@ -654,9 +654,9 @@ func ensureListeners(cfg *config.Config, carriers []string, maskSecret string, u
 			}
 		case "ws-plain":
 			tl = config.TransportListen{Transport: "ws", Port: freeSinglePort(used, 2082), Options: map[string]any{"tls": false, "path": "/ws"}}
-		case "quic":
+		case "quic", "quicv2":
 			p := freeSinglePort(used, 40000)
-			tl = config.TransportListen{Transport: "quic", Port: p}
+			tl = config.TransportListen{Transport: tr, Port: p}
 		case "ws":
 			p := freeSinglePort(used, 2083)
 			tl = config.TransportListen{Transport: "ws", Port: p, Options: map[string]any{"path": "/ws", "decoy": "nginx"}}

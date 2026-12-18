@@ -31,6 +31,7 @@ const ALL_CARRIERS = [
   'udp',
   'tls',
   'quic',
+  'quicv2',
   'https',
   'http2',
   'kcp',

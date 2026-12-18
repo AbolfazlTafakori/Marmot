@@ -18,6 +18,7 @@ import (
 	"net"
 	"net/netip"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	quicgo "github.com/quic-go/quic-go"
@@ -39,34 +40,43 @@ const (
 	maxPendingStreams = 256
 )
 
-func init() { transport.Register(Transport{}) }
+func init() { transport.Register(Transport{}); transport.Register(Transport{version: quicgo.Version2}) }
 
 // Transport is QUIC.
 //
 // Endpoint options: sni (string), alpn (string, default "h3"), datagrams
 // (bool, default true; false keeps every record on the stream).
 // Listen options: cert_file, key_file and sni as for tls, alpn.
-type Transport struct{}
+type Transport struct{ version quicgo.Version }
 
 // Name implements transport.Transport.
-func (Transport) Name() string { return Name }
+func (t Transport) Name() string {
+	if t.version == quicgo.Version2 {
+		return "quicv2"
+	}
+	return Name
+}
 
 // Kind implements transport.Transport: QUIC runs over UDP and its paths
 // can carry datagrams.
 func (Transport) Kind() transport.Kind { return transport.Datagram }
 
-func quicConfig(datagrams bool) *quicgo.Config {
-	return &quicgo.Config{
+func (t Transport) quicConfig(datagrams bool) *quicgo.Config {
+	cfg := &quicgo.Config{
 		HandshakeIdleTimeout: handshakeTimeout,
 		MaxIdleTimeout:       idleTimeout,
 		EnableDatagrams:      datagrams,
 		InitialPacketSize:    1240,
 	}
+	if t.version != 0 {
+		cfg.Versions = []quicgo.Version{t.version}
+	}
+	return cfg
 }
 
 // Dial implements transport.Transport. Each connection has its own UDP
 // socket, bound to local when it is valid, and closes it when it ends.
-func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Addr) (transport.Conn, error) {
+func (t Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Addr) (transport.Conn, error) {
 	sni, err := transport.StringOption(ep.Options, "sni", "")
 	if err != nil {
 		return nil, err
@@ -96,7 +106,7 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 		NextProtos:         []string{alpn},
 		MinVersion:         stdtls.VersionTLS13,
 	}
-	qc, err := tr.Dial(ctx, net.UDPAddrFromAddrPort(ep.Addr), conf, quicConfig(datagrams))
+	qc, err := tr.Dial(ctx, net.UDPAddrFromAddrPort(ep.Addr), conf, t.quicConfig(datagrams))
 	if err != nil {
 		_ = tr.Close()
 		_ = udp.Close()
@@ -113,7 +123,7 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 }
 
 // Listen implements transport.Transport.
-func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transport.Listener, error) {
+func (t Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transport.Listener, error) {
 	alpn, err := transport.StringOption(cfg.Options, "alpn", defaultALPN)
 	if err != nil {
 		return nil, err
@@ -130,7 +140,7 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 	}
 	udp := pc.(*net.UDPConn)
 	tr := &quicgo.Transport{Conn: udp}
-	ln, err := tr.Listen(conf, quicConfig(true))
+	ln, err := tr.Listen(conf, t.quicConfig(true))
 	if err != nil {
 		_ = tr.Close()
 		_ = udp.Close()
@@ -139,6 +149,7 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 	lctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	l := &listener{tr: tr, udp: udp, ln: ln, ctx: lctx, cancel: cancel, ready: make(chan transport.Conn),
 		done: make(chan struct{}), sem: make(chan struct{}, maxPendingStreams)}
+	l.refs.Store(1) // listener owns the socket until Close
 	l.wg.Add(1)
 	go l.loop()
 	return l, nil
@@ -157,6 +168,7 @@ type listener struct {
 	sem    chan struct{}
 	once   sync.Once
 	wg     sync.WaitGroup
+	refs   atomic.Int64
 }
 
 func (l *listener) loop() {
@@ -189,7 +201,12 @@ func (l *listener) firstStream(qc *quicgo.Conn) {
 		_ = qc.CloseWithError(0, "")
 		return
 	}
-	c := newConn(qc, st, nil)
+	// Accepted paths outlive the listener. Peer disconnects also release
+	// their share even if the caller has not closed the stream yet.
+	l.refs.Add(1)
+	release := sync.OnceFunc(l.release)
+	context.AfterFunc(qc.Context(), release)
+	c := newConn(qc, st, release)
 	select {
 	case l.ready <- c:
 	case <-l.done:
@@ -214,9 +231,17 @@ func (l *listener) Close() error {
 		close(l.done)
 		l.cancel()
 		_ = l.ln.Close()
+		l.wg.Wait()
+		l.release()
 	})
-	l.wg.Wait()
 	return nil
+}
+
+func (l *listener) release() {
+	if l.refs.Add(-1) == 0 {
+		_ = l.tr.Close()
+		_ = l.udp.Close()
+	}
 }
 
 // Addr implements transport.Listener.
@@ -227,7 +252,7 @@ func (l *listener) Addr() net.Addr { return l.ln.Addr() }
 type conn struct {
 	qc      *quicgo.Conn
 	st      *quicgo.Stream
-	release func() // closes a dialer's own UDP socket; nil when accepted
+	release func() // releases ownership of the UDP socket
 	dg      bool
 	once    sync.Once
 }

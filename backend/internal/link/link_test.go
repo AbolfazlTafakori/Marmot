@@ -394,7 +394,7 @@ func countErrors(issues []config.Issue) int {
 
 func TestCarrierModesAndLocalCertificates(t *testing.T) {
 	cfg := &config.Config{}
-	modes := []string{"kcp", "kcp-fec", "ws", "ws-plain"}
+	modes := []string{"kcp", "kcp-fec", "ws", "ws-plain", "quic", "quicv2"}
 	for range 2 {
 		ls := ensureListeners(cfg, modes, "", collectUsedPorts(cfg, nil))
 		if len(cfg.TransportListen) != len(modes) {

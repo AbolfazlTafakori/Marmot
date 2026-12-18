@@ -33,6 +33,7 @@ const transports = [
   'kcp-fec',
   'grpc',
   'quic',
+  'quicv2',
   'udp',
   'cover',
 ];
@@ -46,6 +47,7 @@ const extraOption: Record<string, string | undefined> = {
   cover: 'path',
   grpc: 'service',
   quic: 'alpn',
+  quicv2: 'alpn',
 };
 const extraKeys = new Set(Object.values(extraOption));
 
@@ -54,6 +56,7 @@ const extraPlaceholder: Record<string, string | undefined> = {
   http2: '/marmot',
   grpc: 'marmot.Tunnel',
   quic: 'h3',
+  quicv2: 'h3',
 };
 
 const usesTLS = (t: string) => !['tcp', 'udp', 'kcp', 'kcp-fec', 'ws-plain'].includes(t);
@@ -135,7 +138,7 @@ export function PeerForm({
   const { m, locale } = useI18n();
   const pt = usePanelText(locale);
   const extraLabel = (t: string) =>
-    t === 'grpc' ? m.peers.grpcService : t === 'quic' ? m.peers.quicAlpn : m.peers.wsPath;
+    t === 'grpc' ? m.peers.grpcService : t === 'quic' || t === 'quicv2' ? m.peers.quicAlpn : m.peers.wsPath;
   const [id, setId] = useState(initial?.id ?? '');
   const [publicKey, setPublicKey] = useState(initial?.publicKey ?? '');
   const [weight, setWeight] = useState(String(initial?.weight ?? 1));

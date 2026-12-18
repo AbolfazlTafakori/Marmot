@@ -5,6 +5,7 @@ export function formatCarrierStackLabel(tr: string, opts?: Record<string, unknow
   if (tr === 'ws') return opts?.tls === false ? 'WS' : 'WSS';
   if (tr === 'kcp') return opts?.kcp_fec ? 'KCP + FEC' : 'KCP';
   if (tr === 'grpc') return 'gRPC/H2+Decoy';
+  if (tr === 'quicv2') return opts?.datagrams === false ? 'QUIC v2 (stream)' : 'QUIC v2';
   if (tr === 'quic') return 'QUIC+FEC';
   if (tr === 'cover') return 'HTTP-Cover';
   if (tr === 'tcp') return opts?.['mask'] ? 'TCP+Stealth+' : 'TCP';

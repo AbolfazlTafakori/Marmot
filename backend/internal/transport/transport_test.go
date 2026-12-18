@@ -27,7 +27,7 @@ func TestRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	names := transport.Names()
-	if strings.Join(names, ",") != "grpc,http2,https,kcp,quic,tcp,tls,ws" {
+	if strings.Join(names, ",") != "grpc,http2,https,kcp,quic,quicv2,tcp,tls,ws" {
 		t.Fatalf("names = %v", names)
 	}
 	if _, err := transport.Get("carrier-pigeon"); !errors.Is(err, transport.ErrUnknown) {
@@ -51,7 +51,7 @@ func TestRoundTrip(t *testing.T) {
 		{"grpc", map[string]any{"service": "pkg.Svc", "sni": "example.com"}},
 		{"grpc", map[string]any{"tls": false}},
 		{"grpc", map[string]any{"fingerprint": "safari"}},
-		{"quic", nil},
+		{"quic", nil}, {"quicv2", nil}, {"quicv2", map[string]any{"datagrams": false}},
 		{"quic", map[string]any{"sni": "example.com", "alpn": "doq", "datagrams": false}},
 	}
 	for _, c := range cases {

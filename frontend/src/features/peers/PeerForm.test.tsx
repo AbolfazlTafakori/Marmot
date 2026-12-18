@@ -71,16 +71,20 @@ describe('PeerForm', () => {
     await user.click(save);
     expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ sourceIPs: [] }));
   });
-  it('keeps a quic port range and its options through an edit', async () => {
+  it.each(['quic', 'quicv2'])('keeps a %s port range and its options through an edit', async (transport) => {
+    const initial = {
+      ...peer,
+      endpoints: peer.endpoints.map((ep, i) => (i === 0 ? { ...ep, transport } : ep)),
+    };
     const user = userEvent.setup();
     const onSubmit = vi.fn();
-    renderWithProviders(<PeerForm initial={peer} busy={false} onSubmit={onSubmit} onCancel={() => {}} />);
+    renderWithProviders(<PeerForm initial={initial} busy={false} onSubmit={onSubmit} onCancel={() => {}} />);
     expect(screen.getByDisplayValue('40000-40099')).toBeInTheDocument();
     expect(screen.getByDisplayValue('doq')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'ذخیره و اعمال' }));
     const saved = onSubmit.mock.calls[0]?.[0] as Peer;
     expect(saved.endpoints[0]).toEqual({
-      transport: 'quic',
+      transport,
       direction: 'outbound',
       family: 'any',
       portRange: '40000-40099',

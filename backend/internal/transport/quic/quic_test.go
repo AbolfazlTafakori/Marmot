@@ -3,11 +3,14 @@ package quic
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/netip"
 	"testing"
 	"time"
+
+	quicgo "github.com/quic-go/quic-go"
 
 	"marmot/internal/transport"
 )
@@ -16,9 +19,13 @@ import (
 // both ends.
 func pair(t *testing.T, opts map[string]any) (client, server transport.Conn) {
 	t.Helper()
+	return pairWith(t, Transport{}, opts)
+}
+func pairWith(t *testing.T, tr Transport, opts map[string]any) (client, server transport.Conn) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	l, err := Transport{}.Listen(ctx, transport.ListenConfig{Addr: netip.MustParseAddrPort("127.0.0.1:0")})
+	l, err := tr.Listen(ctx, transport.ListenConfig{Addr: netip.MustParseAddrPort("127.0.0.1:0")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +38,7 @@ func pair(t *testing.T, opts map[string]any) (client, server transport.Conn) {
 		}
 	}()
 	addr := netip.MustParseAddrPort(l.Addr().String())
-	c, err := Transport{}.Dial(ctx, transport.Endpoint{Addr: addr, Options: opts}, netip.Addr{})
+	c, err := tr.Dial(ctx, transport.Endpoint{Addr: addr, Options: opts}, netip.Addr{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,5 +206,40 @@ func TestDialNobodyListening(t *testing.T) {
 	_ = pc.Close()
 	if _, err := (Transport{}).Dial(ctx, transport.Endpoint{Addr: addr}, netip.Addr{}); err == nil {
 		t.Fatal("dial to a closed port succeeded")
+	}
+}
+
+func TestQUICVersion2(t *testing.T) {
+	v2 := Transport{version: quicgo.Version2}
+	c, s := pairWith(t, v2, nil)
+	for _, end := range []transport.Conn{c, s} {
+		if state := end.(*conn).qc.ConnectionState(); state.Version != quicgo.Version2 || !end.(transport.Datagrammer).DatagramsEnabled() {
+			t.Fatalf("unexpected negotiation: %v", state.Version)
+		}
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	v1 := Transport{version: quicgo.Version1}
+	for _, pairing := range [][2]Transport{{v1, v2}, {v2, v1}} {
+		l, err := pairing[0].Listen(ctx, transport.ListenConfig{Addr: netip.MustParseAddrPort("127.0.0.1:0")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		addr := netip.MustParseAddrPort(l.Addr().String())
+		peer, err := pairing[1].Dial(ctx, transport.Endpoint{Addr: addr}, netip.Addr{})
+		_ = l.Close()
+		if err == nil {
+			_ = peer.Close()
+			t.Fatal("mismatched versions connected")
+		}
+		var mismatch *quicgo.VersionNegotiationError
+		if !errors.As(err, &mismatch) {
+			t.Fatal(err)
+		}
+		rebound, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(addr))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = rebound.Close()
 	}
 }

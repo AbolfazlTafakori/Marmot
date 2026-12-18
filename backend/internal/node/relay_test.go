@@ -296,7 +296,7 @@ func nodeIDs(ss []string) []core.NodeID {
 // A session runs over each HTTP-based transport, with and without TLS.
 func TestTransportsEndToEnd(t *testing.T) {
 	for _, tr := range []struct{ name, opts string }{
-		{"https", ""}, {"http2", ""},
+		{"quicv2", `{ alpn = "marmot" }`}, {"https", ""}, {"http2", ""},
 		{"kcp", `{ kcp_fec = true }`},
 		{"kcp", `{ kcp_fec = false }`},
 		{"ws", `{ path = "/edge", sni = "cdn.example.com" }`},
@@ -313,6 +313,9 @@ func TestTransportsEndToEnd(t *testing.T) {
 				}
 			}
 			panel, user, inter := echoServer(t), freePort(t), freePort(t)
+			if tr.name == "quicv2" || tr.name == "kcp" {
+				inter = freeUDPPort(t)
+			}
 			listenOpts, dialOpts := tr.opts, tr.opts
 			if tr.name == "https" || tr.name == "http2" {
 				opts, cert := testcert.Loopback(t)
