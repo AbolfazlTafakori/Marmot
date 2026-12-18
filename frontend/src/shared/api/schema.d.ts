@@ -913,6 +913,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tunnels/{tunnelId}/ports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Append loopback port mappings in one revision-checked reload */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "If-Match": string;
+                };
+                path: {
+                    tunnelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        ports: components["schemas"]["PortAddition"][];
+                    };
+                };
+            };
+            responses: {
+                /** @description Applied */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            version: string;
+                            warnings: components["schemas"]["ApplyWarnings"];
+                        };
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                /** @description Revision conflict or duplicate mapping */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid mapping or configuration */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Missing revision */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tunnels/{tunnelId}/start": {
         parameters: {
             query?: never;
@@ -2223,6 +2294,12 @@ export interface components {
                 ackedBytes?: number;
             }[];
             bytesUsed: number;
+        };
+        PortAddition: {
+            port: number;
+            targetPort: number;
+            /** @enum {string} */
+            protocol: "tcp" | "udp" | "both";
         };
         TunnelServiceView: {
             id: string;

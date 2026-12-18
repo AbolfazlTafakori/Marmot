@@ -38,6 +38,23 @@ identity_key_file="local.key"
 [api]
 listen="${addr}"
 data_dir="data"
+[[peers]]
+id="other-node"
+public_key="${key}"
+[[tunnels]]
+id="batch"
+mode="relay"
+enabled=false
+[[tunnels.members]]
+peer_id="other-node"
+role="exit"
+[[tunnels.services]]
+id="old"
+kind="port"
+bind="127.0.0.1"
+port=18081
+target_port=18081
+protocols=["tcp"]
 `,
     );
     const password = randomBytes(24).toString("hex");
@@ -114,6 +131,37 @@ data_dir="data"
           )
           .waitFor();
         console.log(engine.name(), "enrollment and revocation passed");
+        await click(fa ? "افزودن پورت" : "Add ports");
+        const mappings = page.getByLabel(
+          fa ? "نگاشت پورت‌ها" : "Port mappings",
+          { exact: true },
+        );
+        await mappings.fill("18081");
+        await page
+          .getByText(
+            fa
+              ? "پورت و پروتکل تکراری است."
+              : "Port and protocol already used.",
+            { exact: true },
+          )
+          .waitFor();
+        await mappings.fill(
+          fa ? "19001، 19002=80" : "18082, 18083=127.0.0.1:8080",
+        );
+        await click(fa ? "بازبینی پورت‌ها" : "Review ports");
+        const response = page.waitForResponse(
+          (r) =>
+            r.url().endsWith("/tunnels/batch/ports") &&
+            r.request().method() === "POST",
+        );
+        await click(fa ? "تأیید افزودن" : "Confirm addition");
+        if ((await response).status() !== 200) throw Error("batch failed");
+        await page
+          .getByText(fa ? "پورت‌ها اضافه شدند." : "Ports added.", {
+            exact: true,
+          })
+          .waitFor();
+        console.log(engine.name(), "duplicate rejected and two ports appended");
       } finally {
         await browser.close();
       }

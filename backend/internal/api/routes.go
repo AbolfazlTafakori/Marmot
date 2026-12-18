@@ -60,6 +60,7 @@ func (s *Server) routes() http.Handler {
 	authed("POST "+v1+"/tunnels", store.RoleOperator, func(w http.ResponseWriter, r *http.Request, a *authCtx) {
 		s.withIdempotency(w, r, a, s.handleTunnelCreate)
 	})
+	authed("POST "+v1+"/tunnels/{tunnelId}/ports", store.RoleOperator, s.handleAppendPorts)
 	authed("POST "+v1+"/tunnels/{tunnelId}/start", store.RoleOperator, s.handleTunnelStart)
 	authed("POST "+v1+"/tunnels/{tunnelId}/stop", store.RoleOperator, s.handleTunnelStop)
 	authed("POST "+v1+"/tunnels/{tunnelId}/clone", store.RoleOperator, func(w http.ResponseWriter, r *http.Request, a *authCtx) {

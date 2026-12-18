@@ -278,6 +278,7 @@ export function TunnelsPage() {
         />
       )}
       <IndependentTunnelList
+        revision={tunnels.data?.version}
         tunnels={tunnels.data?.tunnels}
         isError={tunnels.isError}
         error={tunnels.error}

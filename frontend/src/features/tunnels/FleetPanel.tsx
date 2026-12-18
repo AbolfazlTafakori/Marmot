@@ -1,3 +1,4 @@
+import { fleetAlert } from './fleetAlert';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, call, type Schemas } from '@/shared/api/client';
@@ -5,6 +6,8 @@ import { Button, ErrorMessage, Input, Loading } from '@/shared/ui';
 
 type Identity = Schemas['FleetIdentity'];
 export function FleetPanel({ fa, owner }: { fa: boolean; owner: boolean }) {
+  const [onlyAlerts, setOnlyAlerts] = useState(false);
+  const [onDemand, setOnDemand] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
   const [id, setId] = useState('');
   const [publicKey, setKey] = useState('');
@@ -40,6 +43,8 @@ export function FleetPanel({ fa, owner }: { fa: boolean; owner: boolean }) {
     },
   });
   const data = fleet.data;
+  const recent = data?.nodes.filter((n) => n.state === 'fresh' && n.report) ?? [];
+  const alerts = (data?.nodes ?? []).filter((n) => fleetAlert(n, onDemand.includes(n.publicKey)));
   const date = (seconds: number) => new Date(seconds * 1000).toLocaleString(fa ? 'fa-IR' : 'en-GB');
   return (
     <section className="rounded-xl border border-zinc-300 p-4 text-sm dark:border-zinc-700">
@@ -127,9 +132,53 @@ export function FleetPanel({ fa, owner }: { fa: boolean; owner: boolean }) {
             {data.nodes.length === 0 && (
               <p>{fa ? 'هیچ سروری برای پایش ثبت نشده.' : 'No enrolled servers.'}</p>
             )}
-            {data.nodes.map((n) => (
+            {data.nodes.length > 0 && (
+              <div className="space-y-2 border-t pt-3">
+                <p>
+                  {fa ? 'گزارش تازه' : 'Fresh reports'}{' '}
+                  <bdi>
+                    {recent.length}/{data.nodes.length}
+                  </bdi>{' '}
+                  · {recent.reduce((s, n) => s + (n.report?.sessions ?? 0), 0)}{' '}
+                  {fa ? 'نشست گزارش‌شده' : 'reported sessions'} ·{' '}
+                  {recent.reduce((s, n) => s + (n.report?.streams ?? 0), 0)}{' '}
+                  {fa ? 'جریان گزارش‌شده' : 'reported streams'}
+                </p>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={onlyAlerts}
+                    onChange={(e) => {
+                      setOnlyAlerts(e.target.checked);
+                    }}
+                  />{' '}
+                  {fa ? 'فقط هشدارها' : 'Alerts only'} ({alerts.length})
+                </label>
+                <p className="text-xs">
+                  {fa
+                    ? 'حالت اتصال موردی فقط هشدار نبود نشست را تا خروج از این صفحه پنهان می‌کند.'
+                    : 'On-demand mode hides only the no-session warning until you leave this page.'}
+                </p>
+              </div>
+            )}
+            {(onlyAlerts ? alerts : data.nodes).map((n) => (
               <article key={n.id} className="space-y-2 border-t border-zinc-200 pt-3 dark:border-zinc-700">
                 <FleetStatus node={n} fa={fa} />
+                <FleetWarning node={n} fa={fa} intermittent={onDemand.includes(n.publicKey)} />
+                <label className="block">
+                  <input
+                    type="checkbox"
+                    checked={onDemand.includes(n.publicKey)}
+                    onChange={(e) => {
+                      setOnDemand(
+                        e.target.checked
+                          ? [...onDemand, n.publicKey]
+                          : onDemand.filter((key) => key !== n.publicKey),
+                      );
+                    }}
+                  />{' '}
+                  {fa ? 'اتصال موردی' : 'On demand'} · {n.id}
+                </label>
                 {n.lastSeen && (
                   <p>
                     {fa ? 'زمان دریافت' : 'Received'} · {date(n.lastSeen)}
@@ -202,5 +251,34 @@ export function FleetStatus({ node, fa }: { node: Schemas['FleetNode']; fa: bool
         </p>
       )}
     </>
+  );
+}
+
+function FleetWarning({
+  node,
+  fa,
+  intermittent,
+}: {
+  node: Schemas['FleetNode'];
+  fa: boolean;
+  intermittent: boolean;
+}) {
+  const alert = fleetAlert(node, intermittent);
+  if (!alert) return null;
+  const messages = fa
+    ? {
+        stale: 'بیش از ۹۰ ثانیه از گزارش گذشته است.',
+        stopped: 'توقف هسته گزارش شده است.',
+        idle: 'این سرور تانل دارد ولی نشست فعالی گزارش نکرده است.',
+      }
+    : {
+        stale: 'No report for 90 seconds.',
+        stopped: 'Core reported stopped.',
+        idle: 'Tunnels configured but no session reported.',
+      };
+  return (
+    <p role="status" className="text-amber-600">
+      {messages[alert]}
+    </p>
   );
 }

@@ -5,7 +5,9 @@ import { LtrMetric } from '@/shared/ui/Sparkline';
 
 type TunnelView = Schemas['TunnelView'];
 
+import { QuickPorts } from './QuickPorts';
 interface Props {
+  revision?: string;
   tunnels: TunnelView[] | undefined;
   isError: boolean;
   error: unknown;
@@ -21,6 +23,7 @@ interface Props {
 }
 
 export function IndependentTunnelList({
+  revision,
   tunnels,
   isError,
   error,
@@ -128,6 +131,9 @@ export function IndependentTunnelList({
                     <MemberLanes key={m.peerId} member={m} />
                   ))}
                 </details>
+              )}
+              {canOperate && revision && (
+                <QuickPorts tunnel={tun} revision={revision} fa={locale === 'fa'} busy={busy} />
               )}
               {canOperate && (
                 <div className="flex flex-wrap items-center gap-1.5">

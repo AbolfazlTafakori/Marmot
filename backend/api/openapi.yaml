@@ -355,6 +355,42 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/InvalidConfig' }
+  /tunnels/{tunnelId}/ports:
+    post:
+      tags: [tunnels]
+      summary: Append loopback port mappings in one revision-checked reload
+      parameters:
+        - { name: tunnelId, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ports]
+              properties:
+                ports:
+                  type: array
+                  minItems: 1
+                  maxItems: 128
+                  items:
+                    $ref: '#/components/schemas/PortAddition'
+      responses:
+        '200':
+          description: Applied
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, warnings]
+                properties:
+                  version: { type: string }
+                  warnings: { $ref: '#/components/schemas/ApplyWarnings' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Revision conflict or duplicate mapping }
+        '422': { description: Invalid mapping or configuration }
+        '428': { description: Missing revision }
   /tunnels/{tunnelId}/start:
     post:
       tags: [tunnels]
@@ -1281,6 +1317,13 @@ components:
               ackedBytes: { type: integer }
         bytesUsed: { type: integer }
 
+    PortAddition:
+      type: object
+      required: [port, targetPort, protocol]
+      properties:
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        targetPort: { type: integer, minimum: 1, maximum: 65535 }
+        protocol: { type: string, enum: [tcp, udp, both] }
     TunnelServiceView:
       type: object
       required: [id, kind, port, protocols, class]
