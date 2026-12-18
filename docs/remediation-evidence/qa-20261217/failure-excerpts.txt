@@ -1,0 +1,34 @@
+audit-lab
+capacity_e2e_test.go:123: clients=10000 round=0 backendA=5000 backendB=4979 failures=21 elapsed=4.00835686s heapMiB=2464 goroutines=49956
+--- FAIL: TestEndToEndCapacity (9.62s)
+r12_chaos_lab_test.go:115: exit failover failed: open failed: exit-primary(await_reply/ambiguous): i/o timeout
+--- FAIL: TestR12ChaosLabExplicitAndExitFailover (3.53s)
+--- FAIL: TestR12ChaosLabExplicitAndExitFailover/outage-013 (2.55s)
+stress-cap
+OPENERR node: no live session to any allowed peer
+--- FAIL: TestEndToEndCapacity (9.34s)
+docker-2
+OK: 274 MiB verified in 1m0.004s, longest stall 2.478s
+FAIL: longest stall over 2000ms; session v2 must stay under it
+final-win
+--- FAIL: TestRevocationClosesSession (3.04s)
+--- FAIL: TestRevocationClosesSession/v2 (3.02s)
+mux_session_test.go:238: session survived revocation
+check-win
+--- FAIL: TestV2OverQUIC (4.56s)
+mp_quic_test.go:75: round trip 0: read echo: session: no path became active within the resume timeout
+end-race
+--- FAIL: TestPhase11Reference3x3TopologyAndABCDTunnels (0.02s)
+phase11_lab_chaos_test.go:100: start e2: node start: listen tcp :39105: tcp listen [::]:39105: listen tcp 0.0.0.0:39105: bind: address already in use
+15lanes2
+--- FAIL: TestLiveLaneLimitAndRetirement (0.77s)
+mp_session_test.go:642: lane 1 only acknowledged 32731 payload bytes, paths=[{ID:1341739960492609169 Meta:tcp a->10.0.0.0:9443 Active:true RTT:1.430221ms LastRecv:2026-12-17 16:12:50.489049519 +0000 UTC m=+4.077373707 By
+--- FAIL: TestLiveLaneLimitAndRetirement (0.72s)
+mp_session_test.go:642: lane 1 only acknowledged 32741 payload bytes, paths=[{ID:13601381420661999586 Meta:tcp a->10.0.0.0:9443 Active:true RTT:1.509421ms LastRecv:2026-12-17 16:12:52.967373112 +0000 UTC m=+6.555697295 B
+--- FAIL: TestLiveLaneLimitAndRetirement (0.72s)
+mp_session_test.go:642: lane 1 only acknowledged 0 payload bytes, paths=[{ID:13185975961574279919 Meta:tcp a->10.0.0.0:9443 Active:true RTT:1.195096ms LastRecv:2026-12-17 16:12:53.692011033 +0000 UTC m=+7.280335218 Bytes
+--- FAIL: TestLiveLaneLimitAndRetirement (0.74s)
+plus-firefox
+port 53843: listen tcp 127.0.0.1:53843: bind: An attempt was made to access a socket in a way forbidden by its access permissions.
+--- FAIL: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns (22.15s)
+--- FAIL: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_1 (19.72s)

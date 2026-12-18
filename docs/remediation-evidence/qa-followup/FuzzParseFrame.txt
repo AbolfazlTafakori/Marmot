@@ -1,0 +1,7 @@
+fuzz: elapsed: 0s, gathering baseline coverage: 0/75 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 75/75 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 137587 (45824/sec), new interesting: 6 (total: 81)
+fuzz: elapsed: 6s, execs: 285333 (49286/sec), new interesting: 7 (total: 82)
+fuzz: elapsed: 7s, execs: 285333 (0/sec), new interesting: 7 (total: 82)
+PASS
+ok  	marmot/internal/frame	7.109s

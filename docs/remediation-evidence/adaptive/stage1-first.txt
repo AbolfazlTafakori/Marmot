@@ -1,0 +1,39 @@
+ok  	marmot/cmd/marmot	1.059s
+ok  	marmot/internal/api	12.596s
+ok  	marmot/internal/config	0.021s
+ok  	marmot/internal/controller	0.008s
+ok  	marmot/internal/core	0.238s
+ok  	marmot/internal/crypto	0.024s
+ok  	marmot/internal/doctor	0.266s
+ok  	marmot/internal/fec	0.080s
+ok  	marmot/internal/forwarder	0.551s
+ok  	marmot/internal/frame	0.032s
+ok  	marmot/internal/link	0.015s
+ok  	marmot/internal/mesh	0.010s
+--- FAIL: TestR09MultiHopRelayEndToEndFromConfig (0.00s)
+    r09_lanes_relay_test.go:216: node start: listen tcp :41457: tcp listen [::]:41457: listen tcp 0.0.0.0:41457: bind: address already in use
+FAIL
+FAIL	marmot/internal/node	17.038s
+ok  	marmot/internal/proxyproto	0.008s
+ok  	marmot/internal/scheduler	0.016s
+ok  	marmot/internal/session	12.726s
+ok  	marmot/internal/socks5	0.221s
+ok  	marmot/internal/steering	0.587s
+ok  	marmot/internal/store	0.117s
+ok  	marmot/internal/telemetry	0.011s
+?   	marmot/internal/testports	[no test files]
+ok  	marmot/internal/transport	0.103s
+ok  	marmot/internal/transport/cover	0.021s
+ok  	marmot/internal/transport/grpc	0.019s
+ok  	marmot/internal/transport/httpx	0.013s
+ok  	marmot/internal/transport/quic	2.034s
+ok  	marmot/internal/transport/tcp	0.013s
+ok  	marmot/internal/transport/tls	0.111s
+ok  	marmot/internal/transport/udp	0.815s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+ok  	marmot/test/smoke	12.616s
+ok  	marmot/tools/ledgercheck	0.010s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+FAIL

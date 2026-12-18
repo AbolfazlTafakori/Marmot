@@ -21,10 +21,17 @@ func cmdSetup(args []string, in io.Reader, out io.Writer) error {
 	keyPath := fs.String("key", "/etc/marmot/identity.key", "identity key file")
 	dataDir := fs.String("data", "/var/lib/marmot", "panel data directory")
 	webRoot := fs.String("web", "/usr/share/marmot/web", "panel static web root")
+	panel := fs.Bool("panel-only", false, "initialize an empty v2 panel using an existing identity key")
+	name := fs.String("id", "", "node ID for -panel-only")
+	port := fs.Int("panel-port", 7443, "loopback management port for -panel-only")
+	listeners := fs.String("tcp-listen", "", "optional comma-separated TCP transport ports for -panel-only")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 
+	if *panel {
+		return setupEmptyPanel(*cfgPath, *keyPath, *dataDir, *name, *port, *listeners, out)
+	}
 	sc := bufio.NewScanner(in)
 	ask := func(prompt, def string) string {
 		if def != "" {
@@ -163,4 +170,57 @@ func formatPorts(raw string) string {
 		return "443"
 	}
 	return strings.Join(valid, ", ")
+}
+
+// setupEmptyPanel starts without peers, application listeners or tunnels.
+// Only explicitly requested transport ports accept external connections.
+func setupEmptyPanel(path, key, data, name string, port int, ports string, out io.Writer) error {
+	if name == "" || port < 1 || port > 65535 {
+		return fmt.Errorf("panel setup requires a node ID and valid panel port")
+	}
+	id, err := crypto.LoadIdentity(key)
+	if err != nil {
+		return fmt.Errorf("load identity (run keygen first): %w", err)
+	}
+	var text strings.Builder
+	fmt.Fprintf(&text, `schema_version = 2
+[node]
+id = %q
+role = "hybrid"
+identity_key_file = %q
+[panel_integration]
+preserve_client_ip = "none"
+[api]
+listen = "127.0.0.1:%d"
+data_dir = %q
+`, name, key, port, data)
+	seen := map[int]bool{port: true}
+	if ports != "" {
+		for _, raw := range strings.Split(ports, ",") {
+			p, e := strconv.Atoi(strings.TrimSpace(raw))
+			if e != nil || p < 1 || p > 65535 || seen[p] {
+				return fmt.Errorf("invalid or duplicate transport port %q", raw)
+			}
+			seen[p] = true
+			fmt.Fprintf(&text, "[[transport_listen]]\ntransport = \"tcp\"\nport = %d\n", p)
+		}
+	}
+	if _, err = config.Parse([]byte(text.String())); err != nil {
+		return err
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	_, writeErr := file.WriteString(text.String())
+	closeErr := file.Close()
+	if writeErr != nil || closeErr != nil {
+		_ = os.Remove(path)
+		if writeErr != nil {
+			return writeErr
+		}
+		return closeErr
+	}
+	fmt.Fprintf(out, "Node %s public key %s\nPanel http://127.0.0.1:%d\nCreate the first owner with marmot admin create -config %q -username admin -role owner\n", name, config.FormatPublicKey(id.PublicKey()), port, path)
+	return nil
 }

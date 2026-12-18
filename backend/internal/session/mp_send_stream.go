@@ -11,7 +11,7 @@ import (
 const minStreamFrame = 32
 
 // appendRetxLocked appends lost stream bytes. A path skips bytes lost on
-// itself while another path is healthy: they go elsewhere first.
+// itself while another healthy path has room: they go elsewhere first.
 func (s *MPSession) appendRetxLocked(p *mpPath, b []byte, fr []sentFrame, limit int) ([]byte, []sentFrame) {
 	if len(s.retxQ) == 0 {
 		return b, fr

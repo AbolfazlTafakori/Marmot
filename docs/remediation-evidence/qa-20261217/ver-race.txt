@@ -1,0 +1,29 @@
+ok  	marmot/internal/api	68.493s	coverage: 71.2% of statements
+ok  	marmot/internal/config	1.339s	coverage: 77.0% of statements
+ok  	marmot/internal/controller	1.101s	coverage: 100.0% of statements
+ok  	marmot/internal/core	1.345s	coverage: 76.9% of statements
+ok  	marmot/internal/crypto	1.347s	coverage: 78.8% of statements
+ok  	marmot/internal/doctor	1.337s	coverage: 59.1% of statements
+ok  	marmot/internal/fec	3.183s	coverage: 87.8% of statements
+ok  	marmot/internal/forwarder	1.629s	coverage: 79.4% of statements
+ok  	marmot/internal/frame	1.389s	coverage: 91.6% of statements
+ok  	marmot/internal/link	1.187s	coverage: 65.9% of statements
+ok  	marmot/internal/mesh	1.048s	coverage: 92.3% of statements
+ok  	marmot/internal/node	32.834s	coverage: 82.7% of statements
+ok  	marmot/internal/proxyproto	1.090s	coverage: 96.5% of statements
+ok  	marmot/internal/scheduler	2.105s	coverage: 83.0% of statements
+ok  	marmot/internal/session	48.353s	coverage: 87.5% of statements
+ok  	marmot/internal/socks5	1.370s	coverage: 85.4% of statements
+ok  	marmot/internal/steering	1.924s	coverage: 80.5% of statements
+ok  	marmot/internal/store	2.939s	coverage: 85.4% of statements
+ok  	marmot/internal/telemetry	1.153s	coverage: 91.6% of statements
+ok  	marmot/internal/transport	2.319s	coverage: 69.8% of statements
+ok  	marmot/internal/transport/cover	1.143s	coverage: 71.4% of statements
+ok  	marmot/internal/transport/grpc	1.177s	coverage: 73.4% of statements
+ok  	marmot/internal/transport/httpx	1.067s	coverage: 34.7% of statements
+ok  	marmot/internal/transport/quic	3.303s	coverage: 87.8% of statements
+ok  	marmot/internal/transport/tcp	1.096s	coverage: 74.8% of statements
+ok  	marmot/internal/transport/tls	1.337s	coverage: 69.8% of statements
+ok  	marmot/internal/transport/udp	1.890s	coverage: 84.3% of statements
+	marmot/internal/transport/ws		coverage: 0.0% of statements
+	marmot/internal/webui		coverage: 0.0% of statements

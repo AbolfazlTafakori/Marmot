@@ -293,6 +293,8 @@ func nodeIDs(ss []string) []core.NodeID {
 // A session runs over each HTTP-based transport, with and without TLS.
 func TestTransportsEndToEnd(t *testing.T) {
 	for _, tr := range []struct{ name, opts string }{
+		{"kcp", `{ kcp_fec = true }`},
+		{"kcp", `{ kcp_fec = false }`},
 		{"ws", `{ path = "/edge", sni = "cdn.example.com" }`},
 		{"ws", `{ tls = false }`},
 		{"grpc", `{ service = "edge.Stream", sni = "cdn.example.com" }`},

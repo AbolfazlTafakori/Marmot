@@ -38,10 +38,12 @@ var fecThresholds = [...]float64{0.005, 0.02, 0.05, 0.10}
 // PathSample is what the node reports about one path of a live session.
 // Counters are cumulative; the controller works out the deltas.
 type PathSample struct {
+	Tunnel    core.NodeID
 	Session   string // identifies the session among all peers
 	Peer      core.NodeID
 	PathID    uint64
 	Transport string
+	Local     string
 	Remote    string
 	Relayed   bool
 	Datagram  bool
@@ -103,7 +105,7 @@ type Output struct {
 	// Demoted maps a transport to the end of its demotion.
 	Demoted map[string]time.Time
 	// Health scales each peer's weight for tunneled streams (0.1–1).
-	Health map[core.NodeID]float64
+	Health map[Membership]float64
 	Scores map[PathRef]PathScore
 }
 
@@ -158,7 +160,7 @@ func (c *Controller) Decide(in Input) Output {
 	out := Output{
 		Sessions: map[string]SessionDecision{},
 		Demoted:  map[string]time.Time{},
-		Health:   map[core.NodeID]float64{},
+		Health:   map[Membership]float64{},
 		Scores:   map[PathRef]PathScore{},
 	}
 	bySession := map[string][]PathSample{}

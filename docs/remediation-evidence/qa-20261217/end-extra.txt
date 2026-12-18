@@ -1,0 +1,202 @@
+=== RUN   TestPhase10PanelCRUDCloneConflictRBACAndSharedPeerPreservation
+--- PASS: TestPhase10PanelCRUDCloneConflictRBACAndSharedPeerPreservation (1.65s)
+PASS
+ok  	marmot/internal/api	1.747s
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/config	0.010s [no tests to run]
+=== RUN   TestIndependentMemberHealth
+--- PASS: TestIndependentMemberHealth (0.00s)
+PASS
+ok  	marmot/internal/controller	0.009s
+=== RUN   TestAdaptivePipeBuffer
+--- PASS: TestAdaptivePipeBuffer (0.00s)
+PASS
+ok  	marmot/internal/core	0.010s
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/crypto	0.011s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/doctor	0.010s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/fec	0.007s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/forwarder	0.011s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/frame	0.010s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/link	0.013s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/mesh	0.008s [no tests to run]
+=== RUN   TestR08Weighted1To3TenThousandConnections
+    r08_routing_eval_test.go:243: real backend accepts: weight1=2523 weight3=7477
+--- PASS: TestR08Weighted1To3TenThousandConnections (2.82s)
+PASS
+ok  	marmot/internal/node	2.837s
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/proxyproto	0.028s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/scheduler	0.007s [no tests to run]
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.22s)
+=== RUN   TestLiveLaneLimitAndRetirement
+--- PASS: TestLiveLaneLimitAndRetirement (0.20s)
+=== RUN   TestLaneAsymmetryGuard
+--- PASS: TestLaneAsymmetryGuard (0.00s)
+=== RUN   TestRevocationClosesSession
+=== RUN   TestRevocationClosesSession/v1
+=== RUN   TestRevocationClosesSession/v2
+--- PASS: TestRevocationClosesSession (0.06s)
+    --- PASS: TestRevocationClosesSession/v1 (0.06s)
+    --- PASS: TestRevocationClosesSession/v2 (0.00s)
+=== RUN   TestR13RealConcurrentCapacity100_1000_10000
+    r13_capacity_test.go:83: R13_CAPACITY_REPORT:
+        {
+          "timestamp": "2026-12-17T16:16:28Z",
+          "goos": "linux",
+          "goarch": "amd64",
+          "go_version": "go1.27.3",
+          "num_cpu": 16,
+          "levels": [
+            {
+              "target_conns": 100,
+              "mode": "idle",
+              "generator_live": 100,
+              "server_live": 100,
+              "open_errors": 0,
+              "active_errors": 0,
+              "establish_ms": 10.066,
+              "heap_alloc_bytes": 6058136,
+              "bytes_per_conn": 60581.36,
+              "peak_goroutines": 113,
+              "post_drain_goroutines": 5,
+              "gc_cycles_delta": 1,
+              "passed": true
+            },
+            {
+              "target_conns": 100,
+              "mode": "active",
+              "generator_live": 100,
+              "server_live": 100,
+              "open_errors": 0,
+              "active_errors": 0,
+              "establish_ms": 6.445,
+              "heap_alloc_bytes": 6087656,
+              "bytes_per_conn": 60876.56,
+              "peak_goroutines": 113,
+              "post_drain_goroutines": 5,
+              "gc_cycles_delta": 2,
+              "passed": true
+            },
+            {
+              "target_conns": 1000,
+              "mode": "idle",
+              "generator_live": 1000,
+              "server_live": 1000,
+              "open_errors": 0,
+              "active_errors": 0,
+              "establish_ms": 104.411,
+              "heap_alloc_bytes": 58152944,
+              "bytes_per_conn": 58152.944,
+              "peak_goroutines": 1013,
+              "post_drain_goroutines": 5,
+              "gc_cycles_delta": 5,
+              "passed": true
+            },
+            {
+              "target_conns": 1000,
+              "mode": "active",
+              "generator_live": 1000,
+              "server_live": 1000,
+              "open_errors": 0,
+              "active_errors": 0,
+              "establish_ms": 204.705,
+              "heap_alloc_bytes": 57855920,
+              "bytes_per_conn": 57855.92,
+              "peak_goroutines": 1013,
+              "post_drain_goroutines": 5,
+              "gc_cycles_delta": 5,
+              "passed": true
+            },
+            {
+              "target_conns": 10000,
+              "mode": "idle",
+              "generator_live": 10000,
+              "server_live": 10000,
+              "open_errors": 0,
+              "active_errors": 0,
+              "establish_ms": 1025.554,
+              "heap_alloc_bytes": 576916104,
+              "bytes_per_conn": 57691.6104,
+              "peak_goroutines": 10013,
+              "post_drain_goroutines": 5,
+              "gc_cycles_delta": 9,
+              "passed": true
+            },
+            {
+              "target_conns": 10000,
+              "mode": "active",
+              "generator_live": 10000,
+              "server_live": 10000,
+              "open_errors": 0,
+              "active_errors": 0,
+              "establish_ms": 714.621,
+              "heap_alloc_bytes": 572662264,
+              "bytes_per_conn": 57266.2264,
+              "peak_goroutines": 10013,
+              "post_drain_goroutines": 5,
+              "gc_cycles_delta": 7,
+              "passed": true
+            }
+          ],
+          "passed": true
+        }
+--- PASS: TestR13RealConcurrentCapacity100_1000_10000 (2.96s)
+PASS
+ok  	marmot/internal/session	3.540s
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/socks5	0.017s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/steering	0.015s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/store	0.012s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/telemetry	0.052s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/transport	0.014s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/transport/cover	0.034s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/transport/grpc	0.070s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/transport/httpx	0.055s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/transport/quic	0.022s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/transport/tcp	0.011s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/transport/tls	0.016s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/transport/udp	0.012s [no tests to run]
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]

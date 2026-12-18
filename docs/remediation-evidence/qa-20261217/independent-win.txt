@@ -1,0 +1,82 @@
+ok  	marmot/cmd/marmot	1.873s
+ok  	marmot/internal/api	17.539s
+ok  	marmot/internal/config	0.082s
+ok  	marmot/internal/controller	0.093s
+ok  	marmot/internal/core	0.333s
+ok  	marmot/internal/crypto	0.464s
+ok  	marmot/internal/doctor	0.552s
+ok  	marmot/internal/fec	0.587s
+ok  	marmot/internal/forwarder	0.939s
+ok  	marmot/internal/frame	0.122s
+ok  	marmot/internal/link	0.545s
+ok  	marmot/internal/mesh	0.263s
+--- FAIL: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (6.11s)
+    phase08_multitransport_test.go:173: condition not met within 6s
+--- FAIL: TestR08Weighted1To3TenThousandConnections (1.40s)
+    r08_routing_eval_test.go:187: open failure: open failed: exit-w3(await_reply): stream refused by target; exit-w1(await_reply): stream refused by target
+    r08_routing_eval_test.go:187: open failure: open failed: exit-w3(await_reply): stream refused by target; exit-w1(await_reply): stream refused by target
+    r08_routing_eval_test.go:187: open failure: open failed: exit-w3(await_reply): stream refused by target; exit-w1(await_reply): stream refused by target
+    r08_routing_eval_test.go:207: expected 0 real open errors, got 7436
+--- FAIL: TestR09MultiHopRelayEndToEndFromConfig (0.04s)
+    r09_lanes_relay_test.go:217: node start: port 51596: listen tcp :51596: bind: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+--- FAIL: TestR09TwoTunnelsEachTwoActiveLanesSharedPeer (0.02s)
+    r09_lanes_relay_test.go:376: invalid config: tunnels[0].services[0].port: listener tcp/*:51599 conflicts with transport_listen.tcp; tunnels[1].services[0].port: listener tcp/*:49152 conflicts with transport_listen.tcp
+--- FAIL: TestR12ChaosLabExplicitAndExitFailover (0.02s)
+    r12_chaos_lab_test.go:268: dial raw: dial tcp 127.0.0.1:51593: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+--- FAIL: TestSilentLaneRecovery (0.07s)
+    --- FAIL: TestSilentLaneRecovery/silent (0.06s)
+        r12_chaos_lab_test.go:268: dial raw: dial tcp 127.0.0.1:49152: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+    --- FAIL: TestSilentLaneRecovery/uplink (0.01s)
+        r12_chaos_lab_test.go:268: dial raw: dial tcp 127.0.0.1:49152: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+    --- FAIL: TestSilentLaneRecovery/downlink (0.00s)
+        r12_chaos_lab_test.go:268: dial raw: dial tcp 127.0.0.1:49152: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+    --- FAIL: TestSilentLaneRecovery/both-lanes (0.00s)
+        --- FAIL: TestSilentLaneRecovery/both-lanes/rejoin-000 (0.00s)
+            r12_chaos_lab_test.go:268: dial raw: dial tcp 127.0.0.1:49152: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+--- FAIL: TestRelayRouting (0.08s)
+    relay_test.go:126: invalid config: api.listen: port 52913 is a tunneled port; the management port must stay reachable
+--- FAIL: TestRelayToDirect (0.08s)
+    relay_test.go:131: node start: listen tls :57217: tcp listen [::]:57217: listen tcp 0.0.0.0:57217: bind: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+--- FAIL: TestRelayTransitDenied (0.03s)
+    relay_test.go:131: node start: listen tls :49157: tcp listen [::]:49157: listen tcp 0.0.0.0:49157: bind: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+--- FAIL: TestTransitCheck (0.03s)
+    relay_test.go:131: node start: listen tls :49158: tcp listen [::]:49158: listen tcp 0.0.0.0:49158: bind: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+--- FAIL: TestTransportsEndToEnd (0.08s)
+    --- FAIL: TestTransportsEndToEnd/ws (0.02s)
+        relay_test.go:350: invalid config: api.listen: port 49159 is a tunneled port; the management port must stay reachable
+    --- FAIL: TestTransportsEndToEnd/ws#01 (0.02s)
+        relay_test.go:350: invalid config: api.listen: port 49159 is a tunneled port; the management port must stay reachable
+    --- FAIL: TestTransportsEndToEnd/grpc (0.02s)
+        relay_test.go:350: invalid config: api.listen: port 49159 is a tunneled port; the management port must stay reachable
+    --- FAIL: TestTransportsEndToEnd/grpc#01 (0.02s)
+        relay_test.go:350: invalid config: api.listen: port 49159 is a tunneled port; the management port must stay reachable
+FAIL
+FAIL	marmot/internal/node	26.531s
+ok  	marmot/internal/proxyproto	0.431s
+ok  	marmot/internal/scheduler	0.426s
+ok  	marmot/internal/session	15.213s
+ok  	marmot/internal/socks5	1.126s
+--- FAIL: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.02s)
+    --- FAIL: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp (0.02s)
+        r03_tcp_udp_share_test.go:102: Update failed: port 54364: listen tcp 127.0.0.1:54364: bind: An attempt was made to access a socket in a way forbidden by its access permissions.
+    --- FAIL: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp (0.00s)
+        r03_tcp_udp_share_test.go:102: Update failed: port 54365: listen tcp 127.0.0.1:54365: bind: An attempt was made to access a socket in a way forbidden by its access permissions.
+FAIL
+FAIL	marmot/internal/steering	0.993s
+ok  	marmot/internal/store	0.368s
+ok  	marmot/internal/telemetry	0.197s
+ok  	marmot/internal/transport	0.470s
+ok  	marmot/internal/transport/cover	0.090s
+ok  	marmot/internal/transport/grpc	0.112s
+ok  	marmot/internal/transport/httpx	0.048s
+ok  	marmot/internal/transport/quic	2.104s
+ok  	marmot/internal/transport/tcp	0.126s
+ok  	marmot/internal/transport/tls	0.280s
+ok  	marmot/internal/transport/udp	0.928s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+ok  	marmot/test/smoke	13.926s
+ok  	marmot/tools/ledgercheck	0.075s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+FAIL

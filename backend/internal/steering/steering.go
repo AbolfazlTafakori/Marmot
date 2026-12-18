@@ -24,23 +24,40 @@ const openTimeout = 10 * time.Second
 
 // Rule is the policy of one user-facing port.
 type Rule struct {
-	TunnelID   core.NodeID // optional; empty for legacy node-level steering
-	Bind       string      // optional bind IP; empty = wildcard dual-stack
-	Port       uint16
-	Class      core.Class
-	Protos     []core.Proto
-	TargetPort uint16
-	Peers      []core.NodeID // empty = any peer (legacy)
-	QuotaBytes uint64        // 0 = unlimited
-	RateBps    int64         // 0 = unlimited
+	QuotaCounter *core.QuotaCounter `json:"-"` // optional service-scoped account
+	TunnelID     core.NodeID        // optional; empty for legacy node-level steering
+	Bind         string             // optional bind IP; empty = wildcard dual-stack
+	Port         uint16
+	Class        core.Class
+	Protos       []core.Proto
+	TargetPort   uint16
+	Peers        []core.NodeID // empty = any peer (legacy)
+	QuotaBytes   uint64        // 0 = unlimited
+	RateBps      int64         // 0 = unlimited
 }
 
 type portKey struct {
-	bind string
-	port uint16
+	bind     string
+	port     uint16
+	protoSet uint8 // bit 0 = TCP, bit 1 = UDP
 }
 
-func (r Rule) key() portKey { return portKey{bind: r.Bind, port: r.Port} }
+func protoMask(ps []core.Proto) uint8 {
+	var m uint8
+	for _, p := range ps {
+		switch p {
+		case core.ProtoTCP:
+			m |= 1
+		case core.ProtoUDP:
+			m |= 2
+		}
+	}
+	return m
+}
+
+func (r Rule) key() portKey {
+	return portKey{bind: r.Bind, port: r.Port, protoSet: protoMask(r.Protos)}
+}
 
 func (r Rule) has(p core.Proto) bool { return slices.Contains(r.Protos, p) }
 
@@ -90,13 +107,26 @@ func (s *Steering) Update(rules []Rule) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	want := make(map[portKey]Rule, len(rules))
+	usedProto := make(map[struct {
+		bind string
+		port uint16
+	}]uint8, len(rules))
 	for _, r := range rules {
-		want[r.key()] = r
+		k := r.key()
+		bp := struct {
+			bind string
+			port uint16
+		}{r.Bind, r.Port}
+		if usedProto[bp]&k.protoSet != 0 {
+			return fmt.Errorf("steering: conflicting protocol binding on %s:%d", r.Bind, r.Port)
+		}
+		usedProto[bp] |= k.protoSet
+		want[k] = r
 	}
 	for k, cur := range s.ports {
 		r, keep := want[k]
 		prev := cur.rule()
-		if keep && slices.Equal(r.Protos, prev.Protos) {
+		if keep && r.QuotaCounter == prev.QuotaCounter && slices.Equal(r.Protos, prev.Protos) {
 			ownerChanged := prev.TunnelID != r.TunnelID || prev.TargetPort != r.TargetPort || !slices.Equal(prev.Peers, r.Peers)
 			cur.setRule(r)
 			if ownerChanged && cur.udp != nil {
@@ -137,7 +167,10 @@ func sortedRules(m map[portKey]Rule) []Rule {
 		if out[i].Port != out[j].Port {
 			return out[i].Port < out[j].Port
 		}
-		return out[i].Bind < out[j].Bind
+		if out[i].Bind != out[j].Bind {
+			return out[i].Bind < out[j].Bind
+		}
+		return protoMask(out[i].Protos) < protoMask(out[j].Protos)
 	})
 	return out
 }

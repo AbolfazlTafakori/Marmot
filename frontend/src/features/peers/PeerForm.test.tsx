@@ -30,6 +30,28 @@ const peer: Peer = {
 };
 
 describe('PeerForm', () => {
+  it('edits source addresses without changing the remote pool and clears explicitly', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    renderWithProviders(
+      <PeerForm
+        initial={{ ...peer, sourceIPs: ['192.0.2.1'] }}
+        busy={false}
+        onSubmit={onSubmit}
+        onCancel={() => {}}
+      />,
+    );
+    const input = screen.getByDisplayValue('192.0.2.1');
+    const save = screen.getByRole('button', { name: 'ذخیره و اعمال' });
+    await user.type(input, '، 2001:db8::1');
+    await user.click(save);
+    expect(onSubmit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sourceIPs: ['192.0.2.1', '2001:db8::1'], ipv4Pool: peer.ipv4Pool }),
+    );
+    await user.clear(input);
+    await user.click(save);
+    expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ sourceIPs: [] }));
+  });
   it('keeps a quic port range and its options through an edit', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();

@@ -273,6 +273,19 @@ func TestDemotion(t *testing.T) {
 	}
 }
 
+func TestIndependentMemberHealth(t *testing.T) {
+	s := newSim()
+	a := s.add(1, 50*time.Millisecond, false)
+	a.Tunnel = "a"
+	a.Relayed = true
+	b := s.add(2, 50*time.Millisecond, false)
+	b.Tunnel = "b"
+	out := s.tick(nil)
+	if out.Health[Membership{Tunnel: "a", Peer: "kharej"}] != 0.5 || out.Health[Membership{Tunnel: "b", Peer: "kharej"}] != 1 {
+		t.Fatalf("shared health: %v", out.Health)
+	}
+}
+
 func TestHealth(t *testing.T) {
 	s := newSim()
 	s.add(1, 50*time.Millisecond, true)
@@ -280,19 +293,19 @@ func TestHealth(t *testing.T) {
 	for range 20 {
 		out = s.tick(map[uint64]float64{1: 0.1})
 	}
-	if h := out.Health["kharej"]; h < 0.79 || h > 0.81 {
+	if h := out.Health[Membership{Peer: "kharej"}]; h < 0.79 || h > 0.81 {
 		t.Fatalf("health %v at 10 %% loss, want 0.8", h)
 	}
 	s2 := newSim()
 	p := s2.add(1, 50*time.Millisecond, false)
 	p.Relayed = true
-	if h := s2.tick(nil).Health["kharej"]; h != 0.5 {
+	if h := s2.tick(nil).Health[Membership{Peer: "kharej"}]; h != 0.5 {
 		t.Fatalf("relayed-only health %v", h)
 	}
 	for range 20 {
 		out = s2.tick(map[uint64]float64{1: 0.9})
 	}
-	if h := out.Health["kharej"]; h != minHealth {
+	if h := out.Health[Membership{Peer: "kharej"}]; h != minHealth {
 		t.Fatalf("health %v, want the floor", h)
 	}
 }

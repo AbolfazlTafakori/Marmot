@@ -11,6 +11,7 @@ import (
 
 	"marmot/internal/core"
 	"marmot/internal/crypto"
+	"marmot/internal/frame"
 	"marmot/internal/transport"
 )
 
@@ -130,7 +131,6 @@ func (a *Acceptor) RevokeTunnel(peer, tunnelID core.NodeID) {
 // Handle authenticates one accepted connection and attaches it to a
 // session. It consumes conn and returns when the handshake is done.
 func (a *Acceptor) Handle(ctx context.Context, conn transport.Conn, meta PathMeta) error {
-	peers := a.peers.Load()
 	var (
 		join        acceptedSession
 		waitPending *pendingSession
@@ -140,7 +140,11 @@ func (a *Acceptor) Handle(ctx context.Context, conn transport.Conn, meta PathMet
 	)
 	done := boundHandshake(ctx, conn)
 	acc, err := a.responder.Respond(conn, func(pub ed25519.PublicKey, h crypto.Hello) crypto.Welcome {
-		peerID, _ = peers.IDOf(pub)
+		var ok bool
+		peerID, ok = a.peers.Load().IDOf(pub)
+		if !ok {
+			return crypto.Welcome{Status: crypto.StatusRejected}
+		}
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		existing := a.sessions[h.SessionID]
@@ -319,6 +323,13 @@ func (a *Acceptor) Close() error {
 		all = append(all, s)
 	}
 	a.mu.Unlock()
+	// Start bounded v2 close handshakes together, so silent peers
+	// cost one grace interval rather than one per session.
+	for _, s := range all {
+		if mp, ok := s.(*MPSession); ok {
+			mp.shutdown(ErrClosed, frame.CloseShutdown, true)
+		}
+	}
 	for _, s := range all {
 		_ = s.Close()
 	}

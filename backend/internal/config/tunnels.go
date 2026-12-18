@@ -32,6 +32,7 @@ func (t *Tunnel) IsEnabled() bool {
 type TunnelPolicy struct {
 	Routing             string   `toml:"routing,omitempty"` // standby | balanced | low_latency
 	MinReadyLanes       int      `toml:"min_ready_lanes,omitempty"`
+	AdaptiveLanes       bool     `toml:"adaptive_lanes,omitempty"`
 	TargetActiveLanes   int      `toml:"target_active_lanes,omitempty"`
 	WarmStandbyLanes    int      `toml:"warm_standby_lanes,omitempty"`
 	MaxTotalLanes       int      `toml:"max_total_lanes,omitempty"`
@@ -43,13 +44,14 @@ type TunnelPolicy struct {
 // TunnelMember binds a Peer (from [[peers]]) to a Tunnel with tunnel-local
 // role, scheduling weight, priority, and limits.
 type TunnelMember struct {
-	PeerID   string   `toml:"peer_id,omitempty"`
-	Role     string   `toml:"role,omitempty"` // exit | entry | relay
-	Weight   int      `toml:"weight,omitempty"`
-	Priority int      `toml:"priority,omitempty"`
-	Quota    ByteSize `toml:"quota,omitempty"`
-	RateBps  ByteSize `toml:"rate_bps,omitempty"`
-	Enabled  *bool    `toml:"enabled,omitempty"`
+	SourceIPs []string `toml:"source_ips,omitempty"`
+	PeerID    string   `toml:"peer_id,omitempty"`
+	Role      string   `toml:"role,omitempty"` // exit | entry | relay
+	Weight    int      `toml:"weight,omitempty"`
+	Priority  int      `toml:"priority,omitempty"`
+	Quota     ByteSize `toml:"quota,omitempty"`
+	RateBps   ByteSize `toml:"rate_bps,omitempty"`
+	Enabled   *bool    `toml:"enabled,omitempty"`
 }
 
 // IsEnabled reports whether m is active (defaults to true when omitted).
@@ -112,6 +114,7 @@ func (c *Config) applyTunnelDefaults() {
 			if m.Role == "" {
 				m.Role = "exit"
 			}
+			setInt(&m.Weight, DefaultPeerWeight)
 		}
 		for j := range t.Services {
 			sv := &t.Services[j]
@@ -236,7 +239,7 @@ func (c *Config) validateTunnels(is *issues, legacyUser map[uint16]bool) {
 	}
 	for _, tl := range c.TransportListen {
 		proto := "tcp"
-		if tl.Transport == "quic" || tl.Transport == "udp" {
+		if tl.Transport == "quic" || tl.Transport == "udp" || tl.Transport == "kcp" {
 			proto = "udp"
 		}
 		if tl.Port > 0 {
@@ -296,6 +299,7 @@ func (c *Config) validateTunnels(is *issues, legacyUser map[uint16]bool) {
 		for j := range t.Members {
 			m := &t.Members[j]
 			mp := fmt.Sprintf("%s.members[%d]", tp, j)
+			validateSourceIPs(is, mp, m.SourceIPs)
 			switch {
 			case m.PeerID == "":
 				is.errf(mp+".peer_id", "required")

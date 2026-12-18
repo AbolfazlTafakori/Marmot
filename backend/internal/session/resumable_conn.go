@@ -303,14 +303,16 @@ func (c *ResumableConn) disarmResumeLocked() {
 
 // ConnStats is a snapshot of a ResumableConn.
 type ConnStats struct {
-	Paths         []PathInfo
-	Epoch         uint32
-	Ready         bool
-	SentOff       uint64 // bytes handed to the peer so far (resent bytes count once)
-	AckedOff      uint64
-	RecvOff       uint64
-	DatagramsSent uint64 // native unreliable DATAGRAM frames sent (payload count)
-	DatagramsRecv uint64 // native unreliable DATAGRAM frames received (payload count)
+	LaneDecision                         string
+	Paths                                []PathInfo
+	Epoch                                uint32
+	Ready                                bool
+	SentOff                              uint64 // bytes handed to the peer so far (resent bytes count once)
+	AckedOff                             uint64
+	RecvOff                              uint64
+	DatagramBytesSent, DatagramBytesRecv uint64 // native payload only, disjoint from stream offsets
+	DatagramsSent                        uint64 // native unreliable DATAGRAM frames sent (payload count)
+	DatagramsRecv                        uint64 // native unreliable DATAGRAM frames received (payload count)
 	// FECData and FECParity are the FEC group of a v2 session's datagram
 	// paths; parity 0 means FEC is off.
 	FECData, FECParity int

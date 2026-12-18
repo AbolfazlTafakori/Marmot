@@ -1,0 +1,20 @@
+File: node.test
+Build ID: 64342124dc43a5c85d04606f3ececd45b8e42cca
+Type: delay
+Time: 2026-12-17 17:15:59 CET
+Showing nodes accounting for 2476.97s, 99.88% of 2480.02s total
+Dropped 392 nodes (cum <= 12.40s)
+Showing top 12 nodes out of 31
+      flat  flat%   sum%        cum   cum%
+  2476.97s 99.88% 99.88%   2477.05s 99.88%  sync.(*Mutex).Unlock (partial-inline)
+         0     0% 99.88%    665.27s 26.83%  marmot/internal/core.Pipe
+         0     0% 99.88%   1108.78s 44.71%  marmot/internal/core.Pipe.func1
+         0     0% 99.88%   1763.61s 71.11%  marmot/internal/core.copyPooled
+         0     0% 99.88%    586.61s 23.65%  marmot/internal/forwarder.(*Forwarder).ServeScoped
+         0     0% 99.88%    586.59s 23.65%  marmot/internal/forwarder.(*Forwarder).serveTCP
+         0     0% 99.88%     34.88s  1.41%  marmot/internal/node.(*Node).Stop
+         0     0% 99.88%    586.61s 23.65%  marmot/internal/node.(*Node).serveSession.func1.1
+         0     0% 99.88%     34.88s  1.41%  marmot/internal/node.(*Node).stopLocked
+         0     0% 99.88%     34.88s  1.41%  marmot/internal/node.startTestNode.func1
+         0     0% 99.88%    509.52s 20.55%  marmot/internal/session.(*MPSession).addPath.gowrap1
+         0     0% 99.88%    130.19s  5.25%  marmot/internal/session.(*MPSession).addPath.gowrap2

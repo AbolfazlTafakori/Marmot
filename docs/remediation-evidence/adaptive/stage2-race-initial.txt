@@ -1,0 +1,39 @@
+ok  	marmot/cmd/marmot	3.623s
+ok  	marmot/internal/api	55.497s
+ok  	marmot/internal/config	1.123s
+ok  	marmot/internal/controller	1.052s
+ok  	marmot/internal/core	1.305s
+ok  	marmot/internal/crypto	1.202s
+ok  	marmot/internal/doctor	1.326s
+ok  	marmot/internal/fec	2.257s
+ok  	marmot/internal/forwarder	1.599s
+ok  	marmot/internal/frame	1.254s
+ok  	marmot/internal/link	1.090s
+ok  	marmot/internal/mesh	1.033s
+ok  	marmot/internal/node	33.707s
+ok  	marmot/internal/proxyproto	1.026s
+ok  	marmot/internal/scheduler	1.072s
+--- FAIL: TestRetireWaitsForPeerWriter (0.44s)
+    mp_lane_progress_test.go:57: closed before peer could finish writing
+FAIL
+FAIL	marmot/internal/session	22.517s
+ok  	marmot/internal/socks5	1.245s
+ok  	marmot/internal/steering	1.977s
+ok  	marmot/internal/store	1.440s
+ok  	marmot/internal/telemetry	1.033s
+?   	marmot/internal/testports	[no test files]
+ok  	marmot/internal/transport	1.414s
+ok  	marmot/internal/transport/cover	1.035s
+ok  	marmot/internal/transport/grpc	1.057s
+ok  	marmot/internal/transport/httpx	1.026s
+ok  	marmot/internal/transport/quic	3.129s
+ok  	marmot/internal/transport/tcp	1.044s
+ok  	marmot/internal/transport/tls	1.168s
+ok  	marmot/internal/transport/udp	1.873s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+ok  	marmot/test/smoke	26.407s
+ok  	marmot/tools/ledgercheck	1.031s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+FAIL

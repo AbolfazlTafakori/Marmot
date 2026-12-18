@@ -145,19 +145,27 @@ func (p *Planner) NextDiverse(inUse []Route, kinds Kinds) (Candidate, bool) {
 func SameRoute(a, b Route) bool { return distance(a, b) == 0 }
 
 func (p *Planner) choose(inUse []Route, kinds Kinds, minScore int) (Candidate, time.Duration, bool) {
-	var pool []Candidate
+	// Traverse both slices without copying every candidate on each selection.
+	var direct, relays []Candidate
 	if kinds&Direct != 0 {
-		pool = append(pool, p.direct...)
+		direct = p.direct
 	}
 	if kinds&Relayed != 0 {
-		pool = append(pool, p.relays...)
+		relays = p.relays
+	}
+	at := func(i int) Candidate {
+		if i < len(direct) {
+			return direct[i]
+		}
+		return relays[i-len(direct)]
 	}
 	best, bestScore, bestPref := -1, -1, 0
-	n := len(pool)
+	n := len(direct) + len(relays)
+	checkHeld := p.q.hasEntries()
 	for k := range n {
 		i := (p.next + k) % n
-		c := pool[i]
-		if p.q.held(c.Key()) {
+		c := at(i)
+		if checkHeld && p.q.held(c.Key()) {
 			continue
 		}
 		score := diffAll + 1 // nothing in use: every candidate is as good
@@ -180,14 +188,14 @@ func (p *Planner) choose(inUse []Route, kinds Kinds, minScore int) (Candidate, t
 	}
 	if best >= 0 {
 		p.next = best + 1
-		return pool[best], 0, true
+		return at(best), 0, true
 	}
-	if n == 0 {
+	if n == 0 || !checkHeld {
 		return Candidate{}, 0, false
 	}
 	keys := make([]string, 0, n)
-	for _, c := range pool {
-		keys = append(keys, c.Key())
+	for i := range n {
+		keys = append(keys, at(i).Key())
 	}
 	if t := p.q.earliest(keys); !t.IsZero() {
 		return Candidate{}, max(t.Sub(p.q.now()), 0), false

@@ -188,7 +188,7 @@ func TestPreferenceAndHealthWeight(t *testing.T) {
 	quic.Remote = netip.MustParseAddrPort("192.0.2.1:443")
 	tls.Remote = netip.MustParseAddrPort("192.0.2.1:443")
 	pref := preference(now, map[string]time.Time{"tls": now.Add(time.Minute)},
-		map[string]float64{"quic|192.0.2.1:443": 30})
+		map[mesh.Route]float64{quic.Route(): 30})
 	if pref(quic) != 30 || pref(tls) != prefUnmeasured+prefDemoted {
 		t.Fatalf("quic %d tls %d", pref(quic), pref(tls))
 	}
@@ -215,5 +215,21 @@ func waitUntil(t *testing.T, cond func() bool) {
 			t.Fatal("condition not met in time")
 		}
 		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func TestSourceScoresAreIndependent(t *testing.T) {
+	paths := []controller.PathSample{{PathID: 1, Transport: "tcp", Local: "127.0.0.2:5555", Remote: "127.0.0.8:443"}, {PathID: 2, Transport: "tcp", Local: "127.0.0.3:7777", Remote: "127.0.0.8:443"}}
+	scores := routeScores(paths, map[controller.PathRef]controller.PathScore{{PathID: 1}: {Score: 120}, {PathID: 2}: {Score: 20}})
+	rank := preference(time.Now(), nil, scores)
+	c := mesh.Candidate{Transport: "tcp", Remote: netip.MustParseAddrPort(paths[0].Remote)}
+	if rank(c) != 20 {
+		t.Fatal("OS selection lost aggregate score")
+	}
+	for ip, want := range map[string]int{"127.0.0.2": 120, "127.0.0.3": 20, "127.0.0.4": prefUnmeasured} {
+		c.Local = netip.MustParseAddr(ip)
+		if rank(c) != want {
+			t.Fatalf("%s score=%d want %d", ip, rank(c), want)
+		}
 	}
 }

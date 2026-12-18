@@ -1,0 +1,58 @@
+=== RUN   TestEndToEndCapacity
+    capacity_e2e_test.go:123: clients=100 round=0 backendA=50 backendB=50 failures=0 elapsed=2.084390777s heapMiB=9 goroutines=561
+    capacity_e2e_test.go:123: clients=100 round=1 backendA=50 backendB=50 failures=0 elapsed=5.315979ms heapMiB=9 goroutines=561
+    capacity_e2e_test.go:123: clients=100 round=2 backendA=50 backendB=50 failures=0 elapsed=9.98147ms heapMiB=9 goroutines=561
+    capacity_e2e_test.go:123: clients=100 round=3 backendA=50 backendB=50 failures=0 elapsed=11.966474ms heapMiB=9 goroutines=561
+    capacity_e2e_test.go:123: clients=1000 round=0 backendA=500 backendB=500 failures=0 elapsed=2.502602347s heapMiB=70 goroutines=5061
+    capacity_e2e_test.go:123: clients=1000 round=1 backendA=500 backendB=500 failures=0 elapsed=75.458523ms heapMiB=71 goroutines=5061
+    capacity_e2e_test.go:123: clients=1000 round=2 backendA=500 backendB=500 failures=0 elapsed=83.465897ms heapMiB=71 goroutines=5061
+    capacity_e2e_test.go:123: clients=1000 round=3 backendA=500 backendB=500 failures=0 elapsed=76.829321ms heapMiB=72 goroutines=5061
+    capacity_e2e_test.go:123: clients=10000 round=0 backendA=5000 backendB=5000 failures=0 elapsed=5.944491776s heapMiB=674 goroutines=50061
+    capacity_e2e_test.go:123: clients=10000 round=1 backendA=5000 backendB=5000 failures=0 elapsed=876.677717ms heapMiB=686 goroutines=50061
+    capacity_e2e_test.go:123: clients=10000 round=2 backendA=5000 backendB=5000 failures=0 elapsed=829.823769ms heapMiB=691 goroutines=50061
+    capacity_e2e_test.go:123: clients=10000 round=3 backendA=5000 backendB=5000 failures=0 elapsed=727.659252ms heapMiB=695 goroutines=50061
+--- PASS: TestEndToEndCapacity (14.65s)
+=== RUN   TestEndToEndCapacity
+    capacity_e2e_test.go:123: clients=100 round=0 backendA=50 backendB=50 failures=0 elapsed=2.026061183s heapMiB=708 goroutines=561
+    capacity_e2e_test.go:123: clients=100 round=1 backendA=50 backendB=50 failures=0 elapsed=5.925418ms heapMiB=708 goroutines=561
+    capacity_e2e_test.go:123: clients=100 round=2 backendA=50 backendB=50 failures=0 elapsed=5.287874ms heapMiB=708 goroutines=561
+    capacity_e2e_test.go:123: clients=100 round=3 backendA=50 backendB=50 failures=0 elapsed=5.079431ms heapMiB=708 goroutines=561
+    capacity_e2e_test.go:123: clients=1000 round=0 backendA=500 backendB=500 failures=0 elapsed=2.196906139s heapMiB=764 goroutines=5061
+    capacity_e2e_test.go:123: clients=1000 round=1 backendA=500 backendB=500 failures=0 elapsed=94.896646ms heapMiB=764 goroutines=5061
+    capacity_e2e_test.go:123: clients=1000 round=2 backendA=500 backendB=500 failures=0 elapsed=80.885491ms heapMiB=765 goroutines=5061
+    capacity_e2e_test.go:123: clients=1000 round=3 backendA=500 backendB=500 failures=0 elapsed=92.340301ms heapMiB=765 goroutines=5061
+    capacity_e2e_test.go:123: clients=10000 round=0 backendA=5000 backendB=5000 failures=0 elapsed=5.251686527s heapMiB=688 goroutines=50061
+    capacity_e2e_test.go:123: clients=10000 round=1 backendA=5000 backendB=5000 failures=0 elapsed=868.035719ms heapMiB=698 goroutines=50061
+    capacity_e2e_test.go:123: clients=10000 round=2 backendA=5000 backendB=5000 failures=0 elapsed=875.185651ms heapMiB=702 goroutines=50061
+    capacity_e2e_test.go:123: clients=10000 round=3 backendA=5000 backendB=5000 failures=0 elapsed=760.558884ms heapMiB=706 goroutines=50061
+--- PASS: TestEndToEndCapacity (13.99s)
+=== RUN   TestEndToEndCapacity
+    capacity_e2e_test.go:123: clients=100 round=0 backendA=50 backendB=50 failures=0 elapsed=2.037390024s heapMiB=719 goroutines=561
+    capacity_e2e_test.go:123: clients=100 round=1 backendA=50 backendB=50 failures=0 elapsed=5.490157ms heapMiB=719 goroutines=561
+    capacity_e2e_test.go:123: clients=100 round=2 backendA=50 backendB=50 failures=0 elapsed=12.591697ms heapMiB=719 goroutines=561
+    capacity_e2e_test.go:123: clients=100 round=3 backendA=50 backendB=50 failures=0 elapsed=18.031558ms heapMiB=719 goroutines=561
+    capacity_e2e_test.go:123: clients=1000 round=0 backendA=500 backendB=500 failures=0 elapsed=2.319375554s heapMiB=775 goroutines=5061
+    capacity_e2e_test.go:123: clients=1000 round=1 backendA=500 backendB=500 failures=0 elapsed=111.396991ms heapMiB=775 goroutines=5061
+    capacity_e2e_test.go:123: clients=1000 round=2 backendA=500 backendB=500 failures=0 elapsed=112.249555ms heapMiB=776 goroutines=5061
+    capacity_e2e_test.go:123: clients=1000 round=3 backendA=500 backendB=500 failures=0 elapsed=125.088504ms heapMiB=776 goroutines=5061
+    capacity_e2e_test.go:123: clients=10000 round=0 backendA=5000 backendB=5000 failures=0 elapsed=4.683889s heapMiB=702 goroutines=50061
+    capacity_e2e_test.go:123: clients=10000 round=1 backendA=5000 backendB=5000 failures=0 elapsed=946.334391ms heapMiB=710 goroutines=50061
+    capacity_e2e_test.go:123: clients=10000 round=2 backendA=5000 backendB=5000 failures=0 elapsed=701.920572ms heapMiB=714 goroutines=50061
+    capacity_e2e_test.go:123: clients=10000 round=3 backendA=5000 backendB=5000 failures=0 elapsed=638.941774ms heapMiB=717 goroutines=50061
+--- PASS: TestEndToEndCapacity (12.82s)
+=== RUN   TestEndToEndCapacity
+    capacity_e2e_test.go:123: clients=100 round=0 backendA=50 backendB=50 failures=0 elapsed=2.020734572s heapMiB=730 goroutines=561
+    capacity_e2e_test.go:123: clients=100 round=1 backendA=50 backendB=50 failures=0 elapsed=8.630684ms heapMiB=730 goroutines=561
+    capacity_e2e_test.go:123: clients=100 round=2 backendA=50 backendB=50 failures=0 elapsed=6.129526ms heapMiB=730 goroutines=561
+    capacity_e2e_test.go:123: clients=100 round=3 backendA=50 backendB=50 failures=0 elapsed=5.929956ms heapMiB=730 goroutines=561
+    capacity_e2e_test.go:123: clients=1000 round=0 backendA=500 backendB=500 failures=0 elapsed=2.367936113s heapMiB=171 goroutines=5061
+    capacity_e2e_test.go:123: clients=1000 round=1 backendA=500 backendB=500 failures=0 elapsed=67.210166ms heapMiB=171 goroutines=5061
+    capacity_e2e_test.go:123: clients=1000 round=2 backendA=500 backendB=500 failures=0 elapsed=71.499056ms heapMiB=172 goroutines=5061
+    capacity_e2e_test.go:123: clients=1000 round=3 backendA=500 backendB=500 failures=0 elapsed=62.664492ms heapMiB=172 goroutines=5061
+    capacity_e2e_test.go:123: clients=10000 round=0 backendA=5000 backendB=5000 failures=0 elapsed=4.634529322s heapMiB=684 goroutines=50061
+    capacity_e2e_test.go:123: clients=10000 round=1 backendA=5000 backendB=5000 failures=0 elapsed=1.160983183s heapMiB=696 goroutines=50061
+    capacity_e2e_test.go:123: clients=10000 round=2 backendA=5000 backendB=5000 failures=0 elapsed=981.322372ms heapMiB=700 goroutines=50061
+    capacity_e2e_test.go:123: clients=10000 round=3 backendA=5000 backendB=5000 failures=0 elapsed=916.560604ms heapMiB=704 goroutines=50061
+--- PASS: TestEndToEndCapacity (13.64s)
+PASS
+ok  	marmot/internal/node	55.276s

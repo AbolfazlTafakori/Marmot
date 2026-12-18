@@ -36,8 +36,9 @@ var (
 
 // Options are fixed for the life of a Node.
 type Options struct {
-	Version string
-	Logger  *slog.Logger
+	QuotaStore QuotaStore
+	Version    string
+	Logger     *slog.Logger
 
 	// exitDestinations overrides the exit destination rule; only this
 	// package's tests set it, since every address on a test host is local.
@@ -46,6 +47,7 @@ type Options struct {
 
 // Node is one running Marmot instance.
 type Node struct {
+	credit   quotaRegistry
 	identity *crypto.Identity
 	version  string
 	// exitDestinations: see Options; nil means the ADR-0010 rule.
@@ -72,6 +74,8 @@ type Node struct {
 	split        splitRouting    // active exit split-routing rules
 	picker       *scheduler.Picker
 	svcHealth    *scheduler.ServiceHealthTracker
+	hystMu       sync.Mutex
+	hysteresis   map[routeScope]*scheduler.HysteresisSelector
 	reconnectSem chan struct{}
 
 	ctx    context.Context // cancelled by Stop; parent of stream serving
@@ -103,9 +107,10 @@ func New(cfg *config.Config, identity *crypto.Identity, opts Options) (*Node, er
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Node{identity: identity, version: opts.Version, log: log, events: newEventBus(), cfg: cfg,
+	return &Node{credit: quotaRegistry{store: opts.QuotaStore}, identity: identity, version: opts.Version, log: log, events: newEventBus(), cfg: cfg,
 		exitDestinations: opts.exitDestinations, picker: scheduler.New(),
 		svcHealth:    scheduler.NewServiceHealthTracker(scheduler.ServiceHealthConfig{}),
+		hysteresis:   map[routeScope]*scheduler.HysteresisSelector{},
 		reconnectSem: make(chan struct{}, 64),
 		closed:       map[core.NodeID]byteTotals{}}, nil
 }
@@ -142,6 +147,9 @@ func (n *Node) Start() error {
 	if cfg.Local.IPv6Rotation.Enabled && !transport.FreebindSupported {
 		return ErrRotationUnsupported
 	}
+	if err := n.loadCredit(); err != nil {
+		return err
+	}
 	keys, err := peerKeys(cfg)
 	if err != nil {
 		return err
@@ -176,6 +184,7 @@ func (n *Node) Start() error {
 	n.tunnels = map[core.NodeID]*tunnelRuntime{}
 	n.weights = peerWeights(cfg)
 	n.policies = buildPeerPolicies(nil, cfg)
+	n.bindPeers()
 	n.split = parseSplitRouting(cfg.SOCKS5)
 	n.running, n.started = true, time.Now()
 	n.mu.Unlock()
@@ -217,7 +226,7 @@ func (n *Node) Stop() error {
 	}
 	n.stopLocked()
 	n.log.Info("node stopped")
-	return nil
+	return n.settleCredit()
 }
 
 // stopLocked tears everything down; the caller holds lifecycle.
@@ -303,8 +312,8 @@ func (n *Node) foldSession(s session.PeerSession) {
 	st := s.Stats()
 	n.totalsMu.Lock()
 	t := n.closed[s.Peer()]
-	t.sent += st.SentOff
-	t.recv += st.RecvOff
+	t.sent += st.SentOff + st.DatagramBytesSent
+	t.recv += st.RecvOff + st.DatagramBytesRecv
 	n.closed[s.Peer()] = t
 	n.totalsMu.Unlock()
 }

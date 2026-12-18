@@ -331,6 +331,7 @@ func TestV2ResumeTimeout(t *testing.T) {
 // dgPair is an in-memory QUIC stand-in: a stream for the handshake and a
 // lossy datagram channel each way.
 type dgConn struct {
+	impair func([]byte)
 	net.Conn
 	in, out chan []byte
 	loss    *atomic.Uint64 // per mille
@@ -359,6 +360,10 @@ func (c *dgConn) SendDatagram(b []byte) error {
 	}
 	if len(b) > c.MaxDatagramSize() {
 		return errors.New("datagram too large")
+	}
+	if c.impair != nil {
+		c.impair(b)
+		return nil
 	}
 	if rand.Uint64N(1000) < c.loss.Load() {
 		return nil
@@ -389,7 +394,7 @@ func (c *dgConn) Close() error {
 var _ transport.Datagrammer = (*dgConn)(nil)
 
 // newV2Datagram builds a v2 session over n lossy datagram paths.
-func newV2Datagram(t *testing.T, n int, lossPerMille uint64, fecData, fecParity int) (PeerSession, PeerSession) {
+func newV2Datagram(t *testing.T, n int, lossPerMille uint64, fecData, fecParity int, setup ...func(*dgConn)) (PeerSession, PeerSession) {
 	t.Helper()
 	keys, _ := NewPeerKeys(map[core.NodeID]ed25519.PublicKey{"a": idA.PublicKey()})
 	sessions := make(chan PeerSession, 1)
@@ -406,6 +411,10 @@ func newV2Datagram(t *testing.T, n int, lossPerMille uint64, fecData, fecParity 
 	var a PeerSession
 	for i := range n {
 		ca, cb := dgPair(lossPerMille)
+		for _, fn := range setup {
+			fn(ca)
+			fn(cb)
+		}
 		go func() { _ = acc.Handle(context.Background(), cb, PathMeta{Transport: "quic"}) }()
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		meta := PathMeta{Transport: "quic", Remote: fmt.Sprintf("10.1.0.%d:443", i)}
@@ -613,5 +622,91 @@ func TestBestSuspectStillReceives(t *testing.T) {
 	s.order = append([]*mpPath{healthy}, s.order...)
 	if s.bestSuspectLocked() != nil {
 		t.Fatal("a suspect path chosen while a healthy one exists")
+	}
+}
+
+func TestLiveLaneLimitAndRetirement(t *testing.T) {
+	e := newV2(t, 2, false)
+	echo(e.b)
+	s := e.a.(*MPSession)
+	s.SetActiveLanes(2)
+	if err := roundTrip(t, s, testHeader, 8<<20, 101); err != nil {
+		t.Fatal(err)
+	}
+	paths := s.Stats().Paths
+	if len(paths) != 2 {
+		t.Fatal("expected two lanes")
+	}
+	for i := range paths {
+		if paths[i].UsefulBytesAcked < 32768 {
+			t.Fatalf("lane %d only acknowledged %d payload bytes, paths=%+v", i, paths[i].UsefulBytesAcked, paths)
+		}
+	}
+	s.SetActiveLanes(1)
+	// A temporarily suspect lane after the bulk transfer is not surplus.
+	// Retry the same request as the maintainer does, with a bounded wait.
+	waitFor(t, func() bool { return s.RetireSurplus(paths[1].ID, 1) })
+	if s.RetireSurplus(paths[0].ID, 1) {
+		t.Fatal("retired the last healthy lane")
+	}
+	waitFor(t, func() bool {
+		remaining := s.Stats().Paths
+		return len(remaining) == 1 && remaining[0].ID == paths[0].ID && !remaining[0].Suspect
+	})
+	if err := roundTrip(t, s, testHeader, 1<<20, 102); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLaneAsymmetryGuard(t *testing.T) {
+	a := &mpPath{id: 1, cwnd: 65536, hasRTT: true, srtt: 100 * time.Microsecond}
+	b := &mpPath{id: 2, cwnd: 65536, hasRTT: true, srtt: time.Millisecond}
+	s := &MPSession{order: []*mpPath{a, b}}
+	s.cfg.TargetActiveLanes = 2
+	if !s.eligibleNewLocked(b) {
+		t.Fatal("local timer jitter excluded healthy lane")
+	}
+	a.srtt, b.srtt = 20*time.Millisecond, 80*time.Millisecond
+	if s.eligibleNewLocked(b) {
+		t.Fatal("asymmetric path could reorder stream")
+	}
+	b.srtt = 40 * time.Millisecond
+	if !s.eligibleNewLocked(b) {
+		t.Fatal("balanced peer rejected")
+	}
+	b.inflight = 65535
+	if s.eligibleNewLocked(b) {
+		t.Fatal("in-flight limit ignored")
+	}
+}
+
+func TestRevocationDoesNotWaitForSilentPeer(t *testing.T) {
+	e := newV2(t, 1, false)
+	e.faults[0].Freeze()
+	b := e.b.(*MPSession)
+	b.revoke()
+	select {
+	case <-b.Done():
+	default:
+		t.Fatal("local revocation was deferred")
+	}
+	finished := make(chan struct{})
+	go func() { _ = b.Close(); close(finished) }()
+	select {
+	case <-finished:
+	case <-time.After(closeGrace + time.Second):
+		t.Fatal("silent peer blocked shutdown")
+	}
+}
+
+func TestResponderCloseRemovesHealthyRoute(t *testing.T) {
+	e := newV2(t, 1, false)
+	if err := e.b.Close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-e.a.Done():
+	default:
+		t.Fatal("initiator can still route to the stopped responder")
 	}
 }

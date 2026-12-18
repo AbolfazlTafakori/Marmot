@@ -30,7 +30,17 @@ func (p *mpPath) ptoDeadline() (time.Time, bool) {
 	if !p.elicitingInFlight() {
 		return time.Time{}, false
 	}
-	return p.progressBase().Add(p.pto() << min(p.ptoCount, maxPTOBackoff)), true
+	base := p.pto()
+	deadline := p.progressBase().Add(base << min(p.ptoCount, maxPTOBackoff))
+	// Once the exponent saturates the original deadline is in the past.
+	// Never let a silent path spin the writer and flood probes under lock.
+	if !p.lastPTO.IsZero() {
+		floor := p.lastPTO.Add(base << min(max(p.ptoCount-1, 0), maxPTOBackoff-1))
+		if floor.After(deadline) {
+			deadline = floor
+		}
+	}
+	return deadline, true
 }
 
 // progressBase is the later of the last ACK progress and the send time of
@@ -52,6 +62,9 @@ func (p *mpPath) elicitingInFlight() bool { return p.elicitCount > 0 }
 
 // track adds a packet that was just sent.
 func (p *mpPath) track(sp *sentPacket) {
+	if p.suspect && len(sp.frames) > 0 {
+		p.fallbackPending = true
+	}
 	p.sent = append(p.sent, sp)
 	p.pktsSent++
 	p.bytesSent += uint64(sp.size)

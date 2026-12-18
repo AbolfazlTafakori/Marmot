@@ -96,17 +96,11 @@ func (n *Node) Snapshot() Status {
 	n.ctlMu.Lock()
 	scores := n.ctl.scores
 	n.ctlMu.Unlock()
-	for id, l := range n.links {
-		if s := l.session(); s != nil && live(s) {
-			byPeer[id] = append(byPeer[id], sessionStatus(s, true, scores))
-		}
-	}
-	for _, s := range n.acceptor.Sessions() {
-		if live(s) {
-			byPeer[s.Peer()] = append(byPeer[s.Peer()], sessionStatus(s, false, scores))
-		}
-	}
+	// Serialize folding with sampling so a retiring session cannot appear twice.
 	n.totalsMu.Lock()
+	for _, ref := range n.liveSessionInventoryLocked() {
+		byPeer[ref.s.Peer()] = append(byPeer[ref.s.Peer()], sessionStatus(ref.s, ref.outbound, scores))
+	}
 	closed := make(map[core.NodeID]byteTotals, len(n.closed))
 	for k, v := range n.closed {
 		closed[k] = v
@@ -127,7 +121,9 @@ func (n *Node) Snapshot() Status {
 			ps.BytesSent += ps.Sessions[j].BytesSent
 			ps.BytesRecv += ps.Sessions[j].BytesRecv
 		}
-		ps.QuotaExceeded = ps.QuotaBytes > 0 && ps.BytesSent+ps.BytesRecv >= ps.QuotaBytes
+		if pol := n.policies[id]; pol != nil {
+			ps.QuotaExceeded = pol.quota.Exceeded()
+		}
 		ps.State = peerState(ps.Sessions)
 		st.Peers = append(st.Peers, ps)
 	}
@@ -200,8 +196,8 @@ func sessionStatus(s session.PeerSession, outbound bool, scores map[string]map[u
 		Started:   s.Started(),
 		Ready:     cs.Ready,
 		Streams:   s.NumStreams(),
-		BytesSent: cs.SentOff,
-		BytesRecv: cs.RecvOff,
+		BytesSent: cs.SentOff + cs.DatagramBytesSent,
+		BytesRecv: cs.RecvOff + cs.DatagramBytesRecv,
 		FECData:   cs.FECData,
 		FECParity: cs.FECParity,
 		Paths:     paths,

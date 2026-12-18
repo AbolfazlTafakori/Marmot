@@ -1,0 +1,27 @@
+=== RUN   TestR07HundredSelectiveReloadsPreserveTCPAndUDP
+    r07_selective_reload_test.go:312: worker=4 samples=2651 p99_ms=6.587
+    r07_selective_reload_test.go:312: worker=6 bytes=767744 error=first missing UDP sequence 1585: read udp4 127.0.0.1:59893->127.0.0.1:60292: i/o timeout
+    r07_selective_reload_test.go:312: worker=6 samples=2999 p99_ms=10.186
+    r07_selective_reload_test.go:312: verified bulk MiB=5768.38 elapsed=38.014834546s
+    r07_selective_reload_test.go:304: mixed backend UDP received=3000/3000 entry native sent/received=3100/3099
+    r07_selective_reload_test.go:308: exit native sent/received=3100/3100
+--- FAIL: TestR07HundredSelectiveReloadsPreserveTCPAndUDP (38.19s)
+=== RUN   TestR07HundredSelectiveReloadsPreserveTCPAndUDP
+    r07_selective_reload_test.go:312: worker=4 samples=2260 p99_ms=23.628
+    r07_selective_reload_test.go:312: worker=6 bytes=767232 error=first missing UDP sequence 1976: read udp4 127.0.0.1:42057->127.0.0.1:55346: i/o timeout
+    r07_selective_reload_test.go:312: worker=6 samples=2997 p99_ms=33.215
+    r07_selective_reload_test.go:312: verified bulk MiB=3380.69 elapsed=38.001310643s
+    r07_selective_reload_test.go:304: mixed backend UDP received=3000/3000 entry native sent/received=3100/3096
+    r07_selective_reload_test.go:308: exit native sent/received=3099/3100
+--- FAIL: TestR07HundredSelectiveReloadsPreserveTCPAndUDP (38.25s)
+=== RUN   TestR07HundredSelectiveReloadsPreserveTCPAndUDP
+    r07_selective_reload_test.go:312: worker=4 samples=2578 p99_ms=9.627
+    r07_selective_reload_test.go:312: worker=6 bytes=767744 error=first missing UDP sequence 1179: read udp4 127.0.0.1:50903->127.0.0.1:33636: i/o timeout
+    r07_selective_reload_test.go:312: worker=6 samples=2999 p99_ms=14.661
+    r07_selective_reload_test.go:312: verified bulk MiB=5145.75 elapsed=38.001154732s
+    r07_selective_reload_test.go:304: mixed backend UDP received=3000/3000 entry native sent/received=3100/3099
+    r07_selective_reload_test.go:308: exit native sent/received=3100/3100
+--- FAIL: TestR07HundredSelectiveReloadsPreserveTCPAndUDP (38.22s)
+FAIL
+FAIL	marmot/internal/node	114.690s
+FAIL

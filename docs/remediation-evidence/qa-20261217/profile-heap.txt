@@ -1,0 +1,20 @@
+File: node.test
+Build ID: 64342124dc43a5c85d04606f3ececd45b8e42cca
+Type: alloc_space
+Time: 2026-12-17 17:15:59 CET
+Showing nodes accounting for 697.22MB, 91.51% of 761.92MB total
+Dropped 101 nodes (cum <= 3.81MB)
+Showing top 12 nodes out of 68
+      flat  flat%   sum%        cum   cum%
+  305.73MB 40.13% 40.13%   305.73MB 40.13%  marmot/internal/session.(*recvBuf).ensure
+  150.83MB 19.80% 59.92%   235.63MB 30.93%  marmot/internal/session.newMPStream
+   80.65MB 10.59% 70.51%    80.65MB 10.59%  marmot/internal/core.init.func1
+   78.30MB 10.28% 80.78%    78.30MB 10.28%  marmot/internal/session.newRing (inline)
+   31.15MB  4.09% 84.87%    31.15MB  4.09%  runtime.mallocgc
+   10.50MB  1.38% 86.25%    10.50MB  1.38%  marmot/internal/session.(*MPSession).Stats
+    8.50MB  1.12% 87.37%       10MB  1.31%  context.(*cancelCtx).propagateCancel
+    7.05MB  0.93% 88.29%     7.05MB  0.93%  marmot/internal/session.(*MPSession).appendNewLocked
+       7MB  0.92% 89.21%        7MB  0.92%  time.newTimer
+    6.50MB  0.85% 90.06%     6.50MB  0.85%  marmot/internal/session.newDeadline (inline)
+       6MB  0.79% 90.85%       13MB  1.71%  context.AfterFunc
+       5MB  0.66% 91.51%     8.50MB  1.12%  context.WithDeadlineCause

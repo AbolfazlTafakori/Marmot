@@ -1,0 +1,15 @@
+=== RUN   TestAdaptiveLaneLab
+=== RUN   TestAdaptiveLaneLab/equal
+    lane_comparison_test.go:191: active=1 reason=latency-cost baseline=7.52 probe=10.90 MiB/s delay=17.240238ms -> 35.938893ms
+    lane_comparison_test.go:196: unexpected lane count for equal
+=== RUN   TestAdaptiveLaneLab/shared
+    lane_comparison_test.go:191: active=1 reason=shared-queue-suspected baseline=6.06 probe=6.01 MiB/s delay=43.978396ms -> 65.250841ms
+=== RUN   TestAdaptiveLaneLab/asymmetric
+    lane_comparison_test.go:191: active=1 reason=latency-cost baseline=6.98 probe=7.77 MiB/s delay=35.699996ms -> 77.343698ms
+--- FAIL: TestAdaptiveLaneLab (21.67s)
+    --- FAIL: TestAdaptiveLaneLab/equal (7.22s)
+    --- PASS: TestAdaptiveLaneLab/shared (7.32s)
+    --- PASS: TestAdaptiveLaneLab/asymmetric (7.13s)
+FAIL
+FAIL	marmot/internal/session	21.685s
+FAIL

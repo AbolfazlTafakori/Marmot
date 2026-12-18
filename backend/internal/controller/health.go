@@ -6,21 +6,25 @@ import (
 	"marmot/internal/core"
 )
 
+// Membership isolates a peer’s health and routing preferences within a tunnel.
+type Membership struct{ Tunnel, Peer core.NodeID }
+
 // health rates each peer from its best path: loss lowers it, and a peer
 // reachable only through relays counts half.
-func (c *Controller) health(paths []PathSample) map[core.NodeID]float64 {
+func (c *Controller) health(paths []PathSample) map[Membership]float64 {
 	type agg struct {
 		bestLoss float64
 		direct   bool
 		any      bool
 	}
-	peers := map[core.NodeID]*agg{}
+	peers := map[Membership]*agg{}
 	for i := range paths {
 		p := &paths[i]
-		a := peers[p.Peer]
+		key := Membership{Tunnel: p.Tunnel, Peer: p.Peer}
+		a := peers[key]
 		if a == nil {
 			a = &agg{bestLoss: 1}
-			peers[p.Peer] = a
+			peers[key] = a
 		}
 		a.any = true
 		a.bestLoss = math.Min(a.bestLoss, c.paths[pathKey{p.Session, p.PathID}].loss)
@@ -28,7 +32,7 @@ func (c *Controller) health(paths []PathSample) map[core.NodeID]float64 {
 			a.direct = true
 		}
 	}
-	out := make(map[core.NodeID]float64, len(peers))
+	out := make(map[Membership]float64, len(peers))
 	for id, a := range peers {
 		h := 1 - 2*a.bestLoss
 		if !a.direct {

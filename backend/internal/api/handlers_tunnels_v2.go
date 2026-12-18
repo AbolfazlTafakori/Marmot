@@ -3,21 +3,34 @@ package api
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"marmot/internal/config"
 	"marmot/internal/node"
 )
 
+type laneView struct {
+	LaneDecision string  `json:"laneDecision,omitempty"`
+	Session      string  `json:"session"`
+	ID           uint64  `json:"id"`
+	IDText       string  `json:"idText"`
+	Transport    string  `json:"transport"`
+	State        string  `json:"state"`
+	RTTMs        float64 `json:"rttMs,omitempty"`
+	Acked        *uint64 `json:"ackedBytes,omitempty"`
+}
 type tunnelMemberView struct {
-	PeerID    string `json:"peerId"`
-	Role      string `json:"role"`
-	Weight    int    `json:"weight"`
-	Priority  int    `json:"priority"`
-	Enabled   bool   `json:"enabled"`
-	Ready     bool   `json:"ready"`
-	Lanes     int    `json:"lanes"`
-	BytesUsed uint64 `json:"bytesUsed"`
+	SourceIPs []string   `json:"sourceIPs,omitempty"`
+	Paths     []laneView `json:"paths,omitempty"`
+	PeerID    string     `json:"peerId"`
+	Role      string     `json:"role"`
+	Weight    int        `json:"weight"`
+	Priority  int        `json:"priority"`
+	Enabled   bool       `json:"enabled"`
+	Ready     bool       `json:"ready"`
+	Lanes     int        `json:"lanes"`
+	BytesUsed uint64     `json:"bytesUsed"`
 }
 
 type tunnelServiceView struct {
@@ -33,64 +46,118 @@ type tunnelServiceView struct {
 }
 
 type tunnelView struct {
-	ID            string              `json:"id"`
-	Name          string              `json:"name"`
-	Enabled       bool                `json:"enabled"`
-	State         string              `json:"state"`
-	Mode          string              `json:"mode"`
-	Profile       string              `json:"profile"`
-	Routing       string              `json:"routing"`
-	Generation    uint64              `json:"generation"`
-	ReadyMembers  int                 `json:"readyMembers"`
-	TotalMembers  int                 `json:"totalMembers"`
-	ActiveLanes   int                 `json:"activeLanes"`
-	StandbyLanes  int                 `json:"standbyLanes"`
-	BytesUsed     uint64              `json:"bytesUsed"`
-	QuotaBytes    uint64              `json:"quotaBytes"`
-	QuotaExceeded bool                `json:"quotaExceeded"`
-	LastError     string              `json:"lastError,omitempty"`
-	UpdatedAt     string              `json:"updatedAt"`
-	Members       []tunnelMemberView  `json:"members"`
-	Services      []tunnelServiceView `json:"services"`
+	RateBps             int64               `json:"rateBps"`
+	MinReadyLanes       int                 `json:"minReadyLanes"`
+	AdaptiveLanes       bool                `json:"adaptiveLanes"`
+	TargetActiveLanes   int                 `json:"targetActiveLanes"`
+	WarmStandbyLanes    int                 `json:"warmStandbyLanes"`
+	MaxTotalLanes       int                 `json:"maxTotalLanes"`
+	AllowAmbiguousRetry bool                `json:"allowAmbiguousRetry"`
+	ID                  string              `json:"id"`
+	Name                string              `json:"name"`
+	Enabled             bool                `json:"enabled"`
+	State               string              `json:"state"`
+	Mode                string              `json:"mode"`
+	Profile             string              `json:"profile"`
+	Routing             string              `json:"routing"`
+	Generation          uint64              `json:"generation"`
+	ReadyMembers        int                 `json:"readyMembers"`
+	TotalMembers        int                 `json:"totalMembers"`
+	ActiveLanes         int                 `json:"activeLanes"`
+	StandbyLanes        int                 `json:"standbyLanes"`
+	BytesUsed           uint64              `json:"bytesUsed"`
+	QuotaBytes          uint64              `json:"quotaBytes"`
+	QuotaExceeded       bool                `json:"quotaExceeded"`
+	LastError           string              `json:"lastError,omitempty"`
+	UpdatedAt           string              `json:"updatedAt"`
+	Members             []tunnelMemberView  `json:"members"`
+	Services            []tunnelServiceView `json:"services"`
+}
+
+type tunnelMemberReq struct {
+	SourceIPs []string `json:"sourceIPs,omitempty"`
+	PeerID    string   `json:"peerId"`
+	Role      string   `json:"role"`
+	Weight    int      `json:"weight"`
+	Priority  int      `json:"priority"`
+}
+
+type tunnelServiceReq struct {
+	ID         string   `json:"id"`
+	Kind       string   `json:"kind"`
+	Bind       string   `json:"bind"`
+	Port       uint16   `json:"port"`
+	TargetPort uint16   `json:"targetPort"`
+	Protocols  []string `json:"protocols"`
+	Class      string   `json:"class"`
 }
 
 type tunnelCreateReq struct {
-	ID                string `json:"id"`
-	Name              string `json:"name"`
-	Mode              string `json:"mode"`
-	Profile           string `json:"profile"`
-	Routing           string `json:"routing"`
-	TargetActiveLanes int    `json:"targetActiveLanes"`
-	WarmStandbyLanes  int    `json:"warmStandbyLanes"`
-	QuotaBytes        int64  `json:"quotaBytes"`
-	RateBps           int64  `json:"rateBps"`
-	Members           []struct {
-		PeerID   string `json:"peerId"`
-		Role     string `json:"role"`
-		Weight   int    `json:"weight"`
-		Priority int    `json:"priority"`
-	} `json:"members"`
-	Services []struct {
-		ID         string   `json:"id"`
-		Kind       string   `json:"kind"`
-		Bind       string   `json:"bind"`
-		Port       uint16   `json:"port"`
-		TargetPort uint16   `json:"targetPort"`
-		Protocols  []string `json:"protocols"`
-		Class      string   `json:"class"`
-	} `json:"services"`
+	ID                  string             `json:"id"`
+	Name                string             `json:"name"`
+	Mode                string             `json:"mode"`
+	Profile             string             `json:"profile"`
+	Routing             string             `json:"routing"`
+	MinReadyLanes       int                `json:"minReadyLanes"`
+	AdaptiveLanes       bool               `json:"adaptiveLanes"`
+	TargetActiveLanes   int                `json:"targetActiveLanes"`
+	WarmStandbyLanes    int                `json:"warmStandbyLanes"`
+	MaxTotalLanes       int                `json:"maxTotalLanes"`
+	AllowAmbiguousRetry bool               `json:"allowAmbiguousRetry"`
+	QuotaBytes          int64              `json:"quotaBytes"`
+	RateBps             int64              `json:"rateBps"`
+	Members             []tunnelMemberReq  `json:"members"`
+	Services            []tunnelServiceReq `json:"services"`
+}
+
+// tunnelUpdateReq uses pointer fields so omitted fields (nil) are strictly
+// distinguished from explicit zero/false/empty values on partial updates (R01).
+type tunnelUpdateReq struct {
+	Name                *string             `json:"name"`
+	Mode                *string             `json:"mode"`
+	Profile             *string             `json:"profile"`
+	Routing             *string             `json:"routing"`
+	MinReadyLanes       *int                `json:"minReadyLanes"`
+	AdaptiveLanes       *bool               `json:"adaptiveLanes"`
+	TargetActiveLanes   *int                `json:"targetActiveLanes"`
+	WarmStandbyLanes    *int                `json:"warmStandbyLanes"`
+	MaxTotalLanes       *int                `json:"maxTotalLanes"`
+	AllowAmbiguousRetry *bool               `json:"allowAmbiguousRetry"`
+	QuotaBytes          *int64              `json:"quotaBytes"`
+	RateBps             *int64              `json:"rateBps"`
+	Members             *[]tunnelMemberReq  `json:"members"`
+	Services            *[]tunnelServiceReq `json:"services"`
 }
 
 type tunnelCloneReq struct {
-	NewID   string `json:"newId"`
-	NewName string `json:"newName"`
-	NewPort uint16 `json:"newPort"`
+	NewID    string   `json:"newId"`
+	NewName  string   `json:"newName"`
+	NewPort  uint16   `json:"newPort"`
+	NewPorts []uint16 `json:"newPorts"`
 }
 
 func toTunnelView(t *node.TunnelStatus) tunnelView {
 	members := make([]tunnelMemberView, 0, len(t.Members))
 	for _, m := range t.Members {
-		members = append(members, tunnelMemberView{
+		paths := make([]laneView, 0, len(m.Paths))
+		for i := range m.Paths {
+			path := &m.Paths[i]
+			p := path.Path
+			v := laneView{LaneDecision: path.LaneDecision, Session: path.Session, ID: p.ID, IDText: strconv.FormatUint(p.ID, 10), Transport: p.Meta.Transport, State: "standby", RTTMs: float64(p.RTT.Microseconds()) / 1000}
+			switch {
+			case p.Draining:
+				v.State = "draining"
+			case p.Suspect:
+				v.State = "suspect"
+			case p.Active:
+				v.State = "active"
+			}
+			if path.Version == 2 {
+				v.Acked = &p.UsefulBytesAcked
+			}
+			paths = append(paths, v)
+		}
+		members = append(members, tunnelMemberView{SourceIPs: m.SourceIPs, Paths: paths,
 			PeerID:    m.PeerID,
 			Role:      m.Role,
 			Weight:    m.Weight,
@@ -117,35 +184,49 @@ func toTunnelView(t *node.TunnelStatus) tunnelView {
 		})
 	}
 	return tunnelView{
-		ID:            t.ID,
-		Name:          t.Name,
-		Enabled:       t.Enabled,
-		State:         string(t.State),
-		Mode:          t.Mode,
-		Profile:       t.Profile,
-		Routing:       t.Routing,
-		Generation:    t.Generation,
-		ReadyMembers:  t.ReadyMembers,
-		TotalMembers:  t.TotalMembers,
-		ActiveLanes:   t.ActiveLanes,
-		StandbyLanes:  t.StandbyLanes,
-		BytesUsed:     t.BytesUsed,
-		QuotaBytes:    t.QuotaBytes,
-		QuotaExceeded: t.QuotaExceeded,
-		LastError:     t.LastError,
-		UpdatedAt:     t.UpdatedAt.UTC().Format(time.RFC3339),
-		Members:       members,
-		Services:      services,
+		ID:                  t.ID,
+		Name:                t.Name,
+		Enabled:             t.Enabled,
+		State:               string(t.State),
+		Mode:                t.Mode,
+		Profile:             t.Profile,
+		Routing:             t.Routing,
+		RateBps:             int64(t.Policy.RateBps),
+		MinReadyLanes:       t.Policy.MinReadyLanes,
+		AdaptiveLanes:       t.Policy.AdaptiveLanes,
+		TargetActiveLanes:   t.Policy.TargetActiveLanes,
+		WarmStandbyLanes:    t.Policy.WarmStandbyLanes,
+		MaxTotalLanes:       t.Policy.MaxTotalLanes,
+		AllowAmbiguousRetry: t.Policy.AllowAmbiguousRetry,
+		Generation:          t.Generation,
+		ReadyMembers:        t.ReadyMembers,
+		TotalMembers:        t.TotalMembers,
+		ActiveLanes:         t.ActiveLanes,
+		StandbyLanes:        t.StandbyLanes,
+		BytesUsed:           t.BytesUsed,
+		QuotaBytes:          t.QuotaBytes,
+		QuotaExceeded:       t.QuotaExceeded,
+		LastError:           t.LastError,
+		UpdatedAt:           t.UpdatedAt.UTC().Format(time.RFC3339),
+		Members:             members,
+		Services:            services,
 	}
 }
 
 func (s *Server) handleTunnelsList(w http.ResponseWriter, _ *http.Request, _ *authCtx) {
+	s.cfgMu.Lock()
+	defer s.cfgMu.Unlock()
+	_, version, err := s.readConfigFile()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "read_config", "unable to load configuration revision")
+		return
+	}
 	list := s.cfg.Node.Tunnels()
 	views := make([]tunnelView, 0, len(list))
 	for i := range list {
 		views = append(views, toTunnelView(&list[i]))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"tunnels": views})
+	writeJSON(w, http.StatusOK, map[string]any{"tunnels": views, "version": version})
 }
 
 func (s *Server) handleTunnelCreate(w http.ResponseWriter, r *http.Request, a *authCtx) {
@@ -161,15 +242,19 @@ func (s *Server) handleTunnelCreate(w http.ResponseWriter, r *http.Request, a *a
 		Mode:    req.Mode,
 		Profile: req.Profile,
 		Policy: config.TunnelPolicy{
-			Routing:           req.Routing,
-			TargetActiveLanes: req.TargetActiveLanes,
-			WarmStandbyLanes:  req.WarmStandbyLanes,
-			Quota:             config.ByteSize(req.QuotaBytes),
-			RateBps:           config.ByteSize(req.RateBps),
+			Routing:             req.Routing,
+			MinReadyLanes:       req.MinReadyLanes,
+			AdaptiveLanes:       req.AdaptiveLanes,
+			TargetActiveLanes:   req.TargetActiveLanes,
+			WarmStandbyLanes:    req.WarmStandbyLanes,
+			MaxTotalLanes:       req.MaxTotalLanes,
+			AllowAmbiguousRetry: req.AllowAmbiguousRetry,
+			Quota:               config.ByteSize(req.QuotaBytes),
+			RateBps:             config.ByteSize(req.RateBps),
 		},
 	}
 	for _, m := range req.Members {
-		tun.Members = append(tun.Members, config.TunnelMember{
+		tun.Members = append(tun.Members, config.TunnelMember{SourceIPs: m.SourceIPs,
 			PeerID:   m.PeerID,
 			Role:     m.Role,
 			Weight:   m.Weight,
@@ -281,19 +366,45 @@ func (s *Server) handleTunnelDelete(w http.ResponseWriter, r *http.Request, a *a
 	writeJSON(w, http.StatusOK, map[string]any{"version": loaded.Version, "warnings": warnings})
 }
 
+func validateTunnelUpdateReq(req *tunnelUpdateReq) error {
+	if req.MinReadyLanes != nil && *req.MinReadyLanes < 0 {
+		return errors.New("minReadyLanes must be >= 0")
+	}
+	if req.TargetActiveLanes != nil && *req.TargetActiveLanes < 1 {
+		return errors.New("targetActiveLanes must be >= 1")
+	}
+	if req.WarmStandbyLanes != nil && *req.WarmStandbyLanes < 0 {
+		return errors.New("warmStandbyLanes must be >= 0")
+	}
+	if req.MaxTotalLanes != nil && *req.MaxTotalLanes < 0 {
+		return errors.New("maxTotalLanes must be >= 0")
+	}
+	if req.QuotaBytes != nil && *req.QuotaBytes < 0 {
+		return errors.New("quotaBytes must be >= 0")
+	}
+	if req.RateBps != nil && *req.RateBps < 0 {
+		return errors.New("rateBps must be >= 0")
+	}
+	if req.Members != nil && len(*req.Members) == 0 {
+		return errors.New("members cannot be empty")
+	}
+	if req.Services != nil && len(*req.Services) == 0 {
+		return errors.New("services cannot be empty")
+	}
+	return nil
+}
+
 func (s *Server) handleTunnelUpdate(w http.ResponseWriter, r *http.Request, a *authCtx) {
 	id := r.PathValue("tunnelId")
-	var req tunnelCreateReq
+	var req tunnelUpdateReq
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	if ifMatch := r.Header.Get("If-Match"); ifMatch != "" {
-		if _, version, err := s.readConfigFile(); err == nil && version != "" && version != ifMatch {
-			writeError(w, http.StatusConflict, "version_conflict", "configuration was modified concurrently; reload and retry")
-			return
-		}
+	if err := validateTunnelUpdateReq(&req); err != nil {
+		writeError(w, http.StatusUnprocessableEntity, "invalid_config", err.Error())
+		return
 	}
-	loaded, warnings, err := s.mutateConfig(func(c *config.Config) error {
+	loaded, warnings, err := s.mutateConfigIfMatch(r.Header.Get("If-Match"), func(c *config.Config) error {
 		idx := -1
 		for i := range c.Tunnels {
 			if c.Tunnels[i].ID == id {
@@ -305,55 +416,43 @@ func (s *Server) handleTunnelUpdate(w http.ResponseWriter, r *http.Request, a *a
 			return &apiError{http.StatusNotFound, "not_found", "tunnel not found"}
 		}
 		cur := c.Tunnels[idx]
-		if req.Name != "" {
-			cur.Name = req.Name
+		if req.Name != nil {
+			cur.Name = *req.Name
 		}
-		if req.Mode != "" {
-			cur.Mode = req.Mode
+		if req.Mode != nil {
+			cur.Mode = *req.Mode
 		}
-		if req.Profile != "" {
-			cur.Profile = req.Profile
+		if req.Profile != nil {
+			cur.Profile = *req.Profile
 		}
-		if req.Routing != "" {
-			cur.Policy.Routing = req.Routing
+		if req.Routing != nil {
+			cur.Policy.Routing = *req.Routing
 		}
-		if req.TargetActiveLanes > 0 {
-			cur.Policy.TargetActiveLanes = req.TargetActiveLanes
+		if req.MinReadyLanes != nil {
+			cur.Policy.MinReadyLanes = *req.MinReadyLanes
 		}
-		if req.WarmStandbyLanes >= 0 && req.WarmStandbyLanes != cur.Policy.WarmStandbyLanes {
-			cur.Policy.WarmStandbyLanes = req.WarmStandbyLanes
+		if req.AdaptiveLanes != nil {
+			cur.Policy.AdaptiveLanes = *req.AdaptiveLanes
 		}
-		if req.QuotaBytes >= 0 {
-			cur.Policy.Quota = config.ByteSize(req.QuotaBytes)
+		if req.TargetActiveLanes != nil {
+			cur.Policy.TargetActiveLanes = *req.TargetActiveLanes
 		}
-		if req.RateBps >= 0 {
-			cur.Policy.RateBps = config.ByteSize(req.RateBps)
+		if req.WarmStandbyLanes != nil {
+			cur.Policy.WarmStandbyLanes = *req.WarmStandbyLanes
 		}
-		if len(req.Members) > 0 {
-			cur.Members = cur.Members[:0]
-			for _, m := range req.Members {
-				cur.Members = append(cur.Members, config.TunnelMember{
-					PeerID:   m.PeerID,
-					Role:     m.Role,
-					Weight:   m.Weight,
-					Priority: m.Priority,
-				})
-			}
+		if req.MaxTotalLanes != nil {
+			cur.Policy.MaxTotalLanes = *req.MaxTotalLanes
 		}
-		if len(req.Services) > 0 {
-			cur.Services = cur.Services[:0]
-			for _, sv := range req.Services {
-				cur.Services = append(cur.Services, config.TunnelService{
-					ID:         sv.ID,
-					Kind:       sv.Kind,
-					Bind:       sv.Bind,
-					Port:       sv.Port,
-					TargetPort: sv.TargetPort,
-					Protocols:  sv.Protocols,
-					Class:      sv.Class,
-				})
-			}
+		if req.AllowAmbiguousRetry != nil {
+			cur.Policy.AllowAmbiguousRetry = *req.AllowAmbiguousRetry
 		}
+		if req.QuotaBytes != nil {
+			cur.Policy.Quota = config.ByteSize(*req.QuotaBytes)
+		}
+		if req.RateBps != nil {
+			cur.Policy.RateBps = config.ByteSize(*req.RateBps)
+		}
+		mergeTunnelLists(&cur, &req)
 		c.Tunnels[idx] = cur
 		return nil
 	})
@@ -405,10 +504,33 @@ func (s *Server) handleTunnelClone(w http.ResponseWriter, r *http.Request, a *au
 		} else {
 			cloned.Name = src.Name + " (Copy)"
 		}
-		cloned.Members = append([]config.TunnelMember(nil), src.Members...)
+		cloned.Members = make([]config.TunnelMember, len(src.Members))
+		for i, m := range src.Members {
+			if m.Enabled != nil {
+				v := *m.Enabled
+				m.Enabled = &v
+			}
+			cloned.Members[i] = m
+		}
 		cloned.Services = make([]config.TunnelService, len(src.Services))
-		copy(cloned.Services, src.Services)
-		if req.NewPort > 0 && len(cloned.Services) > 0 {
+		for i := range src.Services {
+			sv := src.Services[i]
+			sv.Protocols = append([]string(nil), sv.Protocols...)
+			sv.AllowedTargets = append([]string(nil), sv.AllowedTargets...)
+			if sv.ProxyV2 != nil {
+				proxy := *sv.ProxyV2
+				sv.ProxyV2 = &proxy
+			}
+			cloned.Services[i] = sv
+		}
+		if len(req.NewPorts) > 0 {
+			if len(req.NewPorts) != len(cloned.Services) {
+				return &apiError{http.StatusUnprocessableEntity, "invalid_config", "newPorts length must match cloned tunnel service count"}
+			}
+			for i, p := range req.NewPorts {
+				cloned.Services[i].Port = p
+			}
+		} else if req.NewPort > 0 && len(cloned.Services) > 0 {
 			cloned.Services[0].Port = req.NewPort
 		}
 		c.SchemaVersion = 2
@@ -433,4 +555,38 @@ func (s *Server) handleTunnelClone(w http.ResponseWriter, r *http.Request, a *au
 		"tunnel":   created,
 		"warnings": warnings,
 	})
+}
+
+// mergeTunnelLists replaces list membership but retains fields that the panel
+// cannot represent. Match by stable ID, never by position in a reordered list.
+func mergeTunnelLists(cur *config.Tunnel, req *tunnelUpdateReq) {
+	if req.Members != nil {
+		old := make(map[string]config.TunnelMember, len(cur.Members))
+		for _, m := range cur.Members {
+			old[m.PeerID] = m
+		}
+		cur.Members = make([]config.TunnelMember, 0, len(*req.Members))
+		for _, m := range *req.Members {
+			next := old[m.PeerID]
+			if m.SourceIPs != nil {
+				next.SourceIPs = m.SourceIPs
+			}
+			next.PeerID, next.Role, next.Weight, next.Priority = m.PeerID, m.Role, m.Weight, m.Priority
+			cur.Members = append(cur.Members, next)
+		}
+	}
+	if req.Services != nil {
+		old := make(map[string]config.TunnelService, len(cur.Services))
+		for i := range cur.Services {
+			sv := &cur.Services[i]
+			old[sv.ID] = *sv
+		}
+		cur.Services = make([]config.TunnelService, 0, len(*req.Services))
+		for _, sv := range *req.Services {
+			next := old[sv.ID]
+			next.ID, next.Kind, next.Bind, next.Port, next.TargetPort, next.Class = sv.ID, sv.Kind, sv.Bind, sv.Port, sv.TargetPort, sv.Class
+			next.Protocols = append([]string(nil), sv.Protocols...)
+			cur.Services = append(cur.Services, next)
+		}
+	}
 }

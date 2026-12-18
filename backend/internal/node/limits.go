@@ -17,7 +17,7 @@ type peerPolicy struct {
 	limiter *core.RateLimiter
 }
 
-// shapedStream enforces O(1) atomic per-peer hard quota and token-bucket rate
+// shapedStream enforces atomic per-peer hard quota and token-bucket rate
 // limits across both byte streams and native UDP DATAGRAM frames without hiding
 // session.DatagramStream or TCP half-close (CloseWrite).
 type shapedStream struct {
@@ -52,37 +52,66 @@ func (s *shapedStream) CloseWrite() error {
 	return core.ErrHalfCloseUnsupported
 }
 
-func (s *shapedStream) Read(b []byte) (int, error) {
-	if len(b) == 0 {
+func (s *shapedStream) Read(b []byte) (int, error) { return s.readPayload(b, false) }
+
+// Read before reserving so an idle socket cannot monopolize credit. All
+// scopes admit the same payload or none of it, even on concurrent reads.
+func (s *shapedStream) readPayload(b []byte, datagram bool) (int, error) {
+	if len(b) == 0 && !datagram {
 		return 0, nil
 	}
-	if s.quota.Exceeded() {
-		_ = s.Close()
-		return 0, ErrPeerQuotaExceeded
-	}
-	maxRead := len(b)
-	if rem, limited := s.quota.Remaining(); limited {
-		if rem == 0 {
+	var stack [3]*core.QuotaCounter
+	counters := stack[:0]
+	var raw session.Stream = s
+	for {
+		layer, ok := raw.(*shapedStream)
+		if !ok {
+			break
+		}
+		raw = layer.Stream
+		q := layer.quota
+		if q == nil {
+			continue
+		}
+		if q.Exceeded() {
 			_ = s.Close()
 			return 0, ErrPeerQuotaExceeded
 		}
-		if int(rem) < maxRead {
-			maxRead = int(rem)
+		if rem, limited := q.Remaining(); !datagram && limited && rem < uint64(len(b)) {
+			if rem == 0 {
+				_ = s.Close()
+				return 0, ErrPeerQuotaExceeded
+			}
+			b = b[:rem]
 		}
+		counters = append(counters, q)
 	}
-	n, err := s.Stream.Read(b[:maxRead])
-	if n > 0 {
-		withinCap := s.quota.Charge(uint64(n))
-		if s.limiter != nil {
-			if werr := s.limiter.Wait(s.ctx, n); werr != nil {
+	var n int
+	var err error
+	if datagram {
+		n, err = session.ReadDatagram(raw, b)
+	} else {
+		n, err = raw.Read(b)
+	}
+	if n <= 0 {
+		return n, err
+	}
+	leases, ok := core.ReserveHierarchy(counters, uint64(n))
+	if !ok {
+		_ = s.Close()
+		return 0, ErrPeerQuotaExceeded
+	}
+	for _, lease := range leases {
+		lease.Commit(uint64(n))
+	}
+	for layer := s; layer != nil; {
+		if layer.limiter != nil {
+			if werr := layer.limiter.Wait(layer.ctx, n); werr != nil {
 				_ = s.Close()
 				return n, werr
 			}
 		}
-		if !withinCap {
-			_ = s.Close()
-			return n, ErrPeerQuotaExceeded
-		}
+		layer, _ = layer.Stream.(*shapedStream)
 	}
 	return n, err
 }
@@ -134,31 +163,7 @@ func (s *shapedStream) WriteDatagram(scratch, payload []byte) error {
 // ReadDatagram preserves native unreliable DATAGRAM reads on the underlying
 // session stream while accounting received payload bytes against peer quota
 // and rate.
-func (s *shapedStream) ReadDatagram(buf []byte) (int, error) {
-	if s.quota.Exceeded() {
-		_ = s.Close()
-		return 0, ErrPeerQuotaExceeded
-	}
-	n, err := session.ReadDatagram(s.Stream, buf)
-	if err != nil {
-		return n, err
-	}
-	if n > 0 {
-		lease, ok := s.quota.Reserve(uint64(n))
-		if !ok {
-			_ = s.Close()
-			return 0, ErrPeerQuotaExceeded
-		}
-		lease.Commit(uint64(n))
-		if s.limiter != nil {
-			if werr := s.limiter.Wait(s.ctx, n); werr != nil {
-				_ = s.Close()
-				return n, werr
-			}
-		}
-	}
-	return n, nil
-}
+func (s *shapedStream) ReadDatagram(buf []byte) (int, error) { return s.readPayload(buf, true) }
 
 func buildPeerPolicies(prev map[core.NodeID]*peerPolicy, c *config.Config) map[core.NodeID]*peerPolicy {
 	out := make(map[core.NodeID]*peerPolicy, len(c.Peers))
@@ -173,7 +178,7 @@ func buildPeerPolicies(prev map[core.NodeID]*peerPolicy, c *config.Config) map[c
 		var qc *core.QuotaCounter
 		var lim *core.RateLimiter
 		if old := prev[id]; old != nil {
-			if old.quota != nil && q > 0 {
+			if old.quota != nil {
 				old.quota.SetLimit(q)
 				qc = old.quota
 			}
@@ -182,15 +187,14 @@ func buildPeerPolicies(prev map[core.NodeID]*peerPolicy, c *config.Config) map[c
 				lim = old.limiter
 			}
 		}
-		if qc == nil && q > 0 {
+		// Keep a stable counter even before a cap is enabled on live streams.
+		if qc == nil {
 			qc = core.NewQuotaCounter(q)
 		}
 		if lim == nil && rate > 0 {
 			lim = core.NewRateLimiter(rate)
 		}
-		if qc != nil || lim != nil {
-			out[id] = &peerPolicy{quota: qc, limiter: lim}
-		}
+		out[id] = &peerPolicy{quota: qc, limiter: lim}
 	}
 	return out
 }
@@ -205,25 +209,15 @@ func (n *Node) peerTotalBytes(id core.NodeID) uint64 {
 		return pol.quota.Used()
 	}
 
-	n.totalsMu.Lock()
-	tot := n.closed[id].sent + n.closed[id].recv
-	n.totalsMu.Unlock()
-
 	n.mu.RLock()
-	if l := n.links[id]; l != nil {
-		if s := l.session(); s != nil && live(s) {
-			cs := s.Stats()
-			tot += cs.SentOff + cs.RecvOff
-		}
-	}
-	acc := n.acceptor
-	n.mu.RUnlock()
-	if acc != nil {
-		for _, s := range acc.Sessions() {
-			if s.Peer() == id && live(s) {
-				cs := s.Stats()
-				tot += cs.SentOff + cs.RecvOff
-			}
+	defer n.mu.RUnlock()
+	n.totalsMu.Lock()
+	defer n.totalsMu.Unlock()
+	tot := n.closed[id].sent + n.closed[id].recv
+	for _, ref := range n.liveSessionInventoryLocked() {
+		if ref.s.Peer() == id {
+			cs := ref.s.Stats()
+			tot += cs.SentOff + cs.RecvOff + cs.DatagramBytesSent + cs.DatagramBytesRecv
 		}
 	}
 	return tot

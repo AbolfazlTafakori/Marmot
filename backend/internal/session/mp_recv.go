@@ -16,13 +16,34 @@ var errSessionProtocol = errors.New("session: protocol violation")
 // to p: replies are left for p's writer.
 func (s *MPSession) readLoop(p *mpPath) {
 	defer s.wg.Done()
+	defer close(p.readerDone)
 	for {
 		typ, body, err := p.conn.ReadRecord()
 		if err != nil {
 			s.pathFailed(p, err)
 			return
 		}
+		// On local shutdown discard inbound records while the writer
+		// finishes the close handshake. Never deliver data after revocation.
+		select {
+		case <-s.done:
+			continue
+		default:
+		}
 		if err := s.onRecord(p, typ, body); err != nil {
+			if errors.Is(err, errPathRetired) && !p.datagram {
+				// The peer is done sending. Let our sole writer finish its
+				// current batch before closing, including native DATAGRAMs
+				// that cannot be replayed. A stalled writer remains subject
+				// to the normal path watchdog.
+				s.mu.Lock()
+				p.peerRetired, p.draining = true, true
+				s.reorderLocked()
+				s.mu.Unlock()
+				signal(p.wake)
+				s.wakeWriters()
+				return
+			}
 			switch {
 			case errors.Is(err, errSessionProtocol):
 				s.log.Warn("protocol violation; closing session", "via", p.meta, "err", err)

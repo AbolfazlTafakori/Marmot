@@ -28,21 +28,22 @@ const (
 // linkDeps is what a peerLink needs from its node. It is a snapshot taken
 // when the link starts; a reload that changes it restarts the link.
 type linkDeps struct {
-	local          *crypto.Identity
-	localID        core.NodeID
-	tunnelID       core.NodeID // empty for legacy peer-level link
-	caps           uint32
-	conn           session.ConnConfig
-	standby        int
-	rotateBytes    uint64
-	rotateInterval time.Duration
-	events         *eventBus
-	serve          func(session.PeerSession) // starts the stream accept loop
-	relayVias      func(target core.NodeID) []core.NodeID
-	dialRelay      func(ctx context.Context, via, target core.NodeID) (transport.Conn, error)
-	reportDial     func(c mesh.Candidate, ok bool) // for the controller
-	reconnectSem   chan struct{}                   // global cap on concurrent reconnects
-	log            *slog.Logger
+	local              *crypto.Identity
+	localID            core.NodeID
+	tunnelID           core.NodeID // empty for legacy peer-level link
+	caps               uint32
+	conn               session.ConnConfig
+	standby            int
+	rotateBytes        uint64
+	rotateInterval     time.Duration
+	events             *eventBus
+	serve              func(session.PeerSession) // starts the stream accept loop
+	relayVias          func(target core.NodeID) []core.NodeID
+	hasConfiguredRelay func(target core.NodeID) bool
+	dialRelay          func(ctx context.Context, via, target core.NodeID) (transport.Conn, error)
+	reportDial         func(c mesh.Candidate, ok bool) // for the controller
+	reconnectSem       chan struct{}                   // global cap on concurrent reconnects
+	log                *slog.Logger
 }
 
 // peerLink keeps one outbound session to a peer alive: it dials, keeps
@@ -63,11 +64,12 @@ type peerLink struct {
 	plan      *mesh.Planner
 	relayTurn bool // whether a relayed route goes first next time
 
-	mu      sync.Mutex
-	sess    session.PeerSession
-	pref    func(mesh.Candidate) int // from the controller; applied by run
-	replace []uint64                 // lossy paths the controller wants replaced
-	hops    map[string]time.Duration // hop interval by path transport|remote
+	mu                    sync.Mutex
+	laneTarget, laneTotal int
+	sess                  session.PeerSession
+	pref                  func(mesh.Candidate) int // from the controller; applied by run
+	replace               []uint64                 // lossy paths the controller wants replaced
+	hops                  map[string]time.Duration // hop interval by path transport|remote
 
 	wake      chan struct{} // wakes maintain
 	relayWake chan struct{} // wakes the relay watcher
@@ -82,6 +84,7 @@ func startLink(deps linkDeps, p config.Peer, key ed25519.PublicKey, routes linkR
 		plan: mesh.NewPlanner(routes.build(time.Now()), nil),
 		wake: make(chan struct{}, 1), relayWake: make(chan struct{}, 1), cancel: cancel, done: make(chan struct{}),
 	}
+	l.laneTarget, l.laneTotal = deps.conn.TargetActiveLanes, 1+deps.standby
 	l.deps.log = deps.log.With("peer", p.ID)
 	go l.run(ctx)
 	return l
@@ -102,23 +105,29 @@ func (l *peerLink) session() session.PeerSession {
 
 func (l *peerLink) setSession(s session.PeerSession) {
 	l.mu.Lock()
+	if l.sess != s {
+		l.replace = nil
+		l.pref = nil
+	}
 	l.sess = s
 	l.mu.Unlock()
 }
 
 // setPreference hands the planner the controller's candidate order; run
 // applies it before its next choice.
-func (l *peerLink) setPreference(pref func(mesh.Candidate) int) {
+func (l *peerLink) setPreference(expected session.PeerSession, pref func(mesh.Candidate) int) {
 	l.mu.Lock()
-	l.pref = pref
+	if l.sess == expected {
+		l.pref = pref
+	}
 	l.mu.Unlock()
 }
 
 // requestReplace asks the link to replace a lossy path of its session
 // make-before-break.
-func (l *peerLink) requestReplace(pathID uint64) {
+func (l *peerLink) requestReplace(expected session.PeerSession, pathID uint64) {
 	l.mu.Lock()
-	if len(l.replace) < 8 {
+	if l.sess == expected && live(expected) && len(l.replace) < 8 {
 		l.replace = append(l.replace, pathID)
 	}
 	l.mu.Unlock()
@@ -134,6 +143,19 @@ func (l *peerLink) takeReplace() []uint64 {
 }
 
 // kick makes the link look at its paths now, e.g. because a relay came up.
+func (l *peerLink) laneLimits() (int, int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.laneTarget, l.laneTotal
+}
+
+func (l *peerLink) updateLanes(active, total int) {
+	l.mu.Lock()
+	l.laneTarget, l.laneTotal = active, total
+	l.mu.Unlock()
+	l.kick()
+}
+
 func (l *peerLink) kick() {
 	select {
 	case l.wake <- struct{}{}:
@@ -147,7 +169,8 @@ func (l *peerLink) kick() {
 
 func (l *peerLink) run(ctx context.Context) {
 	defer close(l.done)
-	if len(l.key) == 0 || !l.plan.HasDirect() {
+	hasRelay := l.deps.hasConfiguredRelay != nil && l.deps.hasConfiguredRelay(l.id)
+	if len(l.key) == 0 || (!l.plan.HasDirect() && !hasRelay) {
 		return // awaiting pairing public key or inbound-only peer: it dials us
 	}
 	for ctx.Err() == nil {
@@ -383,6 +406,7 @@ func (l *peerLink) dialAndHandshake(ctx context.Context, c mesh.Candidate) estab
 		return establishResult{cand: c, what: "dial failed", err: err}
 	}
 	cc := l.deps.conn
+	cc.TargetActiveLanes, _ = l.laneLimits()
 	cc.OnPathDown = l.onPathDown
 	cc.OnPathSuspect = l.onPathSuspect
 	cc.Logger = l.deps.log

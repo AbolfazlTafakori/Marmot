@@ -68,13 +68,14 @@ func main() {
 	want := make([]byte, 64<<10)
 	got := make([]byte, 64<<10)
 	var recv int64
-	var maxStall time.Duration
+	var maxStall, stallStart time.Duration
 	last := time.Now()
 	start := last
 	for {
 		select {
 		case <-done:
 			if recv == sent.Load() {
+				fmt.Printf("longest pause started at %v\n", stallStart.Round(time.Millisecond))
 				fmt.Printf("OK: %d MiB verified in %s, longest stall %s\n",
 					recv>>20, time.Since(start).Round(time.Millisecond), maxStall.Round(time.Millisecond))
 				return
@@ -88,6 +89,7 @@ func main() {
 		}
 		if s := time.Since(last); s > maxStall {
 			maxStall = s
+			stallStart = last.Sub(start)
 		}
 		last = time.Now()
 		check.Read(want[:n])

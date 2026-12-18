@@ -1,0 +1,102 @@
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.12s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.12s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.12s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.12s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.12s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.14s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.12s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.12s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.14s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.12s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.12s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.12s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.14s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.12s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.12s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.12s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.13s)
+PASS
+ok  	marmot/internal/session	7.499s

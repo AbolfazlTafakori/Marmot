@@ -85,6 +85,11 @@ func (c *ResumableConn) onActivate(p *path, a frame.Activate) {
 		c.shutdown(errProtocol, frame.CloseProtocolError, true)
 		return
 	}
+	if a.Offset > c.ackedOff {
+		c.sbuf.Discard(int(a.Offset - c.ackedOff))
+		c.ackedOff = a.Offset
+		c.cond.Broadcast()
+	}
 	resendFrom := max(a.Offset, c.ackedOff)
 
 	if c.cfg.Role == Initiator {

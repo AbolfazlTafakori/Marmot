@@ -1,0 +1,31 @@
+=== RUN   TestR11EmbeddedBinaryThreeConsecutiveCleanRuns
+=== RUN   TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_1
+    r11_panel_e2e_test.go:251: both empty panels configured via browser
+        chromium 1 two services, duplicate rejected, weight and priority persisted, created A/B, echo, stale edit 409, quota reset, live resize, reload, clone, stop/start/delete, B retained
+        
+    r11_panel_e2e_test.go:251: chromium restart 1 passed
+        
+    r11_panel_e2e_test.go:251: chromium viewer 1 passed
+        
+=== RUN   TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_2
+    r11_panel_e2e_test.go:251: both empty panels configured via browser
+        chromium 2 two services, duplicate rejected, weight and priority persisted, created A/B, echo, stale edit 409, quota reset, live resize, reload, clone, stop/start/delete, B retained
+        
+    r11_panel_e2e_test.go:251: chromium restart 2 passed
+        
+    r11_panel_e2e_test.go:251: chromium viewer 2 passed
+        
+=== RUN   TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_3
+    r11_panel_e2e_test.go:251: both empty panels configured via browser
+        chromium 3 two services, duplicate rejected, weight and priority persisted, created A/B, echo, stale edit 409, quota reset, live resize, reload, clone, stop/start/delete, B retained
+        
+    r11_panel_e2e_test.go:251: chromium restart 3 passed
+        
+    r11_panel_e2e_test.go:251: chromium viewer 3 passed
+        
+--- PASS: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns (46.56s)
+    --- PASS: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_1 (15.96s)
+    --- PASS: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_2 (12.16s)
+    --- PASS: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_3 (15.92s)
+PASS
+ok  	marmot/test/smoke	46.596s

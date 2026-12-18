@@ -127,6 +127,7 @@ type peerView struct {
 	Weight     int             `json:"weight,omitempty"`
 	QuotaBytes uint64          `json:"quotaBytes,omitempty"`
 	RateBps    int64           `json:"rateBps,omitempty"`
+	SourceIPs  []string        `json:"sourceIPs,omitempty"`
 	IPv4Pool   []string        `json:"ipv4Pool,omitempty"`
 	IPv6Pool   []string        `json:"ipv6Pool,omitempty"`
 	IPv6Subnet string          `json:"ipv6Subnet,omitempty"`

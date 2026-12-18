@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"marmot/internal/controller"
 	"marmot/internal/core"
 	"marmot/internal/crypto"
 	"marmot/internal/frame"
@@ -101,9 +102,19 @@ type routedSession struct {
 // reply before returning, and fails over only on definitive pre-commitment
 // errors within the caller's deadline budget.
 func (n *Node) Open(ctx context.Context, rule steering.Rule, h frame.StreamHeader) (session.Stream, error) {
+	allowAmbiguous := false
+	if rule.TunnelID != "" {
+		n.mu.RLock()
+		if tr := n.tunnels[rule.TunnelID]; tr != nil {
+			allowAmbiguous = tr.cfg.Policy.AllowAmbiguousRetry
+		}
+		n.mu.RUnlock()
+	}
 	return n.openStream(ctx, rule.Peers, h, openOptions{
-		tunnelID:         rule.TunnelID,
-		retryOnTargetErr: true,
+		tunnelID:            rule.TunnelID,
+		retryOnTargetErr:    true,
+		allowAmbiguousRetry: allowAmbiguous,
+		maxAmbiguousRetries: 1,
 	})
 }
 
@@ -115,7 +126,17 @@ func (n *Node) openStream(ctx context.Context, allowed []core.NodeID, h frame.St
 	if h.TargetPort == 0 {
 		svcKeyName = fmt.Sprintf("exit:%d", h.Proto)
 	}
-	candidates := n.routeSessionsScoped(opts.tunnelID, allowed, h.Proto, h.Class, svcKeyName)
+	// Only wait for an existing, allowed session probing a suspect path.
+	// No OPEN has been sent yet. Recheck all policies on each fresh snapshot.
+	candidates, probing := n.routeSessionsScoped(opts.tunnelID, allowed, h.Proto, h.Class, svcKeyName)
+	for delay := 5 * time.Millisecond; probing && delay <= 80*time.Millisecond; delay *= 2 {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(delay):
+		}
+		candidates, probing = n.routeSessionsScoped(opts.tunnelID, allowed, h.Proto, h.Class, svcKeyName)
+	}
 	if len(candidates) == 0 {
 		return nil, ErrNoRoute
 	}
@@ -142,15 +163,25 @@ func (n *Node) openStream(ctx context.Context, allowed []core.NodeID, h frame.St
 			continue
 		}
 
-		attemptCtx, cancel := subDeadline(ctx, cand.rtt, len(candidates)-i)
 		svcKey := scheduler.ServiceKey{TunnelID: opts.tunnelID, PeerID: peer, Service: svcKeyName}
+		var abandon func()
+		if n.svcHealth != nil {
+			var allowedNow bool
+			allowedNow, abandon = n.svcHealth.Reserve(svcKey)
+			if !allowedNow {
+				continue
+			}
+		}
+		attemptCtx, cancel := subDeadline(ctx, cand.rtt, len(candidates)-i)
 		st, err := s.OpenStream(attemptCtx, h)
 		if err != nil {
 			cancel()
-			if n.svcHealth != nil {
-				n.svcHealth.RecordFailure(svcKey, true)
-			}
 			parentCanceled := ctx.Err() != nil
+			// A transport failure before OPEN has no verdict from the target.
+			// Another live session of this peer may still reach it.
+			if abandon != nil {
+				abandon()
+			}
 			retryable := !parentCanceled
 			out := AttemptOutcome{
 				Peer: peer, Stage: StageOpenStream, Duration: time.Since(start),
@@ -175,6 +206,12 @@ func (n *Node) openStream(ctx context.Context, allowed []core.NodeID, h frame.St
 		}
 		_ = st.Close()
 
+		// Do not consume a half-open slot for an unobserved outcome.
+		var re *session.ReplyError
+		hasReply := errors.As(err, &re)
+		if abandon != nil && (ctx.Err() != nil || !hasReply || (re.Code != frame.ReplyRefused && re.Code != frame.ReplyUnreachable)) {
+			abandon()
+		}
 		// Classify the AwaitReply failure.
 		if errors.Is(ctx.Err(), context.Canceled) {
 			attempts = append(attempts, AttemptOutcome{
@@ -184,8 +221,7 @@ func (n *Node) openStream(ctx context.Context, allowed []core.NodeID, h frame.St
 			return nil, &OpenError{Attempts: attempts, LastErr: ctx.Err()}
 		}
 
-		var re *session.ReplyError
-		if errors.As(err, &re) {
+		if hasReply {
 			switch re.Code {
 			case frame.ReplyDenied:
 				// Policy / authorization refusal must never be retried on another member.
@@ -273,14 +309,15 @@ func subDeadline(parent context.Context, rtt time.Duration, remainingCandidates 
 // sessions of one peer never multiply its configured weight. Secondary ready
 // sessions of a peer are appended after primary sessions as fallbacks.
 func (n *Node) routeSessions(allowed []core.NodeID, proto core.Proto, class core.Class) []routedSession {
-	return n.routeSessionsScoped("", allowed, proto, class, "")
+	routes, _ := n.routeSessionsScoped("", allowed, proto, class, "")
+	return routes
 }
 
-func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, proto core.Proto, class core.Class, svcName string) []routedSession {
+func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, proto core.Proto, class core.Class, svcName string) ([]routedSession, bool) {
 	n.mu.RLock()
 	if !n.running {
 		n.mu.RUnlock()
-		return nil
+		return nil, false
 	}
 	var (
 		linksMap   map[core.NodeID]*peerLink
@@ -293,7 +330,7 @@ func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, 
 		tr = n.tunnels[tunnelID]
 		if tr == nil || !tr.enabled {
 			n.mu.RUnlock()
-			return nil
+			return nil, false
 		}
 		linksMap = tr.links
 		weights = tr.memberWeights
@@ -353,12 +390,14 @@ func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, 
 	}
 	groups := make([]peerGroup, 0, len(byPeer))
 	cands := make([]scheduler.Candidate, 0, len(byPeer))
+	var probing bool
 	for id, ss := range byPeer {
-		ranked, bestCand, ok := rankPeerSessions(ss, proto)
+		ranked, bestCand, ok, suspect := rankPeerSessions(ss, proto)
+		probing = probing || suspect
 		if !ok {
 			continue
 		}
-		h, known := health[id]
+		h, known := health[controller.Membership{Tunnel: tunnelID, Peer: id}]
 		bestCand.Peer = id
 		bestCand.Weight = healthWeight(weights[id], h, known)
 		if priorities != nil {
@@ -366,7 +405,7 @@ func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, 
 		}
 		bestCand.OverCap = n.tunnelOverQuota(tunnelID, id)
 		if svcName != "" && n.svcHealth != nil {
-			allow, hf, unk := n.svcHealth.Allow(scheduler.ServiceKey{
+			allow, hf, unk := n.svcHealth.Preview(scheduler.ServiceKey{
 				TunnelID: tunnelID, PeerID: id, Service: svcName,
 			})
 			if !allow {
@@ -380,6 +419,26 @@ func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, 
 		cands = append(cands, bestCand)
 	}
 	order := pick.OrderWithPolicy(policy, class, cands)
+	// Stabilize only within the leading eligible tier. A cheap relay
+	// must not displace a direct route or override explicit failover priority.
+	if policy != scheduler.PolicyFailover && (policy == scheduler.PolicyLowLatency || class == core.ClassVIP) && len(order) > 0 {
+		tier := make([]scheduler.Candidate, 0, len(order))
+		for _, idx := range order {
+			if cands[idx].Relayed != cands[order[0]].Relayed {
+				break
+			}
+			tier = append(tier, cands[idx])
+		}
+		primary := n.hysteresisSelect(routeScope{tunnelID, svcName, class}, tier)
+		for pos := 1; pos < len(tier); pos++ {
+			if tier[pos].Peer == primary {
+				idx := order[pos]
+				copy(order[1:pos+1], order[:pos])
+				order[0] = idx
+				break
+			}
+		}
+	}
 	out := make([]routedSession, 0, len(order))
 	for _, i := range order {
 		out = append(out, groups[i].sessions[0])
@@ -391,14 +450,34 @@ func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, 
 			out = append(out, groups[i].sessions[1:]...)
 		}
 	}
-	return out
+	return out, probing && len(cands) == 0
+}
+
+type routeScope struct {
+	tunnel  core.NodeID
+	service string
+	class   core.Class
+}
+
+func (n *Node) hysteresisSelect(scope routeScope, cands []scheduler.Candidate) core.NodeID {
+	n.hystMu.Lock()
+	if n.hysteresis == nil {
+		n.hysteresis = map[routeScope]*scheduler.HysteresisSelector{}
+	}
+	sel := n.hysteresis[scope]
+	if sel == nil {
+		sel = scheduler.NewHysteresisSelector()
+		n.hysteresis[scope] = sel
+	}
+	n.hystMu.Unlock()
+	return sel.Select(cands)
 }
 
 // rankPeerSessions filters to live, ready, proto-capable sessions for a peer
 // and orders them: direct ready before relayed ready, outbound before inbound,
 // lower RTT, then newest Started(). Unready sessions are excluded from new
 // stream selection (they keep their resume_timeout window for existing streams).
-func rankPeerSessions(ss []session.PeerSession, proto core.Proto) ([]routedSession, scheduler.Candidate, bool) {
+func rankPeerSessions(ss []session.PeerSession, proto core.Proto) ([]routedSession, scheduler.Candidate, bool, bool) {
 	type scored struct {
 		sess    session.PeerSession
 		cand    scheduler.Candidate
@@ -407,6 +486,7 @@ func rankPeerSessions(ss []session.PeerSession, proto core.Proto) ([]routedSessi
 		out     bool
 		started time.Time
 	}
+	var probing bool
 	var ready []scored
 	for _, s := range ss {
 		if !live(s) || (proto == core.ProtoUDP && s.Caps()&crypto.CapUDP == 0) {
@@ -415,13 +495,20 @@ func rankPeerSessions(ss []session.PeerSession, proto core.Proto) ([]routedSessi
 		st := s.Stats()
 		p, ok := activePath(st)
 		if !ok || !st.Ready {
+			for i := range st.Paths {
+				if st.Paths[i].Suspect && !st.Paths[i].Draining {
+					probing = true
+					break
+				}
+			}
 			continue
 		}
 		rel := isRelayed(p.Meta)
 		ready = append(ready, scored{
 			sess: s,
 			cand: scheduler.Candidate{
-				RTT:     p.RTT,
+				RTT:    p.RTT,
+				Jitter: p.RTTVar, Loss: p.Loss,
 				Relayed: rel,
 				Streams: s.NumStreams(),
 			},
@@ -432,7 +519,7 @@ func rankPeerSessions(ss []session.PeerSession, proto core.Proto) ([]routedSessi
 		})
 	}
 	if len(ready) == 0 {
-		return nil, scheduler.Candidate{}, false
+		return nil, scheduler.Candidate{}, false, probing
 	}
 	slices.SortStableFunc(ready, func(a, b scored) int {
 		if a.relayed != b.relayed {
@@ -468,5 +555,5 @@ func rankPeerSessions(ss []session.PeerSession, proto core.Proto) ([]routedSessi
 	for i := range ready {
 		ranked[i] = routedSession{sess: ready[i].sess, rtt: ready[i].rtt}
 	}
-	return ranked, ready[0].cand, true
+	return ranked, ready[0].cand, true, false
 }

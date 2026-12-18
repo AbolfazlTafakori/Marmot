@@ -1,0 +1,505 @@
+=== RUN   TestPanelEditPreservesMemberAndServiceRestrictions
+--- PASS: TestPanelEditPreservesMemberAndServiceRestrictions (0.00s)
+=== RUN   TestPhase10PanelCRUDCloneConflictRBACAndSharedPeerPreservation
+--- PASS: TestPhase10PanelCRUDCloneConflictRBACAndSharedPeerPreservation (2.52s)
+=== RUN   TestR01PartialUpdatePreservesOmittedAndAppliesExplicitZero
+--- PASS: TestR01PartialUpdatePreservesOmittedAndAppliesExplicitZero (1.38s)
+=== RUN   TestR02ConcurrentIdempotency20RequestsSingleSideEffect
+--- PASS: TestR02ConcurrentIdempotency20RequestsSingleSideEffect (0.83s)
+=== RUN   TestR02AtomicIfMatchConcurrentUpdates
+--- PASS: TestR02AtomicIfMatchConcurrentUpdates (0.78s)
+=== RUN   TestR02IdempotencySurvivesRestart
+--- PASS: TestR02IdempotencySurvivesRestart (0.02s)
+=== RUN   TestR07BusyPortReloadRollsBackDiskAndReturnsError
+--- PASS: TestR07BusyPortReloadRollsBackDiskAndReturnsError (0.98s)
+=== RUN   TestR07RevocationNotUndoneByRollback
+--- PASS: TestR07RevocationNotUndoneByRollback (1.24s)
+=== RUN   TestR07CrashRecoveryLastKnownGood
+--- PASS: TestR07CrashRecoveryLastKnownGood (0.67s)
+PASS
+ok  	marmot/internal/api	8.520s
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/config	0.096s [no tests to run]
+=== RUN   TestIndependentMemberHealth
+--- PASS: TestIndependentMemberHealth (0.00s)
+PASS
+ok  	marmot/internal/controller	0.016s
+=== RUN   TestAdaptivePipeBuffer
+--- PASS: TestAdaptivePipeBuffer (0.00s)
+PASS
+ok  	marmot/internal/core	0.081s
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/crypto	0.060s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/doctor	0.043s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/fec	0.035s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/forwarder	0.030s [no tests to run]
+=== RUN   TestPhase08FramerContractInventoryAndBounds
+--- PASS: TestPhase08FramerContractInventoryAndBounds (0.00s)
+=== RUN   TestPhase08GoldenVectorsAndMalformedInput
+--- PASS: TestPhase08GoldenVectorsAndMalformedInput (0.00s)
+=== RUN   TestPhase08StreamFramerFragmentedReadsMultiFrameMTUAndWriteError
+--- PASS: TestPhase08StreamFramerFragmentedReadsMultiFrameMTUAndWriteError (0.00s)
+PASS
+ok  	marmot/internal/frame	0.086s
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/link	0.060s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/mesh	0.036s [no tests to run]
+=== RUN   TestResizeLiveLanes
+--- PASS: TestResizeLiveLanes (0.13s)
+=== RUN   TestWaitBeforeOpenOnly
+=== RUN   TestWaitBeforeOpenOnly/recover
+=== RUN   TestWaitBeforeOpenOnly/deadline
+=== RUN   TestWaitBeforeOpenOnly/permanent
+=== RUN   TestWaitBeforeOpenOnly/excluded
+--- PASS: TestWaitBeforeOpenOnly (0.21s)
+    --- PASS: TestWaitBeforeOpenOnly/recover (0.04s)
+    --- PASS: TestWaitBeforeOpenOnly/deadline (0.00s)
+    --- PASS: TestWaitBeforeOpenOnly/permanent (0.17s)
+    --- PASS: TestWaitBeforeOpenOnly/excluded (0.00s)
+=== RUN   TestRouterPreservesDirectTierAndUsesObservedQuality
+--- PASS: TestRouterPreservesDirectTierAndUsesObservedQuality (0.00s)
+=== RUN   TestPhase02ShapedStreamPreservesRealDatagrams
+--- PASS: TestPhase02ShapedStreamPreservesRealDatagrams (0.14s)
+=== RUN   TestPhase04TwoIsolatedSplitDNSServers
+--- PASS: TestPhase04TwoIsolatedSplitDNSServers (0.07s)
+=== RUN   TestPhase08MixedFramerTunnelsAndMultiTransportLanes
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.06s)
+=== RUN   TestPhase11Reference3x3TopologyAndABCDTunnels
+--- PASS: TestPhase11Reference3x3TopologyAndABCDTunnels (0.25s)
+=== RUN   TestPhase11ControlledChaosLaneCutRecovery
+    phase11_lab_chaos_test.go:618: CHAOS_REPORT: {Scenario:controlled_lane_cut_zero_reset Seed:20261217 SampleCount:100 Successes:100 Failures:0 Resets:0 P50Ms:0.266 P95Ms:1.066 P99Ms:13.824 MaxMs:22.868 Passed:true}
+--- PASS: TestPhase11ControlledChaosLaneCutRecovery (0.70s)
+=== RUN   TestR03MinReadyLanesAndMaxTotalLanesBehavioralWiring
+--- PASS: TestR03MinReadyLanesAndMaxTotalLanesBehavioralWiring (0.20s)
+=== RUN   TestR04SingleInventoryOwnershipAndZeroDoubleCount
+--- PASS: TestR04SingleInventoryOwnershipAndZeroDoubleCount (0.04s)
+=== RUN   TestR05AuthzMatrixZeroDestinationImpact
+--- PASS: TestR05AuthzMatrixZeroDestinationImpact (0.05s)
+=== RUN   TestR06TCPEndToEndMatrix
+=== RUN   TestR06TCPEndToEndMatrix/no_quota
+=== RUN   TestR06TCPEndToEndMatrix/with_quota
+--- PASS: TestR06TCPEndToEndMatrix (0.14s)
+    --- PASS: TestR06TCPEndToEndMatrix/no_quota (0.09s)
+    --- PASS: TestR06TCPEndToEndMatrix/with_quota (0.05s)
+=== RUN   TestR06UDPSequencedFlowsZeroCrossTalk
+--- PASS: TestR06UDPSequencedFlowsZeroCrossTalk (0.09s)
+=== RUN   TestR06ShortWriteRollbackAndMultiCapQuota
+--- PASS: TestR06ShortWriteRollbackAndMultiCapQuota (0.00s)
+=== RUN   TestR07HundredSelectiveReloadsPreserveTCPAndUDP
+--- PASS: TestR07HundredSelectiveReloadsPreserveTCPAndUDP (0.26s)
+=== RUN   TestR08Weighted1To3TenThousandConnections
+    r08_routing_eval_test.go:243: real backend accepts: weight1=2534 weight3=7466
+--- PASS: TestR08Weighted1To3TenThousandConnections (3.50s)
+=== RUN   TestR08HysteresisWiredInRealRouter
+--- PASS: TestR08HysteresisWiredInRealRouter (0.00s)
+=== RUN   TestPrimarySelectionIsolatedByServiceAndClass
+--- PASS: TestPrimarySelectionIsolatedByServiceAndClass (0.00s)
+=== RUN   TestHotUpdateDoesNotMutateRoutingSnapshot
+--- PASS: TestHotUpdateDoesNotMutateRoutingSnapshot (0.00s)
+=== RUN   TestR09MultiHopRelayEndToEndFromConfig
+--- PASS: TestR09MultiHopRelayEndToEndFromConfig (0.06s)
+=== RUN   TestR09TwoTunnelsEachTwoActiveLanesSharedPeer
+--- PASS: TestR09TwoTunnelsEachTwoActiveLanesSharedPeer (0.05s)
+=== RUN   TestR12ChaosLabExplicitAndExitFailover
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-000
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-001
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-002
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-003
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-004
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-005
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-006
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-007
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-008
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-009
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-010
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-011
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-012
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-013
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-014
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-015
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-016
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-017
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-018
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-019
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-020
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-021
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-022
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-023
+=== RUN   TestR12ChaosLabExplicitAndExitFailover/outage-024
+    r12_chaos_lab_test.go:117: node start: port 45133 is already used by node.test (pid 475): listen tcp :45133: bind: address already in use
+--- FAIL: TestR12ChaosLabExplicitAndExitFailover (1.67s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-000 (0.05s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-001 (0.05s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-002 (0.05s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-003 (0.07s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-004 (0.05s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-005 (0.05s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-006 (0.04s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-007 (0.04s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-008 (0.04s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-009 (0.04s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-010 (0.05s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-011 (0.05s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-012 (0.07s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-013 (0.07s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-014 (0.05s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-015 (0.05s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-016 (0.05s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-017 (0.05s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-018 (0.05s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-019 (0.05s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-020 (0.04s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-021 (0.05s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-022 (0.09s)
+    --- PASS: TestR12ChaosLabExplicitAndExitFailover/outage-023 (0.05s)
+    --- FAIL: TestR12ChaosLabExplicitAndExitFailover/outage-024 (0.05s)
+=== RUN   TestSilentLaneRecovery
+=== RUN   TestSilentLaneRecovery/silent
+    r12_chaos_lab_test.go:214: scenario=silent samples=100 verified=100 p99_ms=600.703 max_ms=601.194
+=== RUN   TestSilentLaneRecovery/uplink
+    r12_chaos_lab_test.go:214: scenario=uplink samples=100 verified=100 p99_ms=143.784 max_ms=249.967
+=== RUN   TestSilentLaneRecovery/downlink
+    r12_chaos_lab_test.go:214: scenario=downlink samples=100 verified=100 p99_ms=83.740 max_ms=87.486
+=== RUN   TestSilentLaneRecovery/both-lanes
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-000
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-001
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-002
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-003
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-004
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-005
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-006
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-007
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-008
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-009
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-010
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-011
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-012
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-013
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-014
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-015
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-016
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-017
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-018
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-019
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-020
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-021
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-022
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-023
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-024
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-025
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-026
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-027
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-028
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-029
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-030
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-031
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-032
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-033
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-034
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-035
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-036
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-037
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-038
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-039
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-040
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-041
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-042
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-043
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-044
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-045
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-046
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-047
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-048
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-049
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-050
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-051
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-052
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-053
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-054
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-055
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-056
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-057
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-058
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-059
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-060
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-061
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-062
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-063
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-064
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-065
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-066
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-067
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-068
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-069
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-070
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-071
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-072
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-073
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-074
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-075
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-076
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-077
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-078
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-079
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-080
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-081
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-082
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-083
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-084
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-085
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-086
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-087
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-088
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-089
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-090
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-091
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-092
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-093
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-094
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-095
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-096
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-097
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-098
+=== RUN   TestSilentLaneRecovery/both-lanes/rejoin-099
+=== NAME  TestSilentLaneRecovery/both-lanes
+    r12_chaos_lab_test.go:214: scenario=both-lanes samples=100 verified=100 p99_ms=603.800 max_ms=614.607
+--- PASS: TestSilentLaneRecovery (70.25s)
+    --- PASS: TestSilentLaneRecovery/silent (8.13s)
+    --- PASS: TestSilentLaneRecovery/uplink (6.70s)
+    --- PASS: TestSilentLaneRecovery/downlink (5.74s)
+    --- PASS: TestSilentLaneRecovery/both-lanes (49.68s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-000 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-001 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-002 (0.25s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-003 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-004 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-005 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-006 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-007 (0.32s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-008 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-009 (0.28s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-010 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-011 (0.22s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-012 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-013 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-014 (0.23s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-015 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-016 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-017 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-018 (0.26s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-019 (0.22s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-020 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-021 (0.62s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-022 (0.62s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-023 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-024 (0.22s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-025 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-026 (0.22s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-027 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-028 (0.22s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-029 (0.22s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-030 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-031 (0.29s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-032 (0.22s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-033 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-034 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-035 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-036 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-037 (0.62s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-038 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-039 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-040 (0.22s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-041 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-042 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-043 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-044 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-045 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-046 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-047 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-048 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-049 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-050 (0.29s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-051 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-052 (0.22s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-053 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-054 (0.22s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-055 (0.22s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-056 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-057 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-058 (0.21s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-059 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-060 (0.25s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-061 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-062 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-063 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-064 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-065 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-066 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-067 (0.22s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-068 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-069 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-070 (0.21s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-071 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-072 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-073 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-074 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-075 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-076 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-077 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-078 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-079 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-080 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-081 (0.60s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-082 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-083 (0.22s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-084 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-085 (0.22s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-086 (0.22s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-087 (0.21s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-088 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-089 (0.22s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-090 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-091 (0.22s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-092 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-093 (0.31s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-094 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-095 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-096 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-097 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-098 (0.61s)
+        --- PASS: TestSilentLaneRecovery/both-lanes/rejoin-099 (0.29s)
+=== RUN   TestTenTunnelsThreeByThreeReload
+    ten_tunnels_test.go:139: 3x3, 10 tunnels per entry, 30 persistent TCP connections, 100 live reloads, 3030 verified replies
+--- PASS: TestTenTunnelsThreeByThreeReload (1.72s)
+FAIL
+FAIL	marmot/internal/node	79.740s
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/proxyproto	0.037s [no tests to run]
+=== RUN   TestPreviewAndReserveRecovery
+--- PASS: TestPreviewAndReserveRecovery (0.00s)
+PASS
+ok  	marmot/internal/scheduler	0.041s
+=== RUN   TestImpairedDatagramTransfer
+=== RUN   TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+=== PAUSE TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+=== CONT  TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+=== CONT  TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+=== NAME  TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+    impaired_datagram_test.go:56: sent=1068 dropped=0 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+    impaired_datagram_test.go:56: sent=1148 dropped=10 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+    impaired_datagram_test.go:56: sent=2219 dropped=95 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+    impaired_datagram_test.go:56: sent=2101 dropped=99 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+    impaired_datagram_test.go:56: sent=1334 dropped=36 overflow=0
+--- PASS: TestImpairedDatagramTransfer (0.00s)
+    --- PASS: TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse (0.12s)
+    --- PASS: TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse (0.15s)
+    --- PASS: TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue (0.29s)
+    --- PASS: TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse (0.30s)
+    --- PASS: TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse (0.30s)
+=== RUN   TestDatagramCannotOvertakeOpeningStream
+--- PASS: TestDatagramCannotOvertakeOpeningStream (0.00s)
+=== RUN   TestRetransmitAlternativeNeedsCapacity
+--- PASS: TestRetransmitAlternativeNeedsCapacity (0.00s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.47s)
+=== RUN   TestLiveLaneLimitAndRetirement
+--- PASS: TestLiveLaneLimitAndRetirement (0.20s)
+=== RUN   TestLaneAsymmetryGuard
+--- PASS: TestLaneAsymmetryGuard (0.00s)
+=== RUN   TestRevocationDoesNotWaitForSilentPeer
+--- PASS: TestRevocationDoesNotWaitForSilentPeer (0.41s)
+=== RUN   TestResponderCloseRemovesHealthyRoute
+--- PASS: TestResponderCloseRemovesHealthyRoute (0.00s)
+=== RUN   TestRevocationClosesSession
+=== RUN   TestRevocationClosesSession/v1
+=== RUN   TestRevocationClosesSession/v2
+--- PASS: TestRevocationClosesSession (0.02s)
+    --- PASS: TestRevocationClosesSession/v1 (0.01s)
+    --- PASS: TestRevocationClosesSession/v2 (0.00s)
+=== RUN   TestPhase07NewlyCoveredLenNoDoubleCount
+--- PASS: TestPhase07NewlyCoveredLenNoDoubleCount (0.00s)
+=== RUN   TestPhase07HonestAckedOffStopsWhenAcksStall
+--- PASS: TestPhase07HonestAckedOffStopsWhenAcksStall (0.21s)
+=== RUN   TestPhase07ActiveActiveTwoLanesRealUsefulPayload
+--- PASS: TestPhase07ActiveActiveTwoLanesRealUsefulPayload (0.07s)
+=== RUN   TestPhase07WarmStandbyFailoverDuringFINAndHalfClose
+--- PASS: TestPhase07WarmStandbyFailoverDuringFINAndHalfClose (0.01s)
+=== RUN   TestPhase07VIPAndBulkFairnessBothMakeProgress
+--- PASS: TestPhase07VIPAndBulkFairnessBothMakeProgress (0.02s)
+PASS
+ok  	marmot/internal/session	1.786s
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/socks5	0.071s [no tests to run]
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.01s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp (0.01s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp (0.00s)
+PASS
+ok  	marmot/internal/steering	0.041s
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/store	0.015s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/telemetry	0.035s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/transport	0.032s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/transport/cover	0.057s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/transport/grpc	0.073s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/transport/httpx	0.016s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/transport/quic	0.031s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/transport/tcp	0.051s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/transport/tls	0.042s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	marmot/internal/transport/udp	0.023s [no tests to run]
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+=== RUN   TestLedgerCheckValidAndBrokenFixtures
+--- PASS: TestLedgerCheckValidAndBrokenFixtures (0.01s)
+PASS
+ok  	marmot/tools/ledgercheck	0.051s
+FAIL

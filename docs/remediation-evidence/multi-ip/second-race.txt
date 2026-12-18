@@ -1,0 +1,39 @@
+ok  	marmot/cmd/marmot	3.315s
+ok  	marmot/internal/api	44.307s
+ok  	marmot/internal/config	1.198s
+ok  	marmot/internal/controller	1.081s
+ok  	marmot/internal/core	1.280s
+ok  	marmot/internal/crypto	1.153s
+ok  	marmot/internal/doctor	1.311s
+ok  	marmot/internal/fec	2.043s
+ok  	marmot/internal/forwarder	1.587s
+ok  	marmot/internal/frame	1.236s
+ok  	marmot/internal/link	1.081s
+ok  	marmot/internal/mesh	1.026s
+--- FAIL: TestPhase06MultiServerOneToThreeBothDialDirections (1.11s)
+    --- FAIL: TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates (0.01s)
+        phase06_multiserver_test.go:100: start e1: node start: port 35745: listen tcp :35745: bind: address already in use
+FAIL
+FAIL	marmot/internal/node	31.776s
+ok  	marmot/internal/proxyproto	1.031s
+ok  	marmot/internal/scheduler	1.071s
+ok  	marmot/internal/session	26.097s
+ok  	marmot/internal/socks5	1.299s
+ok  	marmot/internal/steering	1.593s
+ok  	marmot/internal/store	1.931s
+ok  	marmot/internal/telemetry	1.078s
+ok  	marmot/internal/transport	1.590s
+ok  	marmot/internal/transport/cover	1.125s
+ok  	marmot/internal/transport/grpc	1.107s
+ok  	marmot/internal/transport/httpx	1.025s
+ok  	marmot/internal/transport/quic	3.140s
+ok  	marmot/internal/transport/tcp	1.040s
+ok  	marmot/internal/transport/tls	1.159s
+ok  	marmot/internal/transport/udp	1.877s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+ok  	marmot/test/smoke	19.350s
+ok  	marmot/tools/ledgercheck	1.058s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+FAIL

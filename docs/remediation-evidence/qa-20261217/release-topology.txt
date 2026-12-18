@@ -1,0 +1,27 @@
+=== RUN   TestEndToEndCapacity
+    capacity_e2e_test.go:123: clients=100 round=0 backendA=50 backendB=50 failures=0 elapsed=2.083843507s heapMiB=9 goroutines=561
+    capacity_e2e_test.go:123: clients=100 round=1 backendA=50 backendB=50 failures=0 elapsed=2.534188ms heapMiB=9 goroutines=561
+    capacity_e2e_test.go:123: clients=100 round=2 backendA=50 backendB=50 failures=0 elapsed=1.595419ms heapMiB=9 goroutines=561
+    capacity_e2e_test.go:123: clients=100 round=3 backendA=50 backendB=50 failures=0 elapsed=1.539289ms heapMiB=9 goroutines=561
+    capacity_e2e_test.go:123: clients=1000 round=0 backendA=500 backendB=500 failures=0 elapsed=2.252097405s heapMiB=69 goroutines=5061
+    capacity_e2e_test.go:123: clients=1000 round=1 backendA=500 backendB=500 failures=0 elapsed=65.714969ms heapMiB=70 goroutines=5061
+    capacity_e2e_test.go:123: clients=1000 round=2 backendA=500 backendB=500 failures=0 elapsed=73.804343ms heapMiB=71 goroutines=5061
+    capacity_e2e_test.go:123: clients=1000 round=3 backendA=500 backendB=500 failures=0 elapsed=75.128026ms heapMiB=71 goroutines=5061
+    capacity_e2e_test.go:123: clients=10000 round=0 backendA=5000 backendB=5000 failures=0 elapsed=5.745967099s heapMiB=690 goroutines=50061
+    capacity_e2e_test.go:123: clients=10000 round=1 backendA=5000 backendB=5000 failures=0 elapsed=848.968182ms heapMiB=702 goroutines=50061
+    capacity_e2e_test.go:123: clients=10000 round=2 backendA=5000 backendB=5000 failures=0 elapsed=756.97714ms heapMiB=706 goroutines=50061
+    capacity_e2e_test.go:123: clients=10000 round=3 backendA=5000 backendB=5000 failures=0 elapsed=871.491316ms heapMiB=711 goroutines=50061
+--- PASS: TestEndToEndCapacity (16.12s)
+=== RUN   TestResizeLiveLanes
+--- PASS: TestResizeLiveLanes (0.13s)
+=== RUN   TestPhase11Reference3x3TopologyAndABCDTunnels
+--- PASS: TestPhase11Reference3x3TopologyAndABCDTunnels (0.16s)
+=== RUN   TestR08Weighted1To3TenThousandConnections
+    r08_routing_eval_test.go:237: simultaneously live=10000 second-wave errors=0
+    r08_routing_eval_test.go:243: real backend accepts: weight1=2511 weight3=7489
+--- PASS: TestR08Weighted1To3TenThousandConnections (6.15s)
+=== RUN   TestTenTunnelsThreeByThreeReload
+    ten_tunnels_test.go:139: 3x3, 10 tunnels per entry, 30 persistent TCP connections, 100 live reloads, 3030 verified replies
+--- PASS: TestTenTunnelsThreeByThreeReload (2.59s)
+PASS
+ok  	marmot/internal/node	25.748s

@@ -1,0 +1,22 @@
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.23s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.16s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.17s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.17s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.18s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.16s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.19s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.19s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.17s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.16s)
+PASS
+ok  	marmot/internal/session	1.811s

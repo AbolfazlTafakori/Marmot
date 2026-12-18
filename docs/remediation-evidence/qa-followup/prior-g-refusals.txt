@@ -1,0 +1,63 @@
+-test.shuffle 1797532312930337000
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.32s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.26s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.25s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.25s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.26s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.25s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.26s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.25s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.25s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.25s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.26s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.25s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.26s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.26s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.25s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.26s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.25s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.26s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.25s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.26s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.26s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.26s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.26s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.26s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.25s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.26s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.26s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.25s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.25s)
+=== RUN   TestExitRefusals
+--- PASS: TestExitRefusals (0.26s)
+PASS
+ok  	marmot/internal/forwarder	7.802s

@@ -1,0 +1,41 @@
+=== RUN   TestEndToEndCapacity
+    capacity_e2e_test.go:123: clients=100 round=0 backendA=50 backendB=50 failures=0 elapsed=2.088311263s heapMiB=9 goroutines=561
+    capacity_e2e_test.go:123: clients=100 round=1 backendA=50 backendB=50 failures=0 elapsed=15.143888ms heapMiB=9 goroutines=561
+    capacity_e2e_test.go:123: clients=100 round=2 backendA=50 backendB=50 failures=0 elapsed=2.645811ms heapMiB=9 goroutines=561
+    capacity_e2e_test.go:123: clients=100 round=3 backendA=50 backendB=50 failures=0 elapsed=5.54468ms heapMiB=9 goroutines=561
+    capacity_e2e_test.go:123: clients=1000 round=0 backendA=500 backendB=500 failures=0 elapsed=2.387823908s heapMiB=70 goroutines=5061
+    capacity_e2e_test.go:123: clients=1000 round=1 backendA=500 backendB=500 failures=0 elapsed=68.294931ms heapMiB=71 goroutines=5061
+    capacity_e2e_test.go:123: clients=1000 round=2 backendA=500 backendB=500 failures=0 elapsed=54.070332ms heapMiB=72 goroutines=5061
+    capacity_e2e_test.go:123: clients=1000 round=3 backendA=500 backendB=500 failures=0 elapsed=60.144624ms heapMiB=73 goroutines=5061
+    capacity_e2e_test.go:123: clients=10000 round=0 backendA=5000 backendB=5000 failures=0 elapsed=4.749638121s heapMiB=709 goroutines=50061
+    capacity_e2e_test.go:123: clients=10000 round=1 backendA=5000 backendB=5000 failures=0 elapsed=476.983389ms heapMiB=727 goroutines=50061
+    capacity_e2e_test.go:123: clients=10000 round=2 backendA=5000 backendB=5000 failures=0 elapsed=350.68527ms heapMiB=734 goroutines=50061
+    capacity_e2e_test.go:123: clients=10000 round=3 backendA=5000 backendB=5000 failures=0 elapsed=363.692685ms heapMiB=741 goroutines=50061
+--- PASS: TestEndToEndCapacity (11.81s)
+=== RUN   TestResizeLiveLanes
+--- PASS: TestResizeLiveLanes (0.13s)
+=== RUN   TestDialDirectionMatrix
+=== RUN   TestDialDirectionMatrix/1x3/reverse=false
+=== RUN   TestDialDirectionMatrix/1x3/reverse=true
+=== RUN   TestDialDirectionMatrix/3x1/reverse=false
+=== RUN   TestDialDirectionMatrix/3x1/reverse=true
+=== RUN   TestDialDirectionMatrix/3x3/reverse=false
+=== RUN   TestDialDirectionMatrix/3x3/reverse=true
+--- PASS: TestDialDirectionMatrix (0.32s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=false (0.05s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=true (0.05s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=false (0.07s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=true (0.05s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=false (0.05s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=true (0.05s)
+=== RUN   TestPhase11Reference3x3TopologyAndABCDTunnels
+--- PASS: TestPhase11Reference3x3TopologyAndABCDTunnels (0.07s)
+=== RUN   TestR08Weighted1To3TenThousandConnections
+    r08_routing_eval_test.go:237: simultaneously live=10000 second-wave errors=0
+    r08_routing_eval_test.go:243: real backend accepts: weight1=2481 weight3=7519
+--- PASS: TestR08Weighted1To3TenThousandConnections (2.73s)
+=== RUN   TestTenTunnelsThreeByThreeReload
+    ten_tunnels_test.go:139: 3x3, 10 tunnels per entry, 30 persistent TCP connections, 100 live reloads, 3030 verified replies
+--- PASS: TestTenTunnelsThreeByThreeReload (1.49s)
+PASS
+ok  	marmot/internal/node	16.807s

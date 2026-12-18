@@ -1,0 +1,6 @@
+== 60 s verified stream; 5 % loss on QUIC, then tls and one QUIC path blackholed
+   FEC raised: parity 1 parity 2 
+   peak packets rebuilt by FEC: 12434
+longest pause started at 26.928s
+OK: 275 MiB verified in 1m0.006s, longest stall 503ms
+== SIGTERM (phase 3 nodes)

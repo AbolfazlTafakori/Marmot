@@ -1,0 +1,38 @@
+ok  	marmot/internal/api	58.629s	coverage: 71.2% of statements
+ok  	marmot/internal/config	1.209s	coverage: 77.0% of statements
+ok  	marmot/internal/controller	1.052s	coverage: 100.0% of statements
+ok  	marmot/internal/core	1.316s	coverage: 76.9% of statements
+ok  	marmot/internal/crypto	1.232s	coverage: 78.8% of statements
+ok  	marmot/internal/doctor	1.342s	coverage: 59.1% of statements
+ok  	marmot/internal/fec	2.772s	coverage: 87.8% of statements
+ok  	marmot/internal/forwarder	1.609s	coverage: 79.4% of statements
+ok  	marmot/internal/frame	1.392s	coverage: 91.6% of statements
+ok  	marmot/internal/link	1.192s	coverage: 65.9% of statements
+ok  	marmot/internal/mesh	1.039s	coverage: 92.3% of statements
+--- FAIL: TestR09MultiHopRelayEndToEndFromConfig (0.21s)
+    r09_lanes_relay_test.go:255: expected surviving relay R3 to carry transit traffic after R1 stopped
+FAIL
+coverage: 82.9% of statements
+FAIL	marmot/internal/node	40.818s
+ok  	marmot/internal/proxyproto	1.065s	coverage: 96.5% of statements
+ok  	marmot/internal/scheduler	1.571s	coverage: 83.0% of statements
+--- FAIL: TestV2ManyStreamsAndRotation (9.33s)
+    mp_session_test.go:188: condition not met in time
+FAIL
+coverage: 87.7% of statements
+FAIL	marmot/internal/session	47.105s
+ok  	marmot/internal/socks5	1.343s	coverage: 85.4% of statements
+ok  	marmot/internal/steering	1.743s	coverage: 80.5% of statements
+ok  	marmot/internal/store	2.286s	coverage: 85.4% of statements
+ok  	marmot/internal/telemetry	1.110s	coverage: 91.6% of statements
+ok  	marmot/internal/transport	2.305s	coverage: 69.8% of statements
+ok  	marmot/internal/transport/cover	1.122s	coverage: 71.4% of statements
+ok  	marmot/internal/transport/grpc	1.202s	coverage: 73.4% of statements
+ok  	marmot/internal/transport/httpx	1.085s	coverage: 34.7% of statements
+ok  	marmot/internal/transport/quic	3.319s	coverage: 89.6% of statements
+ok  	marmot/internal/transport/tcp	1.146s	coverage: 74.8% of statements
+ok  	marmot/internal/transport/tls	1.283s	coverage: 69.8% of statements
+ok  	marmot/internal/transport/udp	1.884s	coverage: 84.3% of statements
+	marmot/internal/transport/ws		coverage: 0.0% of statements
+	marmot/internal/webui		coverage: 0.0% of statements
+FAIL

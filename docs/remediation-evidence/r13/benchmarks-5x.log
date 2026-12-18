@@ -1,0 +1,43 @@
+goos: linux
+goarch: amd64
+pkg: marmot/internal/core
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkGetPutBufLarge-16               	11637477	        19.69 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGetPutBufLarge-16               	11759706	        21.06 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGetPutBufLarge-16               	11651206	        19.87 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGetPutBufLarge-16               	11265248	        20.53 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGetPutBufLarge-16               	11521524	        21.05 ns/op	       0 B/op	       0 allocs/op
+BenchmarkQuotaCounterReserveCommit-16    	 6304861	        37.63 ns/op	      24 B/op	       1 allocs/op
+BenchmarkQuotaCounterReserveCommit-16    	 6225163	        37.84 ns/op	      24 B/op	       1 allocs/op
+BenchmarkQuotaCounterReserveCommit-16    	 6196084	        38.04 ns/op	      24 B/op	       1 allocs/op
+BenchmarkQuotaCounterReserveCommit-16    	 6308257	        38.51 ns/op	      24 B/op	       1 allocs/op
+BenchmarkQuotaCounterReserveCommit-16    	 5899616	        38.68 ns/op	      24 B/op	       1 allocs/op
+PASS
+ok  	marmot/internal/core	2.732s
+goos: linux
+goarch: amd64
+pkg: marmot/internal/frame
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkWriteReadRecord-16    	    6504	     40049 ns/op	 409.02 MB/s	      32 B/op	       2 allocs/op
+BenchmarkWriteReadRecord-16    	    5821	     37656 ns/op	 435.02 MB/s	      32 B/op	       2 allocs/op
+BenchmarkWriteReadRecord-16    	    5580	     38289 ns/op	 427.82 MB/s	      32 B/op	       2 allocs/op
+BenchmarkWriteReadRecord-16    	    5875	     40223 ns/op	 407.25 MB/s	      32 B/op	       2 allocs/op
+BenchmarkWriteReadRecord-16    	    5443	     40396 ns/op	 405.51 MB/s	      32 B/op	       2 allocs/op
+PASS
+ok  	marmot/internal/frame	1.243s
+goos: linux
+goarch: amd64
+pkg: marmot/internal/scheduler
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkOrderTunneled-16    	  101224	      2284 ns/op	     800 B/op	      12 allocs/op
+BenchmarkOrderTunneled-16    	   99519	      2214 ns/op	     800 B/op	      12 allocs/op
+BenchmarkOrderTunneled-16    	  101992	      2262 ns/op	     800 B/op	      12 allocs/op
+BenchmarkOrderTunneled-16    	  102890	      2250 ns/op	     800 B/op	      12 allocs/op
+BenchmarkOrderTunneled-16    	  101341	      2168 ns/op	     800 B/op	      12 allocs/op
+BenchmarkOrderVIP-16         	  349294	       789.6 ns/op	     288 B/op	       3 allocs/op
+BenchmarkOrderVIP-16         	  283226	       796.0 ns/op	     288 B/op	       3 allocs/op
+BenchmarkOrderVIP-16         	  277190	       799.1 ns/op	     288 B/op	       3 allocs/op
+BenchmarkOrderVIP-16         	  285711	       799.1 ns/op	     288 B/op	       3 allocs/op
+BenchmarkOrderVIP-16         	  351409	       796.8 ns/op	     288 B/op	       3 allocs/op
+PASS
+ok  	marmot/internal/scheduler	2.588s

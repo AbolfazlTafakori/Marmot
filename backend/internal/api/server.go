@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -77,7 +78,7 @@ func New(cfg Config) (*Server, error) {
 		loginUser: newRateLimiter(loginLimitPerUser, loginWindow),
 		now:       time.Now,
 		usedLinks: make(map[string]time.Time),
-		idemp:     newIdempotencyStore(),
+		idemp:     newIdempotencyStore(filepath.Join(filepath.Dir(cfg.ConfigPath), ".marmot-idempotency.json")),
 	}
 	s.traffic = newTrafficSampler(cfg.Node, cfg.Store, log)
 	s.handler = s.routes()

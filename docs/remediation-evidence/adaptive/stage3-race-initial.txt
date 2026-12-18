@@ -1,0 +1,40 @@
+ok  	marmot/cmd/marmot	3.288s
+ok  	marmot/internal/api	37.795s
+ok  	marmot/internal/config	1.120s
+ok  	marmot/internal/controller	1.033s
+ok  	marmot/internal/core	1.283s
+ok  	marmot/internal/crypto	1.143s
+ok  	marmot/internal/doctor	1.307s
+ok  	marmot/internal/fec	1.799s
+ok  	marmot/internal/forwarder	1.586s
+ok  	marmot/internal/frame	1.207s
+ok  	marmot/internal/link	1.074s
+ok  	marmot/internal/mesh	1.024s
+ok  	marmot/internal/node	28.861s
+ok  	marmot/internal/proxyproto	1.028s
+ok  	marmot/internal/scheduler	1.063s
+ok  	marmot/internal/session	24.412s
+ok  	marmot/internal/socks5	1.309s
+ok  	marmot/internal/steering	1.531s
+ok  	marmot/internal/store	2.064s
+ok  	marmot/internal/telemetry	1.062s
+?   	marmot/internal/testports	[no test files]
+ok  	marmot/internal/transport	1.739s
+ok  	marmot/internal/transport/cover	1.045s
+ok  	marmot/internal/transport/grpc	1.067s
+ok  	marmot/internal/transport/httpx	1.030s
+ok  	marmot/internal/transport/quic	3.165s
+ok  	marmot/internal/transport/tcp	1.061s
+ok  	marmot/internal/transport/tls	1.132s
+ok  	marmot/internal/transport/udp	1.825s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+--- FAIL: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns (12.09s)
+    --- FAIL: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_3 (1.91s)
+        r11_panel_e2e_test.go:348: clone tun-a: 409 {"code":"reload_failed","message":"port 41051: listen tcp :41051: bind: address already in use"}
+FAIL
+FAIL	marmot/test/smoke	16.530s
+ok  	marmot/tools/ledgercheck	1.028s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+FAIL

@@ -1,0 +1,22 @@
+== 30 s verified stream; blackhole 9443 at 6 s, then 9444 at 16 s
+longest pause started at 5.992s
+OK: 234 MiB verified in 30.003s, longest stall 3.048s
+== SIGHUP with a new port
+OK: 9 MiB verified in 2.004s, longest stall 43ms
+== SIGHUP with a broken file keeps the running config
+== SIGTERM
+== 60 s verified stream; blackhole tls/IPv4, tls/IPv6, ws, grpc, then restore all
+   t=5   tls over IPv4 blocked
+   t=10  tls over IPv6 blocked
+   t=15  ws blocked (both families)
+   t=20  grpc blocked (both families): only the relay is left
+longest pause started at 59.453s
+OK: 278 MiB verified in 1m0.004s, longest stall 81ms
+== SIGTERM (phase 2 nodes)
+== 60 s verified stream; 5 % loss on QUIC, then tls and one QUIC path blackholed
+   t=5   5 % random loss on both QUIC paths
+   FEC raised: parity 2 
+   peak packets rebuilt by FEC: 11118
+longest pause started at 27.088s
+OK: 254 MiB verified in 1m0.003s, longest stall 3.873s
+FAIL: longest stall over 2000ms; session v2 must stay under it

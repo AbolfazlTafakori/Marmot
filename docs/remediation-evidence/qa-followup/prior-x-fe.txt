@@ -1,0 +1,13 @@
+
+> marmot-panel@0.1.0 test
+> vitest run
+
+
+ RUN  v5.0.5 D:/Project File/Marmot/frontend
+
+
+ Test Files  11 passed (11)
+      Tests  247 passed (247)
+   Start at  19:13:27
+   Duration  5.67s (environment 53%, tests 27%, import 10%, transform 5%, setup 5%, worker 1%)
+

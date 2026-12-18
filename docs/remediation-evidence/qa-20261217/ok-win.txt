@@ -1,0 +1,47 @@
+ok  	marmot/cmd/marmot	2.451s
+ok  	marmot/internal/api	20.634s
+ok  	marmot/internal/config	0.180s
+ok  	marmot/internal/controller	0.098s
+ok  	marmot/internal/core	0.391s
+ok  	marmot/internal/crypto	0.139s
+ok  	marmot/internal/doctor	0.443s
+ok  	marmot/internal/fec	1.638s
+ok  	marmot/internal/forwarder	1.164s
+ok  	marmot/internal/frame	0.099s
+ok  	marmot/internal/link	0.695s
+ok  	marmot/internal/mesh	0.081s
+ok  	marmot/internal/node	43.829s
+ok  	marmot/internal/proxyproto	0.072s
+ok  	marmot/internal/scheduler	0.111s
+--- FAIL: TestImpairedDatagramTransfer (0.00s)
+    --- FAIL: TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse (3.46s)
+        impaired_datagram_test.go:54: read echo: session: no path became active within the resume timeout
+    --- FAIL: TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue (3.50s)
+        impaired_datagram_test.go:54: read echo: session: no path became active within the resume timeout
+    --- FAIL: TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse (3.51s)
+        impaired_datagram_test.go:54: read echo: session: no path became active within the resume timeout
+    --- FAIL: TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse (3.51s)
+        impaired_datagram_test.go:54: read echo: session: no path became active within the resume timeout
+    --- FAIL: TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse (3.52s)
+        impaired_datagram_test.go:54: read echo: session: no path became active within the resume timeout
+FAIL
+FAIL	marmot/internal/session	17.558s
+ok  	marmot/internal/socks5	1.264s
+ok  	marmot/internal/steering	0.852s
+ok  	marmot/internal/store	0.989s
+ok  	marmot/internal/telemetry	0.452s
+ok  	marmot/internal/transport	0.787s
+ok  	marmot/internal/transport/cover	0.236s
+ok  	marmot/internal/transport/grpc	0.159s
+ok  	marmot/internal/transport/httpx	0.160s
+ok  	marmot/internal/transport/quic	2.227s
+ok  	marmot/internal/transport/tcp	0.121s
+ok  	marmot/internal/transport/tls	0.314s
+ok  	marmot/internal/transport/udp	1.010s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+ok  	marmot/test/smoke	15.129s
+ok  	marmot/tools/ledgercheck	0.164s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+FAIL

@@ -275,7 +275,7 @@ func classifyDialErr(res Result, err error) Result {
 	switch {
 	case errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()):
 		res.Status = "dial_timeout"
-		if res.Transport == "tls" || res.Transport == "ws" || res.Transport == "grpc" {
+		if res.Transport == "https" || res.Transport == "tls" || res.Transport == "ws" || res.Transport == "grpc" {
 			res.Hint = "try setting frag_bytes = 24 or check firewall/SNI"
 		} else {
 			res.Hint = "check firewall, port_range, or reverse direction"

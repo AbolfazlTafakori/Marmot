@@ -1,0 +1,158 @@
+package node
+
+import (
+	"encoding/binary"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"runtime"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+// Each client holds a real TCP socket through steering, a scoped session and
+// the exit forwarder. The two independent backends stamp every response.
+func TestEndToEndCapacity(t *testing.T) {
+	if os.Getenv("MARMOT_E2E_CAPACITY") != "1" {
+		t.Skip("requires isolated Linux runner with 50k+ descriptors")
+	}
+	var live [2]atomic.Int64
+	listen := func(i int) uint16 {
+		l, e := net.Listen("tcp4", "127.0.0.1:0")
+		if e != nil {
+			t.Fatal(e)
+		}
+		t.Cleanup(func() { l.Close() })
+		go func() {
+			for {
+				c, e := l.Accept()
+				if e != nil {
+					return
+				}
+				live[i].Add(1)
+				go func() {
+					defer live[i].Add(-1)
+					defer c.Close()
+					var buf [17]byte
+					buf[16] = byte(i)
+					for {
+						if _, e := io.ReadFull(c, buf[:16]); e != nil {
+							return
+						}
+						if _, e := c.Write(buf[:]); e != nil {
+							return
+						}
+					}
+				}()
+			}
+		}()
+		return uint16(l.Addr().(*net.TCPAddr).Port)
+	}
+	_, _, a, b := startDualLab(t, listen(0), listen(1))
+	addr := [2]string{fmt.Sprintf("127.0.0.1:%d", a), fmt.Sprintf("127.0.0.1:%d", b)}
+	var clients []net.Conn
+	defer func() {
+		for _, c := range clients {
+			if c != nil {
+				c.Close()
+			}
+		}
+	}()
+	for _, size := range []int{100, 1000, 10000} {
+		clients = append(clients, make([]net.Conn, size-len(clients))...)
+		for round := 0; round < 4; round++ {
+			start := time.Now()
+			var wg sync.WaitGroup
+			var failures atomic.Int64
+			check := func(j int) error {
+				c := clients[j]
+				if c == nil {
+					var e error
+					c, e = net.DialTimeout("tcp4", addr[j%2], 5*time.Second)
+					if e != nil {
+						return e
+					}
+					clients[j] = c
+				}
+				if e := c.SetDeadline(time.Now().Add(20 * time.Second)); e != nil {
+					return e
+				}
+				var sent, got [17]byte
+				binary.BigEndian.PutUint64(sent[:], uint64(j))
+				binary.BigEndian.PutUint64(sent[8:], uint64(size*10+round))
+				sent[16] = byte(j % 2)
+				if _, e := c.Write(sent[:16]); e != nil {
+					return e
+				}
+				if _, e := io.ReadFull(c, got[:]); e != nil {
+					return e
+				}
+				if got != sent {
+					return fmt.Errorf("payload or backend mismatch")
+				}
+				return nil
+			}
+			workers := size
+			if round == 0 {
+				workers = min(size, 64)
+			}
+			gate := make(chan struct{})
+			for w := range workers {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					<-gate
+					for j := w; j < size; j += workers {
+						if e := check(j); e != nil && failures.Add(1) <= 3 {
+							t.Errorf("client %d: %v", j, e)
+						}
+					}
+				}()
+			}
+			close(gate)
+			wg.Wait()
+			if round == 0 {
+				time.Sleep(2 * time.Second)
+			}
+			var m runtime.MemStats
+			runtime.ReadMemStats(&m)
+			t.Logf("clients=%d round=%d backendA=%d backendB=%d failures=%d elapsed=%v heapMiB=%d goroutines=%d", size, round, live[0].Load(), live[1].Load(), failures.Load(), time.Since(start), m.HeapAlloc>>20, runtime.NumGoroutine())
+			if failures.Load() != 0 || live[0].Load() != int64(size/2) || live[1].Load() != int64(size/2) {
+				t.Fatal("capacity gate failed")
+			}
+		}
+	}
+}
+
+func TestResizeLiveLanes(t *testing.T) {
+	n, makeCfg, port, _ := startDualLab(t, startTaggedTCPEcho(t, ""), startTaggedTCPEcho(t, ""))
+	c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 3*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	for i, count := range []int{2, 1, 2} {
+		if i > 0 {
+			cfg := strings.Replace(makeCfg(0), "target_active_lanes = 2", fmt.Sprintf("target_active_lanes = %d", count), 1)
+			if err := n.Reload(parseNodeCfg(t, cfg)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		waitPhase06(t, 8*time.Second, func() bool {
+			ts := n.Tunnels()
+			return len(ts) == 2 && ts[0].ActiveLanes == count && ts[0].StandbyLanes == 0 && ts[1].ActiveLanes == 2
+		})
+		c.SetDeadline(time.Now().Add(2 * time.Second))
+		if _, err := c.Write([]byte{byte(i)}); err != nil {
+			t.Fatal(err)
+		}
+		var got [1]byte
+		if _, err := io.ReadFull(c, got[:]); err != nil || got[0] != byte(i) {
+			t.Fatalf("after resize %d: %v %v", count, got, err)
+		}
+	}
+}

@@ -16,7 +16,7 @@ import (
 type sessionPath = node.PathStatus
 
 func peerViewOf(p config.Peer, health map[string]node.PeerStatus) peerView {
-	v := peerView{ID: p.ID, PublicKey: p.PublicKey, Weight: p.Weight, IPv4Pool: p.IPv4Pool, IPv6Pool: p.IPv6Pool,
+	v := peerView{ID: p.ID, PublicKey: p.PublicKey, Weight: p.Weight, SourceIPs: p.SourceIPs, IPv4Pool: p.IPv4Pool, IPv6Pool: p.IPv6Pool,
 		IPv6Subnet: p.IPv6Subnet, Endpoints: []endpointView{}}
 	if p.Quota > 0 {
 		v.QuotaBytes = uint64(p.Quota)
@@ -81,12 +81,12 @@ func (s *Server) handlePeerGet(w http.ResponseWriter, r *http.Request, a *authCt
 // the values.
 func peerFromView(v peerView) (config.Peer, error) {
 	p := config.Peer{
-		ID:         v.ID,
-		PublicKey:  v.PublicKey,
-		Weight:     v.Weight,
-		Quota:      config.ByteSize(v.QuotaBytes),
-		RateBps:    config.ByteSize(v.RateBps),
-		IPv4Pool:   v.IPv4Pool,
+		ID:        v.ID,
+		PublicKey: v.PublicKey,
+		Weight:    v.Weight,
+		Quota:     config.ByteSize(v.QuotaBytes),
+		RateBps:   config.ByteSize(v.RateBps),
+		SourceIPs: v.SourceIPs, IPv4Pool: v.IPv4Pool,
 		IPv6Pool:   v.IPv6Pool,
 		IPv6Subnet: v.IPv6Subnet,
 	}
@@ -202,6 +202,9 @@ func (s *Server) handlePeerUpdate(w http.ResponseWriter, r *http.Request, a *aut
 	loaded, warnings, err := s.mutateConfig(func(c *config.Config) error {
 		for i := range c.Peers {
 			if c.Peers[i].ID == id {
+				if v.SourceIPs == nil {
+					peer.SourceIPs = c.Peers[i].SourceIPs
+				}
 				c.Peers[i] = peer
 				return nil
 			}

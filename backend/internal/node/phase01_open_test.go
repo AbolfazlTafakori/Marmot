@@ -582,11 +582,96 @@ func TestPhase01ReadinessAndMultiSessionWeight(t *testing.T) {
 	// Peer with 2 ready sessions (outbound + inbound) vs peer with 1 ready session, equal weights.
 	sA1 := &fakePeerSession{peer: "peer-a", role: session.Initiator, stats: readyDirectStats(10 * time.Millisecond), done: done}
 	sA2 := &fakePeerSession{peer: "peer-a", role: session.Responder, stats: readyDirectStats(15 * time.Millisecond), done: done}
-	ranked, cand, ok := rankPeerSessions([]session.PeerSession{sA2, sA1}, core.ProtoTCP)
+	ranked, cand, ok, _ := rankPeerSessions([]session.PeerSession{sA2, sA1}, core.ProtoTCP)
 	if !ok || len(ranked) != 2 || ranked[0].sess != sA1 || ranked[1].sess != sA2 {
 		t.Fatalf("rankPeerSessions expected [outbound, inbound], got ok=%v len=%d", ok, len(ranked))
 	}
 	if cand.Relayed || cand.RTT != 10*time.Millisecond {
 		t.Fatalf("unexpected best candidate: %+v", cand)
+	}
+}
+
+type probingSession struct {
+	*fakePeerSession
+	snapshots atomic.Int32
+	recoverAt int32
+}
+
+func (s *probingSession) Stats() session.ConnStats {
+	if s.snapshots.Add(1) >= s.recoverAt {
+		return readyDirectStats(time.Millisecond)
+	}
+	st := unreadyDirectStats()
+	st.Paths[0].Suspect = true
+	return st
+}
+
+func TestWaitBeforeOpenOnly(t *testing.T) {
+	for _, mode := range []string{"recover", "deadline", "permanent", "excluded"} {
+		t.Run(mode, func(t *testing.T) {
+			var opens atomic.Int32
+			s := &probingSession{fakePeerSession: &fakePeerSession{peer: "p", role: session.Initiator, done: make(chan struct{}), openFunc: func(context.Context, frame.StreamHeader) (session.Stream, error) {
+				opens.Add(1)
+				return &fakeAwaitStream{}, nil
+			}}, recoverAt: 100}
+			n := newRoutingTestNode(map[core.NodeID]*peerLink{"p": linkWithSession(s)}, map[core.NodeID]int{"p": 1}, 7)
+			timeout := time.Second
+			peers := []core.NodeID{"p"}
+			if mode == "recover" {
+				s.recoverAt = 3
+			}
+			if mode == "deadline" {
+				timeout = time.Millisecond
+			}
+			if mode == "excluded" {
+				peers = []core.NodeID{"other"}
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), timeout)
+			defer cancel()
+			st, err := n.openStream(ctx, peers, frame.StreamHeader{Proto: core.ProtoTCP, TargetPort: 22}, openOptions{})
+			if st != nil {
+				defer st.Close()
+			}
+			if mode == "recover" {
+				if err != nil || opens.Load() != 1 || st == nil {
+					t.Fatalf("recovery: opens=%d err=%v", opens.Load(), err)
+				}
+				return
+			}
+			want := ErrNoRoute
+			if mode == "deadline" {
+				want = context.DeadlineExceeded
+			}
+			if !errors.Is(err, want) || opens.Load() != 0 {
+				t.Fatalf("opens=%d err=%v", opens.Load(), err)
+			}
+			if mode == "excluded" && s.snapshots.Load() != 0 {
+				t.Fatal("consulted excluded peer")
+			}
+		})
+	}
+}
+
+func TestRouterPreservesDirectTierAndUsesObservedQuality(t *testing.T) {
+	a := readyDirectStats(20 * time.Millisecond)
+	a.Paths[0].Loss = .05
+	a.Paths[0].RTTVar = 18 * time.Millisecond
+	links := map[core.NodeID]*peerLink{}
+	weights := map[core.NodeID]int{}
+	for id, st := range map[core.NodeID]session.ConnStats{"lossy": a, "steady": readyDirectStats(21 * time.Millisecond), "via": readyRelayedStats(time.Millisecond)} {
+		links[id] = linkWithSession(&fakePeerSession{peer: id, role: session.Initiator, stats: st, done: make(chan struct{})})
+		weights[id] = 1
+	}
+	n := newRoutingTestNode(links, weights, 13)
+	for range 5 {
+		got := n.routeSessions(nil, core.ProtoTCP, core.ClassVIP)
+		if len(got) != 3 || got[0].sess.Peer() != "steady" || got[2].sess.Peer() != "via" {
+			t.Fatal("relay or lossy route displaced healthy direct route")
+		}
+	}
+	n.tunnels = map[core.NodeID]*tunnelRuntime{"scope": {enabled: true, links: links, memberWeights: weights, memberPriorities: map[core.NodeID]int{"steady": 3, "lossy": 1}, cfg: config.Tunnel{Policy: config.TunnelPolicy{Routing: "standby"}}}}
+	got, _ := n.routeSessionsScoped("scope", nil, core.ProtoTCP, core.ClassVIP, "web")
+	if len(got) != 3 || got[0].sess.Peer() != "lossy" {
+		t.Fatal("VIP overrode explicit failover order")
 	}
 }

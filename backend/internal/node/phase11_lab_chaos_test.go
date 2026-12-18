@@ -22,6 +22,7 @@ import (
 	"marmot/internal/crypto"
 	"marmot/internal/frame"
 	"marmot/internal/session"
+	"marmot/internal/testports"
 )
 
 type chaosReport struct {
@@ -54,6 +55,12 @@ func percentileMs(samples []time.Duration, pct float64) float64 {
 	return float64(cp[idx].Microseconds()) / 1000.0
 }
 
+// Keep each node's planned ports bound while other fixtures start.
+func labPorts(t *testing.T) (reserve func() uint16, release func()) {
+	t.Helper()
+	return testports.Group(t)
+}
+
 // TestPhase11Reference3x3TopologyAndABCDTunnels builds the full Section 1
 // reference topology (I1/I2/I3 × E1/E2/E3 with overlapping non-full-mesh
 // groups and tunnels A, B, C, D on I1), proves live traffic on A and B while
@@ -66,7 +73,8 @@ func TestPhase11Reference3x3TopologyAndABCDTunnels(t *testing.T) {
 		idE[i], _ = crypto.GenerateIdentity()
 	}
 
-	ePort := [3]uint16{freePort(t), freePort(t), freePort(t)}
+	var ePort [3]uint16
+	reserve, release := labPorts(t)
 	svcA := startTaggedTCPEcho(t, "A:")
 	svcB := startTaggedTCPEcho(t, "B:")
 	svcC := startTaggedTCPEcho(t, "C:")
@@ -74,6 +82,7 @@ func TestPhase11Reference3x3TopologyAndABCDTunnels(t *testing.T) {
 
 	// E1 serves A, B, C from I1 and I2; E2 serves A, D from I1, I2, I3; E3 serves B, D from I1, I3.
 	startExit := func(idx int, allowedIngress []int, tunnelsTOML string) *Node {
+		ePort[idx] = reserve()
 		var peers string
 		for _, ii := range allowedIngress {
 			peers += fmt.Sprintf("[[peers]]\nid = \"i%d\"\npublic_key = %q\n", ii+1, config.FormatPublicKey(idI[ii].PublicKey()))
@@ -96,6 +105,7 @@ port = %d
 		if err != nil {
 			t.Fatalf("new e%d: %v", idx+1, err)
 		}
+		release()
 		if err := n.Start(); err != nil {
 			t.Fatalf("start e%d: %v", idx+1, err)
 		}
@@ -108,7 +118,7 @@ port = %d
 		for _, ii := range ing {
 			s += fmt.Sprintf("[[tunnels.members]]\npeer_id = \"i%d\"\nrole = \"entry\"\nweight = 10\n", ii+1)
 		}
-		s += fmt.Sprintf("[[tunnels.services]]\nid = \"svc\"\nkind = \"port\"\nport = %d\ntarget_port = %d\nprotocols = [\"tcp\"]\n", freePort(t), target)
+		s += fmt.Sprintf("[[tunnels.services]]\nid = \"svc\"\nkind = \"port\"\nport = %d\ntarget_port = %d\nprotocols = [\"tcp\"]\n", reserve(), target)
 		return s
 	}
 
@@ -117,7 +127,7 @@ port = %d
 	startExit(2, []int{0, 2}, makeExitTun("tun-b", []int{0}, svcB)+makeExitTun("tun-d", []int{0, 2}, svcD))
 
 	// I1 owns Tunnels A (E1+E2), B (E1+E3), C (E1), D (E2+E3).
-	uA, uB, uC, uD := freePort(t), freePort(t), freePort(t), freePort(t)
+	uA, uB, uC, uD := reserve(), reserve(), reserve(), reserve()
 	buildI1 := func(cName string) string {
 		return fmt.Sprintf(`
 schema_version = 2
@@ -234,13 +244,14 @@ routing = "standby"
 	if err != nil {
 		t.Fatalf("new i1: %v", err)
 	}
+	release()
 	if err := nI1.Start(); err != nil {
 		t.Fatalf("start i1: %v", err)
 	}
 	t.Cleanup(func() { _ = nI1.Stop() })
 
 	// I2 connects ONLY to E1 & E2 (overlapping non-full-mesh); I3 connects ONLY to E2 & E3.
-	uI2A := freePort(t)
+	uI2A := reserve()
 	i2TOML := fmt.Sprintf(`
 schema_version = 2
 [node]
@@ -285,12 +296,13 @@ mode = "relay"
 	if err != nil {
 		t.Fatalf("new i2: %v", err)
 	}
+	release()
 	if err := nI2.Start(); err != nil {
 		t.Fatalf("start i2: %v", err)
 	}
 	t.Cleanup(func() { _ = nI2.Stop() })
 
-	uI3D := freePort(t)
+	uI3D := reserve()
 	i3TOML := fmt.Sprintf(`
 schema_version = 2
 [node]
@@ -335,6 +347,7 @@ mode = "relay"
 	if err != nil {
 		t.Fatalf("new i3: %v", err)
 	}
+	release()
 	if err := nI3.Start(); err != nil {
 		t.Fatalf("start i3: %v", err)
 	}

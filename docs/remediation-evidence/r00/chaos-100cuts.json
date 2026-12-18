@@ -1,0 +1,13 @@
+{
+  "scenario": "controlled_lane_cut_zero_reset",
+  "seed": 20261217,
+  "sample_count": 100,
+  "successes": 100,
+  "failures": 0,
+  "resets": 0,
+  "p50_ms": 0.311,
+  "p95_ms": 1.186,
+  "p99_ms": 1.52,
+  "max_ms": 2.204,
+  "passed": true
+}

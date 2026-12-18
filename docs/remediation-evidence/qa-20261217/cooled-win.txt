@@ -1,0 +1,38 @@
+ok  	marmot/cmd/marmot	1.560s
+ok  	marmot/internal/api	16.723s
+ok  	marmot/internal/config	0.152s
+ok  	marmot/internal/controller	0.099s
+ok  	marmot/internal/core	0.338s
+ok  	marmot/internal/crypto	0.142s
+ok  	marmot/internal/doctor	0.385s
+ok  	marmot/internal/fec	0.848s
+ok  	marmot/internal/forwarder	1.026s
+ok  	marmot/internal/frame	0.179s
+ok  	marmot/internal/link	0.530s
+ok  	marmot/internal/mesh	0.131s
+ok  	marmot/internal/node	31.900s
+ok  	marmot/internal/proxyproto	0.145s
+ok  	marmot/internal/scheduler	0.079s
+ok  	marmot/internal/session	14.354s
+ok  	marmot/internal/socks5	0.863s
+--- FAIL: TestUDPFlows (0.00s)
+    steering_test.go:169: port 59165: listen udp :59165: bind: An attempt was made to access a socket in a way forbidden by its access permissions.
+FAIL
+FAIL	marmot/internal/steering	0.153s
+ok  	marmot/internal/store	0.365s
+ok  	marmot/internal/telemetry	0.089s
+ok  	marmot/internal/transport	0.805s
+ok  	marmot/internal/transport/cover	0.120s
+ok  	marmot/internal/transport/grpc	0.117s
+ok  	marmot/internal/transport/httpx	0.114s
+ok  	marmot/internal/transport/quic	2.108s
+ok  	marmot/internal/transport/tcp	0.095s
+ok  	marmot/internal/transport/tls	0.353s
+ok  	marmot/internal/transport/udp	0.912s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+ok  	marmot/test/smoke	13.532s
+ok  	marmot/tools/ledgercheck	0.178s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+FAIL

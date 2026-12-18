@@ -1,0 +1,74 @@
+== 30 s verified stream; blackhole 9443 at 6 s, then 9444 at 16 s
+OK: 231 MiB verified in 30.002s, longest stall 3.246s
+   failovers: 2
+== SIGHUP with a new port
+   via 22053: OK: 9 MiB verified in 2.002s, longest stall 26ms
+== SIGHUP with a broken file keeps the running config
+== SIGTERM
+== 60 s verified stream; blackhole tls/IPv4, tls/IPv6, ws, grpc, then restore all
+   t=5   tls over IPv4 blocked
+   t=10  tls over IPv6 blocked
+   t=15  ws blocked (both families)
+   t=20  grpc blocked (both families): only the relay is left
+   relayed
+   direct routes restored
+OK: 277 MiB verified in 1m0.002s, longest stall 132ms
+   back on a direct path. Path events of iran-02 -> kharej-02:
+   16:10:26 dial failed "tls|any|127.0.0.1:9543","err":"tcp dial 127.0.0.1:9543: dial tcp 127.0.0.1:9543: connect: connection refused","quarantine":10
+   16:10:26 dial failed "tls|any|[::1]:9543","err":"tcp dial [::1]:9543: dial tcp [::1]:9543: connect: connection refused","quarantine":1000000000}
+   16:10:26 dial failed "ws|any|127.0.0.1:9544","err":"tcp dial 127.0.0.1:9544: dial tcp 127.0.0.1:9544: connect: connection refused","quarantine":100
+   16:10:26 dial failed "ws|any|[::1]:9544","err":"tcp dial [::1]:9544: dial tcp [::1]:9544: connect: connection refused","quarantine":1000000000}
+   16:10:26 dial failed "grpc|any|127.0.0.1:9545","err":"tcp dial 127.0.0.1:9545: dial tcp 127.0.0.1:9545: connect: connection refused","quarantine":1
+   16:10:26 dial failed "grpc|any|[::1]:9545","err":"tcp dial [::1]:9545: dial tcp [::1]:9545: connect: connection refused","quarantine":1000000000}
+   16:10:26 dial failed "relay|relay-01","err":"stream target unreachable","quarantine":1000000000}
+   16:10:27 path added {"Transport":"tls","Local":"[::1]:44366","Remote":"[::1]:9543"},"datagram":false}
+   16:10:27 path added {"Transport":"ws","Local":"127.0.0.1:58064","Remote":"127.0.0.1:9544"},"datagram":false}
+   16:10:31 failover {"Transport":"tls","Local":"[::1]:44366","Remote":"[::1]:9543"}}
+   16:10:31 failover {"Transport":"tls","Local":"[::1]:44366","Remote":"[::1]:9543"}}
+   16:10:33 failover {"Transport":"tls","Local":"[::1]:44366","Remote":"[::1]:9543"}}
+   16:10:35 failover {"Transport":"tls","Local":"[::1]:44366","Remote":"[::1]:9543"}}
+   16:10:37 failover {"Transport":"tls","Local":"[::1]:44366","Remote":"[::1]:9543"}}
+   16:10:38 failover {"Transport":"tls","Local":"[::1]:44366","Remote":"[::1]:9543"}}
+   16:10:38 failover {"Transport":"tls","Local":"[::1]:44366","Remote":"[::1]:9543"}}
+   16:10:41 failover "none healthy yet"}
+   16:10:41 path added {"Transport":"relay","Local":"iran-02","Remote":"via relay-01"},"datagram":false}
+   16:10:42 path down {"Transport":"tls","Local":"[::1]:44366","Remote":"[::1]:9543"},"active":false,"err":"session: path silent for too long"}
+{"time":"2026-12-17T16:10:42.378264671Z","level":"INFO","msg":"session back on a direct path","component":"link","peer":"kharej-02"}
+   16:10:44 failover "none healthy yet"}
+   16:10:44 path added {"Transport":"relay","Local":"iran-02","Remote":"via relay-01"},"datagram":false}
+   16:10:44 failover "none healthy yet"}
+   16:10:45 failover "none healthy yet"}
+   16:10:47 path down {"Transport":"ws","Local":"127.0.0.1:58064","Remote":"127.0.0.1:9544"},"active":false,"err":"session: path silent for too long"}
+   16:10:52 standby join failed "tls|any|[::1]:9543","err":"tcp dial [::1]:9543: dial tcp [::1]:9543: i/o timeout","quarantine":1000000000}
+   16:10:53 path added {"Transport":"ws","Local":"127.0.0.1:45622","Remote":"127.0.0.1:9544"},"datagram":false}
+{"time":"2026-12-17T16:10:53.406904869Z","level":"INFO","msg":"session back on a direct path","component":"link","peer":"kharej-02"}
+   16:10:53 path added {"Transport":"grpc","Local":"[::1]:40064","Remote":"[::1]:9545"},"datagram":false}
+   16:10:55 failover {"Transport":"ws","Local":"127.0.0.1:45622","Remote":"127.0.0.1:9544"}}
+   16:10:57 failover {"Transport":"ws","Local":"127.0.0.1:45622","Remote":"127.0.0.1:9544"}}
+   16:10:58 failover {"Transport":"ws","Local":"127.0.0.1:45622","Remote":"127.0.0.1:9544"}}
+   16:11:21 path added {"Transport":"grpc","Local":"[::1]:41356","Remote":"[::1]:9545"},"datagram":false}
+== SIGTERM (phase 2 nodes)
+== 60 s verified stream; 5 % loss on QUIC, then tls and one QUIC path blackholed
+   t=5   5 % random loss on both QUIC paths
+   FEC raised: parity 2 
+   tls blocked; measuring QUIC recovery
+   peak packets rebuilt by FEC: 8762
+   t~35  QUIC 9643 blocked: one lossy QUIC path left
+   t~45  everything restored
+OK: 279 MiB verified in 1m0.004s, longest stall 862ms
+== SIGTERM (phase 3 nodes)
+== 60 s verified stream over udp with port hopping; 5 % loss on udp, then tls blackholed
+   t=5   5 % random loss on every udp port
+   t=20  tls blocked: udp paths only
+   t=50  everything restored
+OK: 280 MiB verified in 1m0.003s, longest stall 61ms
+   rotations (port hops among them): 9
+== SIGTERM (phase 4 nodes)
+== symmetric pairing produced valid configs on both nodes
+== 30 s verified stream over stealth carriers; blackhole tcp+mask, then cover
+   t=6   tcp+mask blocked
+   t=14  cover blocked: tls+frag carries the stream
+   t=22  stealth carriers restored
+OK: 138 MiB verified in 30.002s, longest stall 60ms
+== SIGTERM (phase 5 nodes)
+CHAOS SUITE PASSED

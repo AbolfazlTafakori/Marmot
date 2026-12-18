@@ -1,0 +1,39 @@
+== 30 s verified stream; blackhole 9443 at 6 s, then 9444 at 16 s
+longest pause started at 16.033s
+OK: 234 MiB verified in 30.003s, longest stall 3.243s
+== SIGHUP with a new port
+OK: 9 MiB verified in 2.003s, longest stall 20ms
+== SIGHUP with a broken file keeps the running config
+== SIGTERM
+== 60 s verified stream; blackhole tls/IPv4, tls/IPv6, ws, grpc, then restore all
+   t=5   tls over IPv4 blocked
+   t=10  tls over IPv6 blocked
+   t=15  ws blocked (both families)
+   t=20  grpc blocked (both families): only the relay is left
+longest pause started at 15.052s
+OK: 280 MiB verified in 1m0.004s, longest stall 87ms
+== SIGTERM (phase 2 nodes)
+== 60 s verified stream; 5 % loss on QUIC, then tls and one QUIC path blackholed
+   t=5   5 % random loss on both QUIC paths
+   FEC raised: parity 1 parity 2 
+   peak packets rebuilt by FEC: 10701
+longest pause started at 27.785s
+OK: 277 MiB verified in 1m0.017s, longest stall 336ms
+== SIGTERM (phase 3 nodes)
+== 60 s verified stream over udp with port hopping; 5 % loss on udp, then tls blackholed
+   t=5   5 % random loss on every udp port
+   t=20  tls blocked: udp paths only
+   t=50  everything restored
+longest pause started at 33.423s
+OK: 279 MiB verified in 1m0.006s, longest stall 132ms
+   rotations (port hops among them): 9
+== SIGTERM (phase 4 nodes)
+== symmetric pairing produced valid configs on both nodes
+== 30 s verified stream over stealth carriers; blackhole tcp+mask, then cover
+   t=6   tcp+mask blocked
+   t=14  cover blocked: tls+frag carries the stream
+   t=22  stealth carriers restored
+longest pause started at 11.822s
+OK: 140 MiB verified in 30.003s, longest stall 38ms
+== SIGTERM (phase 5 nodes)
+CHAOS SUITE PASSED

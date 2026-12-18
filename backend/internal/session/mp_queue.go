@@ -125,6 +125,9 @@ func (s *MPSession) streamAckedLocked(p *mpPath, st *mpStream, off uint64, n int
 		st.acked.add(lo, end)
 		st.retx.remove(off, end)
 		if f, ok := st.acked.first(); ok && f.lo <= st.ackBase {
+			if st.local && st.ackBase == 0 && len(s.dgQ) > 0 {
+				s.wakeWriters()
+			}
 			st.sbuf.Discard(int(f.hi - st.ackBase))
 			st.ackBase = f.hi
 			st.acked.trimBelow(st.ackBase)

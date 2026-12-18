@@ -237,6 +237,30 @@ func (c *Config) validateSession(is *issues) {
 	if c.Relay.MaxHops < 0 || c.Relay.MaxHops > 4 {
 		is.errf("relay.max_hops", "must be 0..4")
 	}
+	for i, rr := range c.Relay.Routes {
+		rp := fmt.Sprintf("relay.routes[%d]", i)
+		if rr.Target == "" {
+			is.errf(rp+".target", "required")
+		}
+		if len(rr.Hops) == 0 {
+			is.errf(rp+".hops", "at least one intermediate relay hop is required")
+			continue
+		}
+		if c.Relay.MaxHops > 0 && len(rr.Hops)+1 > c.Relay.MaxHops {
+			is.errf(rp+".hops", "route length %d exceeds relay.max_hops %d", len(rr.Hops)+1, c.Relay.MaxHops)
+		}
+		seen := map[string]bool{c.Node.ID: true, rr.Target: true}
+		for j, hop := range rr.Hops {
+			if hop == "" {
+				is.errf(fmt.Sprintf("%s.hops[%d]", rp, j), "required")
+				continue
+			}
+			if seen[hop] {
+				is.errf(fmt.Sprintf("%s.hops[%d]", rp, j), "loop or duplicate node %q in relay route", hop)
+			}
+			seen[hop] = true
+		}
+	}
 }
 
 // MaxListenPorts bounds a port_range listener: the node binds every port
@@ -247,6 +271,7 @@ func (c *Config) validateTransportListen(is *issues, user map[uint16]bool) {
 	used := make(map[uint16]string)
 	for i, l := range c.TransportListen {
 		path := fmt.Sprintf("transport_listen[%d]", i)
+		validateWireOptions(is, path, l.Transport, l.Options)
 		if l.Transport == "" {
 			is.errf(path+".transport", "required")
 		}
@@ -304,6 +329,7 @@ func (c *Config) validatePeers(is *issues) {
 		if p.RateBps < 0 {
 			is.errf(path+".rate_bps", "must be non-negative")
 		}
+		validateSourceIPs(is, path, p.SourceIPs)
 		validatePool(is, path+".ipv4_pool", p.IPv4Pool)
 		validatePool6(is, path+".ipv6_pool", p.IPv6Pool)
 		validateSubnet(is, path+".ipv6_subnet", p.IPv6Subnet)
@@ -320,6 +346,7 @@ func (c *Config) validatePeers(is *issues) {
 }
 
 func validateEndpoint(is *issues, path string, e Endpoint) {
+	validateWireOptions(is, path, e.Transport, e.Options)
 	if e.Transport == "" {
 		is.errf(path+".transport", "required")
 	}
@@ -466,4 +493,36 @@ func oneOf(v string, opts ...string) bool {
 		}
 	}
 	return false
+}
+
+func validateSourceIPs(is *issues, path string, ips []string) {
+	seenSources := make(map[netip.Addr]bool)
+	for j, raw := range ips {
+		addr, err := netip.ParseAddr(raw)
+		if err != nil || addr.Zone() != "" || addr.Is4In6() || (!addr.IsGlobalUnicast() && !addr.IsLoopback()) || seenSources[addr] {
+			is.errf(fmt.Sprintf("%s.source_ips[%d]", path, j), "expected a unique unicast source address, got %q", raw)
+			continue
+		}
+		seenSources[addr] = true
+	}
+}
+
+func validateWireOptions(is *issues, path, name string, opts map[string]any) {
+	if name == "https" {
+		if v, ok := opts["tls"]; ok && v != true {
+			is.errf(path+".options.tls", "https requires TLS")
+		}
+		if strings.HasPrefix(path, "transport_listen[") {
+			for _, k := range []string{"cert_file", "key_file"} {
+				if v, _ := opts[k].(string); v == "" {
+					is.errf(path+".options."+k, "required for https")
+				}
+			}
+		}
+	}
+	if v, ok := opts["kcp_fec"]; ok {
+		if _, valid := v.(bool); !valid || name != "kcp" {
+			is.errf(path+".options.kcp_fec", "requires a boolean on kcp")
+		}
+	}
 }

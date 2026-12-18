@@ -1,0 +1,39 @@
+ok  	marmot/cmd/marmot	6.016s
+ok  	marmot/internal/api	66.312s
+ok  	marmot/internal/config	1.424s
+ok  	marmot/internal/controller	1.074s
+ok  	marmot/internal/core	1.472s
+ok  	marmot/internal/crypto	1.289s
+ok  	marmot/internal/doctor	1.401s
+ok  	marmot/internal/fec	2.967s
+ok  	marmot/internal/forwarder	1.674s
+ok  	marmot/internal/frame	1.471s
+ok  	marmot/internal/link	1.211s
+ok  	marmot/internal/mesh	1.068s
+ok  	marmot/internal/node	46.409s
+ok  	marmot/internal/proxyproto	1.097s
+ok  	marmot/internal/scheduler	1.162s
+--- FAIL: TestLiveLaneLimitAndRetirement (1.80s)
+    mp_session_test.go:647: failed to protect last healthy lane
+FAIL
+FAIL	marmot/internal/session	32.872s
+ok  	marmot/internal/socks5	1.348s
+ok  	marmot/internal/steering	1.767s
+ok  	marmot/internal/store	2.237s
+ok  	marmot/internal/telemetry	1.104s
+?   	marmot/internal/testports	[no test files]
+ok  	marmot/internal/transport	2.257s
+ok  	marmot/internal/transport/cover	1.101s
+ok  	marmot/internal/transport/grpc	1.286s
+ok  	marmot/internal/transport/httpx	1.062s
+ok  	marmot/internal/transport/quic	3.441s
+ok  	marmot/internal/transport/tcp	1.118s
+ok  	marmot/internal/transport/tls	1.403s
+ok  	marmot/internal/transport/udp	1.894s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+ok  	marmot/test/smoke	32.272s
+ok  	marmot/tools/ledgercheck	1.111s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+FAIL

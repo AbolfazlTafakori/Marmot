@@ -173,6 +173,7 @@ func (s *MPSession) onDatagramLocked(f *frame.Frame) {
 	select {
 	case st.dg.in <- append([]byte(nil), f.Data...):
 		s.dgRecv++
+		s.dgBytesRecv += uint64(len(f.Data))
 	default:
 	}
 }
@@ -187,15 +188,17 @@ func (s *MPSession) appendDatagramsLocked(b []byte, fr []sentFrame, limit int) (
 			s.dgBytes -= len(it.data)
 			continue
 		}
-		// Not before the stream's header is out: a receiver that does not
-		// know the stream yet drops its datagrams.
-		if st.sentOff == 0 || limit-len(b) < frame.DatagramFrameOverhead+len(it.data) {
+		// A second lane can overtake the opening STREAM frame. Wait for
+		// proof the peer knows a locally opened stream before sending
+		// unrecoverable data. Remote openers already know the stream.
+		if st.sentOff == 0 || (st.local && st.ackBase == 0) || limit-len(b) < frame.DatagramFrameOverhead+len(it.data) {
 			kept = append(kept, it)
 			continue
 		}
 		b = frame.AppendDatagram(b, it.sid, it.data)
 		s.dgBytes -= len(it.data)
 		s.dgSent++
+		s.dgBytesSent += uint64(len(it.data))
 		fr = append(fr, sentFrame{kind: fkDatagram, sid: it.sid})
 	}
 	clear(s.dgQ[len(kept):])

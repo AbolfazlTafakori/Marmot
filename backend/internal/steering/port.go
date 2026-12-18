@@ -35,7 +35,11 @@ type port struct {
 // listen binds r's protocols on all addresses (dual stack).
 func listen(s *Steering, r Rule) (*port, error) {
 	ctx, cancel := context.WithCancel(context.Background())
-	p := &port{s: s, quota: core.NewQuotaCounter(r.QuotaBytes), ctx: ctx, cancel: cancel, conns: make(map[net.Conn]struct{})}
+	q := r.QuotaCounter
+	if q == nil {
+		q = core.NewQuotaCounter(r.QuotaBytes)
+	}
+	p := &port{s: s, quota: q, ctx: ctx, cancel: cancel, conns: make(map[net.Conn]struct{})}
 	p.setRule(r)
 	var bindIP net.IP
 	if r.Bind != "" {
@@ -187,13 +191,21 @@ func (c *countedConn) Read(b []byte) (int, error) {
 	}
 	n, err := c.Conn.Read(b[:maxRead])
 	if n > 0 {
-		withinCap := c.p.quota.Charge(uint64(n))
+		// Multiple readers can observe the same remaining credit before
+		// their blocking reads. Admit the actual payload atomically before
+		// handing any bytes to the forwarding loop.
+		lease, ok := c.p.quota.Reserve(uint64(n))
+		if !ok {
+			_ = c.Close()
+			return 0, net.ErrClosed
+		}
+		lease.Commit(uint64(n))
 		c.in.Add(int64(n))
 		if werr := c.p.waitRate(c.ctx, n); werr != nil {
 			_ = c.Close()
 			return n, werr
 		}
-		if !withinCap {
+		if c.p.overQuota() {
 			_ = c.Close()
 			return n, net.ErrClosed
 		}

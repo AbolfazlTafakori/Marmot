@@ -52,15 +52,31 @@ func (s *MPSession) onAckLocked(p *mpPath, f *frame.Frame, now time.Time) error 
 		p.observeRTT(now.Sub(largestNew.at), time.Duration(f.DelayUs)*time.Microsecond)
 	}
 	p.ptoCount = 0
+	p.lastPTO = time.Time{}
 	p.lastProgress = now
 	if p.suspect {
 		p.suspect = false
+		p.fallbackPending = false
+		// While every lane was suspect, the fallback could carry data
+		// after its last PTO. Its next probe may be seconds away. Move
+		// those ranges to the recovered path without waiting for it.
+		if p.healthy() {
+			s.recoverFallbackLocked(p)
+		}
 		s.reorderLocked()
 		s.wakeWriters()
 	}
 	s.detectLostLocked(p, now)
 	signal(p.wake)
 	return nil
+}
+
+func (s *MPSession) recoverFallbackLocked(recovered *mpPath) {
+	for _, q := range s.order {
+		if q != recovered && q.suspect && q.fallbackPending {
+			s.requeueOutstandingLocked(q)
+		}
+	}
 }
 
 // detectLostLocked declares lost the packets of p that later

@@ -1,3 +1,4 @@
+import { PeersPage } from '@/features/peers/PeersPage';
 import type { ReactElement } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { LoginPage } from '@/features/auth/LoginPage';
@@ -36,7 +37,7 @@ export function App() {
         <Route element={<Layout />}>
           <Route index element={<DashboardPage />} />
           <Route path="tunnels" element={<TunnelsPage />} />
-          <Route path="peers" element={<TunnelsPage />} />
+          <Route path="peers" element={<PeersPage />} />
           <Route
             path="lab"
             element={

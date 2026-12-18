@@ -1,0 +1,4 @@
+{"timestamp":"2026-12-17T15:17:34Z","elapsed_s":1.0106075,"samples":54,"errors":0,"reloads":2,"heap_alloc_bytes":4749888,"goroutines":66,"gc_cycles":5,"sha256_valid":true}
+{"timestamp":"2026-12-17T15:17:35Z","elapsed_s":2.0227057,"samples":114,"errors":0,"reloads":4,"heap_alloc_bytes":5568568,"goroutines":66,"gc_cycles":8,"sha256_valid":true}
+{"timestamp":"2026-12-17T15:17:36Z","elapsed_s":3.0249783,"samples":177,"errors":0,"reloads":7,"heap_alloc_bytes":3978288,"goroutines":66,"gc_cycles":12,"sha256_valid":true}
+{"timestamp":"2026-12-17T15:17:37Z","elapsed_s":4.0298117,"samples":233,"errors":0,"reloads":9,"heap_alloc_bytes":3843784,"goroutines":66,"gc_cycles":15,"sha256_valid":true}

@@ -33,6 +33,7 @@ func cmdRun(args []string) error {
 	if err := transport.Check(); err != nil {
 		return err
 	}
+	_, _ = api.RecoverConfigFile(path)
 	loaded, err := config.LoadFile(path)
 	if err != nil {
 		return err
@@ -64,7 +65,7 @@ func cmdRun(args []string) error {
 		log.Warn("no panel administrators yet; create one with: marmot admin create -config " + path + " -username NAME")
 	}
 
-	n, err := node.New(cfg, id, node.Options{Version: version, Logger: log})
+	n, err := node.New(cfg, id, node.Options{Version: version, Logger: log, QuotaStore: st})
 	if err != nil {
 		return err
 	}

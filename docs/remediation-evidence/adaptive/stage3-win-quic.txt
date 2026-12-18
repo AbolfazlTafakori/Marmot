@@ -1,0 +1,39 @@
+ok  	marmot/cmd/marmot	4.297s
+ok  	marmot/internal/api	37.973s
+ok  	marmot/internal/config	0.091s
+ok  	marmot/internal/controller	0.149s
+ok  	marmot/internal/core	1.478s
+ok  	marmot/internal/crypto	1.401s
+ok  	marmot/internal/doctor	1.493s
+ok  	marmot/internal/fec	2.629s
+ok  	marmot/internal/forwarder	3.951s
+ok  	marmot/internal/frame	0.319s
+ok  	marmot/internal/link	2.300s
+ok  	marmot/internal/mesh	0.297s
+ok  	marmot/internal/node	64.494s
+ok  	marmot/internal/proxyproto	0.180s
+ok  	marmot/internal/scheduler	0.901s
+--- FAIL: TestV2OverQUIC (4.14s)
+    mp_quic_test.go:75: round trip 1: read echo: session: no path became active within the resume timeout
+FAIL
+FAIL	marmot/internal/session	22.099s
+ok  	marmot/internal/socks5	3.644s
+ok  	marmot/internal/steering	3.462s
+ok  	marmot/internal/store	4.264s
+ok  	marmot/internal/telemetry	2.986s
+?   	marmot/internal/testports	[no test files]
+ok  	marmot/internal/transport	3.958s
+ok  	marmot/internal/transport/cover	2.873s
+ok  	marmot/internal/transport/grpc	2.761s
+ok  	marmot/internal/transport/httpx	2.566s
+ok  	marmot/internal/transport/quic	3.885s
+ok  	marmot/internal/transport/tcp	1.910s
+ok  	marmot/internal/transport/tls	1.768s
+ok  	marmot/internal/transport/udp	1.763s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+ok  	marmot/test/smoke	30.455s
+ok  	marmot/tools/ledgercheck	0.497s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+FAIL

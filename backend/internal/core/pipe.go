@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"io"
+	"net"
 	"sync"
 )
 
@@ -25,8 +26,8 @@ type closeWriter interface {
 // encounters a non-EOF error or reset, both ends are closed immediately so
 // neither goroutine can hang. Both ends are always closed before Pipe returns.
 //
-// io.CopyBuffer prefers WriterTo/ReaderFrom, so TCP to TCP uses splice on
-// Linux; otherwise one pooled buffer per direction is used.
+// TCP to TCP keeps the platform splice fast path. Small tunnel flows
+// borrow a small buffer until a read fills it.
 func Pipe(a, b io.ReadWriteCloser) (aToB, bToA int64) {
 	var wg sync.WaitGroup
 	wg.Add(1)
@@ -58,7 +59,40 @@ func finishDir(dst, src io.ReadWriteCloser, copyErr error) {
 }
 
 func copyPooled(dst io.Writer, src io.Reader) (int64, error) {
-	bp := GetBuf(LargeBufSize)
-	defer PutBuf(bp)
-	return io.CopyBuffer(dst, src, *bp)
+	_, fromTCP := src.(*net.TCPConn)
+	_, toTCP := dst.(*net.TCPConn)
+	if fromTCP && toTCP {
+		return io.Copy(dst, src)
+	}
+	// TCPConn.WriteTo / ReadFrom fall back to a second 32 KiB buffer
+	// when the other end is a tunnel stream. Copy directly in that case.
+	bp := GetBuf(SmallBufSize)
+	defer func() { PutBuf(bp) }()
+	var total int64
+	for {
+		n, readErr := src.Read(*bp)
+		if n > 0 {
+			m, err := dst.Write((*bp)[:n])
+			if m < 0 || m > n {
+				return total, io.ErrShortWrite
+			}
+			total += int64(m)
+			if err != nil {
+				return total, err
+			}
+			if m != n {
+				return total, io.ErrShortWrite
+			}
+		}
+		if readErr != nil {
+			if readErr == io.EOF {
+				return total, nil
+			}
+			return total, readErr
+		}
+		if len(*bp) == SmallBufSize && n == SmallBufSize {
+			PutBuf(bp)
+			bp = GetBuf(LargeBufSize)
+		}
+	}
 }

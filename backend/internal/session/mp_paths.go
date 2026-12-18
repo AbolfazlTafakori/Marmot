@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"time"
 
@@ -175,8 +176,8 @@ func (s *MPSession) eligibleNewLocked(p *mpPath) bool {
 		// goes, and waiting out each probe would stall every stream.
 		return p == s.bestSuspectLocked()
 	}
-	target := s.cfg.TargetActiveLanes
-	if target <= 1 {
+	target := s.activeLimitLocked()
+	if target <= 1 && s.trial.active == 0 {
 		for _, q := range s.order {
 			if q == p {
 				return true
@@ -206,8 +207,9 @@ func (s *MPSession) eligibleNewLocked(p *mpPath) bool {
 				if best == p || !best.hasRoom() {
 					return true
 				}
-				// Guard against severe RTT asymmetry (>3x slower path).
-				if best.hasRTT && p.hasRTT && best.srtt > 0 && p.srtt > 3*best.srtt {
+				// An idle lane can have one delayed ACK in its first RTT sample.
+				// Allow one ACK interval before suppressing that lane.
+				if best.hasRTT && p.hasRTT && best.srtt > 0 && p.srtt > max(3*best.srtt, best.srtt+maxAckDelay) {
 					return false
 				}
 				return p.inflight <= best.inflight+activeBalanceSlack
@@ -220,10 +222,10 @@ func (s *MPSession) eligibleNewLocked(p *mpPath) bool {
 	return false
 }
 
-// otherHealthyLocked reports whether a path other than p is healthy.
+// otherHealthyLocked requires space to retransmit on the alternative.
 func (s *MPSession) otherHealthyLocked(p *mpPath) bool {
 	for _, q := range s.order {
-		if q != p && q.healthy() {
+		if q != p && q.healthy() && q.hasRoom() {
 			return true
 		}
 	}
@@ -237,6 +239,9 @@ func (s *MPSession) pathFailed(p *mpPath, cause error) {
 	if p.dead {
 		s.mu.Unlock()
 		return
+	}
+	if p.retireSent && errors.Is(cause, io.EOF) {
+		cause = errPathRetired
 	}
 	p.dead = true
 	wasFirst := len(s.order) > 0 && s.order[0] == p

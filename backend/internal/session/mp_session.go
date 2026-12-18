@@ -20,7 +20,7 @@ import (
 // v2 limits.
 const (
 	acceptBacklog  = 1024
-	maxPeerStreams = 8192
+	maxPeerStreams = 16384
 	drainTimeout   = 2 * time.Second
 	streamLinger   = 30 * time.Second
 )
@@ -32,6 +32,7 @@ var errDuplicatePath = errors.New("session: duplicate path id")
 // layer (ADR-0013, spec §11). Every healthy path carries packets; lost
 // frames are resent on another path; datagram paths add FEC.
 type MPSession struct {
+	trial    laneTrial
 	id       crypto.SessionID
 	peer     core.NodeID
 	tunnelID core.NodeID
@@ -55,15 +56,16 @@ type MPSession struct {
 	peerOpen   int
 	acceptQ    chan *mpStream
 
-	sendQ, vipQ []*mpStream // streams with bytes never sent
-	retxQ       []*mpStream // streams with lost bytes
-	ctrlQ       []ctrlItem
-	dupQ        []dupItem
-	dgQ         []dgItem // DATAGRAM frames waiting (ADR-0019)
-	dgBytes     int
-	dgSent      uint64
-	dgRecv      uint64
-	maxDataPend bool
+	sendQ, vipQ              []*mpStream // streams with bytes never sent
+	retxQ                    []*mpStream // streams with lost bytes
+	ctrlQ                    []ctrlItem
+	dupQ                     []dupItem
+	dgQ                      []dgItem // DATAGRAM frames waiting (ADR-0019)
+	dgBytes                  int
+	dgBytesSent, dgBytesRecv uint64
+	dgSent                   uint64
+	dgRecv                   uint64
+	maxDataPend              bool
 
 	sendMax   uint64 // the peer's MAX_DATA
 	sentNew   uint64 // stream bytes sent at least once
@@ -218,21 +220,27 @@ func (s *MPSession) NumStreams() int {
 func (s *MPSession) Stats() ConnStats {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cs := ConnStats{
-		SentOff:       s.written,
-		AckedOff:      s.acked,
-		RecvOff:       s.delivered,
+	cs := ConnStats{LaneDecision: s.trial.reason,
+		SentOff:           s.written,
+		AckedOff:          s.acked,
+		RecvOff:           s.delivered,
+		DatagramBytesSent: s.dgBytesSent, DatagramBytesRecv: s.dgBytesRecv,
 		DatagramsSent: s.dgSent,
 		DatagramsRecv: s.dgRecv,
 	}
 	cs.FECData, cs.FECParity = s.fecEnc.Params()
-	activeCap := max(s.cfg.TargetActiveLanes, 1)
+	activeCap := s.activeLimitLocked()
+	direct := s.healthyDirectLocked()
 	activeCount := 0
 	for i, p := range s.order {
 		isActive := false
 		if p.healthy() {
 			cs.Ready = true
-			if i == 0 || (activeCount < activeCap && (p.usefulSent > 0 || s.cfg.TargetActiveLanes > 1)) {
+			active := i == 0 || (activeCount < activeCap && (p.usefulSent > 0 || activeCap > 1))
+			if s.trial.active > 0 {
+				active = s.usableLocked(p, direct) && activeCount < activeCap
+			}
+			if active {
 				isActive = true
 				activeCount++
 			}
@@ -246,11 +254,35 @@ func (s *MPSession) Stats() ConnStats {
 // carries is acknowledged. The caller joins a replacement first. It
 // reports whether the path was there to retire.
 func (s *MPSession) Retire(id uint64) bool {
+	return s.retire(id, 0)
+}
+
+// RetireSurplus rechecks the healthy path count under lock. A path may
+// have disappeared between the maintainer's snapshot and retirement.
+func (s *MPSession) RetireSurplus(id uint64, keep int) bool {
+	return s.retire(id, max(keep, 1))
+}
+
+func (s *MPSession) retire(id uint64, keep int) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p := s.paths[id]
 	if p == nil || p.draining || p.dead {
 		return false
+	}
+	if keep > 0 {
+		if !p.healthy() {
+			return false
+		}
+		count := 0
+		for _, q := range s.paths {
+			if q.healthy() {
+				count++
+			}
+		}
+		if count <= keep {
+			return false
+		}
 	}
 	p.draining, p.drainSince = true, time.Now()
 	s.reorderLocked()
@@ -258,11 +290,26 @@ func (s *MPSession) Retire(id uint64) bool {
 	return true
 }
 
+// SetActiveLanes adjusts scheduling without resetting flow control, FEC or streams.
+func (s *MPSession) SetActiveLanes(target int) {
+	s.mu.Lock()
+	changed := target > 0 && target != s.cfg.TargetActiveLanes
+	if changed {
+		s.cfg.TargetActiveLanes = target
+		s.trial = laneTrial{}
+	}
+	s.mu.Unlock()
+	if changed {
+		s.wakeWriters()
+	}
+}
+
 // Tune implements PeerSession.
 func (s *MPSession) Tune(t Tuning) {
 	s.mu.Lock()
 	s.ranks = t.Ranks
 	s.reorderLocked()
+	s.adaptLocked(t)
 	s.fecEnc.SetParams(t.FECData, t.FECParity)
 	s.mu.Unlock()
 	s.wakeWriters()

@@ -1,0 +1,39 @@
+ok  	marmot/cmd/marmot	4.639s
+--- FAIL: TestPhase04TunnelsAPICreateStopStartDeletePreservesSharedPeer (1.97s)
+    phase04_tunnels_api_test.go:60: POST /tunnels (tun-beta) status 409
+FAIL
+FAIL	marmot/internal/api	58.540s
+ok  	marmot/internal/config	1.264s
+ok  	marmot/internal/controller	1.090s
+ok  	marmot/internal/core	1.321s
+ok  	marmot/internal/crypto	1.234s
+ok  	marmot/internal/doctor	1.338s
+ok  	marmot/internal/fec	2.625s
+ok  	marmot/internal/forwarder	1.606s
+ok  	marmot/internal/frame	1.312s
+ok  	marmot/internal/link	1.084s
+ok  	marmot/internal/mesh	1.029s
+ok  	marmot/internal/node	39.539s
+ok  	marmot/internal/proxyproto	1.037s
+ok  	marmot/internal/scheduler	1.111s
+ok  	marmot/internal/session	30.564s
+ok  	marmot/internal/socks5	1.287s
+ok  	marmot/internal/steering	1.610s
+ok  	marmot/internal/store	2.258s
+ok  	marmot/internal/telemetry	1.089s
+?   	marmot/internal/testports	[no test files]
+ok  	marmot/internal/transport	1.890s
+ok  	marmot/internal/transport/cover	1.103s
+ok  	marmot/internal/transport/grpc	1.137s
+ok  	marmot/internal/transport/httpx	1.042s
+ok  	marmot/internal/transport/quic	3.204s
+ok  	marmot/internal/transport/tcp	1.064s
+ok  	marmot/internal/transport/tls	1.173s
+ok  	marmot/internal/transport/udp	1.875s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+ok  	marmot/test/smoke	29.655s
+ok  	marmot/tools/ledgercheck	1.033s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+FAIL

@@ -56,8 +56,9 @@ func TestPhase04TunnelsAPICreateStopStartDeletePreservesSharedPeer(t *testing.T)
 				"protocols": []string{"tcp"}, "class": "tunneled",
 			}},
 		}
-		if code := c.do(http.MethodPost, "/api/v1/tunnels", req, nil); code != http.StatusCreated {
-			t.Fatalf("POST /tunnels (%s) status %d", spec.id, code)
+		var response errorView
+		if code := c.do(http.MethodPost, "/api/v1/tunnels", req, &response); code != http.StatusCreated {
+			t.Fatalf("POST /tunnels (%s) status %d: %+v", spec.id, code, response)
 		}
 	}
 

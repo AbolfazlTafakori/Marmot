@@ -98,14 +98,23 @@ func directReady(s session.PeerSession) bool {
 
 func isRelayed(m session.PathMeta) bool { return m.Transport == mesh.TransportRelay }
 
-// relayVias lists the peers that could relay a path to target: every other
-// configured peer with a direct session. Whether a peer allows transit is
-// learned by trying; a refusal quarantines that relay.
+// relayVias lists the relay chains that could reach target:
+//  1. Explicit multi-hop routes configured under [[relay.routes]] (encoded as
+//     "r1->r2" so mesh.Planner tracks each chain independently), whose first
+//     hop has a live direct session.
+//  2. Every other configured peer with a direct session as a 1-hop relay.
 func (n *Node) relayVias(target core.NodeID) []core.NodeID {
 	n.mu.RLock()
 	if !n.running || n.cfg.Relay.MaxHops < 2 {
 		n.mu.RUnlock()
 		return nil
+	}
+	maxHops := n.cfg.Relay.MaxHops
+	configuredRoutes := make([][]string, 0, len(n.cfg.Relay.Routes))
+	for _, rr := range n.cfg.Relay.Routes {
+		if core.NodeID(rr.Target) == target && len(rr.Hops) > 0 && len(rr.Hops)+1 <= maxHops {
+			configuredRoutes = append(configuredRoutes, rr.Hops)
+		}
 	}
 	ids := make([]core.NodeID, 0, len(n.cfg.Peers))
 	for i := range n.cfg.Peers {
@@ -114,19 +123,41 @@ func (n *Node) relayVias(target core.NodeID) []core.NodeID {
 		}
 	}
 	n.mu.RUnlock()
-	out := ids[:0]
+
+	var out []core.NodeID
+	seen := make(map[core.NodeID]bool)
+	for _, hops := range configuredRoutes {
+		firstHop := core.NodeID(hops[0])
+		if n.directSession(firstHop) == nil {
+			continue
+		}
+		chain := core.NodeID(strings.Join(hops, "->"))
+		if !seen[chain] {
+			seen[chain] = true
+			out = append(out, chain)
+		}
+	}
 	for _, id := range ids {
-		if n.directSession(id) != nil {
+		if n.directSession(id) != nil && !seen[id] {
+			seen[id] = true
 			out = append(out, id)
 		}
 	}
 	return out
 }
 
-// dialRelay opens a path stream to target through via and waits until
-// every hop has answered.
+// dialRelay opens a path stream to target through via (which may be a single
+// hop "r1" or a multi-hop chain "r1->r2") and waits until every hop answers.
 func (n *Node) dialRelay(ctx context.Context, via, target core.NodeID) (transport.Conn, error) {
-	return n.DialRelayRoute(ctx, []core.NodeID{via, target})
+	parts := strings.Split(string(via), "->")
+	hops := make([]core.NodeID, 0, len(parts)+1)
+	for _, p := range parts {
+		if p != "" {
+			hops = append(hops, core.NodeID(p))
+		}
+	}
+	hops = append(hops, target)
+	return n.DialRelayRoute(ctx, hops)
 }
 
 // DialRelayRoute opens a multi-hop path stream along hops (e.g. [R1, R2, E])

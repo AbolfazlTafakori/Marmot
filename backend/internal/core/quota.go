@@ -1,15 +1,19 @@
 package core
 
-import "sync/atomic"
+import (
+	"sync"
+	"sync/atomic"
+)
 
-// QuotaCounter is an O(1), lock-free, atomic traffic counter with an optional
+// QuotaCounter is an atomic traffic counter with an optional
 // hard byte cap (limit == 0 means unlimited). Callers reserve credit before I/O
 // and commit actual bytes transferred (refunding unused credit) via QuotaLease,
 // preventing concurrent overshoot and uint64 overflow.
 type QuotaCounter struct {
-	used   atomic.Uint64
-	limit  atomic.Uint64
-	hitCap atomic.Bool
+	journal *creditJournal
+	used    atomic.Uint64
+	limit   atomic.Uint64
+	hitCap  atomic.Bool
 }
 
 // NewQuotaCounter returns a QuotaCounter with the given byte limit (0 = unlimited).
@@ -110,6 +114,9 @@ func (q *QuotaCounter) Reserve(n uint64) (*QuotaLease, bool) {
 			q.hitCap.Store(true)
 			return nil, false
 		}
+		if !q.cover(next, lim) {
+			return nil, false
+		}
 		if q.used.CompareAndSwap(cur, next) {
 			return &QuotaLease{q: q, reserved: n}, true
 		}
@@ -139,6 +146,9 @@ func (q *QuotaCounter) ReserveUpTo(maxBytes uint64) (*QuotaLease, uint64, bool) 
 		if next < cur {
 			return nil, 0, false
 		}
+		if !q.cover(next, lim) {
+			return nil, 0, false
+		}
 		if q.used.CompareAndSwap(cur, next) {
 			return &QuotaLease{q: q, reserved: want}, want, true
 		}
@@ -157,6 +167,9 @@ func (q *QuotaCounter) Charge(n uint64) bool {
 		next := cur + n
 		if next < cur {
 			q.hitCap.Store(true)
+			return false
+		}
+		if !q.cover(next, q.limit.Load()) {
 			return false
 		}
 		if q.used.CompareAndSwap(cur, next) {
@@ -218,4 +231,66 @@ func ReserveHierarchy(counters []*QuotaCounter, n uint64) ([]*QuotaLease, bool) 
 		leases = append(leases, l)
 	}
 	return leases, true
+}
+
+// creditJournal checkpoints credit before admission. Only a new block needs
+// storage I/O. Graceful shutdown returns unused credit after all streams stop.
+type creditJournal struct {
+	mu      sync.Mutex
+	covered atomic.Uint64
+	persist func(uint64, uint64) error
+}
+
+// NewJournaledQuota restores the last durable upper bound. The callback
+// atomically moves the stored bound from the first value to the second.
+func NewJournaledQuota(limit, used uint64, persist func(uint64, uint64) error) *QuotaCounter {
+	q := NewQuotaCounter(limit)
+	q.used.Store(used)
+	q.journal = &creditJournal{persist: persist}
+	q.journal.covered.Store(used)
+	return q
+}
+
+func (q *QuotaCounter) cover(next, limit uint64) bool {
+	j := q.journal
+	if j == nil || limit == 0 || next <= j.covered.Load() {
+		return true
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	prev := j.covered.Load()
+	if next <= prev {
+		return true
+	}
+	// Extra credit per extension is capped at 0.1% or 1 MiB. A crash
+	// also retains pending reservations and refunds since the last peak.
+	step := min(max(limit/1000, 1), 1<<20)
+	upper := next
+	if next < limit {
+		upper += min(limit-next, step-1)
+	}
+	if err := j.persist(prev, upper); err != nil {
+		return false
+	}
+	j.covered.Store(upper)
+	return true
+}
+
+// SettleQuota must run only after all users of the counter have stopped.
+func (q *QuotaCounter) SettleQuota() error {
+	j := q.journal
+	if j == nil {
+		return nil
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	prev, used := j.covered.Load(), q.Used()
+	if prev == used || (prev == 0 && q.Limit() == 0) {
+		return nil
+	}
+	if err := j.persist(prev, used); err != nil {
+		return err
+	}
+	j.covered.Store(used)
+	return nil
 }

@@ -164,7 +164,15 @@ func TestPortInUse(t *testing.T) {
 func TestUDPFlows(t *testing.T) {
 	o := &echoOpener{}
 	s := newSteering(t, o)
-	port := freePort(t)
+	// TCP and UDP port availability are independent, especially on Windows.
+	probe, err := net.ListenPacket("udp", ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := uint16(probe.LocalAddr().(*net.UDPAddr).Port)
+	if err := probe.Close(); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.Update([]Rule{{Port: port, Class: core.ClassTunneled, Protos: []core.Proto{core.ProtoUDP}, TargetPort: 2057}}); err != nil {
 		t.Fatal(err)
 	}

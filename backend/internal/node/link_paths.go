@@ -24,6 +24,7 @@ func (l *peerLink) maintain(ctx context.Context, s session.PeerSession) {
 		l.replaceLossy(ctx, s)
 		l.refreshPaths(ctx, s, time.Now())
 		l.diversify(ctx, s)
+		l.reconcileLanes(s)
 		l.fillStandby(ctx, s)
 		// After the standbys: direct paths that just came back let the
 		// session leave the relay in this same pass.
@@ -50,12 +51,39 @@ func sessionBytes(s session.PeerSession) uint64 {
 	return st.SentOff + st.RecvOff
 }
 
+// The maintainer owns path retirement. Never retire the last healthy path.
+func (l *peerLink) reconcileLanes(s session.PeerSession) {
+	if l.deps.tunnelID == "" {
+		return
+	}
+	active, total := l.laneLimits()
+	mp, ok := s.(*session.MPSession)
+	if !ok || active < 1 || total < 1 {
+		return
+	}
+	mp.SetActiveLanes(active)
+	paths := mp.Stats().Paths
+	healthy := 0
+	for i := range paths {
+		p := &paths[i]
+		if !p.Draining && !p.Suspect {
+			healthy++
+		}
+	}
+	for i := len(paths) - 1; i >= 0 && healthy > total; i-- {
+		p := paths[i]
+		if !p.Draining && !p.Suspect && mp.RetireSurplus(p.ID, total) {
+			healthy--
+		}
+	}
+}
+
 // fillStandby joins paths until the session has 1 + standby of them,
 // each as different as possible from those already up.
 func (l *peerLink) fillStandby(ctx context.Context, s session.PeerSession) {
 	for ctx.Err() == nil {
 		st := s.Stats()
-		if len(st.Paths) >= 1+l.deps.standby {
+		if _, total := l.laneLimits(); len(st.Paths) >= total {
 			return
 		}
 		c, _, ok := l.next(routes(st))
@@ -227,7 +255,7 @@ func (l *peerLink) diversify(ctx context.Context, s session.PeerSession) {
 			if !ok {
 				// Nothing more diverse is free; a repeat beyond the
 				// paths the session should have is only extra load.
-				if len(live) > 1+l.deps.standby && r.Retire(live[j].ID) {
+				if _, total := l.laneLimits(); len(live) > total && r.Retire(live[j].ID) {
 					l.deps.log.Debug("surplus repeated route retired")
 				}
 				return
@@ -261,17 +289,29 @@ func (l *peerLink) replacePath(ctx context.Context, s session.PeerSession, r ret
 	if !found {
 		return false
 	}
-	if c, _, ok := l.next(others); ok {
-		if err := l.join(ctx, s, c, false); err != nil {
-			l.fail(c, "replacement join failed", err)
-		}
+	c, _, ok := l.next(others)
+	if !ok {
+		return false
 	}
-	if !r.Retire(id) {
+	if err := l.join(ctx, s, c, false); err != nil {
+		l.fail(c, "replacement join failed", err)
+		return false
+	}
+	// A replacement may disappear between Join and retirement. Recheck
+	// under the session lock before retiring a still-usable lane.
+	if !retireReplacedPath(r, id) {
 		return false
 	}
 	l.deps.log.Debug("path replaced", "reason", reason)
 	l.deps.events.publish(EventRotation, map[string]any{"peer": l.id, "reason": reason})
 	return true
+}
+
+func retireReplacedPath(r retirer, id uint64) bool {
+	if mp, ok := r.(*session.MPSession); ok {
+		return mp.RetireSurplus(id, 1)
+	}
+	return r.Retire(id)
 }
 
 // leaveRelay moves a session whose active path is relayed onto a direct

@@ -1,0 +1,42 @@
+ok  	marmot/cmd/marmot	2.917s
+ok  	marmot/internal/api	35.988s
+ok  	marmot/internal/config	1.109s
+ok  	marmot/internal/controller	1.039s
+ok  	marmot/internal/core	1.290s
+ok  	marmot/internal/crypto	1.160s
+ok  	marmot/internal/doctor	1.318s
+ok  	marmot/internal/fec	2.105s
+ok  	marmot/internal/forwarder	1.579s
+ok  	marmot/internal/frame	1.198s
+ok  	marmot/internal/link	1.073s
+ok  	marmot/internal/mesh	1.025s
+--- FAIL: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.02s)
+    phase08_multitransport_test.go:168: start entry: node start: port 45861 is already used by node.test (pid 270): listen tcp :45861: bind: address already in use
+FAIL
+FAIL	marmot/internal/node	26.062s
+ok  	marmot/internal/proxyproto	1.025s
+ok  	marmot/internal/scheduler	1.057s
+ok  	marmot/internal/session	21.396s
+ok  	marmot/internal/socks5	1.240s
+--- FAIL: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.07s)
+    --- FAIL: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp (0.07s)
+        r03_tcp_udp_share_test.go:102: Update failed: port 43670: listen tcp 127.0.0.1:43670: bind: address already in use
+FAIL
+FAIL	marmot/internal/steering	1.002s
+ok  	marmot/internal/store	1.368s
+ok  	marmot/internal/telemetry	1.029s
+ok  	marmot/internal/transport	1.498s
+ok  	marmot/internal/transport/cover	1.060s
+ok  	marmot/internal/transport/grpc	1.095s
+ok  	marmot/internal/transport/httpx	1.040s
+ok  	marmot/internal/transport/quic	3.134s
+ok  	marmot/internal/transport/tcp	1.036s
+ok  	marmot/internal/transport/tls	1.152s
+ok  	marmot/internal/transport/udp	1.859s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+ok  	marmot/test/smoke	17.425s
+ok  	marmot/tools/ledgercheck	1.030s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+FAIL

@@ -1,0 +1,28 @@
+=== RUN   TestR11EmbeddedBinaryThreeConsecutiveCleanRuns
+=== RUN   TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_1
+    r11_panel_e2e_test.go:241: firefox 1 created A/B, echo, stale edit 409, quota reset, live resize, reload, clone, stop/start/delete, B retained
+        
+    r11_panel_e2e_test.go:241: firefox restart 1 passed
+        
+    r11_panel_e2e_test.go:241: firefox viewer 1 passed
+        
+=== RUN   TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_2
+    r11_panel_e2e_test.go:241: firefox 2 created A/B, echo, stale edit 409, quota reset, live resize, reload, clone, stop/start/delete, B retained
+        
+    r11_panel_e2e_test.go:241: firefox restart 2 passed
+        
+    r11_panel_e2e_test.go:241: firefox viewer 2 passed
+        
+=== RUN   TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_3
+    r11_panel_e2e_test.go:241: firefox 3 created A/B, echo, stale edit 409, quota reset, live resize, reload, clone, stop/start/delete, B retained
+        
+    r11_panel_e2e_test.go:241: firefox restart 3 passed
+        
+    r11_panel_e2e_test.go:241: firefox viewer 3 passed
+        
+--- PASS: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns (91.85s)
+    --- PASS: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_1 (28.80s)
+    --- PASS: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_2 (27.51s)
+    --- PASS: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_3 (33.21s)
+PASS
+ok  	marmot/test/smoke	91.894s

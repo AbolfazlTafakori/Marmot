@@ -63,11 +63,12 @@ func TestPhase06MultiServerOneToThreeBothDialDirections(t *testing.T) {
 			name = "exits_initiate"
 		}
 		t.Run(name, func(t *testing.T) {
+			entryPort, releaseEntry := labPorts(t)
 			idI1, _ := crypto.GenerateIdentity()
 			pubI1 := config.FormatPublicKey(idI1.PublicKey())
 			var i1Listen uint16
 			if exitsInitiate {
-				i1Listen = freePort(t)
+				i1Listen = entryPort()
 			}
 
 			exitIDs := []string{"e1", "e2", "e3"}
@@ -76,6 +77,7 @@ func TestPhase06MultiServerOneToThreeBothDialDirections(t *testing.T) {
 			svcPorts := make([]uint16, 3)
 
 			for i := range 3 {
+				exitPort, releaseExit := labPorts(t)
 				idE, _ := crypto.GenerateIdentity()
 				exitPubs[i] = config.FormatPublicKey(idE.PublicKey())
 				svcPorts[i] = startTaggedTCPEcho(t, exitIDs[i]+":")
@@ -83,19 +85,20 @@ func TestPhase06MultiServerOneToThreeBothDialDirections(t *testing.T) {
 				var sb strings.Builder
 				fmt.Fprintf(&sb, "schema_version = 2\n[node]\nid = %q\nrole = \"hybrid\"\nidentity_key_file = \"unused\"\n[panel_integration]\ntarget_host = \"127.0.0.1\"\npreserve_client_ip = \"none\"\n", exitIDs[i])
 				if !exitsInitiate {
-					exitListen[i] = freePort(t)
+					exitListen[i] = exitPort()
 					fmt.Fprintf(&sb, "[[transport_listen]]\ntransport = \"tcp\"\nport = %d\n", exitListen[i])
 					fmt.Fprintf(&sb, "[[peers]]\nid = \"i1\"\npublic_key = %q\nweight = 10\n", pubI1)
 				} else {
 					fmt.Fprintf(&sb, "[[peers]]\nid = \"i1\"\npublic_key = %q\nweight = 10\nipv4_pool = [\"127.0.0.1\"]\n[[peers.endpoints]]\ntransport = \"tcp\"\nports = [%d]\ndirection = \"outbound\"\n", pubI1, i1Listen)
 				}
-				fmt.Fprintf(&sb, "[[tunnels]]\nid = \"tun-1to3-%s\"\nname = \"1-to-3-%s\"\nmode = \"relay\"\n[[tunnels.members]]\npeer_id = \"i1\"\nrole = \"entry\"\nweight = 10\n[[tunnels.services]]\nid = \"svc-%d\"\nkind = \"port\"\nport = %d\ntarget_port = %d\nprotocols = [\"tcp\"]\n", exitIDs[i], exitIDs[i], i, freePort(t), svcPorts[i])
+				fmt.Fprintf(&sb, "[[tunnels]]\nid = \"tun-1to3-%s\"\nname = \"1-to-3-%s\"\nmode = \"relay\"\n[[tunnels.members]]\npeer_id = \"i1\"\nrole = \"entry\"\nweight = 10\n[[tunnels.services]]\nid = \"svc-%d\"\nkind = \"port\"\nport = %d\ntarget_port = %d\nprotocols = [\"tcp\"]\n", exitIDs[i], exitIDs[i], i, exitPort(), svcPorts[i])
 
 				cfgE := parseNodeCfg(t, sb.String())
 				nE, err := New(cfgE, idE, Options{})
 				if err != nil {
 					t.Fatalf("new %s: %v", exitIDs[i], err)
 				}
+				releaseExit()
 				if err := nE.Start(); err != nil {
 					t.Fatalf("start %s: %v", exitIDs[i], err)
 				}
@@ -109,7 +112,7 @@ func TestPhase06MultiServerOneToThreeBothDialDirections(t *testing.T) {
 			}
 			entryPorts := make([]uint16, 3)
 			for i := range 3 {
-				entryPorts[i] = freePort(t)
+				entryPorts[i] = entryPort()
 				if exitsInitiate {
 					fmt.Fprintf(&sbI, "[[peers]]\nid = %q\npublic_key = %q\nweight = 10\n", exitIDs[i], exitPubs[i])
 				} else {
@@ -124,6 +127,7 @@ func TestPhase06MultiServerOneToThreeBothDialDirections(t *testing.T) {
 			if err != nil {
 				t.Fatalf("new i1: %v", err)
 			}
+			releaseEntry()
 			if err := nI1.Start(); err != nil {
 				t.Fatalf("start i1: %v", err)
 			}

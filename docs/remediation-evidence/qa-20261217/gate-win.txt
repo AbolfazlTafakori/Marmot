@@ -1,0 +1,38 @@
+ok  	marmot/cmd/marmot	2.636s
+--- FAIL: TestPhase10PanelCRUDCloneConflictRBACAndSharedPeerPreservation (0.02s)
+    phase10_panel_e2e_test.go:21: invalid config: transport_listen[0]: port 55269 collides with a user-facing port
+FAIL
+FAIL	marmot/internal/api	21.868s
+ok  	marmot/internal/config	0.265s
+ok  	marmot/internal/controller	0.181s
+ok  	marmot/internal/core	0.350s
+ok  	marmot/internal/crypto	0.746s
+ok  	marmot/internal/doctor	0.433s
+ok  	marmot/internal/fec	1.818s
+ok  	marmot/internal/forwarder	1.816s
+ok  	marmot/internal/frame	0.080s
+ok  	marmot/internal/link	1.536s
+ok  	marmot/internal/mesh	0.843s
+ok  	marmot/internal/node	44.893s
+ok  	marmot/internal/proxyproto	1.437s
+ok  	marmot/internal/scheduler	1.374s
+ok  	marmot/internal/session	16.308s
+ok  	marmot/internal/socks5	1.583s
+ok  	marmot/internal/steering	1.475s
+ok  	marmot/internal/store	1.448s
+ok  	marmot/internal/telemetry	0.755s
+ok  	marmot/internal/transport	1.703s
+ok  	marmot/internal/transport/cover	0.660s
+ok  	marmot/internal/transport/grpc	0.316s
+ok  	marmot/internal/transport/httpx	0.129s
+ok  	marmot/internal/transport/quic	2.333s
+ok  	marmot/internal/transport/tcp	0.111s
+ok  	marmot/internal/transport/tls	0.293s
+ok  	marmot/internal/transport/udp	0.945s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+ok  	marmot/test/smoke	19.813s
+ok  	marmot/tools/ledgercheck	0.133s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+FAIL

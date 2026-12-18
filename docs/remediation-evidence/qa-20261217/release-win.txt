@@ -1,0 +1,42 @@
+ok  	marmot/cmd/marmot	2.078s
+ok  	marmot/internal/api	26.585s
+ok  	marmot/internal/config	0.075s
+ok  	marmot/internal/controller	0.066s
+ok  	marmot/internal/core	0.385s
+ok  	marmot/internal/crypto	0.101s
+ok  	marmot/internal/doctor	0.366s
+ok  	marmot/internal/fec	1.209s
+ok  	marmot/internal/forwarder	1.790s
+ok  	marmot/internal/frame	0.365s
+ok  	marmot/internal/link	0.312s
+ok  	marmot/internal/mesh	0.192s
+ok  	marmot/internal/node	58.630s
+ok  	marmot/internal/proxyproto	0.102s
+ok  	marmot/internal/scheduler	0.169s
+--- FAIL: TestImpairedDatagramTransfer (0.00s)
+    --- FAIL: TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse (3.46s)
+        impaired_datagram_test.go:54: read echo: session: no path became active within the resume timeout
+--- FAIL: TestRevocationClosesSession (3.06s)
+    --- FAIL: TestRevocationClosesSession/v2 (3.04s)
+        mux_session_test.go:238: session survived revocation
+FAIL
+FAIL	marmot/internal/session	22.053s
+ok  	marmot/internal/socks5	0.925s
+ok  	marmot/internal/steering	0.716s
+ok  	marmot/internal/store	0.884s
+ok  	marmot/internal/telemetry	0.096s
+ok  	marmot/internal/transport	1.014s
+ok  	marmot/internal/transport/cover	0.131s
+ok  	marmot/internal/transport/grpc	0.117s
+ok  	marmot/internal/transport/httpx	0.049s
+ok  	marmot/internal/transport/quic	2.114s
+ok  	marmot/internal/transport/tcp	0.119s
+ok  	marmot/internal/transport/tls	0.338s
+ok  	marmot/internal/transport/udp	0.947s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+ok  	marmot/test/smoke	21.741s
+ok  	marmot/tools/ledgercheck	0.148s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+FAIL

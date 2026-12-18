@@ -193,8 +193,8 @@ func TestPanelSymmetricPairingReplayExpiryAndSecretRedaction(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	if !pairedUp {
-		t.Fatalf("live nodes failed to reach PeerUp after symmetric panel pairing: A=%+v B=%+v",
-			fA.node.Snapshot().Peers, fB.node.Snapshot().Peers)
+		t.Fatalf("live nodes failed to reach PeerUp after symmetric panel pairing: A=%+v B=%+v\nLOGS:\n%s",
+			fA.node.Snapshot().Peers, fB.node.Snapshot().Peers, logs.String())
 	}
 
 	// 7. Verify secret redaction in logs and config revision history files on both nodes.

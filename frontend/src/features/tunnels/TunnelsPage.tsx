@@ -24,6 +24,11 @@ import {
 } from '@/shared/ui/icons';
 import { LtrMetric } from '@/shared/ui/Sparkline';
 import { ValidationIssues } from '@/shared/ui/ValidationIssues';
+import { CloneTunnel } from './CloneTunnel';
+import { NewIndependentTunnel } from './NewIndependentTunnel';
+import { IndependentTunnelList } from './IndependentTunnelList';
+import { TunnelEditDrawer } from './TunnelEditDrawer';
+import type { TunnelPatchPayload } from './tunnelFormMapper';
 
 type PeerView = Schemas['PeerView'];
 type Peer = Schemas['Peer'];
@@ -44,13 +49,7 @@ export function TunnelsPage() {
   });
   const tunnels = useQuery({
     queryKey: ['tunnels'],
-    queryFn: async () => {
-      try {
-        return await call(api.GET('/tunnels'));
-      } catch {
-        return { tunnels: [] as TunnelView[] };
-      }
-    },
+    queryFn: () => call(api.GET('/tunnels')),
     refetchInterval: 8000,
   });
   const steering = useQuery({
@@ -58,9 +57,12 @@ export function TunnelsPage() {
     queryFn: () => call(api.GET('/steering')),
   });
 
+  const [creating, setCreating] = useState(false);
+  const [editRevision, setEditRevision] = useState<string>();
   const [joinOpen, setJoinOpen] = useState(false);
   const [joinUri, setJoinUri] = useState('');
   const [editing, setEditing] = useState<PeerView | null>(null);
+  const [editingTunnel, setEditingTunnel] = useState<TunnelView | null>(null);
   const [expandedPaths, setExpandedPaths] = useState<string | null>(null);
   const [logsPeer, setLogsPeer] = useState<string | null>(null);
   const [pairModal, setPairModal] = useState<{
@@ -131,6 +133,21 @@ export function TunnelsPage() {
     },
   });
 
+  const updateTunnelMut = useMutation({
+    mutationFn: ({ tunnelId, patch }: { tunnelId: string; patch: TunnelPatchPayload }) =>
+      call(
+        api.PUT('/tunnels/{tunnelId}', {
+          params: { path: { tunnelId } },
+          headers: editRevision ? { 'If-Match': editRevision } : {},
+          body: patch as Schemas['TunnelCreateRequest'],
+        }),
+      ),
+    onSuccess: () => {
+      setEditingTunnel(null);
+      void qc.invalidateQueries({ queryKey: ['tunnels'] });
+    },
+  });
+
   const deleteTunnelMut = useMutation({
     mutationFn: (tunnelId: string) =>
       call(api.DELETE('/tunnels/{tunnelId}', { params: { path: { tunnelId } } })),
@@ -139,23 +156,7 @@ export function TunnelsPage() {
     },
   });
 
-  const cloneTunnelMut = useMutation({
-    mutationFn: (tun: TunnelView) =>
-      call(
-        api.POST('/tunnels/{tunnelId}/clone', {
-          params: { path: { tunnelId: tun.id } },
-          body: {
-            newId: `${tun.id}-copy`,
-            newName: `${tun.name || tun.id} (Copy)`,
-            newPort: (tun.services[0]?.port ?? 20000) + 100,
-          },
-        }),
-      ),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['tunnels'] });
-    },
-  });
-
+  const [cloning, setCloning] = useState<TunnelView | null>(null);
   const openPairLink = async (peerId: string) => {
     const res = await call(api.GET('/tunnels/{peerId}/link', { params: { path: { peerId } } }));
     let qr = '';
@@ -223,122 +224,93 @@ export function TunnelsPage() {
           joinMut.error ??
           startTunnelMut.error ??
           stopTunnelMut.error ??
-          cloneTunnelMut.error ??
           deleteTunnelMut.error
         }
       />
 
       {/* Independent v2 Tunnels (real backend state, decoupled from 1:1 peers) */}
-      {(tunnels.data?.tunnels.length ?? 0) > 0 && (
-        <div className="space-y-3" data-testid="v2-tunnels-list">
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            {(tunnels.data?.tunnels ?? []).map((tun) => (
-              <div
-                key={tun.id}
-                className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#111114]"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold">{tun.name || tun.id}</span>
-                      <span
-                        dir="ltr"
-                        className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
-                      >
-                        {tun.id}
-                      </span>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                          tun.state === 'ready'
-                            ? 'bg-emerald-500/15 text-emerald-500'
-                            : tun.state === 'stopped'
-                              ? 'bg-zinc-500/15 text-zinc-400'
-                              : tun.state === 'degraded'
-                                ? 'bg-amber-500/15 text-amber-500'
-                                : 'bg-rose-500/15 text-rose-500'
-                        }`}
-                      >
-                        {tun.state}
-                      </span>
-                    </div>
-                    <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-zinc-500 dark:text-zinc-400">
-                      <span>
-                        {tun.mode} · {tun.profile} · {tun.routing}
-                      </span>
-                      <LtrMetric>
-                        {tun.readyMembers}/{tun.totalMembers} peers · {tun.activeLanes}+{tun.standbyLanes}{' '}
-                        lanes · gen {tun.generation}
-                      </LtrMetric>
-                      {tun.readyMembers === 0 && tun.bytesUsed === 0 && (
-                        <span className="rounded bg-zinc-500/10 px-1.5 py-0.5 text-[10px] text-zinc-400">
-                          {locale === 'fa' ? 'داده کافی نیست' : 'Insufficient data'}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  {can('operator') && (
-                    <div className="flex items-center gap-1.5">
-                      {tun.enabled ? (
-                        <button
-                          type="button"
-                          disabled={stopTunnelMut.isPending}
-                          onClick={() => {
-                            stopTunnelMut.mutate(tun.id);
-                          }}
-                          className="cursor-pointer rounded-md border border-amber-500/40 px-2.5 py-1 text-[11px] font-medium text-amber-500 hover:bg-amber-500/10 disabled:opacity-50"
-                        >
-                          {locale === 'fa' ? 'توقف' : 'Stop'}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={startTunnelMut.isPending}
-                          onClick={() => {
-                            startTunnelMut.mutate(tun.id);
-                          }}
-                          className="cursor-pointer rounded-md border border-emerald-500/40 px-2.5 py-1 text-[11px] font-medium text-emerald-500 hover:bg-emerald-500/10 disabled:opacity-50"
-                        >
-                          {locale === 'fa' ? 'شروع' : 'Start'}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        disabled={cloneTunnelMut.isPending}
-                        onClick={() => {
-                          cloneTunnelMut.mutate(tun);
-                        }}
-                        className="cursor-pointer rounded-md border border-zinc-300 px-2 py-1 text-[11px] font-medium text-zinc-600 hover:border-emerald-500/40 dark:border-zinc-700 dark:text-zinc-300 disabled:opacity-50"
-                        title={locale === 'fa' ? 'تکثیر با شناسه جدید' : 'Clone with new ID'}
-                      >
-                        {locale === 'fa' ? 'تکثیر' : 'Clone'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deleteTunnelMut.isPending}
-                        onClick={() => {
-                          deleteTunnelMut.mutate(tun.id);
-                        }}
-                        className="cursor-pointer rounded-md border border-rose-500/30 p-1 text-rose-500 hover:bg-rose-500/10 disabled:opacity-50"
-                        title={
-                          locale === 'fa'
-                            ? 'حذف تانل (همتا حفظ می‌شود)'
-                            : 'Delete tunnel (keeps shared peers)'
-                        }
-                      >
-                        <TrashIcon className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-                {tun.lastError && (
-                  <div className="mt-2 rounded bg-rose-500/10 px-2.5 py-1 text-[11px] text-rose-400">
-                    {tun.lastError}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
+      {can('operator') && (
+        <a href="/peers" data-testid="manage-peers" className="inline-block px-3 py-2 text-sm underline">
+          {locale === 'fa' ? 'افزودن و مدیریت سرورها' : 'Add or manage peers'}
+        </a>
+      )}
+      {can('operator') && !!peers.data?.length && (
+        <button
+          type="button"
+          data-testid="new-independent"
+          onClick={() => {
+            setCreating(true);
+          }}
+          className="rounded-lg border border-emerald-500 px-3 py-2 text-sm font-medium"
+        >
+          {locale === 'fa' ? 'ساخت تانل روی سرورهای موجود' : 'New tunnel on existing peers'}
+        </button>
+      )}
+      {creating && (
+        <NewIndependentTunnel
+          fa={locale === 'fa'}
+          peers={peers.data?.map((p) => p.id) ?? []}
+          close={() => {
+            setCreating(false);
+          }}
+        />
+      )}
+      {cloning && (
+        <CloneTunnel
+          tunnel={cloning}
+          fa={locale === 'fa'}
+          close={() => {
+            setCloning(null);
+          }}
+        />
+      )}
+      <IndependentTunnelList
+        tunnels={tunnels.data?.tunnels}
+        isError={tunnels.isError}
+        error={tunnels.error}
+        locale={locale}
+        canOperate={can('operator')}
+        busy={
+          startTunnelMut.isPending ||
+          stopTunnelMut.isPending ||
+          deleteTunnelMut.isPending ||
+          updateTunnelMut.isPending
+        }
+        onRetry={() => {
+          void tunnels.refetch();
+        }}
+        onEdit={(tun) => {
+          updateTunnelMut.reset();
+          setEditRevision(tunnels.data?.version);
+          setEditingTunnel(tun);
+        }}
+        onStart={(id) => {
+          startTunnelMut.mutate(id);
+        }}
+        onStop={(id) => {
+          stopTunnelMut.mutate(id);
+        }}
+        onClone={(tun) => {
+          setCloning(tun);
+        }}
+        onDelete={(id) => {
+          deleteTunnelMut.mutate(id);
+        }}
+      />
+
+      {editingTunnel && (
+        <TunnelEditDrawer
+          tunnel={editingTunnel}
+          locale={locale}
+          pending={updateTunnelMut.isPending}
+          error={updateTunnelMut.error}
+          onClose={() => {
+            setEditingTunnel(null);
+          }}
+          onSave={(tunnelId, patch) => {
+            updateTunnelMut.mutate({ tunnelId, patch });
+          }}
+        />
       )}
 
       {/* Join Existing Tunnel via marmot:// URI */}

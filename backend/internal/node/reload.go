@@ -46,6 +46,7 @@ func (n *Node) Reload(next *config.Config) error {
 	n.cfg = next
 	n.weights = peerWeights(next)
 	n.policies = buildPeerPolicies(n.policies, next)
+	n.bindPeers()
 	n.split = parseSplitRouting(next.SOCKS5)
 	n.mu.Unlock()
 
@@ -75,7 +76,7 @@ func (n *Node) applyLinks(prev, next *config.Config) {
 	depsChanged := prev == nil ||
 		!reflect.DeepEqual(prev.Session, next.Session) ||
 		!reflect.DeepEqual(prev.Local, next.Local) ||
-		prev.Relay != next.Relay
+		!reflect.DeepEqual(prev.Relay, next.Relay)
 	deps := n.linkDeps(next)
 
 	n.mu.Lock()
@@ -123,10 +124,18 @@ func (n *Node) linkDeps(c *config.Config) linkDeps {
 		events:         n.events,
 		serve:          n.serveSession,
 		relayVias:      n.relayVias,
-		dialRelay:      n.dialRelay,
-		reportDial:     n.dials.add,
-		reconnectSem:   n.reconnectSem,
-		log:            n.log.With("component", "link"),
+		hasConfiguredRelay: func(target core.NodeID) bool {
+			for _, rr := range c.Relay.Routes {
+				if core.NodeID(rr.Target) == target && len(rr.Hops) > 0 {
+					return true
+				}
+			}
+			return false
+		},
+		dialRelay:    n.dialRelay,
+		reportDial:   n.dials.add,
+		reconnectSem: n.reconnectSem,
+		log:          n.log.With("component", "link"),
 	}
 }
 

@@ -1,0 +1,117 @@
+// Package kcp adapts KCP over UDP to Marmot's ordered stream contract.
+// Session authentication and payload encryption remain in the Noise layer.
+package kcp
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/binary"
+	"fmt"
+	"net"
+	"net/netip"
+
+	wire "github.com/xtaci/kcp-go/v5"
+	"marmot/internal/transport"
+)
+
+const Name = "kcp"
+
+type Transport struct{}
+
+func init()                    { transport.Register(Transport{}) }
+func (Transport) Name() string { return Name }
+
+// Kind describes the listener socket. Session traffic uses the reliable
+// stream, without a second FEC or retransmission layer for datagrams.
+func (Transport) Kind() transport.Kind { return transport.Datagram }
+
+func shards(opts map[string]any) (int, int, error) {
+	enabled, err := transport.BoolOption(opts, "kcp_fec", false)
+	if err != nil {
+		return 0, 0, err
+	}
+	if enabled {
+		return 10, 3, nil
+	}
+	return 0, 0, nil
+}
+func stream(s *wire.UDPSession) (transport.Conn, error) {
+	if !s.SetMtu(1200) {
+		_ = s.Close()
+		return nil, fmt.Errorf("kcp: rejected mtu")
+	}
+	s.SetStreamMode(true)
+	s.SetWindowSize(128, 128)
+	s.SetNoDelay(0, 20, 2, 0)
+	return s, nil
+}
+
+func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Addr) (transport.Conn, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	data, parity, err := shards(ep.Options)
+	if err != nil {
+		return nil, err
+	}
+	dst := ep.Addr.Addr().Unmap()
+	if !dst.IsValid() || ep.Addr.Port() == 0 {
+		return nil, fmt.Errorf("kcp: invalid remote address")
+	}
+	local = local.Unmap()
+	if local.IsValid() && local.Is4() != dst.Is4() {
+		return nil, fmt.Errorf("kcp: source family mismatch")
+	}
+	network := "udp6"
+	if dst.Is4() {
+		network = "udp4"
+	}
+	addr := &net.UDPAddr{}
+	if local.IsValid() {
+		addr = net.UDPAddrFromAddrPort(netip.AddrPortFrom(local, 0))
+	}
+	var id [4]byte
+	if _, err = rand.Read(id[:]); err != nil {
+		return nil, err
+	}
+	lc := net.ListenConfig{Control: transport.FreebindControl}
+	pc, err := lc.ListenPacket(ctx, network, addr.String())
+	if err != nil {
+		return nil, err
+	}
+	remote := net.UDPAddrFromAddrPort(netip.AddrPortFrom(dst, ep.Addr.Port()))
+	s, err := wire.NewConn4(binary.LittleEndian.Uint32(id[:]), remote, nil, data, parity, true, pc)
+	if err != nil {
+		_ = pc.Close()
+		return nil, err
+	}
+	if err = ctx.Err(); err != nil {
+		_ = s.Close()
+		return nil, err
+	}
+	return stream(s)
+}
+
+type listener struct{ *wire.Listener }
+
+func (l listener) Accept() (transport.Conn, error) {
+	s, err := l.AcceptKCP()
+	if err != nil {
+		return nil, err
+	}
+	return stream(s)
+}
+func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transport.Listener, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	data, parity, err := shards(cfg.Options)
+	if err != nil {
+		return nil, err
+	}
+	l, err := wire.ListenWithOptions(cfg.Addr.String(), nil, data, parity)
+	if err != nil {
+		return nil, err
+	}
+	return listener{l}, nil
+}

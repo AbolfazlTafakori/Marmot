@@ -1,0 +1,83 @@
+ok  	marmot/cmd/marmot	0.918s
+ok  	marmot/internal/api	14.319s
+ok  	marmot/internal/config	0.042s
+ok  	marmot/internal/controller	0.034s
+ok  	marmot/internal/core	0.293s
+ok  	marmot/internal/crypto	0.054s
+ok  	marmot/internal/doctor	0.321s
+ok  	marmot/internal/fec	0.105s
+ok  	marmot/internal/forwarder	0.730s
+ok  	marmot/internal/frame	0.057s
+ok  	marmot/internal/link	0.177s
+ok  	marmot/internal/mesh	0.028s
+--- FAIL: TestR08Weighted1To3TenThousandConnections (1.58s)
+    r08_routing_eval_test.go:187: open failure: open failed: exit-w3(await_reply): stream refused by target; exit-w1(await_reply): stream refused by target
+    r08_routing_eval_test.go:187: open failure: open failed: exit-w1(await_reply): stream refused by target
+    r08_routing_eval_test.go:187: open failure: open failed: exit-w1(await_reply): stream refused by target
+    r08_routing_eval_test.go:207: expected 0 real open errors, got 7025
+--- FAIL: TestR12ChaosLabExplicitAndExitFailover (0.03s)
+    r12_chaos_lab_test.go:268: dial raw: dial tcp 127.0.0.1:62060: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+--- FAIL: TestSilentLaneRecovery (1.11s)
+    --- FAIL: TestSilentLaneRecovery/downlink (0.18s)
+        r12_chaos_lab_test.go:268: dial raw: dial tcp 127.0.0.1:62081: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+    --- FAIL: TestSilentLaneRecovery/both-lanes (0.02s)
+        --- FAIL: TestSilentLaneRecovery/both-lanes/rejoin-000 (0.02s)
+            r12_chaos_lab_test.go:268: dial raw: dial tcp 127.0.0.1:49153: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+FAIL
+FAIL	marmot/internal/node	28.097s
+ok  	marmot/internal/proxyproto	0.028s
+ok  	marmot/internal/scheduler	0.034s
+--- FAIL: TestStreamEndToEnd (0.01s)
+    --- FAIL: TestStreamEndToEnd/v1 (0.01s)
+        mux_session_test.go:114: tcp dial 127.0.0.1:55719: dial tcp 127.0.0.1:55719: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+    --- FAIL: TestStreamEndToEnd/v2 (0.01s)
+        mux_session_test.go:114: tcp dial 127.0.0.1:55719: dial tcp 127.0.0.1:55719: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+--- FAIL: TestJoinAddsStandbyPath (0.01s)
+    --- FAIL: TestJoinAddsStandbyPath/v1 (0.01s)
+        mux_session_test.go:177: tcp dial 127.0.0.1:55719: dial tcp 127.0.0.1:55719: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+    --- FAIL: TestJoinAddsStandbyPath/v2 (0.01s)
+        mux_session_test.go:177: tcp dial 127.0.0.1:55719: dial tcp 127.0.0.1:55719: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+--- FAIL: TestJoinOtherPeersSessionRejected (0.01s)
+    mux_session_test.go:200: tcp dial 127.0.0.1:55719: dial tcp 127.0.0.1:55719: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+--- FAIL: TestUnknownPeerRejected (0.01s)
+    mux_session_test.go:216: tcp dial 127.0.0.1:55719: dial tcp 127.0.0.1:55719: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+--- FAIL: TestRevocationClosesSession (0.03s)
+    --- FAIL: TestRevocationClosesSession/v2 (0.01s)
+        mux_session_test.go:225: tcp dial 127.0.0.1:55719: dial tcp 127.0.0.1:55719: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+--- FAIL: TestAwaitReply (0.01s)
+    --- FAIL: TestAwaitReply/v1 (0.01s)
+        mux_session_test.go:257: tcp dial 127.0.0.1:55719: dial tcp 127.0.0.1:55719: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+    --- FAIL: TestAwaitReply/v2 (0.01s)
+        mux_session_test.go:257: tcp dial 127.0.0.1:55719: dial tcp 127.0.0.1:55719: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+--- FAIL: TestPhase07HonestAckedOffStopsWhenAcksStall (0.01s)
+    phase07_multilane_test.go:113: tcp dial 127.0.0.1:55719: dial tcp 127.0.0.1:55719: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+--- FAIL: TestPhase07ActiveActiveTwoLanesRealUsefulPayload (0.01s)
+    phase07_multilane_test.go:170: tcp dial 127.0.0.1:49152: dial tcp 127.0.0.1:49152: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+--- FAIL: TestPhase07WarmStandbyFailoverDuringFINAndHalfClose (0.01s)
+    phase07_multilane_test.go:251: tcp dial 127.0.0.1:49152: dial tcp 127.0.0.1:49152: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+--- FAIL: TestPhase07VIPAndBulkFairnessBothMakeProgress (0.01s)
+    phase07_multilane_test.go:307: tcp dial 127.0.0.1:49152: dial tcp 127.0.0.1:49152: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+--- FAIL: TestR13RealConcurrentCapacity100_1000_10000 (0.01s)
+    r13_capacity_test.go:64: dial tcp 127.0.0.1:49152: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+FAIL
+FAIL	marmot/internal/session	12.429s
+ok  	marmot/internal/socks5	0.807s
+ok  	marmot/internal/steering	0.619s
+ok  	marmot/internal/store	0.168s
+ok  	marmot/internal/telemetry	0.046s
+?   	marmot/internal/testports	[no test files]
+ok  	marmot/internal/transport	0.191s
+ok  	marmot/internal/transport/cover	0.043s
+ok  	marmot/internal/transport/grpc	0.053s
+ok  	marmot/internal/transport/httpx	0.035s
+ok  	marmot/internal/transport/quic	2.088s
+ok  	marmot/internal/transport/tcp	0.041s
+ok  	marmot/internal/transport/tls	0.183s
+ok  	marmot/internal/transport/udp	0.882s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+ok  	marmot/test/smoke	11.007s
+ok  	marmot/tools/ledgercheck	0.035s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+FAIL

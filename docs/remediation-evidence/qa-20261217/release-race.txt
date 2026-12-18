@@ -1,0 +1,34 @@
+ok  	marmot/internal/api	68.708s	coverage: 71.2% of statements
+ok  	marmot/internal/config	1.343s	coverage: 77.0% of statements
+ok  	marmot/internal/controller	1.078s	coverage: 100.0% of statements
+ok  	marmot/internal/core	1.398s	coverage: 76.9% of statements
+ok  	marmot/internal/crypto	1.208s	coverage: 78.8% of statements
+ok  	marmot/internal/doctor	1.334s	coverage: 59.1% of statements
+ok  	marmot/internal/fec	2.712s	coverage: 87.8% of statements
+ok  	marmot/internal/forwarder	1.630s	coverage: 79.4% of statements
+ok  	marmot/internal/frame	1.367s	coverage: 91.6% of statements
+ok  	marmot/internal/link	1.120s	coverage: 65.9% of statements
+ok  	marmot/internal/mesh	1.056s	coverage: 92.3% of statements
+ok  	marmot/internal/node	46.722s	coverage: 82.9% of statements
+ok  	marmot/internal/proxyproto	1.031s	coverage: 96.5% of statements
+ok  	marmot/internal/scheduler	1.683s	coverage: 83.0% of statements
+--- FAIL: TestV2ManyStreamsAndRotation (10.10s)
+    mp_session_test.go:188: condition not met in time
+FAIL
+coverage: 87.8% of statements
+FAIL	marmot/internal/session	49.770s
+ok  	marmot/internal/socks5	1.276s	coverage: 85.4% of statements
+ok  	marmot/internal/steering	1.679s	coverage: 80.5% of statements
+ok  	marmot/internal/store	1.904s	coverage: 85.4% of statements
+ok  	marmot/internal/telemetry	1.096s	coverage: 91.6% of statements
+ok  	marmot/internal/transport	2.285s	coverage: 69.8% of statements
+ok  	marmot/internal/transport/cover	1.141s	coverage: 71.4% of statements
+ok  	marmot/internal/transport/grpc	1.213s	coverage: 73.4% of statements
+ok  	marmot/internal/transport/httpx	1.065s	coverage: 34.7% of statements
+ok  	marmot/internal/transport/quic	3.482s	coverage: 87.8% of statements
+ok  	marmot/internal/transport/tcp	1.203s	coverage: 74.8% of statements
+ok  	marmot/internal/transport/tls	1.334s	coverage: 69.8% of statements
+ok  	marmot/internal/transport/udp	1.945s	coverage: 84.3% of statements
+	marmot/internal/transport/ws		coverage: 0.0% of statements
+	marmot/internal/webui		coverage: 0.0% of statements
+FAIL

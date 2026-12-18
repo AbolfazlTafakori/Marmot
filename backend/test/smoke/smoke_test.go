@@ -19,29 +19,12 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"marmot/internal/testports"
 )
 
-func freeTCPPort(t *testing.T) int {
-	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := l.Addr().(*net.TCPAddr).Port
-	_ = l.Close()
-	return port
-}
-
-func freeUDPPort(t *testing.T) int {
-	t.Helper()
-	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := pc.LocalAddr().(*net.UDPAddr).Port
-	_ = pc.Close()
-	return port
-}
+func freeTCPPort(t *testing.T) int { t.Helper(); return int(testports.Available(t)) }
+func freeUDPPort(t *testing.T) int { t.Helper(); return int(testports.Available(t)) }
 
 func startTCPEcho(t *testing.T) (int, func(), *atomic.Int64) {
 	t.Helper()

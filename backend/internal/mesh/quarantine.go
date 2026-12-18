@@ -83,3 +83,9 @@ func (q *quarantine) failures(key string) (int, time.Time) {
 	e := q.state[key]
 	return e.failures, e.until
 }
+
+func (q *quarantine) hasEntries() bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return len(q.state) > 0
+}

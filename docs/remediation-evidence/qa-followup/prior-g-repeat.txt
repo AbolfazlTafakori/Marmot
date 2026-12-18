@@ -1,0 +1,233 @@
+-test.shuffle 1797532323796338800
+=== RUN   TestLiveLaneLimitAndRetirement
+--- PASS: TestLiveLaneLimitAndRetirement (0.15s)
+=== RUN   TestProbeBackoffNeverSpinsAtCap
+--- PASS: TestProbeBackoffNeverSpinsAtCap (0.00s)
+=== RUN   TestImpairedDatagramTransfer
+=== RUN   TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+=== PAUSE TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+=== CONT  TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+=== CONT  TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+=== NAME  TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+    impaired_datagram_test.go:56: sent=1382 dropped=0 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+    impaired_datagram_test.go:56: sent=1419 dropped=15 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+    impaired_datagram_test.go:56: sent=2507 dropped=110 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+    impaired_datagram_test.go:56: sent=1347 dropped=38 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+    impaired_datagram_test.go:56: sent=2178 dropped=104 overflow=0
+--- PASS: TestImpairedDatagramTransfer (0.00s)
+    --- PASS: TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse (0.09s)
+    --- PASS: TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse (0.14s)
+    --- PASS: TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue (0.26s)
+    --- PASS: TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse (0.28s)
+    --- PASS: TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse (0.31s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.11s)
+=== RUN   TestV2OverUDP
+--- PASS: TestV2OverUDP (0.78s)
+=== RUN   TestDatagramCannotOvertakeOpeningStream
+--- PASS: TestDatagramCannotOvertakeOpeningStream (0.00s)
+=== RUN   TestRecoveryRescuesDataSentDuringBackoff
+--- PASS: TestRecoveryRescuesDataSentDuringBackoff (0.00s)
+=== RUN   TestRetransmitAlternativeNeedsCapacity
+--- PASS: TestRetransmitAlternativeNeedsCapacity (0.00s)
+=== RUN   TestLiveLaneLimitAndRetirement
+--- PASS: TestLiveLaneLimitAndRetirement (0.18s)
+=== RUN   TestProbeBackoffNeverSpinsAtCap
+--- PASS: TestProbeBackoffNeverSpinsAtCap (0.00s)
+=== RUN   TestImpairedDatagramTransfer
+=== RUN   TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+=== PAUSE TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+=== CONT  TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+=== CONT  TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+=== NAME  TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+    impaired_datagram_test.go:56: sent=1204 dropped=0 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+    impaired_datagram_test.go:56: sent=1488 dropped=14 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+    impaired_datagram_test.go:56: sent=1355 dropped=38 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+    impaired_datagram_test.go:56: sent=2079 dropped=98 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+    impaired_datagram_test.go:56: sent=2565 dropped=120 overflow=0
+--- PASS: TestImpairedDatagramTransfer (0.00s)
+    --- PASS: TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse (0.10s)
+    --- PASS: TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse (0.19s)
+    --- PASS: TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse (0.28s)
+    --- PASS: TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse (0.33s)
+    --- PASS: TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue (0.37s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.08s)
+=== RUN   TestV2OverUDP
+--- PASS: TestV2OverUDP (0.60s)
+=== RUN   TestDatagramCannotOvertakeOpeningStream
+--- PASS: TestDatagramCannotOvertakeOpeningStream (0.00s)
+=== RUN   TestRecoveryRescuesDataSentDuringBackoff
+--- PASS: TestRecoveryRescuesDataSentDuringBackoff (0.00s)
+=== RUN   TestRetransmitAlternativeNeedsCapacity
+--- PASS: TestRetransmitAlternativeNeedsCapacity (0.00s)
+=== RUN   TestLiveLaneLimitAndRetirement
+--- PASS: TestLiveLaneLimitAndRetirement (0.12s)
+=== RUN   TestProbeBackoffNeverSpinsAtCap
+--- PASS: TestProbeBackoffNeverSpinsAtCap (0.00s)
+=== RUN   TestImpairedDatagramTransfer
+=== RUN   TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+=== PAUSE TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+=== CONT  TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+=== NAME  TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+    impaired_datagram_test.go:56: sent=1069 dropped=0 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+    impaired_datagram_test.go:56: sent=1347 dropped=12 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+    impaired_datagram_test.go:56: sent=2740 dropped=125 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+    impaired_datagram_test.go:56: sent=1480 dropped=41 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+    impaired_datagram_test.go:56: sent=2235 dropped=106 overflow=0
+--- PASS: TestImpairedDatagramTransfer (0.00s)
+    --- PASS: TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse (0.05s)
+    --- PASS: TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse (0.11s)
+    --- PASS: TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue (0.23s)
+    --- PASS: TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse (0.24s)
+    --- PASS: TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse (0.28s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.08s)
+=== RUN   TestV2OverUDP
+--- PASS: TestV2OverUDP (0.52s)
+=== RUN   TestDatagramCannotOvertakeOpeningStream
+--- PASS: TestDatagramCannotOvertakeOpeningStream (0.00s)
+=== RUN   TestRecoveryRescuesDataSentDuringBackoff
+--- PASS: TestRecoveryRescuesDataSentDuringBackoff (0.00s)
+=== RUN   TestRetransmitAlternativeNeedsCapacity
+--- PASS: TestRetransmitAlternativeNeedsCapacity (0.00s)
+=== RUN   TestLiveLaneLimitAndRetirement
+--- PASS: TestLiveLaneLimitAndRetirement (0.16s)
+=== RUN   TestProbeBackoffNeverSpinsAtCap
+--- PASS: TestProbeBackoffNeverSpinsAtCap (0.00s)
+=== RUN   TestImpairedDatagramTransfer
+=== RUN   TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+=== PAUSE TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+=== CONT  TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+=== CONT  TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+=== NAME  TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+    impaired_datagram_test.go:56: sent=1205 dropped=0 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+    impaired_datagram_test.go:56: sent=1272 dropped=13 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+    impaired_datagram_test.go:56: sent=2415 dropped=110 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+    impaired_datagram_test.go:56: sent=1397 dropped=38 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+    impaired_datagram_test.go:56: sent=2166 dropped=104 overflow=0
+--- PASS: TestImpairedDatagramTransfer (0.00s)
+    --- PASS: TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse (0.06s)
+    --- PASS: TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse (0.14s)
+    --- PASS: TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue (0.24s)
+    --- PASS: TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse (0.24s)
+    --- PASS: TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse (0.30s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.08s)
+=== RUN   TestV2OverUDP
+--- PASS: TestV2OverUDP (0.55s)
+=== RUN   TestDatagramCannotOvertakeOpeningStream
+--- PASS: TestDatagramCannotOvertakeOpeningStream (0.00s)
+=== RUN   TestRecoveryRescuesDataSentDuringBackoff
+--- PASS: TestRecoveryRescuesDataSentDuringBackoff (0.00s)
+=== RUN   TestRetransmitAlternativeNeedsCapacity
+--- PASS: TestRetransmitAlternativeNeedsCapacity (0.00s)
+=== RUN   TestLiveLaneLimitAndRetirement
+--- PASS: TestLiveLaneLimitAndRetirement (0.13s)
+=== RUN   TestProbeBackoffNeverSpinsAtCap
+--- PASS: TestProbeBackoffNeverSpinsAtCap (0.00s)
+=== RUN   TestImpairedDatagramTransfer
+=== RUN   TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+=== PAUSE TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+=== RUN   TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+=== PAUSE TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+=== CONT  TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+=== CONT  TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+=== CONT  TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+=== NAME  TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse
+    impaired_datagram_test.go:56: sent=1403 dropped=0 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse
+    impaired_datagram_test.go:56: sent=1306 dropped=12 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue
+    impaired_datagram_test.go:56: sent=2543 dropped=115 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse
+    impaired_datagram_test.go:56: sent=1493 dropped=41 overflow=0
+=== NAME  TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse
+    impaired_datagram_test.go:56: sent=2159 dropped=103 overflow=0
+--- PASS: TestImpairedDatagramTransfer (0.00s)
+    --- PASS: TestImpairedDatagramTransfer/RTT20-jitter3-loss0-burstfalse (0.06s)
+    --- PASS: TestImpairedDatagramTransfer/RTT80-jitter12-loss1-burstfalse (0.13s)
+    --- PASS: TestImpairedDatagramTransfer/RTT80-jitter15-loss5-bursttrue (0.20s)
+    --- PASS: TestImpairedDatagramTransfer/RTT180-jitter30-loss3-burstfalse (0.27s)
+    --- PASS: TestImpairedDatagramTransfer/RTT180-jitter50-loss5-burstfalse (0.28s)
+=== RUN   TestRetireWaitsForPeerWriter
+--- PASS: TestRetireWaitsForPeerWriter (0.09s)
+=== RUN   TestV2OverUDP
+--- PASS: TestV2OverUDP (0.52s)
+=== RUN   TestDatagramCannotOvertakeOpeningStream
+--- PASS: TestDatagramCannotOvertakeOpeningStream (0.00s)
+=== RUN   TestRecoveryRescuesDataSentDuringBackoff
+--- PASS: TestRecoveryRescuesDataSentDuringBackoff (0.00s)
+=== RUN   TestRetransmitAlternativeNeedsCapacity
+--- PASS: TestRetransmitAlternativeNeedsCapacity (0.00s)
+PASS
+ok  	marmot/internal/session	5.790s

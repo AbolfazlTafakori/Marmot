@@ -53,9 +53,16 @@ func TestPhase10PanelCRUDCloneConflictRBACAndSharedPeerPreservation(t *testing.T
 		"profile":           "low_latency",
 		"routing":           "low_latency",
 		"targetActiveLanes": 2,
+		"adaptiveLanes":     true,
 		"members":           []map[string]any{{"peerId": peerID, "role": "exit", "weight": 10}},
 		"services":          []map[string]any{{"id": "s1", "kind": "port", "port": port1, "targetPort": 8080, "protocols": []string{"tcp"}}},
 	}
+	member := bodyA["members"].([]map[string]any)[0]
+	member["sourceIPs"] = []string{"::1", "0:0:0:0:0:0:0:1"}
+	if code := c.do(http.MethodPost, "/api/v1/tunnels", bodyA, nil); code != http.StatusUnprocessableEntity {
+		t.Fatalf("invalid source list status %d", code)
+	}
+	member["sourceIPs"] = []string{"127.0.0.7"}
 	var createdA struct {
 		Version string     `json:"version"`
 		Tunnel  tunnelView `json:"tunnel"`
@@ -64,6 +71,12 @@ func TestPhase10PanelCRUDCloneConflictRBACAndSharedPeerPreservation(t *testing.T
 		t.Fatalf("create tun-a: status=%d", code)
 	}
 
+	if len(createdA.Tunnel.Members) != 1 || len(createdA.Tunnel.Members[0].SourceIPs) != 1 || createdA.Tunnel.Members[0].SourceIPs[0] != "127.0.0.7" {
+		t.Fatal("member source lost")
+	}
+	if !createdA.Tunnel.AdaptiveLanes {
+		t.Fatal("adaptive policy missing")
+	}
 	// 2) Duplicate port on Tunnel B must be rejected with 422 before mutating runtime.
 	bodyDup := map[string]any{
 		"id":       "p10-tun-dup",

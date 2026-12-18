@@ -1,0 +1,21 @@
+File: node.test
+Build ID: 64342124dc43a5c85d04606f3ececd45b8e42cca
+Type: cpu
+Time: 2026-12-17 17:15:44 CET
+Duration: 14.20s, Total samples = 29.86s (210.21%)
+Showing nodes accounting for 21.67s, 72.57% of 29.86s total
+Dropped 498 nodes (cum <= 0.15s)
+Showing top 12 nodes out of 238
+      flat  flat%   sum%        cum   cum%
+    17.51s 58.64% 58.64%     17.51s 58.64%  internal/runtime/syscall/linux.Syscall6
+     1.14s  3.82% 62.46%      1.14s  3.82%  runtime.futex
+     0.96s  3.22% 65.67%      0.96s  3.22%  runtime.memmove
+     0.35s  1.17% 66.85%      0.40s  1.34%  runtime.stackpoolalloc
+     0.27s   0.9% 67.75%      0.27s   0.9%  runtime.gopark
+     0.23s  0.77% 68.52%      0.23s  0.77%  runtime.memclrNoHeapPointers
+     0.22s  0.74% 69.26%      0.30s  1.00%  runtime.lock2
+     0.21s   0.7% 69.96%      2.06s  6.90%  runtime.schedule
+     0.20s  0.67% 70.63%      0.53s  1.77%  runtime.chansend
+     0.20s  0.67% 71.30%      0.20s  0.67%  runtime.heapSetTypeSmallHeader
+     0.19s  0.64% 71.94%      6.98s 23.38%  marmot/internal/core.copyPooled
+     0.19s  0.64% 72.57%      1.15s  3.85%  runtime.selectgo

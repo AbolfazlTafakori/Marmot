@@ -26,9 +26,25 @@ func routesFor(c *config.Config, p config.Peer) (linkRoutes, []string) {
 	epochLen := rot.Epoch.D()
 	localNet, _ := netip.ParsePrefix(c.Local.IPv6Subnet)
 	peerNet, _ := netip.ParsePrefix(p.IPv6Subnet)
+	base := baseLocals(c)
+	var sources mesh.Locals
+	for _, a := range parseAddrs(p.SourceIPs) {
+		if a.Is4() {
+			sources.V4 = append(sources.V4, a)
+		} else {
+			sources.V6 = append(sources.V6, a)
+		}
+	}
+	if len(sources.V4) > 0 {
+		base.V4 = sources.V4
+	}
+	if len(sources.V6) > 0 {
+		base.V6 = sources.V6
+	}
+	rotateLocal := rot.Enabled && len(sources.V6) == 0
 	locals := func(now time.Time) mesh.Locals {
-		l := baseLocals(c)
-		if rot.Enabled {
+		l := base
+		if rotateLocal {
 			l.V6 = mesh.RotatingAddrs(localNet, c.Node.ID, mesh.Epoch(now, epochLen), rot.Active)
 		}
 		return l
@@ -39,7 +55,12 @@ func routesFor(c *config.Config, p config.Peer) (linkRoutes, []string) {
 		}
 		return mesh.RotatingAddrs(peerNet, p.ID, mesh.Epoch(now, epochLen), rot.Active)
 	}
-	_, skipped := mesh.Expand(peerSpec(&p), baseLocals(c), transportKnown)
+	var skipped []string
+	for _, ep := range peerSpec(&p).Endpoints {
+		if !transportKnown(ep.Transport) {
+			skipped = append(skipped, ep.Transport)
+		}
+	}
 	r := linkRoutes{
 		build: func(now time.Time) []mesh.Candidate {
 			spec := peerSpec(&p)
@@ -48,12 +69,12 @@ func routesFor(c *config.Config, p config.Peer) (linkRoutes, []string) {
 			return cands
 		},
 		stale: func(now time.Time, local, remote netip.Addr) bool {
-			if rot.Enabled && localNet.Contains(local) && !contains(locals(now).V6, local) {
+			if rotateLocal && localNet.Contains(local) && !contains(locals(now).V6, local) {
 				return true
 			}
 			return peerNet.IsValid() && peerNet.Contains(remote) && !contains(remotes(now), remote)
 		},
-		dynamic: rot.Enabled || peerNet.IsValid(),
+		dynamic: rotateLocal || peerNet.IsValid(),
 	}
 	for i := range p.Endpoints {
 		if p.Endpoints[i].Dialed() && p.Endpoints[i].HopInterval != 0 {
@@ -132,4 +153,21 @@ func (l *peerLink) hopOf(meta session.PathMeta) time.Duration {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.hops[meta.Transport+"|"+meta.Remote]
+}
+
+// memberSources overlays each address family separately without changing
+// slices shared with sibling tunnels or the configuration snapshot.
+func memberSources(peer, member []string) []string {
+	v4, v6 := false, false
+	for _, a := range parseAddrs(member) {
+		v4 = v4 || a.Is4()
+		v6 = v6 || a.Is6()
+	}
+	result := append([]string(nil), member...)
+	for _, a := range parseAddrs(peer) {
+		if (a.Is4() && !v4) || (a.Is6() && !v6) {
+			result = append(result, a.String())
+		}
+	}
+	return result
 }

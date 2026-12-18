@@ -40,6 +40,7 @@ var ErrTunnelQuotaExceeded = errors.New("node: tunnel traffic quota exceeded")
 
 // TunnelStatus is a point-in-time snapshot of one independent Tunnel.
 type TunnelStatus struct {
+	Policy        config.TunnelPolicy
 	ID            string
 	Name          string
 	Enabled       bool
@@ -61,8 +62,18 @@ type TunnelStatus struct {
 	Services      []config.TunnelService
 }
 
+// TunnelPathStatus keeps live path counters separate from lifetime quotas.
+type TunnelPathStatus struct {
+	LaneDecision string
+	Session      string
+	Version      int
+	Path         session.PathInfo
+}
+
 // TunnelMemberStatus reports the live status of one member inside a Tunnel.
 type TunnelMemberStatus struct {
+	SourceIPs []string
+	Paths     []TunnelPathStatus
 	PeerID    string
 	Role      string
 	Weight    int
@@ -85,6 +96,7 @@ type tunnelRuntime struct {
 
 	quota            *core.QuotaCounter
 	limiter          *core.RateLimiter
+	serviceQuotas    map[string]*core.QuotaCounter
 	memberQuotas     map[core.NodeID]*core.QuotaCounter
 	memberLimiters   map[core.NodeID]*core.RateLimiter
 	memberWeights    map[core.NodeID]int
@@ -103,10 +115,10 @@ func newTunnelRuntime(t config.Tunnel, prev *tunnelRuntime) *tunnelRuntime {
 	}
 	var qc *core.QuotaCounter
 	var lim *core.RateLimiter
-	if prev != nil && prev.quota != nil && t.Policy.Quota > 0 {
+	if prev != nil && prev.quota != nil {
 		prev.quota.SetLimit(uint64(t.Policy.Quota))
 		qc = prev.quota
-	} else if t.Policy.Quota > 0 {
+	} else {
 		qc = core.NewQuotaCounter(uint64(t.Policy.Quota))
 	}
 	if prev != nil && prev.limiter != nil && t.Policy.RateBps > 0 {
@@ -131,13 +143,11 @@ func newTunnelRuntime(t config.Tunnel, prev *tunnelRuntime) *tunnelRuntime {
 		allowed[pid] = true
 		mWeights[pid] = m.Weight
 		mPriorities[pid] = m.Priority
-		if m.Quota > 0 {
-			if prev != nil && prev.memberQuotas[pid] != nil {
-				prev.memberQuotas[pid].SetLimit(uint64(m.Quota))
-				mQuotas[pid] = prev.memberQuotas[pid]
-			} else {
-				mQuotas[pid] = core.NewQuotaCounter(uint64(m.Quota))
-			}
+		if prev != nil && prev.memberQuotas[pid] != nil {
+			prev.memberQuotas[pid].SetLimit(uint64(m.Quota))
+			mQuotas[pid] = prev.memberQuotas[pid]
+		} else {
+			mQuotas[pid] = core.NewQuotaCounter(uint64(m.Quota))
 		}
 		if m.RateBps > 0 {
 			if prev != nil && prev.memberLimiters[pid] != nil {
@@ -228,7 +238,7 @@ func tunnelHotUpdatable(prev, next *config.Tunnel) bool {
 	}
 	for i := range prev.Members {
 		pm, nm := &prev.Members[i], &next.Members[i]
-		if pm.PeerID != nm.PeerID || pm.Role != nm.Role || pm.IsEnabled() != nm.IsEnabled() {
+		if !slices.Equal(pm.SourceIPs, nm.SourceIPs) || pm.PeerID != nm.PeerID || pm.Role != nm.Role || pm.IsEnabled() != nm.IsEnabled() {
 			return false
 		}
 	}
@@ -244,6 +254,12 @@ func tunnelHotUpdatable(prev, next *config.Tunnel) bool {
 }
 
 func (tr *tunnelRuntime) applyHotUpdate(next config.Tunnel) {
+	p := next.Policy
+	if p.TargetActiveLanes != tr.cfg.Policy.TargetActiveLanes || p.WarmStandbyLanes != tr.cfg.Policy.WarmStandbyLanes || p.MaxTotalLanes != tr.cfg.Policy.MaxTotalLanes {
+		for _, l := range tr.links {
+			l.updateLanes(p.TargetActiveLanes, p.TargetActiveLanes+p.WarmStandbyLanes)
+		}
+	}
 	tr.name = next.Name
 	tr.cfg = next
 	tr.updatedAt = time.Now()
@@ -265,6 +281,10 @@ func (tr *tunnelRuntime) applyHotUpdate(next config.Tunnel) {
 	} else if tr.limiter != nil {
 		tr.limiter.SetRate(0)
 	}
+	// Route selection retains these snapshots after releasing n.mu.
+	// Publish new maps instead of mutating the previous generation.
+	tr.memberWeights = make(map[core.NodeID]int, len(next.Members))
+	tr.memberPriorities = make(map[core.NodeID]int, len(next.Members))
 	for i := range next.Members {
 		m := &next.Members[i]
 		pid := core.NodeID(m.PeerID)
@@ -272,9 +292,7 @@ func (tr *tunnelRuntime) applyHotUpdate(next config.Tunnel) {
 			continue
 		}
 		tr.memberWeights[pid] = m.Weight
-		if tr.memberPriorities == nil {
-			tr.memberPriorities = map[core.NodeID]int{}
-		}
+
 		tr.memberPriorities[pid] = m.Priority
 		if m.Quota > 0 {
 			if q := tr.memberQuotas[pid]; q != nil {
@@ -329,7 +347,7 @@ func (n *Node) applyTunnels(prevCfg, cfg *config.Config) error {
 		}
 		depsChanged = !reflect.DeepEqual(prevCfg.Session, cfg.Session) ||
 			!reflect.DeepEqual(prevCfg.Local, cfg.Local) ||
-			prevCfg.Relay != cfg.Relay
+			!reflect.DeepEqual(prevCfg.Relay, cfg.Relay)
 	}
 	baseDeps := n.linkDeps(cfg)
 
@@ -358,6 +376,7 @@ func (n *Node) applyTunnels(prevCfg, cfg *config.Config) error {
 			}
 		}
 		tr := newTunnelRuntime(tc, prev)
+		n.bindTunnel(tr)
 		if prev != nil {
 			toStop = append(toStop, prev)
 			if !tr.enabled {
@@ -396,6 +415,13 @@ func (n *Node) applyTunnels(prevCfg, cfg *config.Config) error {
 			if n.svcHealth != nil {
 				n.svcHealth.PurgeTunnel(tid)
 			}
+			n.hystMu.Lock()
+			for scope := range n.hysteresis {
+				if scope.tunnel == tid {
+					delete(n.hysteresis, scope)
+				}
+			}
+			n.hystMu.Unlock()
 		}
 	}
 	return errors.Join(errs...)
@@ -417,6 +443,10 @@ func (n *Node) startTunnelRuntime(tr *tunnelRuntime, cfg *config.Config, peersBy
 		if err != nil {
 			continue
 		}
+		// p is a value copy. Never mutate the shared peer or its source slice.
+		if len(m.SourceIPs) > 0 {
+			p.SourceIPs = memberSources(p.SourceIPs, m.SourceIPs)
+		}
 		routes, _ := routesFor(cfg, p)
 		deps := baseDeps
 		deps.tunnelID = tr.id
@@ -424,7 +454,14 @@ func (n *Node) startTunnelRuntime(tr *tunnelRuntime, cfg *config.Config, peersBy
 			deps.conn.TargetActiveLanes = tr.cfg.Policy.TargetActiveLanes
 		}
 		extraLanes := max(tr.cfg.Policy.TargetActiveLanes-1, 0) + tr.cfg.Policy.WarmStandbyLanes
-		if extraLanes > deps.standby {
+		if tr.cfg.Policy.MaxTotalLanes > 0 {
+			capExtra := max(tr.cfg.Policy.MaxTotalLanes-1, 0)
+			if extraLanes > capExtra {
+				extraLanes = capExtra
+			}
+			// Local tunnel MaxTotalLanes strictly caps global Session.StandbyPaths.
+			deps.standby = extraLanes
+		} else if tr.cfg.Policy.TargetActiveLanes > 0 || tr.cfg.Policy.WarmStandbyLanes > 0 {
 			deps.standby = extraLanes
 		}
 		l := startLink(deps, p, pub, routes)
@@ -628,15 +665,16 @@ func (n *Node) activeSteeringRulesLocked(c *config.Config) []steering.Rule {
 				}
 			}
 			out = append(out, steering.Rule{
-				TunnelID:   tr.id,
-				Bind:       sv.Bind,
-				Port:       sv.Port,
-				Class:      class,
-				Protos:     protos,
-				TargetPort: sv.TargetPort,
-				Peers:      slices.Clone(members),
-				QuotaBytes: uint64(sv.Quota),
-				RateBps:    int64(sv.RateBps),
+				TunnelID:     tr.id,
+				Bind:         sv.Bind,
+				Port:         sv.Port,
+				Class:        class,
+				Protos:       protos,
+				TargetPort:   sv.TargetPort,
+				Peers:        slices.Clone(members),
+				QuotaBytes:   uint64(sv.Quota),
+				QuotaCounter: tr.serviceQuotas[sv.ID],
+				RateBps:      int64(sv.RateBps),
 			})
 		}
 	}
@@ -665,6 +703,7 @@ func (n *Node) Tunnels() []TunnelStatus {
 			Mode:       tr.cfg.Mode,
 			Profile:    tr.cfg.Profile,
 			Routing:    tr.cfg.Policy.Routing,
+			Policy:     tr.cfg.Policy,
 			Generation: tr.gen,
 			QuotaBytes: uint64(tr.cfg.Policy.Quota),
 			LastError:  tr.lastErr,
@@ -676,12 +715,13 @@ func (n *Node) Tunnels() []TunnelStatus {
 			ts.QuotaExceeded = tr.quota.Exceeded()
 		}
 		readyMembers := 0
+		belowTarget := false
 		activeLanes := 0
 		standbyLanes := 0
 		for i := range tr.cfg.Members {
 			m := &tr.cfg.Members[i]
 			pid := core.NodeID(m.PeerID)
-			ms := TunnelMemberStatus{
+			ms := TunnelMemberStatus{SourceIPs: slices.Clone(m.SourceIPs),
 				PeerID:   m.PeerID,
 				Role:     m.Role,
 				Weight:   m.Weight,
@@ -702,19 +742,34 @@ func (n *Node) Tunnels() []TunnelStatus {
 					sessions = append(sessions, s)
 				}
 			}
+			memberActive := 0
 			for _, s := range sessions {
 				st := s.Stats()
 				if st.Ready {
 					ms.Ready = true
 				}
 				for j := range st.Paths {
+					p := st.Paths[j]
+					ms.Paths = append(ms.Paths, TunnelPathStatus{LaneDecision: st.LaneDecision, Session: sessionKey(s), Version: s.Version(), Path: p})
+					if p.Draining || p.Suspect {
+						continue
+					}
 					ms.Lanes++
-					if st.Paths[j].Active {
+					if p.Active {
+						memberActive++
 						activeLanes++
 					} else {
 						standbyLanes++
 					}
 				}
+			}
+			required := max(tr.cfg.Policy.MinReadyLanes, tr.cfg.Policy.TargetActiveLanes)
+			if tr.cfg.Policy.AdaptiveLanes {
+				required = max(1, tr.cfg.Policy.MinReadyLanes)
+				memberActive = ms.Lanes
+			}
+			if ms.Enabled && memberActive < required {
+				belowTarget = true
 			}
 			if ms.Ready {
 				readyMembers++
@@ -726,10 +781,11 @@ func (n *Node) Tunnels() []TunnelStatus {
 		ts.ActiveLanes = activeLanes
 		ts.StandbyLanes = standbyLanes
 		if tr.enabled && ts.State != TunnelStateError {
+
 			switch {
 			case readyMembers == 0:
 				ts.State = TunnelStateStarting
-			case activeLanes+standbyLanes < tr.cfg.Policy.TargetActiveLanes:
+			case belowTarget:
 				ts.State = TunnelStateDegraded
 			default:
 				ts.State = TunnelStateReady
@@ -747,9 +803,9 @@ func (n *Node) tunnelOverQuota(tunnelID, peer core.NodeID) bool {
 	}
 	n.mu.RLock()
 	tr := n.tunnels[tunnelID]
-	n.mu.RUnlock()
+	defer n.mu.RUnlock()
 	if tr == nil {
-		return false
+		return true
 	}
 	if tr.quota != nil && tr.quota.Exceeded() {
 		return true
@@ -757,7 +813,8 @@ func (n *Node) tunnelOverQuota(tunnelID, peer core.NodeID) bool {
 	if mq := tr.memberQuotas[peer]; mq != nil && mq.Exceeded() {
 		return true
 	}
-	return n.peerOverQuota(peer)
+	pol := n.policies[peer]
+	return pol != nil && pol.quota.Exceeded()
 }
 
 func (n *Node) wrapScopedStream(st session.Stream, tunnelID, peer core.NodeID) session.Stream {
@@ -767,6 +824,12 @@ func (n *Node) wrapScopedStream(st session.Stream, tunnelID, peer core.NodeID) s
 	n.mu.RLock()
 	tr := n.tunnels[tunnelID]
 	baseCtx := n.ctx
+	var mq, tq *core.QuotaCounter
+	var ml, tl *core.RateLimiter
+	if tr != nil {
+		mq, ml = tr.memberQuotas[peer], tr.memberLimiters[peer]
+		tq, tl = tr.quota, tr.limiter
+	}
 	n.mu.RUnlock()
 	if baseCtx == nil {
 		baseCtx = context.Background()
@@ -776,13 +839,13 @@ func (n *Node) wrapScopedStream(st session.Stream, tunnelID, peer core.NodeID) s
 	if tr == nil {
 		return wrapped
 	}
-	if mq, ml := tr.memberQuotas[peer], tr.memberLimiters[peer]; mq != nil || ml != nil {
+	if mq != nil || ml != nil {
 		ctx, cancel := context.WithCancel(baseCtx)
 		wrapped = &shapedStream{Stream: wrapped, ctx: ctx, cancel: cancel, quota: mq, limiter: ml}
 	}
-	if tr.quota != nil || tr.limiter != nil {
+	if tq != nil || tl != nil {
 		ctx, cancel := context.WithCancel(baseCtx)
-		wrapped = &shapedStream{Stream: wrapped, ctx: ctx, cancel: cancel, quota: tr.quota, limiter: tr.limiter}
+		wrapped = &shapedStream{Stream: wrapped, ctx: ctx, cancel: cancel, quota: tq, limiter: tl}
 	}
 	return wrapped
 }

@@ -335,12 +335,18 @@ F=0; for _ in $(seq 1 15); do if grep -q '"msg":"fec level".*"parity":[1-9]' ira
 [ $F -eq 1 ] || fail "FEC was not raised under 5 % loss"
 echo "   FEC raised: $(grep -h '"msg":"fec level"' iran3.log kharej3.log | sed -E 's/.*"parity":([0-9]+).*/parity \1/' | sort -u | tr '\n' ' ')"
 sleep 5
-# Read while the loss lasts: rotation retires paths and their counters.
-REC=$(( $(metric 29190 marmot_fec_recovered_packets) + $(metric 29191 marmot_fec_recovered_packets) ))
-echo "   packets rebuilt by FEC so far: $REC"
+# Force payload off the clean TLS path before assessing recovery. Samples
+# are gauges of live paths, so keep the maximum across the loss window.
+sleep 5; blackhole 9645; echo "   tls blocked; measuring QUIC recovery"
+REC=0
+for _ in $(seq 1 10); do
+  sample=$(( $(metric 29190 marmot_fec_recovered_packets) + $(metric 29191 marmot_fec_recovered_packets) ))
+  if [ "$sample" -gt "$REC" ]; then REC=$sample; fi
+  sleep 1
+done
+echo "   peak packets rebuilt by FEC: $REC"
 [ "$REC" -gt 0 ] || fail "FEC rebuilt no packet under 5 % loss"
-sleep 5; blackhole 9645; echo "   t~25  tls blocked"
-sleep 10; udpblock 9643; echo "   t~35  QUIC 9643 blocked: one lossy QUIC path left"
+udpblock 9643; echo "   t~35  QUIC 9643 blocked: one lossy QUIC path left"
 sleep 10; restore 9645; udprestore 9643; udplossoff 9643; udplossoff 9644; echo "   t~45  everything restored"
 wait $CP || { cat chaos3.out; fail "stream did not survive phase 3"; }
 cat chaos3.out

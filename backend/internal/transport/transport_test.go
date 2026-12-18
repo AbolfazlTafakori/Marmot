@@ -14,6 +14,8 @@ import (
 
 	"marmot/internal/transport"
 	_ "marmot/internal/transport/grpc"
+	_ "marmot/internal/transport/https"
+ _ "marmot/internal/transport/kcp"
 	_ "marmot/internal/transport/quic"
 	_ "marmot/internal/transport/tcp"
 	_ "marmot/internal/transport/tls"
@@ -25,7 +27,7 @@ func TestRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	names := transport.Names()
-	if strings.Join(names, ",") != "grpc,quic,tcp,tls,ws" {
+	if strings.Join(names, ",") != "grpc,https,kcp,quic,tcp,tls,ws" {
 		t.Fatalf("names = %v", names)
 	}
 	if _, err := transport.Get("carrier-pigeon"); !errors.Is(err, transport.ErrUnknown) {
@@ -39,6 +41,7 @@ func TestRoundTrip(t *testing.T) {
 		opts map[string]any
 	}{
 		{"tcp", nil},
+		{"kcp", nil}, {"kcp", map[string]any{"kcp_fec": true}},
 		{"tls", map[string]any{"sni": "example.com"}},
 		{"tls", map[string]any{"fingerprint": "firefox"}},
 		{"tls", map[string]any{"fingerprint": "go"}},

@@ -616,6 +616,8 @@ func ensureListeners(cfg *config.Config, carriers []string, maskSecret string, u
 		case "udp":
 			p := freeSinglePort(used, 41000)
 			tl = config.TransportListen{Transport: "udp", Port: p, Options: map[string]any{"mask": maskSecret, "pad_max": 32}}
+		case "kcp":
+			tl = config.TransportListen{Transport: "kcp", Port: freeSinglePort(used, 42000)}
 		case "quic":
 			p := freeSinglePort(used, 40000)
 			tl = config.TransportListen{Transport: "quic", Port: p}
@@ -651,7 +653,7 @@ func endpointsFromListeners(listeners []config.TransportListen, dir string) []co
 			ep.PortRange = tl.PortRange
 		}
 		opts := map[string]any{}
-		for _, k := range []string{"sni", "path", "service", "tls", "alpn", "mask", "pad_max"} {
+		for _, k := range []string{"sni", "path", "service", "tls", "alpn", "mask", "pad_max", "kcp_fec"} {
 			if v, ok := tl.Options[k]; ok {
 				opts[k] = v
 			}

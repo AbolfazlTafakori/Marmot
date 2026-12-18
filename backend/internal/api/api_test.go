@@ -14,7 +14,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -25,6 +24,7 @@ import (
 	"marmot/internal/crypto"
 	"marmot/internal/node"
 	"marmot/internal/store"
+	"marmot/internal/testports"
 
 	_ "marmot/internal/transport/tcp"
 	_ "marmot/internal/transport/tls"
@@ -43,39 +43,8 @@ type fixture struct {
 	userPrt uint16
 }
 
-func freePort(t *testing.T) uint16 {
-	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
-	return uint16(l.Addr().(*net.TCPAddr).Port)
-}
-
-// freeTCPUDPPort returns a port that is free for both TCP and UDP. On
-// Windows a TCP-free port can sit in a range reserved for UDP (Hyper-V).
-// freeTCPUDPPort lets the OS pick a free UDP port and checks TCP on it:
-// Windows reserves UDP ranges (Hyper-V) that its TCP ephemeral ports fall
-// into, so starting from a TCP port often finds nothing.
-func freeTCPUDPPort(t *testing.T) uint16 {
-	t.Helper()
-	for i := 0; i < 50; i++ {
-		u, err := net.ListenUDP("udp", &net.UDPAddr{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		p := u.LocalAddr().(*net.UDPAddr).Port
-		l, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(p)))
-		_ = u.Close()
-		if err == nil {
-			_ = l.Close()
-			return uint16(p)
-		}
-	}
-	t.Fatal("no port free for both TCP and UDP")
-	return 0
-}
+func freePort(t *testing.T) uint16       { t.Helper(); return testports.Available(t) }
+func freeTCPUDPPort(t *testing.T) uint16 { t.Helper(); return testports.Available(t) }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
@@ -90,7 +59,10 @@ func newFixture(t *testing.T) *fixture {
 	if err := id.SaveIdentity(keyFile); err != nil {
 		t.Fatal(err)
 	}
-	f.userPrt = freePort(t)
+	// Hold all three listeners until startup. Windows can immediately
+	// recycle the ephemeral port of a closed test listener.
+	reserve, release := testports.Group(t)
+	f.userPrt = reserve()
 	toml := fmt.Sprintf(`# hand-written comment
 [node]
 id = "iran-01"
@@ -107,7 +79,7 @@ options = { sni = "cdn.example.com" }
 listen = "127.0.0.1:%d"
 data_dir = %q
 web_root = %q
-`, filepath.ToSlash(keyFile), f.userPrt, freePort(t), freePort(t), filepath.ToSlash(filepath.Join(f.dir, "data")), filepath.ToSlash(web))
+`, filepath.ToSlash(keyFile), f.userPrt, reserve(), reserve(), filepath.ToSlash(filepath.Join(f.dir, "data")), filepath.ToSlash(web))
 	f.cfgPath = filepath.Join(f.dir, "marmot.toml")
 	if err := os.WriteFile(f.cfgPath, []byte(toml), 0o600); err != nil {
 		t.Fatal(err)
@@ -120,6 +92,7 @@ web_root = %q
 	if err != nil {
 		t.Fatal(err)
 	}
+	release()
 	if err := f.node.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -445,13 +418,14 @@ func TestSteeringEndpoints(t *testing.T) {
 		t.Fatalf("file:\n%s", b)
 	}
 
-	// A port held by someone else: saved, applied elsewhere, warned about.
+	// A port held by someone else: rejected with 409 reload_failed and rolled back (R07).
 	busy, _ := net.Listen("tcp", ":0") // all addresses, as steering binds
 	defer busy.Close()
 	busyPort := busy.Addr().(*net.TCPAddr).Port
 	req.Ports = append(req.Ports, portRuleView{Port: busyPort, Class: "tunneled", Protocols: []string{"tcp"}})
-	if code := c.do("PUT", "/api/v1/steering", req, &sv); code != 200 || len(sv.Warnings) == 0 {
-		t.Fatalf("busy port: %d %+v", code, sv)
+	var busyErr errorView
+	if code := c.do("PUT", "/api/v1/steering", req, &busyErr); code != 409 || busyErr.Code != "reload_failed" {
+		t.Fatalf("busy port: got %d %+v, want 409 reload_failed", code, busyErr)
 	}
 
 	var vr validationResult
@@ -780,5 +754,33 @@ func TestPeerIPv6PoolRoundTrip(t *testing.T) {
 	}
 	if f.node.Config().Peers[0].IPv6Pool[0] != "2001:db8::10" {
 		t.Fatal("ipv6_pool not in the applied config")
+	}
+}
+
+func TestPeerSourceOverrides(t *testing.T) {
+	f := newFixture(t)
+	c := f.login("root", ownerPassword)
+	other, _ := crypto.GenerateIdentity()
+	body := map[string]any{"id": "multi", "publicKey": config.FormatPublicKey(other.PublicKey()), "weight": 1, "ipv4Pool": []string{"127.0.0.1"}, "sourceIPs": []string{"127.0.0.2", "::1"}}
+	const path = "/api/v1/peers/multi"
+	var pv peerView
+	if code := c.do("POST", "/api/v1/peers", body, &pv); code != 201 || len(pv.SourceIPs) != 2 {
+		t.Fatalf("create %d %+v", code, pv)
+	}
+	for _, bad := range [][]string{{"::"}, {"0.0.0.0"}, {"224.0.0.1"}, {"::ffff:127.0.0.1"}, {"::1", "0:0:0:0:0:0:0:1"}, {"not-an-ip"}} {
+		body["sourceIPs"] = bad
+		if code := c.do("PUT", path, body, nil); code != 422 {
+			t.Fatalf("invalid source %v returned %d", bad, code)
+		}
+	}
+	delete(body, "sourceIPs")
+	pv = peerView{}
+	if code := c.do("PUT", path, body, &pv); code != 200 || len(pv.SourceIPs) != 2 {
+		t.Fatalf("legacy edit %d %+v", code, pv)
+	}
+	body["sourceIPs"] = []string{}
+	pv = peerView{}
+	if code := c.do("PUT", path, body, &pv); code != 200 || len(pv.SourceIPs) != 0 {
+		t.Fatalf("clear %d %+v", code, pv)
 	}
 }

@@ -37,6 +37,8 @@ type PeerSession interface {
 
 // Tuning is what the adaptive controller sets on a session (ADR-0015).
 type Tuning struct {
+	Now         time.Time
+	LaneCeiling int
 	// Ranks orders paths by id, lower first. Paths without a rank come
 	// after ranked ones, in the session's own order.
 	Ranks map[uint64]int

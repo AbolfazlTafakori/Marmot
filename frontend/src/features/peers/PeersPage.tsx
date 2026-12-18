@@ -29,7 +29,7 @@ type PeerView = Schemas['PeerView'];
 const peersKey = ['peers'] as const;
 
 export function PeersPage() {
-  const { m, f } = useI18n();
+  const { m, f, locale } = useI18n();
   const { can } = useAuth();
   const qc = useQueryClient();
   const peers = useQuery({
@@ -81,6 +81,7 @@ export function PeersPage() {
           writable &&
           mode === 'closed' && (
             <Button
+              data-testid="add-peer"
               onClick={() => {
                 setMode('token');
                 create.reset();
@@ -92,6 +93,9 @@ export function PeersPage() {
         }
       />
       <div className="space-y-4">
+        <a data-testid="to-tunnels" href="/tunnels" className="text-sm underline">
+          {locale === 'fa' ? 'بازگشت به تانل‌ها' : 'Back to tunnels'}
+        </a>
         <ApplyWarnings warnings={warnings} />
         {mode !== 'closed' && (
           <Card
@@ -104,6 +108,7 @@ export function PeersPage() {
                 {(['token', 'manual'] as const).map((k) => (
                   <button
                     key={k}
+                    data-testid={'peer-' + k}
                     type="button"
                     aria-pressed={mode === k}
                     className={cx(

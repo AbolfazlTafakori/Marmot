@@ -269,6 +269,7 @@ type ServiceHealthConfig struct {
 }
 
 type serviceRecord struct {
+	generation      uint64
 	state           HealthState
 	consecutiveFail int
 	openCount       int
@@ -318,9 +319,40 @@ func NewServiceHealthTracker(cfg ServiceHealthConfig) *ServiceHealthTracker {
 // health factor (0..1) and whether the member is still unknown.
 // If the breaker is in Open state and cooldown has elapsed, it transitions to
 // HalfOpen and admits up to HalfOpenProbes probes.
-func (t *ServiceHealthTracker) Allow(key ServiceKey) (allowed bool, healthFactor float64, unknown bool) {
+func (t *ServiceHealthTracker) Allow(key ServiceKey) (bool, float64, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	return t.inspectLocked(key, true)
+}
+
+// Preview reads availability for ranking without claiming a recovery probe.
+func (t *ServiceHealthTracker) Preview(key ServiceKey) (bool, float64, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.inspectLocked(key, false)
+}
+
+// Reserve admits the chosen attempt. Abandon releases only its own probe
+// if cancellation or an ambiguous reply gives no service health observation.
+func (t *ServiceHealthTracker) Reserve(key ServiceKey) (bool, func()) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	allowed, _, _ := t.inspectLocked(key, true)
+	rec := t.rec[key]
+	if !allowed || rec == nil || rec.state != HealthHalfOpen {
+		return allowed, nil
+	}
+	generation := rec.generation
+	return true, sync.OnceFunc(func() {
+		t.mu.Lock()
+		defer t.mu.Unlock()
+		if t.rec[key] == rec && rec.state == HealthHalfOpen && rec.generation == generation && rec.halfOpenActive > 0 {
+			rec.halfOpenActive--
+		}
+	})
+}
+
+func (t *ServiceHealthTracker) inspectLocked(key ServiceKey, reserve bool) (bool, float64, bool) {
 
 	now := t.cfg.Now()
 	r, ok := t.rec[key]
@@ -338,6 +370,10 @@ func (t *ServiceHealthTracker) Allow(key ServiceKey) (allowed bool, healthFactor
 		if now.Before(r.openUntil) {
 			return false, 0, false
 		}
+		if !reserve {
+			return true, 0.25, false
+		}
+		r.generation++
 		r.state = HealthHalfOpen
 		r.halfOpenActive = 1
 		r.lastUpdated = now
@@ -345,6 +381,9 @@ func (t *ServiceHealthTracker) Allow(key ServiceKey) (allowed bool, healthFactor
 	case HealthHalfOpen:
 		if r.halfOpenActive >= t.cfg.HalfOpenProbes {
 			return false, 0, false
+		}
+		if !reserve {
+			return true, 0.25, false
 		}
 		r.halfOpenActive++
 		r.lastUpdated = now

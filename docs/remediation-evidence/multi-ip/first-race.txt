@@ -1,0 +1,42 @@
+ok  	marmot/cmd/marmot	6.406s
+ok  	marmot/internal/api	65.053s
+ok  	marmot/internal/config	1.252s
+ok  	marmot/internal/controller	1.061s
+ok  	marmot/internal/core	1.327s
+ok  	marmot/internal/crypto	1.307s
+ok  	marmot/internal/doctor	1.395s
+ok  	marmot/internal/fec	2.857s
+ok  	marmot/internal/forwarder	1.693s
+ok  	marmot/internal/frame	1.479s
+ok  	marmot/internal/link	1.185s
+ok  	marmot/internal/mesh	1.081s
+ok  	marmot/internal/node	44.065s
+ok  	marmot/internal/proxyproto	1.171s
+ok  	marmot/internal/scheduler	1.224s
+--- FAIL: TestRetireWaitsForPeerWriter (0.45s)
+    mp_lane_progress_test.go:57: closed before peer could finish writing
+FAIL
+FAIL	marmot/internal/session	34.155s
+ok  	marmot/internal/socks5	1.430s
+ok  	marmot/internal/steering	1.852s
+ok  	marmot/internal/store	2.566s
+ok  	marmot/internal/telemetry	1.182s
+ok  	marmot/internal/transport	2.404s
+ok  	marmot/internal/transport/cover	1.217s
+ok  	marmot/internal/transport/grpc	1.210s
+ok  	marmot/internal/transport/httpx	1.115s
+ok  	marmot/internal/transport/quic	3.264s
+ok  	marmot/internal/transport/tcp	1.072s
+ok  	marmot/internal/transport/tls	1.456s
+ok  	marmot/internal/transport/udp	1.884s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+--- FAIL: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns (33.01s)
+    --- FAIL: TestR11EmbeddedBinaryThreeConsecutiveCleanRuns/clean_run_1 (12.63s)
+        r11_panel_e2e_test.go:167: HTTP http://127.0.0.1:42573/healthz not ready within 10s: Get "http://127.0.0.1:42573/healthz": dial tcp 127.0.0.1:42573: connect: connection refused
+FAIL
+FAIL	marmot/test/smoke	39.296s
+ok  	marmot/tools/ledgercheck	1.118s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+FAIL

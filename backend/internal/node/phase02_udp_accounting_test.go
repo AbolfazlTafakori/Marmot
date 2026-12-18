@@ -270,6 +270,9 @@ ipv4_pool = ["127.0.0.1"]
 			if stats.SentOff-beforeOff > 256 {
 				t.Fatalf("silent stream fallback: SentOff delta=%d", stats.SentOff-beforeOff)
 			}
+			if stats.DatagramBytesSent != pkts*sz || stats.DatagramBytesRecv != pkts*sz {
+				t.Fatalf("native payload totals sent=%d recv=%d", stats.DatagramBytesSent, stats.DatagramBytesRecv)
+			}
 			if stats.DatagramsSent < pkts || stats.DatagramsRecv < pkts {
 				t.Fatalf("expected >= %d datagrams, got sent=%d recv=%d", pkts, stats.DatagramsSent, stats.DatagramsRecv)
 			}

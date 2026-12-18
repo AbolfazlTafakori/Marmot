@@ -258,6 +258,7 @@ paths:
                 type: object
                 required: [tunnels]
                 properties:
+                  version: { type: string }
                   tunnels:
                     type: array
                     items: { $ref: '#/components/schemas/TunnelView' }
@@ -342,6 +343,9 @@ paths:
                 newId: { type: string }
                 newName: { type: string }
                 newPort: { type: integer }
+                newPorts:
+                  type: array
+                  items: { type: integer, minimum: 1, maximum: 65535 }
       responses:
         '201':
           description: Cloned
@@ -363,6 +367,9 @@ paths:
       tags: [tunnels]
       summary: Update an existing tunnel with optional If-Match concurrency check
       parameters:
+        - name: If-Match
+          in: header
+          schema: { type: string }
         - name: tunnelId
           in: path
           required: true
@@ -999,6 +1006,11 @@ components:
         weight: { type: integer, minimum: 1, maximum: 100, default: 1 }
         quotaBytes: { type: integer, minimum: 0 }
         rateBps: { type: integer, minimum: 0 }
+        sourceIPs:
+          type: array
+          description: Local source addresses for this peer. Per family, omitted addresses inherit node defaults. Send [] to clear both overrides.
+          uniqueItems: true
+          items: { type: string }
         ipv4Pool: { type: array, items: { type: string, format: ipv4 } }
         ipv6Pool: { type: array, items: { type: string, format: ipv6 } }
         ipv6Subnet: { type: string }
@@ -1118,9 +1130,24 @@ components:
         role: { type: string, enum: [exit, entry, relay] }
         weight: { type: integer }
         priority: { type: integer }
+        sourceIPs: { type: array, items: { type: string }, uniqueItems: true }
         enabled: { type: boolean }
         ready: { type: boolean }
         lanes: { type: integer }
+        paths:
+          type: array
+          items:
+            type: object
+            required: [session, id, transport, state]
+            properties:
+              session: { type: string }
+              id: { type: integer }
+              idText: { type: string, description: "Exact unsigned path ID for JavaScript clients" }
+              transport: { type: string }
+              state: { type: string, enum: [active, standby, suspect, draining] }
+              rttMs: { type: number }
+              laneDecision: { type: string }
+              ackedBytes: { type: integer }
         bytesUsed: { type: integer }
 
     TunnelServiceView:
@@ -1155,6 +1182,13 @@ components:
         readyMembers: { type: integer }
         totalMembers: { type: integer }
         activeLanes: { type: integer }
+        rateBps: { type: integer }
+        minReadyLanes: { type: integer }
+        adaptiveLanes: { type: boolean, description: "Adapt stream lanes up to targetActiveLanes using measured ACK rate and RTT." }
+        targetActiveLanes: { type: integer }
+        warmStandbyLanes: { type: integer }
+        maxTotalLanes: { type: integer }
+        allowAmbiguousRetry: { type: boolean }
         standbyLanes: { type: integer }
         bytesUsed: { type: integer }
         quotaBytes: { type: integer }
@@ -1177,8 +1211,12 @@ components:
         mode: { type: string, enum: [relay, exit, hybrid], default: relay }
         profile: { type: string, enum: [stable, low_latency, bulk], default: stable }
         routing: { type: string, enum: [standby, balanced, low_latency] }
+        minReadyLanes: { type: integer, minimum: 0 }
+        adaptiveLanes: { type: boolean, description: "Adapt stream lanes up to targetActiveLanes using measured ACK rate and RTT." }
         targetActiveLanes: { type: integer, minimum: 1 }
         warmStandbyLanes: { type: integer, minimum: 0 }
+        maxTotalLanes: { type: integer, minimum: 0 }
+        allowAmbiguousRetry: { type: boolean }
         quotaBytes: { type: integer, minimum: 0 }
         rateBps: { type: integer, minimum: 0 }
         members:
@@ -1192,6 +1230,7 @@ components:
               role: { type: string, enum: [exit, entry, relay], default: exit }
               weight: { type: integer, minimum: 0 }
               priority: { type: integer }
+              sourceIPs: { type: array, items: { type: string }, uniqueItems: true }
         services:
           type: array
           minItems: 1

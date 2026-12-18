@@ -1,0 +1,48 @@
+ok  	marmot/cmd/marmot	2.277s
+ok  	marmot/internal/api	24.891s
+ok  	marmot/internal/config	0.076s
+ok  	marmot/internal/controller	0.055s
+ok  	marmot/internal/core	0.335s
+ok  	marmot/internal/crypto	0.114s
+ok  	marmot/internal/doctor	0.512s
+ok  	marmot/internal/fec	0.859s
+ok  	marmot/internal/forwarder	1.074s
+ok  	marmot/internal/frame	0.161s
+ok  	marmot/internal/link	0.368s
+ok  	marmot/internal/mesh	0.140s
+--- FAIL: TestR08Weighted1To3TenThousandConnections (5.70s)
+    r08_routing_eval_test.go:187: open failure: open failed: exit-w3(await_reply): stream refused by target; exit-w1(await_reply): stream refused by target
+    r08_routing_eval_test.go:187: open failure: open failed: exit-w3(await_reply): stream refused by target; exit-w1(await_reply): stream refused by target
+    r08_routing_eval_test.go:187: open failure: open failed: exit-w3(await_reply): stream refused by target
+    r08_routing_eval_test.go:207: expected 0 real open errors, got 4606
+--- FAIL: TestR09MultiHopRelayEndToEndFromConfig (0.13s)
+    r09_lanes_relay_test.go:237: multihop echo 1 failed: got="" err=read tcp 127.0.0.1:49164->127.0.0.1:50527: wsarecv: An existing connection was forcibly closed by the remote host.
+--- FAIL: TestR09TwoTunnelsEachTwoActiveLanesSharedPeer (0.05s)
+    r09_lanes_relay_test.go:377: invalid config: transport_listen[1]: port 49152 already used by transport_listen[0]; tunnels[0].services[0].port: listener tcp/*:49152 conflicts with transport_listen.tcp; tunnels[0].services[0].port: listener tcp/*:49152 conflicts with transport_listen.tcp; tunnels[1].services[0].port: listener tcp/*:49152 conflicts with transport_listen.tcp; tunnels[1].services[0].port: listener tcp/*:49152 conflicts with transport_listen.tcp; tunnels[1].services[0].port: listener tcp/*:49152 conflicts with tunnel "tun-a" service "svc-a"
+--- FAIL: TestR12ChaosLabExplicitAndExitFailover (0.02s)
+    r12_chaos_lab_test.go:268: dial raw: dial tcp 127.0.0.1:50516: connectex: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+FAIL
+FAIL	marmot/internal/node	40.414s
+ok  	marmot/internal/proxyproto	0.128s
+ok  	marmot/internal/scheduler	0.161s
+ok  	marmot/internal/session	16.292s
+ok  	marmot/internal/socks5	1.132s
+ok  	marmot/internal/steering	1.011s
+ok  	marmot/internal/store	0.570s
+ok  	marmot/internal/telemetry	0.053s
+?   	marmot/internal/testports	[no test files]
+ok  	marmot/internal/transport	1.135s
+ok  	marmot/internal/transport/cover	0.145s
+ok  	marmot/internal/transport/grpc	0.187s
+ok  	marmot/internal/transport/httpx	0.060s
+ok  	marmot/internal/transport/quic	2.266s
+ok  	marmot/internal/transport/tcp	0.171s
+ok  	marmot/internal/transport/tls	0.489s
+ok  	marmot/internal/transport/udp	1.167s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+ok  	marmot/test/smoke	21.087s
+ok  	marmot/tools/ledgercheck	0.102s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+FAIL

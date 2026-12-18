@@ -26,16 +26,15 @@ func TestPhase08MixedFramerTunnelsAndMultiTransportLanes(t *testing.T) {
 	exitUDPID, _ := crypto.GenerateIdentity()
 	exitMixID, _ := crypto.GenerateIdentity()
 
-	tcpListen := freePort(t)
-	udpListen := freePort(t)
-	mixTCPListen := freePort(t)
-	mixUDPListen := freePort(t)
+	tcpPort, releaseTCP := labPorts(t)
+	udpPort, releaseUDP := labPorts(t)
+	mixPort, releaseMix := labPorts(t)
+	userPort, releaseUsers := labPorts(t)
+	tcpListen, udpListen := tcpPort(), udpPort()
+	mixTCPListen, mixUDPListen := mixPort(), mixPort()
+	userTCP, userUDP, userMix := userPort(), userPort(), userPort()
 
-	userTCP := freePort(t)
-	userUDP := freePort(t)
-	userMix := freePort(t)
-
-	startExit := func(id string, ident *crypto.Identity, tunID string, listens string, targetPort uint16) {
+	startExit := func(release func(), id string, ident *crypto.Identity, tunID string, listens string, targetPort uint16) {
 		toml := fmt.Sprintf(`
 schema_version = 2
 [node]
@@ -66,17 +65,18 @@ mode = "relay"
 		if err != nil {
 			t.Fatalf("new %s: %v", id, err)
 		}
+		release()
 		if err := n.Start(); err != nil {
 			t.Fatalf("start %s: %v", id, err)
 		}
 		t.Cleanup(func() { _ = n.Stop() })
 	}
 
-	startExit("exit-p08-tcp", exitTCPID, "tun-tcp",
+	startExit(releaseTCP, "exit-p08-tcp", exitTCPID, "tun-tcp",
 		fmt.Sprintf("[[transport_listen]]\ntransport = \"tcp\"\nport = %d\n", tcpListen), backendTCP)
-	startExit("exit-p08-udp", exitUDPID, "tun-udp",
+	startExit(releaseUDP, "exit-p08-udp", exitUDPID, "tun-udp",
 		fmt.Sprintf("[[transport_listen]]\ntransport = \"udp\"\nport = %d\n", udpListen), backendUDP)
-	startExit("exit-p08-mix", exitMixID, "tun-mix",
+	startExit(releaseMix, "exit-p08-mix", exitMixID, "tun-mix",
 		fmt.Sprintf("[[transport_listen]]\ntransport = \"tcp\"\nport = %d\n[[transport_listen]]\ntransport = \"udp\"\nport = %d\n", mixTCPListen, mixUDPListen), backendMix)
 
 	entryTOML := fmt.Sprintf(`
@@ -164,6 +164,7 @@ target_active_lanes = 2
 	if err != nil {
 		t.Fatalf("new entry: %v", err)
 	}
+	releaseUsers()
 	if err := nEntry.Start(); err != nil {
 		t.Fatalf("start entry: %v", err)
 	}

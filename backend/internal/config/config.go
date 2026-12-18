@@ -104,10 +104,18 @@ type FEC struct {
 	MaxParityShards int    `toml:"max_parity_shards,omitempty"`
 }
 
+// RelayRoute declares an explicit multi-hop relay path (e.g. I -> R1 -> R2 -> E)
+// for reaching Target through intermediate relay Hops.
+type RelayRoute struct {
+	Target string   `toml:"target"`
+	Hops   []string `toml:"hops"`
+}
+
 // Relay controls transit through this node.
 type Relay struct {
-	AllowTransit bool `toml:"allow_transit,omitempty"`
-	MaxHops      int  `toml:"max_hops,omitempty"`
+	AllowTransit bool         `toml:"allow_transit,omitempty"`
+	MaxHops      int          `toml:"max_hops,omitempty"`
+	Routes       []RelayRoute `toml:"routes,omitempty"`
 }
 
 // TransportListen is an inter-node listener on this node.
@@ -120,6 +128,8 @@ type TransportListen struct {
 
 // Peer is another node this node talks to.
 type Peer struct {
+	// SourceIPs overrides local source selection only for families listed here.
+	SourceIPs  []string   `toml:"source_ips,omitempty"`
 	ID         string     `toml:"id,omitempty"`
 	PublicKey  string     `toml:"public_key,omitempty"`
 	Weight     int        `toml:"weight,omitempty"`

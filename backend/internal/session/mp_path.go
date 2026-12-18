@@ -80,40 +80,44 @@ type mpPath struct {
 	maxBody  int
 	created  time.Time
 
-	wake chan struct{} // wakes the writer
-	gone chan struct{} // closed when the path is removed
+	wake       chan struct{} // wakes the writer
+	readerDone chan struct{} // read loop has stopped consuming records
+	gone       chan struct{} // closed when the path is removed
 
 	pace   bool      // the transport does not pace: we do (ADR-0016)
 	tokens float64   // pacing budget in bytes
 	paceAt time.Time // last refill
 
 	dead, draining, suspect bool
+	peerRetired, retireSent bool // ordered stream rotation handshake
 	drainSince              time.Time
 	lastFailover            time.Time // last failover reported at info level
 	suspectAt               time.Time // when it last turned suspect
 	order                   int       // position in the session's order
 
 	// Sending.
-	nextPN       uint64
-	sent         []*sentPacket // ascending pn; acked and lost ones pruned from the front
-	inflight     int           // bytes of ack-eliciting packets neither acked nor lost
-	elicitCount  int           // number of those packets
-	cwnd         int
-	largestAcked uint64
-	anyAcked     bool
-	ptoCount     int
-	lastElicit   time.Time // last ack-eliciting packet sent
-	lastProgress time.Time // last ACK that acknowledged something new
-	needProbe    bool
-	lossTime     time.Time // earliest time-threshold loss, zero if none
-	repairQ      []repairItem
-	fbuf         []byte // writer scratch for frames
-	delivered    int64
-	deliveredAt  time.Time
-	rates        [8]rateSample
-	rateIdx      int
-	lossFactor   float64
-	recoveryPN   uint64 // losses below this were already answered
+	nextPN          uint64
+	sent            []*sentPacket // ascending pn; acked and lost ones pruned from the front
+	inflight        int           // bytes of ack-eliciting packets neither acked nor lost
+	elicitCount     int           // number of those packets
+	cwnd            int
+	largestAcked    uint64
+	anyAcked        bool
+	ptoCount        int
+	lastPTO         time.Time
+	fallbackPending bool      // carried frames while all lanes were suspect
+	lastElicit      time.Time // last ack-eliciting packet sent
+	lastProgress    time.Time // last ACK that acknowledged something new
+	needProbe       bool
+	lossTime        time.Time // earliest time-threshold loss, zero if none
+	repairQ         []repairItem
+	fbuf            []byte // writer scratch for frames
+	delivered       int64
+	deliveredAt     time.Time
+	rates           [8]rateSample
+	rateIdx         int
+	lossFactor      float64
+	recoveryPN      uint64 // losses below this were already answered
 
 	srtt, rttvar, minRTT, latestRTT time.Duration
 	hasRTT                          bool
@@ -143,7 +147,7 @@ func newMPPath(id uint64, meta PathMeta, conn recordConn, datagram bool, maxBody
 	return &mpPath{
 		id: id, meta: meta, conn: conn, datagram: datagram, maxBody: maxBody,
 		relayed: meta.Transport == relayTransport, created: now,
-		wake: make(chan struct{}, 1), gone: make(chan struct{}),
+		wake: make(chan struct{}, 1), gone: make(chan struct{}), readerDone: make(chan struct{}),
 		cwnd: initialCwnd, lossFactor: 1, lastRecv: now, lastProgress: now, deliveredAt: now,
 	}
 }

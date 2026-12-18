@@ -8,14 +8,18 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+
 	"testing"
 	"time"
 
 	"marmot/internal/config"
 	"marmot/internal/crypto"
 	"marmot/internal/proxyproto"
+	"marmot/internal/testports"
 
 	_ "marmot/internal/transport/grpc"
+	_ "marmot/internal/transport/https"
+ _ "marmot/internal/transport/kcp"
 	_ "marmot/internal/transport/quic"
 	_ "marmot/internal/transport/tcp"
 	_ "marmot/internal/transport/tls"
@@ -36,15 +40,8 @@ type relayFixture struct {
 	iranTOML, kharejTOML string
 }
 
-func freePort(t *testing.T) uint16 {
-	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
-	return uint16(l.Addr().(*net.TCPAddr).Port)
-}
+func freePort(t *testing.T) uint16    { t.Helper(); return testports.Available(t) }
+func freeLabPort(t *testing.T) uint16 { t.Helper(); return testports.Available(t) }
 
 func freeUDPPort(t *testing.T) uint16 {
 	t.Helper()

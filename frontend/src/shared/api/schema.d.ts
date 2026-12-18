@@ -649,6 +649,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            version?: string;
                             tunnels: components["schemas"]["TunnelView"][];
                         };
                     };
@@ -803,6 +804,7 @@ export interface paths {
                         newId: string;
                         newName?: string;
                         newPort?: number;
+                        newPorts?: number[];
                     };
                 };
             };
@@ -844,7 +846,9 @@ export interface paths {
         put: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "If-Match"?: string;
+                };
                 path: {
                     tunnelId: string;
                 };
@@ -1785,6 +1789,8 @@ export interface components {
             weight: number;
             quotaBytes?: number;
             rateBps?: number;
+            /** @description Local source addresses for this peer. Per family, omitted addresses inherit node defaults. Send [] to clear both overrides. */
+            sourceIPs?: string[];
             ipv4Pool?: string[];
             ipv6Pool?: string[];
             ipv6Subnet?: string;
@@ -1896,9 +1902,22 @@ export interface components {
             role: "exit" | "entry" | "relay";
             weight: number;
             priority: number;
+            sourceIPs?: string[];
             enabled: boolean;
             ready: boolean;
             lanes: number;
+            paths?: {
+                session: string;
+                id: number;
+                /** @description Exact unsigned path ID for JavaScript clients */
+                idText?: string;
+                transport: string;
+                /** @enum {string} */
+                state: "active" | "standby" | "suspect" | "draining";
+                rttMs?: number;
+                laneDecision?: string;
+                ackedBytes?: number;
+            }[];
             bytesUsed: number;
         };
         TunnelServiceView: {
@@ -1930,6 +1949,14 @@ export interface components {
             readyMembers: number;
             totalMembers: number;
             activeLanes: number;
+            rateBps?: number;
+            minReadyLanes?: number;
+            /** @description Adapt stream lanes up to targetActiveLanes using measured ACK rate and RTT. */
+            adaptiveLanes?: boolean;
+            targetActiveLanes?: number;
+            warmStandbyLanes?: number;
+            maxTotalLanes?: number;
+            allowAmbiguousRetry?: boolean;
             standbyLanes: number;
             bytesUsed: number;
             quotaBytes: number;
@@ -1955,8 +1982,13 @@ export interface components {
             profile: "stable" | "low_latency" | "bulk";
             /** @enum {string} */
             routing?: "standby" | "balanced" | "low_latency";
+            minReadyLanes?: number;
+            /** @description Adapt stream lanes up to targetActiveLanes using measured ACK rate and RTT. */
+            adaptiveLanes?: boolean;
             targetActiveLanes?: number;
             warmStandbyLanes?: number;
+            maxTotalLanes?: number;
+            allowAmbiguousRetry?: boolean;
             quotaBytes?: number;
             rateBps?: number;
             members: {
@@ -1968,6 +2000,7 @@ export interface components {
                 role: "exit" | "entry" | "relay";
                 weight?: number;
                 priority?: number;
+                sourceIPs?: string[];
             }[];
             services: {
                 id: string;

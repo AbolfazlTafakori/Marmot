@@ -222,3 +222,19 @@ func TestPlannerRelay(t *testing.T) {
 		t.Fatal("relayed and direct routes must be fully diverse")
 	}
 }
+
+func TestHealthyPlannerAvoidsPoolCopies(t *testing.T) {
+	pool := make([]Candidate, 128)
+	for i := range pool {
+		pool[i] = Candidate{Transport: "tcp", Remote: netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), uint16(1000+i))}
+	}
+	p := NewPlanner(pool, nil)
+	p.SetRelays([]core.NodeID{"relay"})
+	if n := testing.AllocsPerRun(100, func() {
+		if _, _, ok := p.Next(nil, Any); !ok {
+			panic("no route")
+		}
+	}); n != 0 {
+		t.Fatalf("healthy route selection allocated %.1f times", n)
+	}
+}

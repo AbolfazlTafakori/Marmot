@@ -44,11 +44,25 @@ func (s *MPSession) writeLoop(p *mpPath) {
 			s.mu.Unlock()
 			return
 		}
+		if p.peerRetired {
+			s.mu.Unlock()
+			s.pathFailed(p, errPathRetired)
+			return
+		}
 		s.onTimersLocked(p, now)
 		if p.draining && (p.elicitCount == 0 || now.Sub(p.drainSince) >= drainTimeout) {
+			p.retireSent = true
 			s.mu.Unlock()
 			body := frame.CloseBody{Code: frame.CloseRotateComplete}.Append(nil)
-			_ = p.conn.WriteRecord(frame.TypeClose, body, 0)
+			if err := p.conn.WriteRecord(frame.TypeClose, body, 0); err == nil && !p.datagram {
+				// Keep reading the opposite direction until the peer has
+				// flushed its final batch. A silent peer cannot pin the lane.
+				select {
+				case <-p.readerDone:
+				case <-s.done:
+				case <-time.After(closeGrace):
+				}
+			}
 			s.pathFailed(p, errPathRetired)
 			return
 		}
@@ -125,7 +139,16 @@ func (s *MPSession) closePath(p *mpPath) {
 	s.mu.Unlock()
 	if notify {
 		body := frame.CloseBody{Code: code, Reason: reason}.Append(nil)
-		_ = p.conn.WriteRecord(frame.TypeClose, body, 0)
+		// On a planned exit shutdown, let the initiator remove this session
+		// from routing before Stop returns. Only the responder waits so a
+		// simultaneous shutdown cannot leave both ends waiting for EOF.
+		waitForPeer := code == frame.CloseRevoked || (code == frame.CloseShutdown && s.Role() == Responder)
+		if err := p.conn.WriteRecord(frame.TypeClose, body, 0); err == nil && waitForPeer && !p.datagram {
+			// Closing a TCP socket with unread data can reset the peer before
+			// it sees the CLOSE record. Let its reader process CLOSE and end the
+			// stream. shutdown's closeGrace timer bounds a silent peer.
+			<-p.readerDone
+		}
 	}
 	_ = p.conn.Close()
 	if !wasDead {
@@ -143,6 +166,7 @@ func (s *MPSession) onTimersLocked(p *mpPath, now time.Time) {
 		return
 	}
 	p.ptoCount++
+	p.lastPTO = now
 	p.needProbe = true
 	if !p.suspect {
 		wasFirst := len(s.order) > 0 && s.order[0] == p
@@ -176,13 +200,19 @@ func (s *MPSession) onTimersLocked(p *mpPath, now time.Time) {
 	}
 	// Whatever is in flight here may be gone: send it again elsewhere now
 	// rather than after the path is declared dead (ADR-0013 §5).
+	s.requeueOutstandingLocked(p)
+	s.wakeWriters()
+}
+
+// Only replay recoverable frames. framesLostLocked excludes DATAGRAMs.
+func (s *MPSession) requeueOutstandingLocked(p *mpPath) {
+	p.fallbackPending = false
 	for _, sp := range p.sent {
 		if sp.ackEliciting && !sp.acked && !sp.lost && !sp.requeued {
 			sp.requeued = true
 			s.framesLostLocked(sp.frames, p.id)
 		}
 	}
-	s.wakeWriters()
 }
 
 // carriesLocked reports whether p may take frames other than PING and

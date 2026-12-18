@@ -106,6 +106,7 @@ export function PeerForm({
   const [rateMbps, setRateMbps] = useState(
     initial?.rateBps ? String(Number(((initial.rateBps * 8) / 1e6).toFixed(1))) : '',
   );
+  const [sources, setSources] = useState((initial?.sourceIPs ?? []).join(', '));
   const [pool, setPool] = useState((initial?.ipv4Pool ?? []).join(', '));
   const [pool6, setPool6] = useState((initial?.ipv6Pool ?? []).join(', '));
   const [endpoints, setEndpoints] = useState<EndpointDraft[]>((initial?.endpoints ?? []).map(toDraft));
@@ -121,6 +122,7 @@ export function PeerForm({
       weight: Number(weight) || 1,
       ...(parsedQuota > 0 ? { quotaBytes: Math.round(parsedQuota * 1e9) } : {}),
       ...(parsedRate > 0 ? { rateBps: Math.round((parsedRate * 1e6) / 8) } : {}),
+      sourceIPs: sources.split(/[,،\s]+/).filter(Boolean),
       ipv4Pool: pool.split(/[,\s]+/).filter(Boolean),
       ...(ipv6Pool.length ? { ipv6Pool } : {}),
       ...(initial?.ipv6Subnet ? { ipv6Subnet: initial.ipv6Subnet } : {}),
@@ -140,6 +142,7 @@ export function PeerForm({
             required
             pattern="[a-z0-9][a-z0-9\-]{0,62}"
             disabled={!!initial}
+            name="peer-id"
             value={id}
             onChange={(e) => {
               setId(e.target.value);
@@ -159,11 +162,29 @@ export function PeerForm({
           />
         </Field>
       </div>
+      <Field
+        label={locale === 'fa' ? 'IPهای مبدأ این سرور برای اتصال به همتا' : 'Local source IPs for this peer'}
+        hint={
+          locale === 'fa'
+            ? 'آدرس‌های همین سرور را با ویرگول جدا کنید. برای هر خانواده خالی، تنظیم پیش‌فرض نود اعمال می‌شود.'
+            : 'Separate local addresses with commas. Each omitted IP family uses node defaults.'
+        }
+      >
+        <Input
+          ltr
+          name="peer-sources"
+          value={sources}
+          onChange={(e) => {
+            setSources(e.target.value);
+          }}
+        />
+      </Field>
       <Field label={m.peers.publicKey}>
         <Input
           ltr
           required
           placeholder="ed25519:…"
+          name="peer-key"
           value={publicKey}
           onChange={(e) => {
             setPublicKey(e.target.value);
@@ -174,6 +195,7 @@ export function PeerForm({
         <Field label={m.peers.ipv4Pool} hint={m.peers.ipv4Hint}>
           <Input
             ltr
+            name="peer-address"
             value={pool}
             onChange={(e) => {
               setPool(e.target.value);
@@ -225,6 +247,7 @@ export function PeerForm({
           <div key={i} className="grid items-end gap-2 sm:grid-cols-[7rem_8rem_1fr_1fr_1fr_auto]">
             <Field label={m.peers.transport}>
               <Select
+                name="peer-transport"
                 value={d.transport}
                 onChange={(e) => {
                   setEp(i, { transport: e.target.value });
@@ -256,6 +279,7 @@ export function PeerForm({
                 ltr
                 required
                 placeholder="9443, 2083 · 40000-40099"
+                name="peer-ports"
                 value={d.ports}
                 onChange={(e) => {
                   setEp(i, { ports: e.target.value });
@@ -294,6 +318,7 @@ export function PeerForm({
           </div>
         ))}
         <Button
+          data-testid="add-endpoint"
           variant="secondary"
           onClick={() => {
             setEndpoints([
