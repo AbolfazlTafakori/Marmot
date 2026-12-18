@@ -17,18 +17,21 @@ func (s *MPSession) housekeeping() {
 	t := time.NewTicker(timerTick)
 	defer t.Stop()
 	lastSample := time.Now()
+	lastScan := lastSample
 	for {
 		select {
 		case <-s.done:
 			return
 		case <-t.C:
 		}
-		now := time.Now()
 		s.mu.Lock()
+		now := time.Now()
+		gap := now.Sub(lastScan)
+		lastScan = now
 		var dead []*mpPath
 		for _, p := range s.paths {
 			s.onTimersLocked(p, now)
-			if s.stalledLocked(p, now) {
+			if s.watchdogExpiredLocked(p, now, gap) {
 				dead = append(dead, p)
 			}
 		}
@@ -45,6 +48,35 @@ func (s *MPSession) housekeeping() {
 			s.pathFailed(p, errPathTimeout)
 		}
 	}
+}
+
+// After a long local scheduling pause let readers process queued replies.
+// Grant one bounded probe window per continuous stall. Do not reset the
+// peer's progress clocks or delay loss recovery on the remaining paths.
+func (s *MPSession) watchdogExpiredLocked(p *mpPath, now time.Time, gap time.Duration) bool {
+	if !s.stalledLocked(p, now) {
+		p.watchdogRetry = time.Time{}
+		return false
+	}
+	if !p.watchdogRetry.IsZero() {
+		return !now.Before(p.watchdogRetry)
+	}
+	// A single reader can also be starved during rotation. Probe every
+	// stalled path once, with extra time only after delayed local scans.
+	grace := max(2*timerTick, s.cfg.ProbeInterval)
+	if gap >= max(3*timerTick, s.cfg.DeadAfter/4) {
+		grace *= 2
+	}
+	// A busy ordered stream can have a probe behind an entire window of
+	// data and ACKs. Allow it to drain once, without delaying retransmits
+	// or changing the probe deadline used to route around a failed path.
+	if !p.datagram && p.elicitCount > 1 {
+		grace = max(grace, min(s.cfg.DeadAfter, max(2*p.pto(), s.cfg.DeadAfter/2)))
+	}
+	p.watchdogRetry = now.Add(min(s.cfg.DeadAfter, grace, 500*time.Millisecond))
+	p.needProbe = true
+	signal(p.wake)
+	return false
 }
 
 // stalledLocked reports whether p made no progress for DeadAfter: nothing

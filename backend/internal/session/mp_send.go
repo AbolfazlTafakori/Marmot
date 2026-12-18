@@ -1,6 +1,7 @@
 package session
 
 import (
+	"runtime"
 	"time"
 
 	"marmot/internal/frame"
@@ -33,8 +34,8 @@ func (s *MPSession) writeLoop(p *mpPath) {
 	t := time.NewTimer(time.Hour)
 	defer t.Stop()
 	for {
-		now := time.Now()
 		s.mu.Lock()
+		now := time.Now()
 		if s.closed {
 			s.mu.Unlock()
 			s.closePath(p)
@@ -81,7 +82,13 @@ func (s *MPSession) writeLoop(p *mpPath) {
 			n++
 		}
 		if n > 0 {
+			// A fast origin can otherwise receive an ACK before the second
+			// writer even gets the lock. Only yield on fresh VIP work.
+			yieldVIP := len(s.dupQ) > 0 && s.dupQ[len(s.dupQ)-1].origin == p.id && s.dupQ[len(s.dupQ)-1].at == now && len(s.paths) > 1
 			s.mu.Unlock()
+			if yieldVIP {
+				runtime.Gosched()
+			}
 			var err error
 			if wire, err = writeBatch(p.conn, stream, wire, types[:n], bodies[:n]); err != nil {
 				s.pathFailed(p, err)

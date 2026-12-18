@@ -91,6 +91,7 @@ type MPSession struct {
 	closeCode   uint16
 	notifyPeer  bool
 	resumeTimer *time.Timer
+	resumeEpoch uint64
 
 	done chan struct{}
 	wg   sync.WaitGroup
@@ -127,6 +128,11 @@ func newMPSession(cfg ConnConfig, role Role, id crypto.SessionID, peer core.Node
 // notifyPeer) and closes its path; closeGrace bounds a stuck write.
 func (s *MPSession) shutdown(err error, code uint16, notifyPeer bool) {
 	s.mu.Lock()
+	s.shutdownLocked(err, code, notifyPeer)
+}
+
+// shutdownLocked consumes mu and releases it before waking writers.
+func (s *MPSession) shutdownLocked(err error, code uint16, notifyPeer bool) {
 	if s.closed {
 		s.mu.Unlock()
 		return

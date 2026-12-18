@@ -122,7 +122,7 @@ func (p *mpPath) onDelivered(sp *sentPacket, now time.Time) {
 		p.rates[p.rateIdx%len(p.rates)] = rateSample{at: now, rate: rate}
 		p.rateIdx++
 	}
-	p.updateCwnd(now)
+	p.updateCwnd(now, sp.size)
 }
 
 func (p *mpPath) maxRate(now time.Time) float64 {
@@ -135,14 +135,24 @@ func (p *mpPath) maxRate(now time.Time) float64 {
 	return best
 }
 
-func (p *mpPath) updateCwnd(now time.Time) {
+func (p *mpPath) updateCwnd(now time.Time, delivered int) {
 	rate := p.maxRate(now)
 	if rate == 0 || !p.hasRTT {
 		return
 	}
 	bdp := rate * max(p.minRTT, time.Millisecond).Seconds()
 	w := 2*bdp*p.lossFactor + float64(minCwnd)
-	p.cwnd = int(math.Min(math.Max(w, minCwnd), maxCwnd))
+	target := int(math.Min(math.Max(w, minCwnd), maxCwnd))
+	// Compressed ACKs after a scheduler pause can inflate maxRate for a
+	// full rate window. Grow by at most one delivered byte per ACKed byte.
+	// Drain queues when RTT increases far beyond the propagation delay.
+	if !p.datagram && p.cwnd > 0 {
+		target = min(target, p.cwnd+delivered)
+		if p.minRTT > 0 && p.latestRTT > max(4*p.minRTT, p.minRTT+2*maxAckDelay) {
+			target = min(target, max(minCwnd, p.cwnd-delivered))
+		}
+	}
+	p.cwnd = target
 }
 
 // onCongestion answers a loss that FEC did not repair: datagram paths cut
@@ -154,7 +164,7 @@ func (p *mpPath) onCongestion(pn uint64, now time.Time) {
 	}
 	p.recoveryPN = p.nextPN
 	p.lossFactor = max(p.lossFactor*0.7, lossFactorMin)
-	p.updateCwnd(now)
+	p.updateCwnd(now, 0)
 }
 
 // sampleLoss updates the smoothed loss rate; called once a second.

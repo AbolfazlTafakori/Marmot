@@ -72,13 +72,14 @@ type rateSample struct {
 // mpPath is one path of a v2 session. Everything but the immutable
 // fields and the channels is guarded by the session's mutex.
 type mpPath struct {
-	id       uint64
-	meta     PathMeta
-	conn     recordConn
-	datagram bool
-	relayed  bool
-	maxBody  int
-	created  time.Time
+	rotatePending bool
+	id            uint64
+	meta          PathMeta
+	conn          recordConn
+	datagram      bool
+	relayed       bool
+	maxBody       int
+	created       time.Time
 
 	wake       chan struct{} // wakes the writer
 	readerDone chan struct{} // read loop has stopped consuming records
@@ -123,16 +124,17 @@ type mpPath struct {
 	hasRTT                          bool
 
 	// Receiving.
-	recvd       rangeSet
-	recvFloor   uint64 // packet numbers below are treated as seen
-	largestRecv uint64
-	largestAt   time.Time
-	anyRecv     bool
-	ackPending  int       // ack-eliciting packets since the last ACK
-	ackDue      time.Time // zero: no ACK pending
-	ackNow      bool
-	ackStale    bool // received something not yet acknowledged
-	lastRecv    time.Time
+	recvd         rangeSet
+	recvFloor     uint64 // packet numbers below are treated as seen
+	largestRecv   uint64
+	largestAt     time.Time
+	anyRecv       bool
+	ackPending    int       // ack-eliciting packets since the last ACK
+	ackDue        time.Time // zero: no ACK pending
+	ackNow        bool
+	ackStale      bool // received something not yet acknowledged
+	lastRecv      time.Time
+	watchdogRetry time.Time
 
 	// Counters.
 	pktsSent, pktsLost, recovered uint64

@@ -58,7 +58,6 @@ func (s *MPSession) readLoop(p *mpPath) {
 }
 
 func (s *MPSession) onRecord(p *mpPath, typ frame.Type, body []byte) error {
-	now := time.Now()
 	switch typ {
 	case frame.TypePacket:
 		pn, frames, err := frame.ParsePacket(body)
@@ -67,6 +66,7 @@ func (s *MPSession) onRecord(p *mpPath, typ frame.Type, body []byte) error {
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		now := time.Now()
 		s.received(p, len(body), now)
 		fresh, err := s.onPacketLocked(p, pn, frames, now)
 		if fresh {
@@ -80,6 +80,7 @@ func (s *MPSession) onRecord(p *mpPath, typ frame.Type, body []byte) error {
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		now := time.Now()
 		s.received(p, len(body), now)
 		fresh, err := s.onPacketLocked(p, h.PN, frames, now)
 		if err != nil || !fresh {
@@ -95,6 +96,7 @@ func (s *MPSession) onRecord(p *mpPath, typ frame.Type, body []byte) error {
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		now := time.Now()
 		s.received(p, len(body), now)
 		if !s.markRecvLocked(p, h.PN, false, now) {
 			return nil

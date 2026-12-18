@@ -66,6 +66,9 @@ func (s *MPSession) onAckLocked(p *mpPath, f *frame.Frame, now time.Time) error 
 		s.reorderLocked()
 		s.wakeWriters()
 	}
+	if p.rotatePending {
+		s.finishRotationLocked(p, now)
+	}
 	s.detectLostLocked(p, now)
 	signal(p.wake)
 	return nil

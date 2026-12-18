@@ -160,9 +160,18 @@ func (s *MPSession) appendDupLocked(p *mpPath, b []byte, fr []sentFrame, limit i
 		if target == nil {
 			continue
 		}
-		if target != p || limit-len(b) < frame.StreamOverhead(st.id, off, n)+n {
+		room := limit - len(b) - frame.StreamOverhead(st.id, off, n)
+		if target != p || room < 0 || (room == 0 && n > 0) {
 			kept = append(kept, d)
 			continue
+		}
+		// A piggybacked ACK or smaller path MTU can leave less room
+		// than on the origin. Preserve the tail instead of starving it.
+		if n > room {
+			tail := d
+			tail.off, tail.n = off+uint64(room), n-room
+			kept = append(kept, tail)
+			n, d.fin = room, false
 		}
 		b = frame.AppendStreamHeader(b, st.id, off, d.fin, n)
 		b = st.sbuf.AppendRange(b, int(off-st.ackBase), n)

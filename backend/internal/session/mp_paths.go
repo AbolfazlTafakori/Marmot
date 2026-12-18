@@ -37,6 +37,10 @@ func (s *MPSession) addPath(conn transport.Conn, keys crypto.CipherPair, meta Pa
 	if _, unpaced := conn.(transport.Unpaced); unpaced && datagram {
 		p.pace, p.tokens, p.paceAt = true, float64(paceBurst*maxBody), time.Now()
 	}
+	// Do not queue a full initial window behind an unconfirmed TCP join.
+	if !datagram && len(s.paths) > 0 {
+		p.cwnd = minCwnd
+	}
 	p.needProbe = true // measure RTT at once
 	s.paths[id] = p
 	if s.resumeTimer != nil {
@@ -44,10 +48,10 @@ func (s *MPSession) addPath(conn transport.Conn, keys crypto.CipherPair, meta Pa
 		s.resumeTimer = nil
 	}
 	s.reorderLocked()
+	s.wg.Add(2)
 	s.mu.Unlock()
 
 	s.log.Debug("path added", "path", fmt.Sprintf("%016x", id), "via", meta, "datagram", datagram)
-	s.wg.Add(2)
 	go s.readLoop(p)
 	go s.writeLoop(p)
 	return p, nil
@@ -81,17 +85,28 @@ func (s *MPSession) Join(ctx context.Context, conn transport.Conn, meta PathMeta
 	}
 	if rotate {
 		s.mu.Lock()
-		for _, q := range s.order {
-			if q != p && !q.draining && !q.dead {
-				q.draining, q.drainSince = true, time.Now()
-				s.reorderLocked()
-				signal(q.wake)
-				break
-			}
-		}
+		p.rotatePending = true
+		s.finishRotationLocked(p, time.Now())
 		s.mu.Unlock()
 	}
 	return nil
+}
+
+// A successful handshake alone does not prove that the replacement can
+// deliver session traffic. Only a fresh ACK authorizes retiring an old path.
+func (s *MPSession) finishRotationLocked(p *mpPath, now time.Time) {
+	if !p.rotatePending || !p.anyAcked || !p.healthy() || s.paths[p.id] != p || s.closed {
+		return
+	}
+	p.rotatePending = false
+	for _, q := range s.order {
+		if q != p && !q.rotatePending && !q.draining && !q.dead {
+			q.draining, q.drainSince = true, now
+			s.reorderLocked()
+			signal(q.wake)
+			break
+		}
+	}
 }
 
 // reorderLocked recomputes the scheduling order of the paths.
@@ -236,7 +251,8 @@ func (s *MPSession) otherHealthyLocked(p *mpPath) bool {
 // path is left, the resume timer starts.
 func (s *MPSession) pathFailed(p *mpPath, cause error) {
 	s.mu.Lock()
-	if p.dead {
+	// A reader may have made progress after housekeeping released mu.
+	if p.dead || (cause == errPathTimeout && !s.stalledLocked(p, time.Now())) {
 		s.mu.Unlock()
 		return
 	}
@@ -295,14 +311,21 @@ func (s *MPSession) armResumeLocked() {
 	if s.resumeTimer != nil || s.closed {
 		return
 	}
+	s.resumeEpoch++
+	epoch := s.resumeEpoch
 	s.resumeTimer = time.AfterFunc(s.cfg.ResumeTimeout, func() {
-		s.mu.Lock()
-		expired := len(s.paths) == 0
-		s.resumeTimer = nil
-		s.mu.Unlock()
-		if expired {
-			s.log.Warn("session resume timeout", "timeout", s.cfg.ResumeTimeout)
-			s.shutdown(ErrResumeTimeout, frame.CloseNormal, false)
-		}
+		s.expireResume(epoch)
 	})
+}
+
+func (s *MPSession) expireResume(epoch uint64) {
+	s.mu.Lock()
+	// Stop cannot recall an already running callback. Match the exact
+	// outage and commit closure before a new Join can take the lock.
+	if epoch != s.resumeEpoch || s.resumeTimer == nil || len(s.paths) != 0 || s.closed {
+		s.mu.Unlock()
+		return
+	}
+	s.shutdownLocked(ErrResumeTimeout, frame.CloseNormal, false)
+	s.log.Warn("session resume timeout", "timeout", s.cfg.ResumeTimeout)
 }

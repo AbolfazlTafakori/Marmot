@@ -1,0 +1,134 @@
+package session
+
+import (
+	"testing"
+	"time"
+)
+
+func TestWatchdogRechecksProgress(t *testing.T) {
+	e := newV2(t, 1, false)
+	s := e.a.(*MPSession)
+	s.mu.Lock()
+	p := s.order[0]
+	// A reader processed the peer's ACK between the scan and retirement.
+	p.lastRecv = time.Now()
+	p.lastProgress = p.lastRecv
+	s.mu.Unlock()
+	s.pathFailed(p, errPathTimeout)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if p.dead || s.paths[p.id] != p {
+		t.Fatal("late timeout removed recovered path")
+	}
+}
+
+func TestWatchdogPauseBudget(t *testing.T) {
+	s := &MPSession{cfg: testConnConfig(Initiator)}
+	now := time.Now()
+	p := &mpPath{lastRecv: now.Add(-time.Second), wake: make(chan struct{}, 1)}
+	if s.watchdogExpiredLocked(p, now, time.Second) || !p.needProbe {
+		t.Fatal("missing bounded probe")
+	}
+	if !s.watchdogExpiredLocked(p, now.Add(time.Second), time.Second) {
+		t.Fatal("pause budget renewed without progress")
+	}
+	p.lastRecv = now
+	if s.watchdogExpiredLocked(p, now, time.Second) || !p.watchdogRetry.IsZero() {
+		t.Fatal("recovery")
+	}
+
+	if s.watchdogExpiredLocked(p, now.Add(time.Second), timerTick) {
+		t.Fatal("last path removed without probe")
+	}
+}
+
+func TestResumeStaleOutage(t *testing.T) {
+	s := &MPSession{cfg: ConnConfig{ResumeTimeout: time.Hour}}
+	s.mu.Lock()
+	s.armResumeLocked()
+	old := s.resumeEpoch
+	s.resumeTimer.Stop()
+	s.resumeTimer = nil
+	s.armResumeLocked()
+	current := s.resumeTimer
+	defer current.Stop()
+	s.mu.Unlock()
+	s.expireResume(old)
+	if s.closed || s.resumeTimer != current {
+		t.Fatal("old outage affected new timer")
+	}
+}
+
+func TestWatchdogDelayedACK(t *testing.T) {
+	s := &MPSession{cfg: testConnConfig(Initiator)}
+	now := time.Now()
+	p := &mpPath{lastRecv: now, lastProgress: now.Add(-time.Second), hasRTT: true, srtt: 50 * time.Millisecond, elicitCount: 33, wake: make(chan struct{}, 1)}
+	if s.watchdogExpiredLocked(p, now, timerTick) || s.watchdogExpiredLocked(p, now.Add(90*time.Millisecond), timerTick) {
+		t.Fatal("retired with delayed ACK")
+	}
+	if !s.watchdogExpiredLocked(p, now.Add(s.cfg.DeadAfter), timerTick) {
+		t.Fatal("unbounded grace")
+	}
+	p.lastProgress = now
+	if s.watchdogExpiredLocked(p, now, timerTick) {
+		t.Fatal("acknowledgement ignored")
+	}
+}
+
+func TestRotationRequiresProgress(t *testing.T) {
+	old := &mpPath{id: 1, wake: make(chan struct{}, 1)}
+	next := &mpPath{id: 2, rotatePending: true}
+	s := &MPSession{paths: map[uint64]*mpPath{1: old, 2: next}, order: []*mpPath{old, next}}
+	s.finishRotationLocked(next, time.Now())
+	if old.draining {
+		t.Fatal("handshake drained healthy path")
+	}
+	next.anyAcked = true
+	next.dead = true
+	s.finishRotationLocked(next, time.Now())
+	if old.draining {
+		t.Fatal("dead replacement drained healthy path")
+	}
+	next.dead = false
+	s.finishRotationLocked(next, time.Now())
+	if !old.draining || next.rotatePending {
+		t.Fatal("rotation did not complete")
+	}
+}
+
+func TestOrderedACKBurstBudget(t *testing.T) {
+	now := time.Now()
+	p := &mpPath{hasRTT: true, minRTT: 10 * time.Millisecond, lossFactor: 1, cwnd: initialCwnd}
+	p.rates[0] = rateSample{at: now, rate: 1e10}
+	p.updateCwnd(now, 4096)
+	if p.cwnd != initialCwnd+4096 {
+		t.Fatal(p.cwnd)
+	}
+	p.latestRTT = 200 * time.Millisecond
+	p.updateCwnd(now, 4096)
+	if p.cwnd != initialCwnd {
+		t.Fatal(p.cwnd)
+	}
+}
+
+func TestVIPCopyAcrossSmallerPackets(t *testing.T) {
+	now := time.Now()
+	st := &mpStream{id: 7, sbuf: newRing(256, 256)}
+	st.sbuf.Write(make([]byte, 200))
+	p := &mpPath{id: 2}
+	s := &MPSession{streams: map[uint32]*mpStream{7: st}, order: []*mpPath{p}, dupQ: []dupItem{{origin: 1, sid: 7, n: 200, fin: true, at: now}}}
+	total := 0
+	for len(s.dupQ) > 0 {
+		b, f := s.appendDupLocked(p, nil, nil, 64, now)
+		if len(b) > 64 || len(f) != 1 || f[0].n == 0 || f[0].off != uint64(total) {
+			t.Fatal("invalid duplicate fragment")
+		}
+		total += f[0].n
+		if f[0].fin != (total == 200) {
+			t.Fatal("wrong final offset")
+		}
+	}
+	if total != 200 {
+		t.Fatal(total)
+	}
+}
