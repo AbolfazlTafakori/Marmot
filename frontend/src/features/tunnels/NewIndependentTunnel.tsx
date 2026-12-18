@@ -20,6 +20,7 @@ export function NewIndependentTunnel({
   const [invalid, setInvalid] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [services, setServices] = useState([0]);
+  const [types, setTypes] = useState<Record<number, string>>({});
   const nextService = useRef(1);
   const create = useMutation({
     mutationFn: (body: Request) => call(api.POST('/tunnels', { body })),
@@ -67,16 +68,18 @@ export function NewIndependentTunnel({
     const mappings: Request['services'] = services.map((key, index) => {
       const suffix = key === 0 ? '' : String(key);
       const port = Number(data.get('port' + suffix));
-      const proto = data.get('proto' + suffix);
+      const value = data.get('kind' + suffix);
+      const kind = value === 'mixed' || value === 'http_connect' || value === 'socks5' ? value : 'port';
+      const proto = kind === 'port' ? data.get('proto' + suffix) : kind === 'http_connect' ? 'tcp' : 'both';
       const protocols: ('tcp' | 'udp')[] =
         proto === 'both' ? ['tcp', 'udp'] : proto === 'udp' ? ['udp'] : ['tcp'];
       return {
         id: index === 0 ? 'svc-' + id : 'svc-' + id + '-' + String(index + 1),
-        kind: 'port',
+        kind,
         class: 'tunneled',
         bind: '127.0.0.1',
         port,
-        targetPort: Number(data.get('target' + suffix)),
+        ...(kind === 'port' ? { targetPort: Number(data.get('target' + suffix)) } : {}),
         protocols,
       };
     });
@@ -94,7 +97,11 @@ export function NewIndependentTunnel({
     create.mutate({
       id,
       name: id,
-      mode: 'relay',
+      mode: mappings.every((s) => s.kind === 'port')
+        ? 'relay'
+        : mappings.some((s) => s.kind === 'port')
+          ? 'hybrid'
+          : 'exit',
       profile: data.get('profile') as Request['profile'],
       adaptiveLanes: data.has('adaptiveLanes'),
       targetActiveLanes: Number(data.get('active')),
@@ -211,34 +218,61 @@ export function NewIndependentTunnel({
         </label>
         {services.map((key, index) => {
           const suffix = key === 0 ? '' : String(key);
+          const portService = !types[key] || types[key] === 'port';
           return (
             <fieldset key={key} className="grid grid-cols-2 gap-2 rounded-lg border p-3">
               <legend>
                 {fa ? 'سرویس' : 'Service'} {index + 1}
               </legend>
               <label>
-                {fa ? 'پروتکل' : 'Protocol'}
-                <select className={field} name={'proto' + suffix}>
-                  <option value="tcp">TCP</option>
-                  <option value="udp">UDP</option>
-                  <option value="both">TCP + UDP</option>
+                {fa ? 'نوع ورودی' : 'Inbound'}
+                <select
+                  className={field}
+                  name={'kind' + suffix}
+                  onChange={(e) => {
+                    const kind = e.currentTarget.value;
+                    setTypes((old) => ({ ...old, [key]: kind }));
+                  }}
+                >
+                  <option value="port">{fa ? 'نگاشت پورت' : 'Port mapping'}</option>
+                  <option value="socks5">SOCKS5</option>
+                  <option value="http_connect">HTTP CONNECT</option>
+                  <option value="mixed">HTTP CONNECT + SOCKS5</option>
                 </select>
               </label>
+              {portService && (
+                <label>
+                  {fa ? 'پروتکل' : 'Protocol'}
+                  <select className={field} name={'proto' + suffix}>
+                    <option value="tcp">TCP</option>
+                    <option value="udp">UDP</option>
+                    <option value="both">TCP + UDP</option>
+                  </select>
+                </label>
+              )}
               <label>
                 {fa ? 'پورت ورودی' : 'Local port'}
                 <input name={'port' + suffix} type="number" required min={1} max={65535} className={field} />
               </label>
-              <label>
-                {fa ? 'پورت مقصد' : 'Target port'}
-                <input
-                  name={'target' + suffix}
-                  type="number"
-                  required
-                  min={1}
-                  max={65535}
-                  className={field}
-                />
-              </label>
+              {portService ? (
+                <label>
+                  {fa ? 'پورت مقصد' : 'Target port'}
+                  <input
+                    name={'target' + suffix}
+                    type="number"
+                    required
+                    min={1}
+                    max={65535}
+                    className={field}
+                  />
+                </label>
+              ) : (
+                <p>
+                  {fa
+                    ? 'مقصد را برنامه انتخاب می‌کند. سرور خروجی باید دسترسی خروج را مجاز کند.'
+                    : 'The client chooses the destination. The remote node must allow exit traffic.'}
+                </p>
+              )}
 
               {key !== 0 && (
                 <button

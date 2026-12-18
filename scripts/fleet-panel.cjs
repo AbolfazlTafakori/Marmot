@@ -131,7 +131,13 @@ protocols=["tcp"]
           )
           .waitFor();
         console.log(engine.name(), "enrollment and revocation passed");
-        await click(fa ? "افزودن پورت" : "Add ports");
+        await page
+          .getByTestId("tunnel-card-batch")
+          .getByRole("button", {
+            name: fa ? "افزودن پورت" : "Add ports",
+            exact: true,
+          })
+          .click();
         const mappings = page.getByLabel(
           fa ? "نگاشت پورت‌ها" : "Port mappings",
           { exact: true },
@@ -175,6 +181,41 @@ protocols=["tcp"]
           )
             throw Error("wrong range offset");
         console.log(engine.name(), "duplicate rejected and two ports appended");
+        const kind = fa ? "mixed" : "http_connect";
+        const id = fa ? "fa-proxy" : "en-proxy";
+        const socket = net.createServer().listen(0, "127.0.0.1");
+        await once(socket, "listening");
+        const port = socket.address().port;
+        socket.close();
+        await page.getByTestId("new-independent").click();
+        const dialog = page.locator("dialog[open]");
+        await dialog.locator("[name=id]").fill(id);
+        await dialog.locator("[name=kind]").selectOption(kind);
+        await dialog.locator("[name=port]").fill(String(port));
+        const created = page.waitForResponse(
+          (r) =>
+            r.url().endsWith("/tunnels") && r.request().method() === "POST",
+        );
+        await dialog.locator("button[type=submit]").click();
+        const result = await created;
+        if (!result.ok()) throw Error(await result.text());
+        await page.getByTestId("tunnel-card-" + id).waitFor();
+        const config = await page.request.get(url + "/api/v1/tunnels");
+        const tunnel = (await config.json()).tunnels.find((t) => t.id === id);
+        const inbound = tunnel?.services[0];
+        if (
+          tunnel?.mode !== "exit" ||
+          inbound?.kind !== kind ||
+          inbound.bind !== "127.0.0.1" ||
+          inbound.port !== port ||
+          inbound.targetPort
+        )
+          throw Error("wrong proxy service");
+        const invalid = await fetch("http://127.0.0.1:" + port + "/", {
+          signal: AbortSignal.timeout(3000),
+        });
+        if (invalid.status !== 400) throw Error("unexpected proxy response");
+        console.log(engine.name(), kind, "saved and listening on loopback");
       } finally {
         await browser.close();
       }

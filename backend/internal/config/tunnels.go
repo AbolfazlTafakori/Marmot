@@ -62,7 +62,7 @@ func (m *TunnelMember) IsEnabled() bool {
 // TunnelService defines one ingress/service owned by a Tunnel.
 type TunnelService struct {
 	ID             string   `toml:"id,omitempty"`
-	Kind           string   `toml:"kind,omitempty"` // port | socks5 | split_dns
+	Kind           string   `toml:"kind,omitempty"` // port | socks5 | http_connect | mixed | split_dns
 	Bind           string   `toml:"bind,omitempty"` // empty = wildcard dual-stack; or IP
 	Port           uint16   `toml:"port,omitempty"`
 	TargetPort     uint16   `toml:"target_port,omitempty"`
@@ -129,7 +129,7 @@ func (c *Config) applyTunnelDefaults() {
 			}
 			if len(sv.Protocols) == 0 {
 				switch sv.Kind {
-				case "socks5":
+				case "socks5", "mixed":
 					sv.Protocols = []string{"tcp", "udp"}
 				case "split_dns":
 					sv.Protocols = []string{"udp"}
@@ -343,8 +343,8 @@ func (c *Config) validateTunnels(is *issues, legacyUser map[uint16]bool) {
 			default:
 				seenServices[sv.ID] = true
 			}
-			if !oneOf(sv.Kind, "port", "socks5", "split_dns") {
-				is.errf(sp+".kind", "must be port, socks5 or split_dns")
+			if !oneOf(sv.Kind, "port", "socks5", "http_connect", "mixed", "split_dns") {
+				is.errf(sp+".kind", "must be port, socks5, http_connect, mixed or split_dns")
 			}
 			if !oneOf(sv.Class, "tunneled", "vip") {
 				is.errf(sp+".class", "must be tunneled or vip")
@@ -357,6 +357,20 @@ func (c *Config) validateTunnels(is *issues, legacyUser map[uint16]bool) {
 			}
 			if sv.Kind == "port" && sv.TargetPort == 0 {
 				is.errf(sp+".target_port", "target_port 0 is not allowed")
+			}
+			if sv.Kind == "http_connect" || sv.Kind == "mixed" {
+				if sv.Bind != "" {
+					addr, err := netip.ParseAddr(sv.Bind)
+					if err != nil || !addr.IsLoopback() {
+						is.errf(sp+".bind", "local proxy requires loopback")
+					}
+				}
+				if !slices.Contains(sv.Protocols, "tcp") || (sv.Kind == "http_connect" && slices.Contains(sv.Protocols, "udp")) || (sv.Kind == "mixed" && !slices.Contains(sv.Protocols, "udp")) {
+					is.errf(sp+".protocols", "http_connect requires TCP and mixed requires TCP and UDP")
+				}
+				if sv.TargetPort != 0 {
+					is.errf(sp+".target_port", "proxy destinations are selected by clients")
+				}
 			}
 			validateProtocols(is, sp+".protocols", sv.Protocols)
 			if sv.Quota < 0 {

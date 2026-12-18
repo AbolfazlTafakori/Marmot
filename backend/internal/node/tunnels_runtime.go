@@ -474,24 +474,25 @@ func (n *Node) startTunnelRuntime(tr *tunnelRuntime, cfg *config.Config, peersBy
 	for i := range tr.cfg.Services {
 		sv := &tr.cfg.Services[i]
 		switch sv.Kind {
-		case "socks5":
+		case "socks5", "http_connect", "mixed":
 			bind := sv.Bind
 			if bind == "" {
 				bind = "127.0.0.1"
 			}
 			ap, err := netip.ParseAddrPort(net.JoinHostPort(bind, fmt.Sprintf("%d", sv.Port)))
 			if err != nil {
-				errs = append(errs, fmt.Errorf("tunnel %s socks5 bind: %w", tr.id, err))
+				errs = append(errs, fmt.Errorf("tunnel %s %s bind: %w", tr.id, sv.Kind, err))
 				continue
 			}
 			srv, err := socks5.Listen(socks5.Config{
 				Listen:         ap,
+				Mode:           sv.Kind,
 				Opener:         exitOpener{n: n, tunnelID: tr.id},
 				UDPIdleTimeout: cfg.Session.UDPIdleTimeout.D(),
-				Logger:         n.log.With("component", "socks5", "tunnel", tr.id),
+				Logger:         n.log.With("component", sv.Kind, "tunnel", tr.id),
 			})
 			if err != nil {
-				errs = append(errs, fmt.Errorf("tunnel %s socks5 %s: %w", tr.id, ap, err))
+				errs = append(errs, fmt.Errorf("tunnel %s %s %s: %w", tr.id, sv.Kind, ap, err))
 				continue
 			}
 			n.mu.Lock()

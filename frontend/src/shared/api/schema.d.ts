@@ -2304,7 +2304,7 @@ export interface components {
         TunnelServiceView: {
             id: string;
             /** @enum {string} */
-            kind: "port" | "socks5" | "split_dns";
+            kind: "port" | "socks5" | "http_connect" | "mixed" | "split_dns";
             bind?: string;
             port: number;
             targetPort?: number;
@@ -2389,7 +2389,7 @@ export interface components {
                  * @default port
                  * @enum {string}
                  */
-                kind: "port" | "socks5" | "split_dns";
+                kind: "port" | "socks5" | "http_connect" | "mixed" | "split_dns";
                 bind?: string;
                 port: number;
                 targetPort?: number;

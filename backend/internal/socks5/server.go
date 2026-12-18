@@ -1,6 +1,7 @@
 package socks5
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -41,6 +42,7 @@ func replyFor(err error) byte {
 
 // Config configures a Server.
 type Config struct {
+	Mode           string // empty or socks5, http_connect, mixed
 	Listen         netip.AddrPort
 	Opener         Opener
 	UDPIdleTimeout time.Duration
@@ -62,6 +64,15 @@ type Server struct {
 
 // Listen binds the listener and starts serving.
 func Listen(cfg Config) (*Server, error) {
+	switch cfg.Mode {
+	case "", "socks5":
+	case "mixed", "http_connect":
+		if !cfg.Listen.Addr().IsLoopback() {
+			return nil, errors.New("local proxy requires loopback")
+		}
+	default:
+		return nil, errors.New("unknown inbound mode")
+	}
 	if cfg.Opener == nil || cfg.UDPIdleTimeout <= 0 {
 		return nil, errors.New("socks5: opener and udp idle timeout are required")
 	}
@@ -140,10 +151,28 @@ func (s *Server) untrack(c net.Conn) {
 func (s *Server) handle(c *net.TCPConn) {
 	client := c.RemoteAddr().(*net.TCPAddr).AddrPort()
 	_ = c.SetDeadline(time.Now().Add(handshakeTimeout))
-	if err := negotiate(c); err != nil {
+	var rw io.ReadWriter = c
+	if s.cfg.Mode == "mixed" || s.cfg.Mode == "http_connect" {
+		var first [1]byte
+		if _, err := io.ReadFull(c, first[:]); err != nil {
+			return
+		}
+		input := io.MultiReader(bytes.NewReader(first[:]), c)
+		if first[0] != 5 || s.cfg.Mode == "http_connect" {
+			if first[0] != 5 {
+				s.httpConnect(c, input, client)
+			}
+			return
+		}
+		rw = struct {
+			io.Reader
+			io.Writer
+		}{input, c}
+	}
+	if err := negotiate(rw); err != nil {
 		return
 	}
-	req, err := readRequest(c)
+	req, err := readRequest(rw)
 	if err != nil {
 		rep := RepGeneralFailure
 		if errors.Is(err, ErrAddrType) {

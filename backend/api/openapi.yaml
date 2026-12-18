@@ -1329,7 +1329,7 @@ components:
       required: [id, kind, port, protocols, class]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [port, socks5, split_dns] }
+        kind: { type: string, enum: [port, socks5, http_connect, mixed, split_dns] }
         bind: { type: string }
         port: { type: integer }
         targetPort: { type: integer }
@@ -1413,7 +1413,7 @@ components:
             required: [id, port]
             properties:
               id: { type: string }
-              kind: { type: string, enum: [port, socks5, split_dns], default: port }
+              kind: { type: string, enum: [port, socks5, http_connect, mixed, split_dns], default: port }
               bind: { type: string }
               port: { type: integer, minimum: 1, maximum: 65535 }
               targetPort: { type: integer, minimum: 1, maximum: 65535 }
