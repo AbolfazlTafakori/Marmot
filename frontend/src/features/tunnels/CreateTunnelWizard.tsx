@@ -32,6 +32,7 @@ const ALL_CARRIERS = [
   'tls',
   'quic',
   'https',
+  'http2',
   'kcp',
   'ws',
   'ws-plain',

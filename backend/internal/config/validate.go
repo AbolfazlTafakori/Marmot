@@ -509,7 +509,7 @@ func validateSourceIPs(is *issues, path string, ips []string) {
 }
 
 func validateWireOptions(is *issues, path, name string, opts map[string]any) {
-	if name == "https" {
+	if name == "https" || name == "http2" {
 		if v, ok := opts["path"]; ok {
 			p, _ := v.(string)
 			if !strings.HasPrefix(p, "/") || strings.ContainsAny(p, "?#\\ \r\n") {

@@ -12,7 +12,7 @@ import { LtrMetric } from '@/shared/ui/Sparkline';
 type DoctorReport = Schemas['DoctorReport'];
 type DoctorResult = Schemas['DoctorResult'];
 
-const CARRIERS = ['', 'udp', 'tls', 'quic', 'https', 'kcp', 'ws', 'grpc', 'cover', 'tcp'] as const;
+const CARRIERS = ['', 'udp', 'tls', 'quic', 'https', 'http2', 'kcp', 'ws', 'grpc', 'cover', 'tcp'] as const;
 
 export function DoctorPage() {
   const { locale, f, m } = useI18n();

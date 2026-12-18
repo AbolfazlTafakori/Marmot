@@ -49,12 +49,14 @@ export function QuickPorts({
   const issues = validationOf(save.error)?.issues;
   const messages = fa
     ? {
+        width: 'تعداد پورت‌های دو بازه باید برابر باشد.',
         format: 'پورت یا نگاشت نامعتبر است.',
         duplicate: 'پورت و پروتکل تکراری است.',
         limit: 'حداکثر ۱۲۸ نگاشت مجاز است.',
         protected: 'پورت SSH محافظت شده است.',
       }
     : {
+        width: 'Both ranges must have the same number of ports.',
         format: 'Invalid port or mapping.',
         duplicate: 'Port and protocol already used.',
         limit: 'Maximum 128 mappings.',
@@ -88,7 +90,7 @@ export function QuickPorts({
             aria-label={fa ? 'نگاشت پورت‌ها' : 'Port mappings'}
             disabled={!!review}
             maxLength={3000}
-            placeholder="8443, 9000=80, 9001=127.0.0.1:443"
+            placeholder="8443, 9000-9003=8000-8003"
             value={value}
             onChange={(e) => {
               setValue(e.target.value);
@@ -117,7 +119,10 @@ export function QuickPorts({
             ))}
           {review ? (
             <>
-              <p dir="ltr" className="break-words">
+              <p>
+                {review.ports.length} {fa ? 'نگاشت' : 'mappings'} · {proto.toUpperCase()}
+              </p>
+              <p dir="ltr" className="max-h-40 overflow-auto break-words">
                 {review.ports.map((m) => String(m.port) + ' → ' + String(m.targetPort)).join(', ')}
               </p>
               {review.version !== revision ? (

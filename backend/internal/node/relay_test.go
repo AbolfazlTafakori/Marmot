@@ -4,9 +4,12 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"marmot/internal/testcert"
 
 	"marmot/internal/config"
 	"marmot/internal/core"
@@ -293,6 +296,7 @@ func nodeIDs(ss []string) []core.NodeID {
 // A session runs over each HTTP-based transport, with and without TLS.
 func TestTransportsEndToEnd(t *testing.T) {
 	for _, tr := range []struct{ name, opts string }{
+		{"https", ""}, {"http2", ""},
 		{"kcp", `{ kcp_fec = true }`},
 		{"kcp", `{ kcp_fec = false }`},
 		{"ws", `{ path = "/edge", sni = "cdn.example.com" }`},
@@ -309,6 +313,12 @@ func TestTransportsEndToEnd(t *testing.T) {
 				}
 			}
 			panel, user, inter := echoServer(t), freePort(t), freePort(t)
+			listenOpts, dialOpts := tr.opts, tr.opts
+			if tr.name == "https" || tr.name == "http2" {
+				opts, cert := testcert.Loopback(t)
+				listenOpts = fmt.Sprintf(`{cert_file=%q,key_file=%q}`, filepath.ToSlash(opts["cert_file"].(string)), filepath.ToSlash(opts["key_file"].(string)))
+				dialOpts = fmt.Sprintf(`{ca_pem=%q}`, string(cert))
+			}
 			kharej := fmt.Sprintf(`
 [node]
 id = "kharej-01"
@@ -322,7 +332,7 @@ id = "iran-01"
 public_key = %q
 [api]
 listen = "127.0.0.1:%d"
-`, tr.name, inter, tr.opts, config.FormatPublicKey(ids[0].PublicKey()), freePort(t))
+`, tr.name, inter, listenOpts, config.FormatPublicKey(ids[0].PublicKey()), freePort(t))
 			iran := fmt.Sprintf(`
 [node]
 id = "iran-01"
@@ -344,7 +354,7 @@ ipv4_pool = ["127.0.0.1"]
   options = %s
 [api]
 listen = "127.0.0.1:%d"
-`, user, user, panel, config.FormatPublicKey(ids[1].PublicKey()), tr.name, inter, tr.opts, freePort(t))
+`, user, user, panel, config.FormatPublicKey(ids[1].PublicKey()), tr.name, inter, dialOpts, freePort(t))
 			for _, c := range []struct {
 				toml string
 				id   *crypto.Identity

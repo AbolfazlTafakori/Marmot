@@ -3,38 +3,23 @@ package https
 import (
 	"bytes"
 	"context"
-	"crypto/x509"
 	"encoding/pem"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
+
+	"marmot/internal/testcert"
 
 	"marmot/internal/transport"
 )
 
-func TestHTTPSUpgrade(t *testing.T) {
-	srv := httptest.NewTLSServer(http.NotFoundHandler())
-	defer srv.Close()
-	key, err := x509.MarshalPKCS8PrivateKey(srv.TLS.Certificates[0].PrivateKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cert := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})
-	dir := t.TempDir()
-	write := func(name string, b []byte) string {
-		p := filepath.Join(dir, name)
-		if err := os.WriteFile(p, b, 0600); err != nil {
-			t.Fatal(err)
-		}
-		return p
-	}
-	opts := map[string]any{"cert_file": write("cert", cert), "key_file": write("key", pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: key}))}
-	tr := Transport{}
+func TestHTTPSUpgrade(t *testing.T) { testStream(t, Transport{}) }
+func TestHTTP2Stream(t *testing.T)  { testStream(t, Transport{h2: true}) }
+func testStream(t *testing.T, tr Transport) {
+	opts, cert := testcert.Loopback(t)
 	l, err := tr.Listen(t.Context(), transport.ListenConfig{Addr: netip.MustParseAddrPort("127.0.0.1:0"), Options: opts})
 	if err != nil {
 		t.Fatal(err)
@@ -78,5 +63,51 @@ func TestHTTPSUpgrade(t *testing.T) {
 		if e := <-done; e != nil {
 			t.Fatal(e)
 		}
+	}
+}
+
+// Cancel only after the POST has reached a real TLS server. This catches
+// a blocked RoundTrip when a peer never sends response headers.
+func TestHTTP2CancelBeforeHeaders(t *testing.T) {
+	arrived := make(chan struct{})
+	release := make(chan struct{})
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		close(arrived)
+		select {
+		case <-r.Context().Done():
+		case <-release:
+		}
+	}))
+	srv.EnableHTTP2 = true
+	srv.StartTLS()
+	defer srv.Close()
+	defer close(release)
+	cert := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})
+	ep := transport.Endpoint{Addr: netip.MustParseAddrPort(srv.Listener.Addr().String()), Options: map[string]any{"ca_pem": string(cert)}}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		c, e := (Transport{h2: true}).Dial(ctx, ep, netip.Addr{})
+		if c != nil {
+			_ = c.Close()
+		}
+		done <- e
+	}()
+	select {
+	case <-arrived:
+	case err := <-done:
+		t.Fatalf("dial returned early: %v", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("POST not received")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("canceled dial succeeded")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("cancel failed to unblock dial")
 	}
 }

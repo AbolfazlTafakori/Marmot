@@ -28,6 +28,7 @@ const transports = [
   'ws',
   'ws-plain',
   'https',
+  'http2',
   'kcp',
   'kcp-fec',
   'grpc',
@@ -41,6 +42,7 @@ const extraOption: Record<string, string | undefined> = {
   ws: 'path',
   'ws-plain': 'path',
   https: 'path',
+  http2: 'path',
   cover: 'path',
   grpc: 'service',
   quic: 'alpn',
@@ -49,6 +51,7 @@ const extraKeys = new Set(Object.values(extraOption));
 
 const extraPlaceholder: Record<string, string | undefined> = {
   https: '/marmot',
+  http2: '/marmot',
   grpc: 'marmot.Tunnel',
   quic: 'h3',
 };
@@ -89,7 +92,7 @@ function fromDraft(d: EndpointDraft): Endpoint {
   );
   if (transport === 'ws') options.tls = d.transport === 'ws';
   if (transport === 'kcp') options.kcp_fec = d.transport === 'kcp-fec';
-  if (transport === 'https') {
+  if (transport === 'https' || transport === 'http2') {
     if (d.ca?.trim()) options.ca_pem = d.ca.trim();
     else delete options.ca_pem;
   }
@@ -355,7 +358,7 @@ export function PeerForm({
             >
               {m.common.delete}
             </Button>
-            {d.transport === 'https' && (
+            {(d.transport === 'https' || d.transport === 'http2') && (
               <label className="sm:col-span-full">
                 CA (PEM)
                 <textarea

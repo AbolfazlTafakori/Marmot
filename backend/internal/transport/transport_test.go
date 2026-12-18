@@ -27,7 +27,7 @@ func TestRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	names := transport.Names()
-	if strings.Join(names, ",") != "grpc,https,kcp,quic,tcp,tls,ws" {
+	if strings.Join(names, ",") != "grpc,http2,https,kcp,quic,tcp,tls,ws" {
 		t.Fatalf("names = %v", names)
 	}
 	if _, err := transport.Get("carrier-pigeon"); !errors.Is(err, transport.ErrUnknown) {

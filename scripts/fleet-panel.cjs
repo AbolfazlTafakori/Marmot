@@ -136,7 +136,7 @@ protocols=["tcp"]
           fa ? "نگاشت پورت‌ها" : "Port mappings",
           { exact: true },
         );
-        await mappings.fill("18081");
+        await mappings.fill("18080-18082");
         await page
           .getByText(
             fa
@@ -146,7 +146,7 @@ protocols=["tcp"]
           )
           .waitFor();
         await mappings.fill(
-          fa ? "19001، 19002=80" : "18082, 18083=127.0.0.1:8080",
+          fa ? "۱۹۰۰۱-۱۹۰۰۲=۸۰-۸۱" : "18082-18083=127.0.0.1:8080-8081",
         );
         await click(fa ? "بازبینی پورت‌ها" : "Review ports");
         const response = page.waitForResponse(
@@ -161,6 +161,19 @@ protocols=["tcp"]
             exact: true,
           })
           .waitFor();
+        const listing = await page.request.get(url + "/api/v1/tunnels");
+        const saved = (await listing.json()).tunnels.find(
+          (t) => t.id === "batch",
+        );
+        for (let i = 0; i < 2; i++)
+          if (
+            !saved.services.some(
+              (s) =>
+                s.port === (fa ? 19001 : 18082) + i &&
+                s.targetPort === (fa ? 80 : 8080) + i,
+            )
+          )
+            throw Error("wrong range offset");
         console.log(engine.name(), "duplicate rejected and two ports appended");
       } finally {
         await browser.close();

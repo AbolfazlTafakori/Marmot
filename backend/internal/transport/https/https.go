@@ -1,5 +1,5 @@
 // Package https carries one ordered Marmot stream in an authenticated
-// HTTP/1.1 Upgrade exchange. It never forwards arbitrary proxy requests.
+// HTTP/1.1 Upgrade or HTTP/2 POST exchange. It never forwards arbitrary proxy requests.
 package https
 
 import (
@@ -26,12 +26,23 @@ const Name = "https"
 const protocol = "marmot/1"
 
 // Transport creates ordered streams for authenticated Marmot sessions.
-type Transport struct{}
+type Transport struct{ h2 bool }
 
-func init() { transport.Register(Transport{}) }
+func init() { transport.Register(Transport{}); transport.Register(Transport{h2: true}) }
 
 // Name returns the registered identifier.
-func (Transport) Name() string { return Name }
+func (carrier Transport) Name() string {
+	if carrier.h2 {
+		return "http2"
+	}
+	return Name
+}
+func (carrier Transport) alpn() string {
+	if carrier.h2 {
+		return "h2"
+	}
+	return "http/1.1"
+}
 
 // Kind reports the underlying TCP socket family.
 func (Transport) Kind() transport.Kind { return transport.Stream }
@@ -49,7 +60,7 @@ func pathFor(opts map[string]any) (string, error) {
 }
 
 // Dial opens a stream using the requested source address.
-func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Addr) (transport.Conn, error) {
+func (carrier Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Addr) (transport.Conn, error) {
 	path, err := pathFor(ep.Options)
 	if err != nil {
 		return nil, err
@@ -58,7 +69,7 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 	if err != nil || name == "" {
 		return nil, errors.New("https: invalid TLS server name")
 	}
-	cfg := &tls.Config{ServerName: name, MinVersion: tls.VersionTLS12, NextProtos: []string{"http/1.1"}}
+	cfg := &tls.Config{ServerName: name, MinVersion: tls.VersionTLS12, NextProtos: []string{carrier.alpn()}}
 	ca, err := transport.StringOption(ep.Options, "ca_pem", "")
 	if err != nil {
 		return nil, err
@@ -77,6 +88,13 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 	if err = sock.HandshakeContext(ctx); err != nil {
 		_ = raw.Close()
 		return nil, fmt.Errorf("https: TLS: %w", err)
+	}
+	if carrier.h2 {
+		if sock.ConnectionState().NegotiatedProtocol != "h2" {
+			_ = sock.Close()
+			return nil, errors.New("http2: ALPN negotiation failed")
+		}
+		return dialH2(ctx, sock, net.JoinHostPort(name, fmt.Sprint(ep.Addr.Port())), path)
 	}
 	once := httpx.NewOnceDialer(sock)
 	tr := &http.Transport{DialTLSContext: once.DialContext, MaxResponseHeaderBytes: 16384, ResponseHeaderTimeout: httpx.HeaderTimeout, DisableCompression: true}
@@ -112,7 +130,7 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 }
 
 // Listen creates a listener on the configured local address.
-func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transport.Listener, error) {
+func (carrier Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transport.Listener, error) {
 	path, err := pathFor(cfg.Options)
 	if err != nil {
 		return nil, err
@@ -122,8 +140,8 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 			return nil, fmt.Errorf("https: missing %s", key)
 		}
 	}
-	h := &handler{path: path, ready: make(chan struct{})}
-	l, err := httpx.Listen(ctx, cfg, h, []string{"http/1.1"}, false)
+	h := &handler{h2: carrier.h2, path: path, ready: make(chan struct{})}
+	l, err := httpx.Listen(ctx, cfg, h, []string{carrier.alpn()}, carrier.h2)
 	if err != nil {
 		return nil, err
 	}
@@ -133,6 +151,7 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 }
 
 type handler struct {
+	h2       bool
 	path     string
 	ready    chan struct{}
 	listener *httpx.Listener
@@ -140,6 +159,10 @@ type handler struct {
 
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	<-h.ready
+	if h.h2 {
+		h.serveH2(w, r)
+		return
+	}
 	if r.Method != http.MethodGet || r.URL.Path != h.path || r.ContentLength != 0 || !strings.EqualFold(r.Header.Get("Upgrade"), protocol) || !strings.EqualFold(r.Header.Get("Connection"), "Upgrade") {
 		http.Error(w, "Marmot upgrade required", http.StatusUpgradeRequired)
 		return

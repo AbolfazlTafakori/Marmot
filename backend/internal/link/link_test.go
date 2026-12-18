@@ -413,7 +413,7 @@ func TestCarrierModesAndLocalCertificates(t *testing.T) {
 	if len(specs[0].Options) != 1 || specs[0].Options["path"] != "/m" || len(opts) != 4 {
 		t.Fatal("certificate settings crossed pairing boundary")
 	}
-	for _, mode := range []string{"https", "typo"} {
+	for _, mode := range []string{"https", "http2", "typo"} {
 		if _, err := BuildTunnel(cfg, nil, nil, TunnelSpec{Name: "remote", Preset: "custom", Carriers: []string{mode}}); err == nil {
 			t.Fatal(mode)
 		}
