@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { ManagedUnits } from './ManagedUnits';
 import { AdminsPage } from '@/features/admins/AdminsPage';
 import { AuditPage } from '@/features/audit/AuditPage';
 import { ConfigPage } from '@/features/config/ConfigPage';
@@ -87,6 +88,7 @@ export function SystemPage({ initialTab = 'config' }: { initialTab?: Tab }) {
 
       {tab === 'config' && (
         <div className="space-y-5">
+          {can('owner') && <ManagedUnits fa={locale === 'fa'} />}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* 1-Click Kernel Optimizer */}
             <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 lg:col-span-7 dark:border-zinc-800/80 dark:bg-[#111114]">

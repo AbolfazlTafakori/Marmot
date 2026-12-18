@@ -54,6 +54,7 @@ describe('PortsPage & SystemPage', () => {
   it('renders kernel sysctl optimizer, config revision history, and triggers 1-click rollback', async () => {
     let rolledBackTo = '';
     stubFetchRoutes({
+      'GET /api/v1/system/units': { status: 200, body: [] },
       'GET /api/v1/system/sysctl': {
         status: 200,
         body: {

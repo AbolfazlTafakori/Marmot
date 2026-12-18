@@ -110,6 +110,38 @@ paths:
       responses:
         '204': { description: Disabled }
 
+  /system/units:
+    get:
+      summary: List locally registered service instances (owner)
+      responses:
+        '200':
+          description: Service states
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ManagedUnit' }
+    post:
+      summary: Control a registered service and verify its resulting state (owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, action, expected]
+              properties:
+                name: { type: string }
+                action: { type: string, enum: [start, stop, restart] }
+                expected: { type: string }
+      responses:
+        '200':
+          description: Confirmed service state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManagedUnit' }
+        '409': { description: Service changed or busy }
+        '502': { description: State could not be confirmed }
   /fleet:
     get:
       summary: Read enrolled remote health and local reporting state
@@ -840,6 +872,12 @@ components:
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
 
   schemas:
+    ManagedUnit:
+      type: object
+      required: [name, state]
+      properties:
+        name: { type: string }
+        state: { type: string }
     DoctorRequest:
       type: object
       properties:

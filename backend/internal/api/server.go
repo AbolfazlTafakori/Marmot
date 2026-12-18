@@ -46,6 +46,7 @@ const (
 
 // Server serves the panel API.
 type Server struct {
+	units     *unitRegistry
 	fleet     *fleetRegistry
 	cfg       Config
 	log       *slog.Logger
@@ -83,6 +84,10 @@ func New(cfg Config) (*Server, error) {
 		idemp:     newIdempotencyStore(filepath.Join(filepath.Dir(cfg.ConfigPath), ".marmot-idempotency.json")),
 	}
 	fleet, err := loadFleet(cfg.Store, cfg.FleetURL)
+	if err != nil {
+		return nil, err
+	}
+	s.units, err = localUnits()
 	if err != nil {
 		return nil, err
 	}

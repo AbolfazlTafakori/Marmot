@@ -37,6 +37,8 @@ func (s *Server) routes() http.Handler {
 	setupAllowed("PUT "+v1+"/auth/totp", store.RoleViewer, s.handleTOTPConfirm)
 	authed("DELETE "+v1+"/auth/totp", store.RoleViewer, s.handleTOTPDisable)
 
+	authed("GET "+v1+"/system/units", store.RoleOwner, s.listUnits)
+	authed("POST "+v1+"/system/units", store.RoleOwner, s.changeUnit)
 	authed("GET "+v1+"/fleet", store.RoleViewer, s.handleFleet)
 	authed("POST "+v1+"/fleet", store.RoleOwner, s.enrollFleet)
 	authed("DELETE "+v1+"/fleet/{nodeId}", store.RoleOwner, s.forgetFleet)
