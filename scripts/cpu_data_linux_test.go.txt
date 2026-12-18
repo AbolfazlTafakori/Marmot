@@ -1,0 +1,65 @@
+package session
+
+import (
+	"fmt"
+	"os"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+func TestLiveCPUSizing(t *testing.T) {
+	runtime.SetDefaultGOMAXPROCS()
+	// Keep the same eight encrypted sessions through both CPU changes.
+	links := make([]*v2Env, 8)
+	for i := range links {
+		links[i] = newV2(t, 2, false)
+		echo(links[i].b)
+	}
+	for _, want := range []int{2, 4, 2} {
+		deadline := time.Now().Add(45 * time.Second)
+		for runtime.GOMAXPROCS(0) != want {
+			if time.Now().After(deadline) {
+				t.Fatal("CPU count not updated")
+			}
+			time.Sleep(250 * time.Millisecond)
+		}
+		var mu sync.Mutex
+		seen := map[int]int{}
+		var wg sync.WaitGroup
+		for i, e := range links {
+			wg.Go(func() {
+				for j := 0; j < 80; j++ {
+					if err := roundTrip(t, e.a, testHeader, 128<<10, uint64(80*i+j)); err != nil {
+						t.Error(err)
+						return
+					}
+					// Linux procfs stat field 39 reports the processor of this task.
+					b, err := os.ReadFile("/proc/thread-self/stat")
+					if err != nil {
+						t.Error(err)
+						return
+					}
+					f := strings.Fields(string(b[strings.LastIndexByte(string(b), ')')+1:]))
+					cpu, err := strconv.Atoi(f[36])
+					if err != nil || cpu < 0 || cpu >= want {
+						t.Errorf("unexpected cpu %d", cpu)
+						return
+					}
+					mu.Lock()
+					seen[cpu]++
+					mu.Unlock()
+				}
+			})
+		}
+		wg.Wait()
+		fmt.Printf("sampled processors after encrypted round trips: %v\n", seen)
+		if len(seen) != want {
+			t.Fatal("not all CPUs observed")
+		}
+		fmt.Printf("procs=%d\n", want)
+	}
+}

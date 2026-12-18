@@ -72,6 +72,7 @@ type rateSample struct {
 // mpPath is one path of a v2 session. Everything but the immutable
 // fields and the channels is guarded by the session's mutex.
 type mpPath struct {
+	rotateFloor   int
 	rotatePending bool
 	id            uint64
 	meta          PathMeta

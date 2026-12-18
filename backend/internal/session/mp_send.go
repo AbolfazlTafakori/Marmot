@@ -84,7 +84,7 @@ func (s *MPSession) writeLoop(p *mpPath) {
 		if n > 0 {
 			// A fast origin can otherwise receive an ACK before the second
 			// writer even gets the lock. Only yield on fresh VIP work.
-			yieldVIP := len(s.dupQ) > 0 && s.dupQ[len(s.dupQ)-1].origin == p.id && s.dupQ[len(s.dupQ)-1].at == now && len(s.paths) > 1
+			yieldVIP := len(s.dupQ) > 0 && s.dupQ[len(s.dupQ)-1].origin == p.id && s.dupQ[len(s.dupQ)-1].at.Equal(now) && len(s.paths) > 1
 			s.mu.Unlock()
 			if yieldVIP {
 				runtime.Gosched()

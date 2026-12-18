@@ -132,3 +132,18 @@ func TestVIPCopyAcrossSmallerPackets(t *testing.T) {
 		t.Fatal(total)
 	}
 }
+
+func TestConcurrentRotationsPreserveCapacityAfterLoss(t *testing.T) {
+	old := &mpPath{id: 1, wake: make(chan struct{}, 1)}
+	a := &mpPath{id: 2, rotatePending: true, rotateFloor: 2, anyAcked: true}
+	b := &mpPath{id: 3, rotatePending: true, rotateFloor: 2, anyAcked: true}
+	s := &MPSession{paths: map[uint64]*mpPath{1: old, 2: a, 3: b}, order: []*mpPath{old, a, b}}
+	s.finishRotationLocked(a, time.Now())
+	if old.draining || s.establishedCountLocked() != 2 {
+		t.Fatal("retired extra path following concurrent loss")
+	}
+	s.finishRotationLocked(b, time.Now())
+	if s.establishedCountLocked() != 2 {
+		t.Fatal("rotation changed target capacity")
+	}
+}

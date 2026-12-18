@@ -20,6 +20,10 @@ func pathID(keys crypto.CipherPair) uint64 { return binary.BigEndian.Uint64(keys
 // addPath attaches a handshaken path and starts its reader and writer.
 // The session owns conn from here on, including on error.
 func (s *MPSession) addPath(conn transport.Conn, keys crypto.CipherPair, meta PathMeta) (*mpPath, error) {
+	return s.attachPath(conn, keys, meta, 0)
+}
+
+func (s *MPSession) attachPath(conn transport.Conn, keys crypto.CipherPair, meta PathMeta, floor int) (*mpPath, error) {
 	rc, datagram, maxBody := newPathConn(conn, keys)
 	id := pathID(keys)
 	s.mu.Lock()
@@ -42,6 +46,7 @@ func (s *MPSession) addPath(conn transport.Conn, keys crypto.CipherPair, meta Pa
 		p.cwnd = minCwnd
 	}
 	p.needProbe = true // measure RTT at once
+	p.rotatePending, p.rotateFloor = floor > 0, floor
 	s.paths[id] = p
 	if s.resumeTimer != nil {
 		s.resumeTimer.Stop()
@@ -70,26 +75,32 @@ func (s *MPSession) Join(ctx context.Context, conn transport.Conn, meta PathMeta
 		_ = conn.Close()
 		return ErrNotInitiator
 	}
+	floor := 0
 	flags := crypto.FlagJoin
 	if rotate {
 		flags |= crypto.FlagRotate
+		s.mu.Lock()
+		floor = s.establishedCountLocked()
+		s.mu.Unlock()
 	}
 	hello := crypto.Hello{Flags: flags, SessionID: s.id, NodeID: s.localID, Caps: s.caps, TunnelID: s.tunnelID}
 	keys, _, err := clientHandshake(ctx, conn, s.local, s.peerKey, hello)
 	if err != nil {
 		return fmt.Errorf("join %s: %w", meta, err)
 	}
-	p, err := s.addPath(conn, keys, meta)
-	if err != nil {
-		return err
+	_, err = s.attachPath(conn, keys, meta, floor)
+	return err
+}
+
+// Pending replacements are not additional capacity until confirmed.
+func (s *MPSession) establishedCountLocked() int {
+	n := 0
+	for _, p := range s.paths {
+		if !p.dead && !p.draining && !p.rotatePending {
+			n++
+		}
 	}
-	if rotate {
-		s.mu.Lock()
-		p.rotatePending = true
-		s.finishRotationLocked(p, time.Now())
-		s.mu.Unlock()
-	}
-	return nil
+	return n
 }
 
 // A successful handshake alone does not prove that the replacement can
@@ -99,6 +110,11 @@ func (s *MPSession) finishRotationLocked(p *mpPath, now time.Time) {
 		return
 	}
 	p.rotatePending = false
+	// A failure or explicit retirement during the handshake already
+	// consumed the slot. Never retire a second path for the same slot.
+	if s.establishedCountLocked() <= p.rotateFloor {
+		return
+	}
 	for _, q := range s.order {
 		if q != p && !q.rotatePending && !q.draining && !q.dead {
 			q.draining, q.drainSince = true, now
@@ -252,7 +268,7 @@ func (s *MPSession) otherHealthyLocked(p *mpPath) bool {
 func (s *MPSession) pathFailed(p *mpPath, cause error) {
 	s.mu.Lock()
 	// A reader may have made progress after housekeeping released mu.
-	if p.dead || (cause == errPathTimeout && !s.stalledLocked(p, time.Now())) {
+	if p.dead || (errors.Is(cause, errPathTimeout) && !s.stalledLocked(p, time.Now())) {
 		s.mu.Unlock()
 		return
 	}

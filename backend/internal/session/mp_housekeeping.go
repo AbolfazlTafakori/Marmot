@@ -70,10 +70,16 @@ func (s *MPSession) watchdogExpiredLocked(p *mpPath, now time.Time, gap time.Dur
 	// A busy ordered stream can have a probe behind an entire window of
 	// data and ACKs. Allow it to drain once, without delaying retransmits
 	// or changing the probe deadline used to route around a failed path.
-	if !p.datagram && p.elicitCount > 1 {
-		grace = max(grace, min(s.cfg.DeadAfter, max(2*p.pto(), s.cfg.DeadAfter/2)))
+	grace = min(grace, 250*time.Millisecond)
+	if !p.datagram {
+		// The oldest ACK can be behind a full send window even though
+		// packets continue arriving in the opposite direction. Do not
+		// discard a TCP path before its first round trip can complete.
+		if !p.anyAcked || p.elicitCount > 1 || p.pto() > s.cfg.DeadAfter/2 {
+			grace = max(grace, min(2*s.cfg.DeadAfter, max(s.cfg.DeadAfter, 2*p.pto()), time.Second))
+		}
 	}
-	p.watchdogRetry = now.Add(min(s.cfg.DeadAfter, grace, 500*time.Millisecond))
+	p.watchdogRetry = now.Add(grace)
 	p.needProbe = true
 	signal(p.wake)
 	return false
