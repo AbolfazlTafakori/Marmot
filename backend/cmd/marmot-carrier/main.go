@@ -85,6 +85,12 @@ func (p *profile) compile(tag string) (obj, obj, error) {
 		tlsSettings["alpn"] = []string{"h2"}
 		stream["network"] = "xhttp"
 		stream["xhttpSettings"] = obj{"mode": "stream-up", "path": p.Path, "host": p.ServerName, "xmux": obj{"maxConcurrency": 1}}
+	case "vision":
+		if p.Path != "" {
+			return nil, nil, errors.New("unexpected path for Vision")
+		}
+		stream["network"] = "raw"
+		user["flow"] = "xtls-rprx-vision"
 	default:
 		return nil, nil, errors.New("unsupported mode")
 	}

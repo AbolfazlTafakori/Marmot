@@ -53,12 +53,29 @@ func TestCarrierValidation(t *testing.T) {
 		}
 	}
 }
+func TestVisionTLS(t *testing.T) {
+	p := client()
+	p.Mode = "vision"
+	if _, _, err := p.compile("test"); err == nil {
+		t.Fatal("ambiguous vision path")
+	}
+	p.Path = ""
+	_, o, err := p.compile("test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(o)
+	if err != nil || !bytes.Contains(b, []byte("xtls-rprx-vision")) || !bytes.Contains(b, []byte(`"security":"tls"`)) || bytes.Contains(b, []byte("xhttp")) {
+		t.Fatal("invalid Vision flow")
+	}
+}
+
 func TestCarrierWire(t *testing.T) {
 	bin := os.Getenv("MARMOT_TEST_XRAY")
 	if bin == "" {
 		t.Skip("set MARMOT_TEST_XRAY to an approved Xray executable")
 	}
-	for _, mode := range []string{"xhttp"} {
+	for _, mode := range []string{"xhttp", "vision"} {
 		t.Run(mode, func(t *testing.T) { exercise(t, mode, bin) })
 	}
 }
@@ -94,11 +111,17 @@ func exercise(t *testing.T, mode, bin string) {
 	opts, _ := testcert.Loopback(t)
 	c := client()
 	c.Mode = mode
+	if mode == "vision" {
+		c.Path = ""
+	}
 	c.Listen = reserve()
 	c.Remote = reserve()
 	c.CAFile = opts["cert_file"].(string)
 	s := profile{Role: "server", Mode: mode, Listen: c.Remote, Local: local, ID: c.ID, ServerName: c.ServerName, Path: c.Path, CertFile: c.CAFile, KeyFile: opts["key_file"].(string)}
-	b, _ := json.Marshal([]profile{s, c})
+	bad := c
+	bad.Listen = reserve()
+	bad.ID = "2093593f-dafc-47ca-99e9-95edc6762a36"
+	b, _ := json.Marshal([]profile{s, c, bad})
 	var cfg, log bytes.Buffer
 	if err = render(bytes.NewReader(b), &cfg); err != nil {
 		t.Fatal(err)
@@ -129,6 +152,19 @@ func exercise(t *testing.T, mode, bin string) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
+	unauthorized, err := net.DialTimeout("tcp", bad.Listen.String(), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unauthorized.Close()
+	_ = unauthorized.SetDeadline(time.Now().Add(4 * time.Second))
+	if _, err = unauthorized.Write([]byte("reject")); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := unauthorized.Read(make([]byte, 6)); n != 0 || err == nil || os.IsTimeout(err) {
+		t.Fatalf("expected rejection, received %d bytes: %v", n, err)
+	}
+
 	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
 	for _, size := range []int{32, 65536, 262144} {
 		data := bytes.Repeat([]byte{7}, size)
