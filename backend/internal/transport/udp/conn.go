@@ -13,7 +13,7 @@ import (
 
 // conn is one peer of a udp socket: a handshake "stream" plus datagrams.
 type conn struct {
-	sock   *net.UDPConn
+	sock   PacketSocket
 	raddr  netip.AddrPort
 	own    bool        // the dialer's own socket: closed with the conn
 	mask   *masker     // optional wire obfuscation (ADR-0020)
@@ -43,7 +43,35 @@ var (
 	_ transport.Unpaced      = (*conn)(nil)
 )
 
-func newConn(sock *net.UDPConn, raddr netip.AddrPort, own bool, mask *masker, forget func(*conn)) *conn {
+// PacketSocket carries one complete Marmot packet per read or write.
+type PacketSocket interface {
+	ReadFromUDPAddrPort([]byte) (int, netip.AddrPort, error)
+	WriteToUDPAddrPort([]byte, netip.AddrPort) (int, error)
+	LocalAddr() net.Addr
+	Close() error
+}
+
+// A pacedPath delegates the UDP handshake without inheriting Unpaced.
+// Its underlying carrier already applies congestion control.
+type pacedPath struct{ packetPath }
+type packetPath interface {
+	transport.Conn
+	transport.Datagrammer
+	transport.DatagramOnly
+	SetDeadline(time.Time) error
+}
+
+var _ transport.DatagramOnly = (*pacedPath)(nil)
+
+// NewPacedPacketPath takes ownership of an already paired, paced datagram socket.
+// The same handshake sequencing and retry rules apply to every carrier.
+func NewPacedPacketPath(sock PacketSocket, remote netip.AddrPort) transport.Conn {
+	c := newConn(sock, netip.AddrPortFrom(remote.Addr().Unmap(), remote.Port()), true, nil, nil)
+	go c.readOwn()
+	return &pacedPath{c}
+}
+
+func newConn(sock PacketSocket, raddr netip.AddrPort, own bool, mask *masker, forget func(*conn)) *conn {
 	c := &conn{sock: sock, raddr: raddr, own: own, mask: mask, forget: forget, recvSeq: -1,
 		hsReady: make(chan struct{}, 1), dg: make(chan []byte, recvQueue), closed: make(chan struct{})}
 	c.last.Store(time.Now().UnixNano())

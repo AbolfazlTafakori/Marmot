@@ -239,7 +239,7 @@ func (c *Config) validateTunnels(is *issues, legacyUser map[uint16]bool) {
 	}
 	for _, tl := range c.TransportListen {
 		proto := "tcp"
-		if tl.Transport == "quic" || tl.Transport == "quicv2" || tl.Transport == "udp" || tl.Transport == "kcp" {
+		if tl.Transport == "masque" || tl.Transport == "quic" || tl.Transport == "quicv2" || tl.Transport == "udp" || tl.Transport == "kcp" {
 			proto = "udp"
 		}
 		if tl.Port > 0 {

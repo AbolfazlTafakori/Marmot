@@ -29,6 +29,7 @@ const transports = [
   'ws-plain',
   'https',
   'http2',
+  'masque',
   'kcp',
   'kcp-fec',
   'grpc',
@@ -95,7 +96,7 @@ function fromDraft(d: EndpointDraft): Endpoint {
   );
   if (transport === 'ws') options.tls = d.transport === 'ws';
   if (transport === 'kcp') options.kcp_fec = d.transport === 'kcp-fec';
-  if (transport === 'https' || transport === 'http2') {
+  if (transport === 'https' || transport === 'http2' || transport === 'masque') {
     if (d.ca?.trim()) options.ca_pem = d.ca.trim();
     else delete options.ca_pem;
   }
@@ -361,7 +362,7 @@ export function PeerForm({
             >
               {m.common.delete}
             </Button>
-            {(d.transport === 'https' || d.transport === 'http2') && (
+            {(d.transport === 'https' || d.transport === 'http2' || d.transport === 'masque') && (
               <label className="sm:col-span-full">
                 CA (PEM)
                 <textarea

@@ -296,7 +296,7 @@ func nodeIDs(ss []string) []core.NodeID {
 // A session runs over each HTTP-based transport, with and without TLS.
 func TestTransportsEndToEnd(t *testing.T) {
 	for _, tr := range []struct{ name, opts string }{
-		{"quicv2", `{ alpn = "marmot" }`}, {"https", ""}, {"http2", ""},
+		{"masque", ""}, {"quicv2", `{ alpn = "marmot" }`}, {"https", ""}, {"http2", ""},
 		{"kcp", `{ kcp_fec = true }`},
 		{"kcp", `{ kcp_fec = false }`},
 		{"ws", `{ path = "/edge", sni = "cdn.example.com" }`},
@@ -313,11 +313,11 @@ func TestTransportsEndToEnd(t *testing.T) {
 				}
 			}
 			panel, user, inter := echoServer(t), freePort(t), freePort(t)
-			if tr.name == "quicv2" || tr.name == "kcp" {
+			if tr.name == "masque" || tr.name == "quicv2" || tr.name == "kcp" {
 				inter = freeUDPPort(t)
 			}
 			listenOpts, dialOpts := tr.opts, tr.opts
-			if tr.name == "https" || tr.name == "http2" {
+			if tr.name == "masque" || tr.name == "https" || tr.name == "http2" {
 				opts, cert := testcert.Loopback(t)
 				listenOpts = fmt.Sprintf(`{cert_file=%q,key_file=%q}`, filepath.ToSlash(opts["cert_file"].(string)), filepath.ToSlash(opts["key_file"].(string)))
 				dialOpts = fmt.Sprintf(`{ca_pem=%q}`, string(cert))

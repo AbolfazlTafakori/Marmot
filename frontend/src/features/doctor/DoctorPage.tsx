@@ -20,6 +20,7 @@ const CARRIERS = [
   'quicv2',
   'https',
   'http2',
+  'masque',
   'kcp',
   'ws',
   'grpc',

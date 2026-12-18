@@ -129,7 +129,7 @@ func BuildTunnelAt(cfg *config.Config, localPub ed25519.PublicKey, sign func([]b
 	}
 	for _, c := range carriers {
 		switch c {
-		case "https", "http2":
+		case "https", "http2", "masque":
 			if !hasTransportListener(cfg, c) {
 				return "", fmt.Errorf("configure a %s listener with a local certificate first", c)
 			}
@@ -360,7 +360,7 @@ func ApplyEnvelope(cfg *config.Config, env Envelope) error {
 				PortRange: ls.PortRange,
 				Options:   pairingOptions(ls.Options),
 			}
-			if tl.Transport == "https" || tl.Transport == "http2" || hasTransportListener(cfg, listenerMode(tl.Transport, tl.Options)) {
+			if tl.Transport == "https" || tl.Transport == "http2" || tl.Transport == "masque" || hasTransportListener(cfg, listenerMode(tl.Transport, tl.Options)) {
 				continue
 			}
 			if tl.Port > 0 {

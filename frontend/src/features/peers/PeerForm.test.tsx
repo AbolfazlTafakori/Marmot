@@ -30,6 +30,20 @@ const peer: Peer = {
 };
 
 describe('PeerForm', () => {
+  it('saves MASQUE certificate and drops prior QUIC options', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    renderWithProviders(<PeerForm initial={peer} busy={false} onSubmit={onSubmit} onCancel={() => {}} />);
+    const first = screen.getAllByRole('combobox')[0];
+    if (!first) throw Error('missing transport');
+    await user.selectOptions(first, 'masque');
+    await user.type(screen.getByLabelText('CA (PEM)'), 'test-ca');
+    await user.click(screen.getByRole('button', { name: 'ذخیره و اعمال' }));
+    const saved = onSubmit.mock.calls[0]?.[0] as Peer;
+    expect(saved.endpoints[0]).toMatchObject({ transport: 'masque', portRange: '40000-40099' });
+    expect(saved.endpoints[0]?.options).toEqual({ ca_pem: 'test-ca' });
+  });
+
   it.each([
     ['ws-plain', 'ws', { tls: false }],
     ['ws', 'ws', { tls: true }],
