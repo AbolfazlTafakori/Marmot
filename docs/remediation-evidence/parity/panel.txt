@@ -1,0 +1,4 @@
+chromium enrollment and revocation passed
+chromium duplicate rejected and two ports appended
+firefox enrollment and revocation passed
+firefox duplicate rejected and two ports appended

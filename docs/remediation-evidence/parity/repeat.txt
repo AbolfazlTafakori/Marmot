@@ -1,0 +1,84 @@
+=== RUN   TestR09TwoTunnelsEachTwoActiveLanesSharedPeer
+    r09_lanes_relay_test.go:446: tun-a path=14730691965950147611 useful_ack=916351
+    r09_lanes_relay_test.go:446: tun-a path=5720633861667824483 useful_ack=1180833
+    r09_lanes_relay_test.go:446: tun-c path=3411834598221988537 useful_ack=1259994
+    r09_lanes_relay_test.go:446: tun-c path=16852197701757331019 useful_ack=837190
+--- PASS: TestR09TwoTunnelsEachTwoActiveLanesSharedPeer (0.63s)
+=== RUN   TestR09TwoTunnelsEachTwoActiveLanesSharedPeer
+    r09_lanes_relay_test.go:446: tun-a path=6764702158863282191 useful_ack=1444215
+    r09_lanes_relay_test.go:446: tun-a path=4579236817975142273 useful_ack=652969
+    r09_lanes_relay_test.go:446: tun-c path=6899999982019170537 useful_ack=1376923
+    r09_lanes_relay_test.go:446: tun-c path=640295491781322229 useful_ack=720261
+--- PASS: TestR09TwoTunnelsEachTwoActiveLanesSharedPeer (0.43s)
+=== RUN   TestR09TwoTunnelsEachTwoActiveLanesSharedPeer
+    r09_lanes_relay_test.go:446: tun-a path=15885277165243046025 useful_ack=1769877
+    r09_lanes_relay_test.go:446: tun-a path=9326946903258349003 useful_ack=327307
+    r09_lanes_relay_test.go:446: tun-c path=6920956599786632745 useful_ack=1178158
+    r09_lanes_relay_test.go:446: tun-c path=11027294156678956216 useful_ack=919026
+--- PASS: TestR09TwoTunnelsEachTwoActiveLanesSharedPeer (0.37s)
+=== RUN   TestR09TwoTunnelsEachTwoActiveLanesSharedPeer
+    r09_lanes_relay_test.go:446: tun-a path=1124100329020408726 useful_ack=1295338
+    r09_lanes_relay_test.go:446: tun-a path=12045946377352508475 useful_ack=801846
+    r09_lanes_relay_test.go:446: tun-c path=10284395093694992068 useful_ack=769728
+    r09_lanes_relay_test.go:446: tun-c path=4290077729369276392 useful_ack=1327456
+--- PASS: TestR09TwoTunnelsEachTwoActiveLanesSharedPeer (0.34s)
+=== RUN   TestR09TwoTunnelsEachTwoActiveLanesSharedPeer
+    r09_lanes_relay_test.go:446: tun-a path=3448567500039321800 useful_ack=1311184
+    r09_lanes_relay_test.go:446: tun-a path=3028769317824897730 useful_ack=786000
+    r09_lanes_relay_test.go:446: tun-c path=618803115856290760 useful_ack=1131701
+    r09_lanes_relay_test.go:446: tun-c path=6733939885557910383 useful_ack=965483
+--- PASS: TestR09TwoTunnelsEachTwoActiveLanesSharedPeer (0.40s)
+=== RUN   TestR09TwoTunnelsEachTwoActiveLanesSharedPeer
+    r09_lanes_relay_test.go:446: tun-a path=13074404790653843561 useful_ack=1392991
+    r09_lanes_relay_test.go:446: tun-a path=5255565871523527484 useful_ack=704193
+    r09_lanes_relay_test.go:446: tun-c path=10101112879852242512 useful_ack=1082997
+    r09_lanes_relay_test.go:446: tun-c path=4859368461638828069 useful_ack=1014187
+--- PASS: TestR09TwoTunnelsEachTwoActiveLanesSharedPeer (0.35s)
+=== RUN   TestR09TwoTunnelsEachTwoActiveLanesSharedPeer
+    r09_lanes_relay_test.go:446: tun-a path=3308526200722868371 useful_ack=1375772
+    r09_lanes_relay_test.go:446: tun-a path=9788580876475054378 useful_ack=721412
+    r09_lanes_relay_test.go:446: tun-c path=7826173475471348852 useful_ack=1114805
+    r09_lanes_relay_test.go:446: tun-c path=10551347429833748205 useful_ack=982379
+--- PASS: TestR09TwoTunnelsEachTwoActiveLanesSharedPeer (0.30s)
+=== RUN   TestR09TwoTunnelsEachTwoActiveLanesSharedPeer
+    r09_lanes_relay_test.go:446: tun-a path=17107354953490227472 useful_ack=1246252
+    r09_lanes_relay_test.go:446: tun-a path=2568892858851749334 useful_ack=850932
+    r09_lanes_relay_test.go:446: tun-c path=2231069870812455803 useful_ack=1278504
+    r09_lanes_relay_test.go:446: tun-c path=18030235369572900409 useful_ack=818680
+--- PASS: TestR09TwoTunnelsEachTwoActiveLanesSharedPeer (0.30s)
+=== RUN   TestR09TwoTunnelsEachTwoActiveLanesSharedPeer
+    r09_lanes_relay_test.go:446: tun-a path=17277585804405587667 useful_ack=884999
+    r09_lanes_relay_test.go:446: tun-a path=10219633375503621333 useful_ack=1212185
+    r09_lanes_relay_test.go:446: tun-c path=7984960189393414597 useful_ack=1194686
+    r09_lanes_relay_test.go:446: tun-c path=2500104047774880246 useful_ack=902498
+--- PASS: TestR09TwoTunnelsEachTwoActiveLanesSharedPeer (0.34s)
+=== RUN   TestR09TwoTunnelsEachTwoActiveLanesSharedPeer
+    r09_lanes_relay_test.go:446: tun-a path=8365204192258622861 useful_ack=1115082
+    r09_lanes_relay_test.go:446: tun-a path=848063051796865729 useful_ack=982102
+    r09_lanes_relay_test.go:446: tun-c path=9769643710380933971 useful_ack=1378273
+    r09_lanes_relay_test.go:446: tun-c path=8628794092614584179 useful_ack=718911
+--- PASS: TestR09TwoTunnelsEachTwoActiveLanesSharedPeer (0.42s)
+PASS
+ok  	marmot/internal/node	4.395s
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.31s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.21s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.20s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.21s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.21s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.17s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.21s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.36s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.32s)
+=== RUN   TestV2OverQUIC
+--- PASS: TestV2OverQUIC (0.24s)
+PASS
+ok  	marmot/internal/session	3.071s

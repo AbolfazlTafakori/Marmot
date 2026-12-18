@@ -1,0 +1,4 @@
+=== RUN   TestFleetBinaries
+--- PASS: TestFleetBinaries (10.78s)
+PASS
+ok  	command-line-arguments	10.822s

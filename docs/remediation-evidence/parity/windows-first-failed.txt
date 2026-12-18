@@ -1,0 +1,47 @@
+Loopback sockets in TIME_WAIT = 2
+ok  	marmot/cmd/marmot	2.445s
+ok  	marmot/internal/api	32.188s
+ok  	marmot/internal/config	2.245s
+ok  	marmot/internal/controller	1.620s
+ok  	marmot/internal/core	2.012s
+ok  	marmot/internal/crypto	1.947s
+ok  	marmot/internal/doctor	3.625s
+ok  	marmot/internal/fec	1.983s
+ok  	marmot/internal/forwarder	2.197s
+ok  	marmot/internal/frame	1.843s
+ok  	marmot/internal/link	0.481s
+ok  	marmot/internal/mesh	1.377s
+--- FAIL: TestR09TwoTunnelsEachTwoActiveLanesSharedPeer (3.44s)
+    r09_lanes_relay_test.go:446: tun-a path=16458423510368460756 useful_ack=1278966
+    r09_lanes_relay_test.go:446: tun-a path=1952913142106503280 useful_ack=818218
+    r09_lanes_relay_test.go:441: condition not met within 3s
+FAIL
+FAIL	marmot/internal/node	89.489s
+ok  	marmot/internal/proxyproto	1.594s
+ok  	marmot/internal/scheduler	1.311s
+--- FAIL: TestV2OverQUIC (7.28s)
+    mp_quic_test.go:75: round trip 1: read echo: session: no path became active within the resume timeout
+FAIL
+FAIL	marmot/internal/session	30.282s
+ok  	marmot/internal/socks5	4.016s
+ok  	marmot/internal/steering	3.683s
+ok  	marmot/internal/store	6.498s
+ok  	marmot/internal/telemetry	1.692s
+?   	marmot/internal/testports	[no test files]
+ok  	marmot/internal/transport	2.843s
+ok  	marmot/internal/transport/cover	3.347s
+ok  	marmot/internal/transport/grpc	0.336s
+ok  	marmot/internal/transport/https	3.462s
+ok  	marmot/internal/transport/httpx	3.210s
+ok  	marmot/internal/transport/kcp	2.176s
+ok  	marmot/internal/transport/quic	4.517s
+ok  	marmot/internal/transport/tcp	1.378s
+ok  	marmot/internal/transport/tls	3.086s
+ok  	marmot/internal/transport/udp	3.049s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+ok  	marmot/test/smoke	23.659s
+ok  	marmot/tools/ledgercheck	1.352s
+?   	marmot/tools/ledgercheck/cmd	[no test files]
+FAIL
