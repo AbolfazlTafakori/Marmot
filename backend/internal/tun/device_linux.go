@@ -43,26 +43,33 @@ func OpenRoutes(name string, local, peer netip.Addr, mtu int, routes Routes) (*o
 	if err != nil {
 		return nil, err
 	}
-	if err := netlink.LinkSetMTU(link, mtu); err != nil {
+	if err := configure(link, local, peer, mtu, routes); err != nil {
 		return nil, err
+	}
+	ok = true
+	// Register with the Go poller only after TUNSETIFF attaches the queue.
+	return os.NewFile(uintptr(fd), name), nil
+}
+
+func configure(link netlink.Link, local, peer netip.Addr, mtu int, routes Routes) error {
+	if err := netlink.LinkSetMTU(link, mtu); err != nil {
+		return err
 	}
 	addr := &netlink.Addr{IPNet: &net.IPNet{IP: local.AsSlice(), Mask: net.CIDRMask(local.BitLen(), local.BitLen())}}
 	if local.Is6() {
 		addr.Flags = unix.IFA_F_NODAD
 	}
 	if err := netlink.AddrAdd(link, addr); err != nil {
-		return nil, err
+		return err
 	}
 	if err := netlink.LinkSetUp(link); err != nil {
-		return nil, err
+		return err
 	}
 	for _, prefix := range append([]netip.Prefix{netip.PrefixFrom(peer, peer.BitLen())}, routes.remote...) {
 		route := &netlink.Route{LinkIndex: link.Attrs().Index, Dst: &net.IPNet{IP: prefix.Addr().AsSlice(), Mask: net.CIDRMask(prefix.Bits(), peer.BitLen())}, Src: local.AsSlice(), Scope: netlink.SCOPE_LINK}
 		if err := netlink.RouteAdd(route); err != nil {
-			return nil, fmt.Errorf("add route %s: %w", prefix, err)
+			return fmt.Errorf("add route %s: %w", prefix, err)
 		}
 	}
-	ok = true
-	// Register with the Go poller only after TUNSETIFF attaches the queue.
-	return os.NewFile(uintptr(fd), name), nil
+	return nil
 }

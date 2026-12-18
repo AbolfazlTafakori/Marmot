@@ -40,7 +40,13 @@ func run() error {
 	pin := flag.String("peer-cert", "", "peer public leaf PEM")
 	near := flag.String("local-nets", "", "comma-separated private local prefixes")
 	far := flag.String("remote-nets", "", "comma-separated private peer prefixes")
+	mode := flag.String("kernel", "", "unencrypted kernel link on trusted underlay: gre, ip6gre, ipip, sit")
+	outer := flag.String("outer-local", "", "local underlay address")
+	target := flag.String("outer-peer", "", "remote underlay address")
 	flag.Parse()
+	if flag.NArg() != 0 {
+		return errors.New("unexpected positional argument")
+	}
 	a, err := netip.ParseAddr(*local)
 	if err != nil {
 		return err
@@ -56,6 +62,25 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if *mode != "" {
+		if *addr != "" || *cert != "" || *key != "" || *pin != "" || *listen || *near != "" || *far != "" {
+			return errors.New("kernel links are point-to-point only and cannot use TCP or TLS flags")
+		}
+		src, err := netip.ParseAddr(*outer)
+		if err != nil {
+			return err
+		}
+		dst, err := netip.ParseAddr(*target)
+		if err != nil {
+			return err
+		}
+		return tun.Kernel(ctx, *mode, *name, src, dst, a, b, *mtu)
+	}
+	if *outer != "" || *target != "" {
+		return errors.New("underlay flags require -kernel")
+	}
 	ep, err := netip.ParseAddrPort(*addr)
 	if err != nil || !ep.Addr().IsLoopback() || ep.Port() == 0 {
 		return errors.New("need loopback host and nonzero port")
@@ -64,8 +89,6 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	var ln net.Listener
 	if *listen {
 		var lc net.ListenConfig

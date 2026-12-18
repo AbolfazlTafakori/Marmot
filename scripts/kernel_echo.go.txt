@@ -1,0 +1,51 @@
+// UDP echo probe for the isolated two-container kernel link test.
+package main
+
+import (
+	"fmt"
+	"net"
+	"os"
+	"time"
+)
+
+func main() {
+	local, err := net.ResolveUDPAddr("udp", os.Args[1])
+	if err != nil {
+		panic(err)
+	}
+	peer, err := net.ResolveUDPAddr("udp", os.Args[2])
+	if err != nil {
+		panic(err)
+	}
+	conn, err := net.ListenUDP("udp", local)
+	if err != nil {
+		panic(err)
+	}
+	defer conn.Close()
+	buf := make([]byte, 1500)
+	for i := 0; i < 30; i++ {
+		if os.Args[3] == "send" {
+			if _, err := conn.WriteToUDP([]byte("marmot"), peer); err != nil {
+				panic(err)
+			}
+		}
+		if err := conn.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+			panic(err)
+		}
+		n, addr, err := conn.ReadFromUDP(buf)
+		if err != nil {
+			continue
+		}
+		if !addr.IP.Equal(peer.IP) || addr.Port != peer.Port || string(buf[:n]) != "marmot" {
+			panic("unexpected datagram")
+		}
+		if os.Args[3] == "echo" {
+			if _, err := conn.WriteToUDP(buf[:n], peer); err != nil {
+				panic(err)
+			}
+		}
+		fmt.Println("verified", local, peer)
+		return
+	}
+	panic("no reply")
+}
