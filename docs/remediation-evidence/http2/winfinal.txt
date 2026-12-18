@@ -1,0 +1,38 @@
+ok  	marmot/cmd/marmot	2.266s
+ok  	marmot/internal/api	42.451s
+ok  	marmot/internal/config	2.435s
+ok  	marmot/internal/controller	1.496s
+ok  	marmot/internal/core	1.601s
+ok  	marmot/internal/crypto	1.915s
+ok  	marmot/internal/doctor	2.318s
+ok  	marmot/internal/fec	1.733s
+ok  	marmot/internal/forwarder	2.406s
+ok  	marmot/internal/frame	2.146s
+ok  	marmot/internal/link	0.517s
+ok  	marmot/internal/mesh	1.006s
+ok  	marmot/internal/node	35.243s
+ok  	marmot/internal/proxyproto	1.205s
+ok  	marmot/internal/scheduler	0.943s
+ok  	marmot/internal/session	13.493s
+ok  	marmot/internal/socks5	2.082s
+ok  	marmot/internal/steering	1.756s
+ok  	marmot/internal/store	2.278s
+ok  	marmot/internal/telemetry	1.397s
+?   	marmot/internal/testcert	[no test files]
+?   	marmot/internal/testports	[no test files]
+ok  	marmot/internal/transport	1.175s
+ok  	marmot/internal/transport/cover	2.154s
+ok  	marmot/internal/transport/grpc	0.255s
+ok  	marmot/internal/transport/https	1.716s
+ok  	marmot/internal/transport/httpx	1.200s
+ok  	marmot/internal/transport/kcp	1.234s
+ok  	marmot/internal/transport/quic	3.876s
+ok  	marmot/internal/transport/tcp	1.050s
+ok  	marmot/internal/transport/tls	1.774s
+ok  	marmot/internal/transport/udp	1.731s
+?   	marmot/internal/transport/ws	[no test files]
+?   	marmot/internal/webui	[no test files]
+?   	marmot/test/chaos/client	[no test files]
+ok  	marmot/test/smoke	14.752s
+ok  	marmot/tools/ledgercheck	0.880s
+?   	marmot/tools/ledgercheck/cmd	[no test files]

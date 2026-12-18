@@ -1,0 +1,117 @@
+=== RUN   TestEndToEndCapacity
+    capacity_e2e_test.go:123: clients=100 round=0 backendA=50 backendB=50 failures=0 elapsed=2.234072426s heapMiB=10 goroutines=579
+    capacity_e2e_test.go:123: clients=100 round=1 backendA=50 backendB=50 failures=0 elapsed=33.525149ms heapMiB=10 goroutines=579
+    capacity_e2e_test.go:123: clients=100 round=2 backendA=50 backendB=50 failures=0 elapsed=7.232774ms heapMiB=10 goroutines=579
+    capacity_e2e_test.go:123: clients=100 round=3 backendA=50 backendB=50 failures=0 elapsed=16.514473ms heapMiB=10 goroutines=579
+    capacity_e2e_test.go:123: clients=1000 round=0 backendA=500 backendB=500 failures=0 elapsed=2.48877954s heapMiB=73 goroutines=5079
+    capacity_e2e_test.go:123: clients=1000 round=1 backendA=500 backendB=500 failures=0 elapsed=100.14672ms heapMiB=74 goroutines=5079
+    capacity_e2e_test.go:123: clients=1000 round=2 backendA=500 backendB=500 failures=0 elapsed=142.664039ms heapMiB=75 goroutines=5079
+    capacity_e2e_test.go:123: clients=1000 round=3 backendA=500 backendB=500 failures=0 elapsed=96.514916ms heapMiB=76 goroutines=5079
+    capacity_e2e_test.go:123: clients=10000 round=0 backendA=5000 backendB=5000 failures=0 elapsed=6.004486287s heapMiB=701 goroutines=50079
+    capacity_e2e_test.go:123: clients=10000 round=1 backendA=5000 backendB=5000 failures=0 elapsed=1.079580832s heapMiB=719 goroutines=50079
+    capacity_e2e_test.go:123: clients=10000 round=2 backendA=5000 backendB=5000 failures=0 elapsed=1.040154486s heapMiB=726 goroutines=50079
+    capacity_e2e_test.go:123: clients=10000 round=3 backendA=5000 backendB=5000 failures=0 elapsed=886.7328ms heapMiB=734 goroutines=50079
+--- PASS: TestEndToEndCapacity (17.14s)
+PASS
+ok  	marmot/internal/node	17.748s
+File: node.test
+Build ID: 1a3b0cd42ca2e8e7304d24cf8327e1568440dc25
+Type: cpu
+Time: 2026-12-18 18:20:11 UTC
+Duration: 17.14s, Total samples = 40.30s (235.09%)
+Showing nodes accounting for 27.81s, 69.01% of 40.30s total
+Dropped 454 nodes (cum <= 0.20s)
+Showing top 12 nodes out of 211
+      flat  flat%   sum%        cum   cum%
+    22.39s 55.56% 55.56%     22.39s 55.56%  internal/runtime/syscall/linux.Syscall6
+     1.17s  2.90% 58.46%      1.17s  2.90%  runtime.memmove
+     0.84s  2.08% 60.55%      0.84s  2.08%  runtime.futex
+     0.70s  1.74% 62.28%      0.74s  1.84%  runtime.stackpoolalloc
+     0.43s  1.07% 63.35%      0.65s  1.61%  runtime.chansend
+     0.39s  0.97% 64.32%      1.48s  3.67%  runtime.selectgo
+     0.36s  0.89% 65.21%      0.37s  0.92%  runtime.gopark
+     0.35s  0.87% 66.08%      0.38s  0.94%  runtime.tryDeferToSpanScan
+     0.30s  0.74% 66.82%      0.32s  0.79%  runtime.casgstatus
+     0.30s  0.74% 67.57%      0.30s  0.74%  runtime.step
+     0.29s  0.72% 68.29%      0.29s  0.72%  runtime.asyncPreempt
+     0.29s  0.72% 69.01%      0.29s  0.72%  runtime.memclrNoHeapPointers
+File: node.test
+Build ID: 1a3b0cd42ca2e8e7304d24cf8327e1568440dc25
+Type: alloc_space
+Time: 2026-12-18 18:20:28 UTC
+Showing nodes accounting for 714.06MB, 89.22% of 800.35MB total
+Dropped 156 nodes (cum <= 4MB)
+Showing top 12 nodes out of 74
+      flat  flat%   sum%        cum   cum%
+  327.57MB 40.93% 40.93%   327.57MB 40.93%  marmot/internal/session.(*recvBuf).ensure
+  124.15MB 15.51% 56.44%   208.96MB 26.11%  marmot/internal/session.newMPStream
+   80.31MB 10.03% 66.47%    80.31MB 10.03%  marmot/internal/session.newRing (inline)
+   78.65MB  9.83% 76.30%    78.65MB  9.83%  marmot/internal/core.init.func1
+   34.57MB  4.32% 80.62%    34.57MB  4.32%  runtime.mallocgc
+   20.25MB  2.53% 83.15%    21.75MB  2.72%  context.(*cancelCtx).propagateCancel
+      19MB  2.37% 85.52%       19MB  2.37%  marmot/internal/core.(*QuotaCounter).Reserve
+    8.02MB  1.00% 86.53%     8.02MB  1.00%  time.newTimer
+       6MB  0.75% 87.28%    14.09MB  1.76%  context.WithDeadlineCause
+    5.54MB  0.69% 87.97%     5.54MB  0.69%  marmot/internal/session.(*MPSession).appendNewLocked
+       5MB  0.62% 88.59%        5MB  0.62%  marmot/internal/session.(*MPSession).Stats
+       5MB  0.62% 89.22%    31.06MB  3.88%  net.(*Dialer).DialContext
+File: node.test
+Build ID: 1a3b0cd42ca2e8e7304d24cf8327e1568440dc25
+Type: delay
+Time: 2026-12-18 18:20:28 UTC
+Showing nodes accounting for 3474.20s, 99.86% of 3479.03s total
+Dropped 412 nodes (cum <= 17.40s)
+Showing top 12 nodes out of 32
+      flat  flat%   sum%        cum   cum%
+  3474.20s 99.86% 99.86%   3474.49s 99.87%  sync.(*Mutex).Unlock (inline)
+         0     0% 99.86%   1117.75s 32.13%  marmot/internal/core.Pipe
+         0     0% 99.86%   1581.56s 45.46%  marmot/internal/core.Pipe.func1
+         0     0% 99.86%   2684.88s 77.17%  marmot/internal/core.copyPooled
+         0     0% 99.86%    972.18s 27.94%  marmot/internal/forwarder.(*Forwarder).ServeScoped
+         0     0% 99.86%    972.18s 27.94%  marmot/internal/forwarder.(*Forwarder).serveTCP
+         0     0% 99.86%     23.25s  0.67%  marmot/internal/node.(*Node).Stop
+         0     0% 99.86%    978.52s 28.13%  marmot/internal/node.(*Node).serveSession.func1.1
+         0     0% 99.86%     23.25s  0.67%  marmot/internal/node.(*Node).stopLocked
+         0     0% 99.86%   2246.92s 64.58%  marmot/internal/node.(*shapedStream).Read
+         0     0% 99.86%       439s 12.62%  marmot/internal/node.(*shapedStream).Write
+         0     0% 99.86%   2246.92s 64.58%  marmot/internal/node.(*shapedStream).readPayload
+File: node.test
+Build ID: 1a3b0cd42ca2e8e7304d24cf8327e1568440dc25
+Type: delay
+Time: 2026-12-18 18:20:28 UTC
+Showing nodes accounting for 49.94hrs, 100% of 49.94hrs total
+Dropped 133 nodes (cum <= 0.25hrs)
+Showing top 12 nodes out of 17
+      flat  flat%   sum%        cum   cum%
+  47.83hrs 95.77% 95.77%   47.83hrs 95.77%  runtime.selectgo
+   1.03hrs  2.06% 97.84%    1.03hrs  2.06%  sync.(*Mutex).Lock (inline)
+   0.81hrs  1.62% 99.46%    0.81hrs  1.62%  sync.(*WaitGroup).Wait
+   0.27hrs  0.54%   100%    0.27hrs  0.54%  runtime.chanrecv1
+         0     0%   100%   24.92hrs 49.89%  marmot/internal/core.Pipe
+         0     0%   100%   24.56hrs 49.18%  marmot/internal/core.Pipe.func1
+         0     0%   100%   48.67hrs 97.44%  marmot/internal/core.copyPooled
+         0     0%   100%   24.27hrs 48.60%  marmot/internal/forwarder.(*Forwarder).ServeScoped
+         0     0%   100%   24.27hrs 48.60%  marmot/internal/forwarder.(*Forwarder).serveTCP
+         0     0%   100%   24.27hrs 48.61%  marmot/internal/node.(*Node).serveSession.func1.1
+         0     0%   100%   48.49hrs 97.10%  marmot/internal/node.(*shapedStream).Read
+         0     0%   100%   48.49hrs 97.10%  marmot/internal/node.(*shapedStream).readPayload
+File: node.test
+Build ID: 1a3b0cd42ca2e8e7304d24cf8327e1568440dc25
+Type: inuse_space
+Time: 2026-12-18 18:20:28 UTC
+Showing nodes accounting for 112.48MB, 99.10% of 113.50MB total
+Dropped 33 nodes (cum <= 0.57MB)
+Showing top 12 nodes out of 28
+      flat  flat%   sum%        cum   cum%
+   78.65MB 69.29% 69.29%    78.65MB 69.29%  marmot/internal/core.init.func1
+   32.78MB 28.88% 98.18%    32.78MB 28.88%  runtime.mallocgc
+    1.05MB  0.92% 99.10%     1.05MB  0.92%  sync.(*poolChain).pushHead
+         0     0% 99.10%    78.65MB 69.29%  marmot/internal/core.GetBuf
+         0     0% 99.10%    41.58MB 36.63%  marmot/internal/core.Pipe
+         0     0% 99.10%    38.12MB 33.58%  marmot/internal/core.Pipe.func1
+         0     0% 99.10%     1.05MB  0.92%  marmot/internal/core.PutBuf
+         0     0% 99.10%    79.70MB 70.22%  marmot/internal/core.copyPooled
+         0     0% 99.10%     1.05MB  0.92%  marmot/internal/core.copyPooled.func1
+         0     0% 99.10%    20.54MB 18.10%  marmot/internal/forwarder.(*Forwarder).ServeScoped
+         0     0% 99.10%    20.54MB 18.10%  marmot/internal/forwarder.(*Forwarder).serveTCP
+         0     0% 99.10%    20.54MB 18.10%  marmot/internal/node.(*Node).serveSession.func1.1

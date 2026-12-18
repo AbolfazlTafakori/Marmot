@@ -1,0 +1,76 @@
+=== RUN   TestHTTPSUpgrade
+--- PASS: TestHTTPSUpgrade (0.06s)
+=== RUN   TestHTTP2Stream
+--- PASS: TestHTTP2Stream (0.09s)
+=== RUN   TestHTTP2CancelBeforeHeaders
+--- PASS: TestHTTP2CancelBeforeHeaders (0.01s)
+=== RUN   TestHTTPSUpgrade
+--- PASS: TestHTTPSUpgrade (0.06s)
+=== RUN   TestHTTP2Stream
+--- PASS: TestHTTP2Stream (0.06s)
+=== RUN   TestHTTP2CancelBeforeHeaders
+--- PASS: TestHTTP2CancelBeforeHeaders (0.02s)
+=== RUN   TestHTTPSUpgrade
+--- PASS: TestHTTPSUpgrade (0.07s)
+=== RUN   TestHTTP2Stream
+--- PASS: TestHTTP2Stream (0.09s)
+=== RUN   TestHTTP2CancelBeforeHeaders
+--- PASS: TestHTTP2CancelBeforeHeaders (0.02s)
+PASS
+ok  	marmot/internal/transport/https	1.612s
+=== RUN   TestTransportsEndToEnd
+=== RUN   TestTransportsEndToEnd/https
+=== RUN   TestTransportsEndToEnd/http2
+=== RUN   TestTransportsEndToEnd/kcp
+=== RUN   TestTransportsEndToEnd/kcp#01
+=== RUN   TestTransportsEndToEnd/ws
+=== RUN   TestTransportsEndToEnd/ws#01
+=== RUN   TestTransportsEndToEnd/grpc
+=== RUN   TestTransportsEndToEnd/grpc#01
+--- PASS: TestTransportsEndToEnd (0.72s)
+    --- PASS: TestTransportsEndToEnd/https (0.13s)
+    --- PASS: TestTransportsEndToEnd/http2 (0.14s)
+    --- PASS: TestTransportsEndToEnd/kcp (0.08s)
+    --- PASS: TestTransportsEndToEnd/kcp#01 (0.07s)
+    --- PASS: TestTransportsEndToEnd/ws (0.07s)
+    --- PASS: TestTransportsEndToEnd/ws#01 (0.07s)
+    --- PASS: TestTransportsEndToEnd/grpc (0.07s)
+    --- PASS: TestTransportsEndToEnd/grpc#01 (0.08s)
+=== RUN   TestTransportsEndToEnd
+=== RUN   TestTransportsEndToEnd/https
+=== RUN   TestTransportsEndToEnd/http2
+=== RUN   TestTransportsEndToEnd/kcp
+=== RUN   TestTransportsEndToEnd/kcp#01
+=== RUN   TestTransportsEndToEnd/ws
+=== RUN   TestTransportsEndToEnd/ws#01
+=== RUN   TestTransportsEndToEnd/grpc
+=== RUN   TestTransportsEndToEnd/grpc#01
+--- PASS: TestTransportsEndToEnd (0.62s)
+    --- PASS: TestTransportsEndToEnd/https (0.09s)
+    --- PASS: TestTransportsEndToEnd/http2 (0.07s)
+    --- PASS: TestTransportsEndToEnd/kcp (0.07s)
+    --- PASS: TestTransportsEndToEnd/kcp#01 (0.07s)
+    --- PASS: TestTransportsEndToEnd/ws (0.08s)
+    --- PASS: TestTransportsEndToEnd/ws#01 (0.07s)
+    --- PASS: TestTransportsEndToEnd/grpc (0.08s)
+    --- PASS: TestTransportsEndToEnd/grpc#01 (0.09s)
+=== RUN   TestTransportsEndToEnd
+=== RUN   TestTransportsEndToEnd/https
+=== RUN   TestTransportsEndToEnd/http2
+=== RUN   TestTransportsEndToEnd/kcp
+=== RUN   TestTransportsEndToEnd/kcp#01
+=== RUN   TestTransportsEndToEnd/ws
+=== RUN   TestTransportsEndToEnd/ws#01
+=== RUN   TestTransportsEndToEnd/grpc
+=== RUN   TestTransportsEndToEnd/grpc#01
+--- PASS: TestTransportsEndToEnd (0.66s)
+    --- PASS: TestTransportsEndToEnd/https (0.08s)
+    --- PASS: TestTransportsEndToEnd/http2 (0.08s)
+    --- PASS: TestTransportsEndToEnd/kcp (0.09s)
+    --- PASS: TestTransportsEndToEnd/kcp#01 (0.08s)
+    --- PASS: TestTransportsEndToEnd/ws (0.09s)
+    --- PASS: TestTransportsEndToEnd/ws#01 (0.06s)
+    --- PASS: TestTransportsEndToEnd/grpc (0.06s)
+    --- PASS: TestTransportsEndToEnd/grpc#01 (0.12s)
+PASS
+ok  	marmot/internal/node	3.118s
