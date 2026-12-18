@@ -110,6 +110,34 @@ paths:
       responses:
         '204': { description: Disabled }
 
+  /system/units/{name}/profile:
+    parameters:
+      - in: path
+        name: name
+        required: true
+        schema: { type: string }
+    get:
+      summary: Read registered unit profile without credentials
+      responses:
+        '200':
+          description: Redacted profile or empty revision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UnitProfile' }
+    put:
+      summary: Save a profile for next service start
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UnitProfile' }
+      responses:
+        '200':
+          description: Saved profile without credentials
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UnitProfile' }
+        '409': { description: Profile changed or busy }
   /system/units:
     get:
       summary: List locally registered service instances (owner)
@@ -872,12 +900,35 @@ components:
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
 
   schemas:
+    UnitProfile:
+      type: object
+      required: [revision, profile]
+      properties:
+        revision: { type: string }
+        profile:
+          type: object
+          required: [mode, role, addr]
+          properties:
+            mode: { type: string }
+            role: { type: string }
+            addr: { type: string }
+            peer: { type: string }
+            local: { type: string }
+            mtu: { type: integer }
+            near: { type: string }
+            far: { type: string }
+            device: { type: string }
+            serverName: { type: string }
+            id: { type: string, writeOnly: true }
+            path: { type: string }
+            source: { type: string }
     ManagedUnit:
       type: object
       required: [name, state]
       properties:
         name: { type: string }
         state: { type: string }
+        editable: { type: boolean }
     DoctorRequest:
       type: object
       properties:

@@ -1,0 +1,4 @@
+[Service]
+StandardInput=null
+ExecStart=
+ExecStart=/usr/local/bin/marmot-carrier profile marmot-carrier@%i /usr/local/bin/xray

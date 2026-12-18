@@ -241,6 +241,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/units/{name}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        /** Read registered unit profile without credentials */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Redacted profile or empty revision */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnitProfile"];
+                    };
+                };
+            };
+        };
+        /** Save a profile for next service start */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UnitProfile"];
+                };
+            };
+            responses: {
+                /** @description Saved profile without credentials */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnitProfile"];
+                    };
+                };
+                /** @description Profile changed or busy */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/units": {
         parameters: {
             query?: never;
@@ -2018,9 +2091,28 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        UnitProfile: {
+            revision: string;
+            profile: {
+                mode: string;
+                role: string;
+                addr: string;
+                peer?: string;
+                local?: string;
+                mtu?: number;
+                near?: string;
+                far?: string;
+                device?: string;
+                serverName?: string;
+                id?: string;
+                path?: string;
+                source?: string;
+            };
+        };
         ManagedUnit: {
             name: string;
             state: string;
+            editable?: boolean;
         };
         DoctorRequest: {
             peer?: string;

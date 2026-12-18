@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"marmot/internal/serviceprofile"
 	"marmot/internal/tun"
 )
 
@@ -43,7 +44,24 @@ func run() error {
 	mode := flag.String("kernel", "", "unencrypted kernel link on trusted underlay: gre, ip6gre, ipip, sit")
 	outer := flag.String("outer-local", "", "local underlay address")
 	target := flag.String("outer-peer", "", "remote underlay address")
+	managed := flag.String("profile", "", "registered TUN service name")
 	flag.Parse()
+	if *managed != "" {
+		if flag.NFlag() != 1 {
+			return errors.New("profile cannot be mixed with CLI settings")
+		}
+		p, err := serviceprofile.Load(*managed)
+		if err != nil {
+			return err
+		}
+		if p.Mode != "tun" {
+			return errors.New("expected TUN profile")
+		}
+		dir := serviceprofile.Credentials(*managed)
+		*name, *local, *remote, *addr, *mtu, *listen = p.Device, p.Local, p.Peer, p.Addr, p.MTU, p.Role == "server"
+		*near, *far = p.Near, p.Far
+		*cert, *key, *pin = dir+"cert.pem", dir+"key.pem", dir+"peer.pem"
+	}
 	if flag.NArg() != 0 {
 		return errors.New("unexpected positional argument")
 	}

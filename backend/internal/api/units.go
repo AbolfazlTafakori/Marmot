@@ -6,26 +6,32 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
+
+	"marmot/internal/serviceprofile"
 )
 
 type unitRegistry struct {
+	dir   string
 	names []string
 	run   func(context.Context, string, string) (string, error)
 	busy  sync.Map
 }
 type unitView struct {
-	Name  string `json:"name"`
-	State string `json:"state"`
+	Name     string `json:"name"`
+	State    string `json:"state"`
+	Editable bool   `json:"editable,omitempty"`
 }
 
-var allowedUnit = regexp.MustCompile("^marmot-(carrier|tun)@[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
+var allowedUnit = serviceprofile.Name
 
 func localUnits() (*unitRegistry, error) {
 	u := &unitRegistry{names: strings.Fields(os.Getenv("MARMOT_MANAGED_UNITS")), run: systemUnit}
+	if os.Getenv("MARMOT_MANAGED_PROFILES") == "1" {
+		u.dir = serviceprofile.Directory
+	}
 	seen := map[string]bool{}
 	for _, name := range u.names {
 		if !allowedUnit.MatchString(name) || seen[name] || len(u.names) > 64 {
@@ -62,7 +68,7 @@ func (u *unitRegistry) state(ctx context.Context, name string) unitView {
 	if err != nil {
 		state = "unknown"
 	}
-	return unitView{name, state}
+	return unitView{name, state, u.dir != ""}
 }
 func (s *Server) listUnits(w http.ResponseWriter, r *http.Request, _ *authCtx) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)

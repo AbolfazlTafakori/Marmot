@@ -1,0 +1,174 @@
+import { useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { api, call, type Schemas } from '@/shared/api/client';
+import { ErrorMessage, Loading } from '@/shared/ui';
+
+type Props = { name: string; fa: boolean };
+type RecordView = Schemas['UnitProfile'];
+type Fields = RecordView['profile'];
+
+export function UnitEditor({ name, fa }: Props) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="rounded border px-3 py-1"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen(!open);
+        }}
+      >
+        {open ? (fa ? 'بستن' : 'Close') : fa ? 'پروفایل' : 'Profile'}
+      </button>
+      {open && <LoadProfile name={name} fa={fa} />}
+    </>
+  );
+}
+
+function LoadProfile({ name, fa }: Props) {
+  const query = useQuery({
+    queryKey: ['unit-profile', name],
+    queryFn: () => call(api.GET('/system/units/{name}/profile', { params: { path: { name } } })),
+    refetchOnWindowFocus: false,
+    retry: false,
+    gcTime: 0,
+  });
+  return (
+    <div className="w-full">
+      {query.error ? (
+        <ErrorMessage error={query.error} />
+      ) : query.data ? (
+        <Editor key={name} name={name} fa={fa} initial={query.data} />
+      ) : (
+        <Loading />
+      )}
+    </div>
+  );
+}
+
+function Editor({ name, fa, initial }: Props & { initial: RecordView }) {
+  const tun = name.startsWith('marmot-tun@');
+  const blank: Fields = {
+    mode: tun ? 'tun' : 'xhttp',
+    role: 'client',
+    addr: '',
+    ...(tun ? { mtu: 1400 } : {}),
+  };
+  const [draft, setDraft] = useState<RecordView>(
+    initial.revision ? initial : { revision: '', profile: blank },
+  );
+  const form = draft.profile;
+  const save = useMutation({
+    mutationFn: () =>
+      call(api.PUT('/system/units/{name}/profile', { params: { path: { name } }, body: draft })),
+    onSuccess: (result) => {
+      setDraft(result);
+    },
+  });
+  function update(patch: Partial<Fields>) {
+    save.reset();
+    setDraft({ ...draft, profile: { ...form, ...patch } });
+  }
+  const field = (key: keyof Fields, en: string, ir: string, hint = '', required = true) => (
+    <label className="grid gap-1">
+      {fa ? ir : en}
+      <input
+        className="rounded border bg-transparent p-2"
+        dir="ltr"
+        type={key === 'id' ? 'password' : key === 'mtu' ? 'number' : 'text'}
+        autoComplete={key === 'id' ? 'new-password' : 'off'}
+        required={required}
+        placeholder={hint}
+        value={form[key] ?? ''}
+        onChange={(e) => {
+          update({ [key]: key === 'mtu' ? Number(e.target.value) : e.target.value });
+        }}
+      />
+    </label>
+  );
+  const server = form.role === 'server';
+  return (
+    <form
+      className="space-y-3 rounded-lg border p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!save.isPending) save.mutate();
+      }}
+    >
+      <p>
+        {fa
+          ? 'ذخیره، اتصال فعال را تغییر نمی‌دهد. برای اعمال، سرویس را شروع یا دوباره راه‌اندازی کنید.'
+          : 'Changes apply on the next service start or restart.'}
+      </p>
+      <fieldset disabled={save.isPending} className="grid gap-3 md:grid-cols-2">
+        {!tun && (
+          <label>
+            {fa ? 'روش' : 'Mode'}{' '}
+            <select
+              value={form.mode}
+              onChange={(e) => {
+                update({ mode: e.target.value, path: '' });
+              }}
+            >
+              <option value="xhttp">XHTTP</option>
+              <option value="vision">Vision</option>
+            </select>
+          </label>
+        )}
+        <label>
+          {fa ? 'نقش' : 'Role'}{' '}
+          <select
+            value={form.role}
+            onChange={(e) => {
+              update({ role: e.target.value, source: '', addr: '', peer: '' });
+            }}
+          >
+            <option value="client">{fa ? 'کلاینت' : 'Client'}</option>
+            <option value="server">{fa ? 'سرور' : 'Server'}</option>
+          </select>
+        </label>
+        {tun ? (
+          <>
+            {field('device', 'Interface', 'رابط', 'mt0')}
+            {field('addr', 'Local TCP mapping', 'نگاشت محلی TCP', '127.0.0.1:9000')}
+            {field('local', 'Local IP', 'آدرس محلی', 'fd44::1')}
+            {field('peer', 'Peer IP', 'آدرس همتا', 'fd44::2')}
+            {field('mtu', 'MTU', 'MTU')}
+            {field('near', 'Local networks', 'شبکه‌های محلی', 'fd55::/64', false)}
+            {field('far', 'Remote networks', 'شبکه‌های دور', 'fd66::/64', false)}
+          </>
+        ) : (
+          <>
+            {field('addr', 'Listen', 'شنود', server ? '0.0.0.0:443' : '127.0.0.1:9000')}
+            {field(
+              'peer',
+              server ? 'Local backend' : 'Remote endpoint',
+              server ? 'سرویس محلی' : 'مقصد',
+              server ? '127.0.0.1:9000' : '192.0.2.1:443',
+            )}
+            {field('serverName', 'TLS name', 'نام TLS', 'example.org')}
+            {form.mode === 'xhttp' && field('path', 'Path', 'مسیر', '/link')}
+            {!server && field('source', 'Source IP', 'آدرس مبدأ', '', false)}
+            {field(
+              'id',
+              'UUID',
+              'شناسه UUID',
+              draft.revision ? (fa ? 'خالی برای حفظ مقدار فعلی' : 'Leave blank to keep current') : '',
+              !draft.revision,
+            )}
+          </>
+        )}
+        <button type="submit" className="rounded bg-emerald-700 px-3 py-2 text-white">
+          {fa ? 'ذخیره پروفایل' : 'Save profile'}
+        </button>
+      </fieldset>
+      {save.isSuccess && (
+        <p role="status">
+          {fa ? 'ذخیره شد. برای اعمال سرویس را راه‌اندازی کنید.' : 'Saved. Start or restart to apply.'}
+        </p>
+      )}
+      <ErrorMessage error={save.error} />
+    </form>
+  );
+}

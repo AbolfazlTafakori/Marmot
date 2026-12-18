@@ -1,0 +1,4 @@
+[Service]
+EnvironmentFile=
+ExecStart=
+ExecStart=/usr/local/bin/marmot-tun -profile marmot-tun@%i

@@ -1,3 +1,4 @@
+import { UnitEditor } from './UnitEditor';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, call } from '@/shared/api/client';
@@ -47,7 +48,7 @@ export function ManagedUnits({ fa }: { fa: boolean }) {
             : 'No services registered in MARMOT_MANAGED_UNITS.'}
         </p>
       )}
-      {units.data?.map(({ name, state }) => (
+      {units.data?.map(({ name, state, editable }) => (
         <div key={name} className="flex flex-wrap items-center gap-3">
           <code dir="ltr" className="break-all">
             {name}
@@ -68,6 +69,7 @@ export function ManagedUnits({ fa }: { fa: boolean }) {
                 {labels[action]}
               </button>
             ))}
+          {editable && <UnitEditor name={name} fa={fa} />}
         </div>
       ))}
       {pending && (

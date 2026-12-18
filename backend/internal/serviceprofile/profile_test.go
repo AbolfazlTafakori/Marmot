@@ -1,0 +1,36 @@
+package serviceprofile
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestProfileLimitsAndRoles(t *testing.T) {
+	const name = "marmot-carrier@edge"
+	good := Profile{Mode: "xhttp", Role: "client", Addr: "127.0.0.1:8000", Peer: "192.0.2.1:443", ServerName: "example.org", ID: "a1234567-0000-4040-8040-a12345678901", Path: "/example"}
+	if err := good.Validate(name); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []func(*Profile){
+		func(p *Profile) { p.Addr = "0.0.0.0:8000" },
+		func(p *Profile) { p.Role = "server" },
+		func(p *Profile) { p.Path = "/../foo" },
+		func(p *Profile) { p.Source = "fd44::1" },
+		func(p *Profile) { p.ID = "" },
+		func(p *Profile) { p.Mode = "vision" },
+	} {
+		p := good
+		change(&p)
+		if p.Validate(name) == nil {
+			t.Fatal("invalid carrier accepted")
+		}
+	}
+	for _, raw := range []string{"{}{}", strings.Repeat(" ", Limit+1) + "{}", "{\"command\":\"bad\"}"} {
+		if _, err := Read(name, strings.NewReader(raw)); err == nil {
+			t.Fatal("invalid JSON accepted")
+		}
+	}
+	if good.Validate("marmot-tun@link") == nil || good.Validate("marmot-carrier@../other") == nil {
+		t.Fatal("wrong unit")
+	}
+}

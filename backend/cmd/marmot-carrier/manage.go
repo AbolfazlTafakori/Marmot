@@ -3,9 +3,11 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net/netip"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -13,18 +15,57 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"marmot/internal/serviceprofile"
 )
 
 func dispatch(args []string, in io.Reader, out io.Writer) error {
+	if len(args) == 3 && args[0] == "profile" {
+		bin := args[len(args)-1]
+		p, err := serviceprofile.Load(args[1])
+		if err != nil {
+			return err
+		}
+		in, err = managedInput(args[1], p)
+		if err != nil {
+			return err
+		}
+		return runManaged(bin, in)
+	}
 	if len(args) == 0 {
 		return render(in, out)
 	}
 	if len(args) != 2 || args[0] != "run" || !filepath.IsAbs(args[1]) {
 		return errors.New("usage: marmot-carrier [run /absolute/path/to/xray]")
 	}
+	return runManaged(args[1], in)
+}
+
+func runManaged(bin string, in io.Reader) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	return manage(ctx, args[1], in, os.Stderr)
+	return manage(ctx, bin, in, os.Stderr)
+}
+
+func managedInput(name string, p serviceprofile.Profile) (io.Reader, error) {
+	if err := p.Validate(name); err != nil {
+		return nil, err
+	}
+	if p.Mode == "tun" {
+		return nil, errors.New("expected carrier profile")
+	}
+	c := profile{Mode: p.Mode, Role: p.Role, ID: p.ID, ServerName: p.ServerName, Path: p.Path, Listen: netip.MustParseAddrPort(p.Addr)}
+	if p.Role == "server" {
+		dir := serviceprofile.Credentials(name)
+		c.Local, c.CertFile, c.KeyFile = netip.MustParseAddrPort(p.Peer), dir+"cert.pem", dir+"key.pem"
+	} else {
+		c.Remote = netip.MustParseAddrPort(p.Peer)
+		if p.Source != "" {
+			c.Source = netip.MustParseAddr(p.Source)
+		}
+	}
+	b, err := json.Marshal([]profile{c})
+	return bytes.NewReader(b), err
 }
 
 func manage(ctx context.Context, bin string, in io.Reader, events io.Writer) error {
