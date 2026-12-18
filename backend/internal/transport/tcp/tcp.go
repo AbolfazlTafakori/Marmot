@@ -69,6 +69,13 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 	if err != nil {
 		return nil, err
 	}
+	localOnly, err := transport.BoolOption(cfg.Options, "loopback_only", false)
+	if err != nil {
+		return nil, err
+	}
+	if localOnly {
+		cfg.Addr = netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), cfg.Addr.Port())
+	}
 	l, err := ListenTCP(ctx, cfg.Addr)
 	if err != nil {
 		return nil, err
