@@ -99,7 +99,11 @@ func New(cfg Config) (*Server, error) {
 		fallback := s.units.run
 		s.units.run = func(ctx context.Context, action, name string) (string, error) {
 			if cfg.Native.Owns(name) {
-				return cfg.Native.Action(ctx, action, name)
+				state, err := cfg.Native.Action(ctx, action, name)
+				if err == nil && action != "status" {
+					err = cfg.Node.RefreshProfileListeners(name, action != "stop")
+				}
+				return state, err
 			}
 			return fallback(ctx, action, name)
 		}

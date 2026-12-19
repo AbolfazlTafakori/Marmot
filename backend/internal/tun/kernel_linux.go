@@ -65,6 +65,11 @@ func KernelUDP(ctx context.Context, mode, name string, src, dst, local, peer net
 
 // KernelKeyed adds a 32-bit GRE tunnel identifier. It is not authentication.
 func KernelKeyed(ctx context.Context, mode, name string, src, dst, local, peer netip.Addr, mtu, port int, key uint32) (err error) {
+	return KernelReady(ctx, mode, name, src, dst, local, peer, mtu, port, key, func() {})
+}
+
+// KernelReady signals readiness only after the link and its routes are installed.
+func KernelReady(ctx context.Context, mode, name string, src, dst, local, peer netip.Addr, mtu, port int, key uint32, ready func()) (err error) {
 	if err := ValidateKernel(mode, name, src, dst, local, peer, mtu, port, key); err != nil {
 		return err
 	}
@@ -118,6 +123,7 @@ func KernelKeyed(ctx context.Context, mode, name string, src, dst, local, peer n
 	if err := ConfigureLink(link, local, peer, mtu, Routes{}); err != nil {
 		return err
 	}
+	ready()
 	<-ctx.Done()
 	return nil
 }

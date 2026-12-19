@@ -3,14 +3,24 @@ package native
 import (
 	"context"
 	"errors"
+	"net/netip"
+	"strings"
 
 	"marmot/internal/serviceprofile"
+	"marmot/internal/tun"
 )
 
 func run(ctx context.Context, name string, ready func()) error {
 	p, err := serviceprofile.Load(name)
 	if err != nil {
 		return err
+	}
+	if strings.HasPrefix(name, "marmot-kernel@") {
+		return tun.KernelReady(ctx, p.Mode, p.Device, netip.MustParseAddr(p.Source), netip.MustParseAddr(p.Addr), netip.MustParseAddr(p.Local), netip.MustParseAddr(p.Peer), p.MTU, p.KernelPort, p.GREKey, ready)
+	}
+	if strings.HasPrefix(name, "marmot-tun@") {
+		dir := serviceprofile.Credentials(name)
+		return RunTunnel(ctx, p, dir+"cert.pem", dir+"key.pem", dir+"peer.pem", ready)
 	}
 	if p.Mode != "awg" {
 		return errors.New("unsupported native link mode")

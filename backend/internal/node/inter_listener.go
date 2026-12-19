@@ -88,18 +88,42 @@ func (il *interListener) close() {
 	il.wg.Wait()
 }
 
+// RefreshProfileListeners replaces sockets pinned to a former Linux interface
+// index. Only the affected unit is touched; sibling listeners keep accepting.
+func (n *Node) RefreshProfileListeners(name string, active bool) error {
+	if name == "" {
+		return errors.New("empty managed unit")
+	}
+	n.lifecycle.Lock()
+	defer n.lifecycle.Unlock()
+	n.mu.RLock()
+	running, cfg := n.running, n.cfg
+	n.mu.RUnlock()
+	if !running {
+		return ErrNotRunning
+	}
+	return n.reconcileListeners(cfg, name, active)
+}
+
 // applyListeners makes the running inter-node listeners match c: unchanged
 // ones stay, removed ones close, new ones open. A port_range listener of a
 // datagram transport (quic) binds every port of the range (ADR-0014 §3).
 // Transports this build does not have are skipped with a warning, so a
 // config written for a later phase still runs.
 func (n *Node) applyListeners(c *config.Config) error {
+	return n.reconcileListeners(c, "", true)
+}
+
+func (n *Node) reconcileListeners(c *config.Config, profile string, active bool) error {
 	n.mu.RLock()
 	ctx, acc, current := n.ctx, n.acceptor, n.listeners
 	n.mu.RUnlock()
 
 	want := map[string]config.TransportListen{}
 	for _, tl := range c.TransportListen {
+		if profile != "" && (!active || managedProfile(tl.Transport, tl.Options) != profile) {
+			continue
+		}
 		tr, err := transport.Get(tl.Transport)
 		if err != nil {
 			n.log.Warn("transport not available in this build; listener skipped", "transport", tl.Transport)
@@ -122,6 +146,14 @@ func (n *Node) applyListeners(c *config.Config) error {
 	next := map[string]*interListener{}
 	var stale []*interListener
 	for k, il := range current {
+		if profile != "" {
+			if il.profile == profile {
+				stale = append(stale, il)
+			} else {
+				next[k] = il
+			}
+			continue
+		}
 		if _, keep := want[k]; keep {
 			next[k] = il
 			delete(want, k)
