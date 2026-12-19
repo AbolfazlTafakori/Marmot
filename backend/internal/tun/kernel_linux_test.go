@@ -2,6 +2,7 @@ package tun
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/netip"
 	"os"
@@ -90,5 +91,24 @@ func TestEncapsulationPlan(t *testing.T) {
 	}
 	if _, _, err := encapPlan("gre", 41000); err == nil {
 		t.Fatal("port without encapsulation")
+	}
+}
+
+func TestKeyedGREBounds(t *testing.T) {
+	src, dst := netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("192.0.2.2")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	for _, tc := range []struct {
+		mode  string
+		port  int
+		key   uint32
+		valid bool
+	}{
+		{"gre", 0, 1, false}, {"xgre", 0, 0, false}, {"xgre", 1234, 1, false}, {"xgre", 0, 0xffffffff, true},
+	} {
+		err := KernelKeyed(ctx, tc.mode, "mtgre", src, dst, a, b, 1400, tc.port, tc.key)
+		if err == nil || errors.Is(err, context.Canceled) != tc.valid {
+			t.Fatal(tc, err)
+		}
 	}
 }

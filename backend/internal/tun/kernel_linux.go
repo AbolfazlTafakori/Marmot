@@ -63,13 +63,30 @@ func encapPlan(mode string, port int) (string, *netlink.Fou, error) {
 // KernelUDP also supports IPv4 underlays using Linux FOU or GUE.
 // Linux binds these ports on all addresses in the network namespace.
 func KernelUDP(ctx context.Context, mode, name string, src, dst, local, peer netip.Addr, mtu, port int) (err error) {
+	return KernelKeyed(ctx, mode, name, src, dst, local, peer, mtu, port, 0)
+}
+
+// KernelKeyed adds a 32-bit GRE tunnel identifier. It is not authentication.
+func KernelKeyed(ctx context.Context, mode, name string, src, dst, local, peer netip.Addr, mtu, port int, key uint32) (err error) {
+	if (key != 0) != (mode == "xgre") {
+		return errors.New("xgre alone requires a nonzero GRE key")
+	}
 	base, listener, err := encapPlan(mode, port)
 	if err != nil {
 		return err
 	}
+	if base == "xgre" {
+		base = "gre"
+	}
 	link, err := kernelLink(base, name, src, dst, local, peer, mtu)
 	if err != nil {
 		return err
+	}
+	if key != 0 {
+		gre := link.(*netlink.Gretun)
+		gre.IKey, gre.OKey = key, key
+		// TOS 1 selects inheritance from the inner IP packet on Linux.
+		gre.Ttl, gre.Tos, gre.PMtuDisc = 255, 1, 0
 	}
 	if err := ctx.Err(); err != nil {
 		return err
