@@ -298,8 +298,8 @@ func TestV2VIPDuplicated(t *testing.T) {
 		t.Fatal(err)
 	}
 	after := pathBytes(e.a)
-	// A copy whose original was acknowledged first is skipped, and on
-	// loopback acknowledgements are quick; most bytes must still go twice.
+	// Reserved copies survive early ACKs. Unreserved ranges may be skipped
+	// once acknowledged, but most bytes must still go twice.
 	for id, b := range after {
 		if b-before[id] < 128<<10 {
 			t.Fatalf("path %x carried %d bytes of a 256 KiB VIP stream; both paths should", id, b-before[id])

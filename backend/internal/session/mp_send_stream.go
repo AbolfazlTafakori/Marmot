@@ -115,8 +115,17 @@ func (s *MPSession) appendNewLocked(p *mpPath, b []byte, fr []sentFrame, limit i
 			}
 			fr = append(fr, sentFrame{kind: fkStream, sid: st.id, off: off, n: n, fin: fin})
 			if st.vip && len(s.dupQ) < maxDupQueue {
-				s.dupQ = append(s.dupQ, dupItem{sid: st.id, off: off, n: n, fin: fin, origin: p.id, at: now})
 				if t := s.dupTargetLocked(p.id); t != nil {
+					d := dupItem{sid: st.id, off: off, n: n, fin: fin, origin: p.id, at: now}
+					// Reserve bytes while both paths have send credit. A loopback
+					// ACK can otherwise discard sbuf before the other writer runs.
+					// Bound the extra storage per session, including split tails.
+					if n > 0 && t.hasRoom() && !t.datagram && n <= minCwnd-s.dupBytes {
+						d.reserved = make([]byte, n)
+						copy(d.reserved, b[len(b)-n:])
+						s.dupBytes += n
+					}
+					s.dupQ = append(s.dupQ, d)
 					signal(t.wake)
 				}
 			}
@@ -148,7 +157,9 @@ func (s *MPSession) appendDupLocked(p *mpPath, b []byte, fr []sentFrame, limit i
 		}
 		end := d.off + uint64(d.n)
 		off, n := max(d.off, st.ackBase), 0
-		if off < end {
+		if len(d.reserved) > 0 {
+			off, n = d.off, d.n
+		} else if off < end {
 			n = int(end - off)
 		} else {
 			off = end
@@ -170,14 +181,25 @@ func (s *MPSession) appendDupLocked(p *mpPath, b []byte, fr []sentFrame, limit i
 		if n > room {
 			tail := d
 			tail.off, tail.n = off+uint64(room), n-room
+			// Keep charging the full allocation until the last fragment.
 			kept = append(kept, tail)
 			n, d.fin = room, false
 		}
 		b = frame.AppendStreamHeader(b, st.id, off, d.fin, n)
-		b = st.sbuf.AppendRange(b, int(off-st.ackBase), n)
+		if len(d.reserved) > 0 {
+			start := len(d.reserved) - d.n
+			b = append(b, d.reserved[start:start+n]...)
+		} else {
+			b = st.sbuf.AppendRange(b, int(off-st.ackBase), n)
+		}
 		fr = append(fr, sentFrame{kind: fkStream, sid: st.id, off: off, n: n, fin: d.fin})
 	}
+	clear(s.dupQ[len(kept):])
 	s.dupQ = kept
+	s.dupBytes = 0
+	for _, queued := range kept {
+		s.dupBytes += len(queued.reserved)
+	}
 	return b, fr
 }
 

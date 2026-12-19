@@ -60,6 +60,7 @@ type MPSession struct {
 	retxQ                    []*mpStream // streams with lost bytes
 	ctrlQ                    []ctrlItem
 	dupQ                     []dupItem
+	dupBytes                 int
 	dgQ                      []dgItem // DATAGRAM frames waiting (ADR-0019)
 	dgBytes                  int
 	dgBytesSent, dgBytesRecv uint64

@@ -168,3 +168,58 @@ func TestRescueBeforeRetirement(t *testing.T) {
 		t.Fatal("lost backoff")
 	}
 }
+
+func TestVIPReservedBeforeImmediateACK(t *testing.T) {
+	now := time.Now()
+	st := &mpStream{id: 7, sbuf: newRing(256, 256), vip: true, queued: true, sendMax: 256, writeOff: 6}
+	st.sbuf.Write([]byte("marmot"))
+	origin := &mpPath{id: 1}
+	other := &mpPath{id: 2, cwnd: 100, wake: make(chan struct{}, 1)}
+	s := &MPSession{sendMax: 256, streams: map[uint32]*mpStream{7: st}, vipQ: []*mpStream{st}, order: []*mpPath{origin, other}}
+	s.appendNewLocked(origin, nil, nil, 64, now)
+	if s.dupBytes != 6 {
+		t.Fatal(s.dupBytes)
+	}
+	st.ackBase = 6
+	st.sbuf.Discard(6)
+	b, f := s.appendDupLocked(other, nil, nil, 64, now)
+	if len(f) != 1 || len(b) < 6 || string(b[len(b)-6:]) != "marmot" || s.dupBytes != 0 {
+		t.Fatal("lost reserved copy")
+	}
+}
+
+func TestVIPReservationSplitAndExpiry(t *testing.T) {
+	now := time.Now()
+	st := &mpStream{id: 7, ackBase: 200}
+	target := &mpPath{id: 2}
+	payload := make([]byte, 200)
+	for i := range payload {
+		payload[i] = byte(i)
+	}
+	d := dupItem{sid: 7, origin: 1, n: 200, at: now, reserved: payload}
+	s := &MPSession{order: []*mpPath{target}, streams: map[uint32]*mpStream{7: st}, dupBytes: 200, dupQ: []dupItem{d}}
+	for total := 0; total < 200; {
+		b, f := s.appendDupLocked(target, nil, nil, 64, now)
+		if len(f) != 1 || f[0].n == 0 || f[0].off != uint64(total) {
+			t.Fatal("missing range")
+		}
+		for _, v := range b[len(b)-f[0].n:] {
+			if v != payload[total] {
+				t.Fatal(total)
+			}
+			total++
+		}
+		if total < 200 && s.dupBytes != 200 {
+			t.Fatal("released backing storage early")
+		}
+	}
+	if s.dupBytes != 0 {
+		t.Fatal(s.dupBytes)
+	}
+	s.dupQ = []dupItem{d}
+	s.dupBytes = 200
+	_, f := s.appendDupLocked(target, nil, nil, 64, now.Add(time.Second))
+	if len(f) != 0 || s.dupBytes != 0 {
+		t.Fatal("expired copy retained")
+	}
+}

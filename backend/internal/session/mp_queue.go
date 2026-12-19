@@ -14,12 +14,13 @@ type ctrlItem struct {
 // dupItem is a range of a VIP stream sent on origin that another path
 // should send again (ADR-0013 §7).
 type dupItem struct {
-	sid    uint32
-	off    uint64
-	n      int
-	fin    bool
-	origin uint64
-	at     time.Time
+	reserved []byte // bounded snapshot for a ready secondary writer
+	sid      uint32
+	off      uint64
+	n        int
+	fin      bool
+	origin   uint64
+	at       time.Time
 }
 
 // repairItem is an FEC parity symbol waiting for its path.
