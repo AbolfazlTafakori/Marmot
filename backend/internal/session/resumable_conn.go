@@ -303,6 +303,8 @@ func (c *ResumableConn) disarmResumeLocked() {
 
 // ConnStats is a snapshot of a ResumableConn.
 type ConnStats struct {
+	// AwaitingProgress marks a loss or stall with no fresh ACK on any healthy lane.
+	AwaitingProgress                     bool
 	LaneDecision                         string
 	Paths                                []PathInfo
 	Epoch                                uint32

@@ -12,6 +12,7 @@ import (
 
 	"marmot/internal/config"
 	"marmot/internal/crypto"
+	"marmot/internal/session"
 )
 
 func dialTCPExpect(addr, payload string) (string, error) {
@@ -420,6 +421,30 @@ protocols = ["tcp"]
 		return err1 == nil && r1 == "e2-svc1:hi" && err2 == nil && r2 == "e1-svc2:hi"
 	})
 
+	// The fast failure check must use the exact tunnel generation and
+	// must not count an exhausted standby as a replacement.
+	nI1.mu.RLock()
+	tr := nI1.tunnels["tun-svc"]
+	mainLink, spareLink := tr.links["e1"], tr.links["e2"]
+	spareQuota := tr.memberQuotas["e2"]
+	nI1.mu.RUnlock()
+	waitPhase06(t, 6*time.Second, func() bool {
+		primary, ok := mainLink.session().(*session.MPSession)
+		if !ok {
+			return false
+		}
+		backup := nI1.standbyFor(primary)
+		return backup != nil && backup == spareLink.session() && nI1.standbyFor(backup) == nil
+	})
+	primary := mainLink.session().(*session.MPSession)
+	if spareQuota.Used() == 0 {
+		t.Fatal("missing standby usage")
+	}
+	spareQuota.SetLimit(1)
+	if nI1.standbyFor(primary) != nil {
+		t.Fatal("over-quota standby selected")
+	}
+	spareQuota.SetLimit(0)
 	// Stop all allowed exits -> distinguishable failure (no data returned).
 	_ = nE1.Stop()
 	_ = nE2.Stop()

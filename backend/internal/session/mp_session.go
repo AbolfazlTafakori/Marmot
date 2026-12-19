@@ -87,12 +87,17 @@ type MPSession struct {
 
 	freeSent []*sentPacket
 
-	closed      bool
-	closeErr    error
-	closeCode   uint16
-	notifyPeer  bool
-	resumeTimer *time.Timer
-	resumeEpoch uint64
+	closed       bool
+	closeErr     error
+	closeCode    uint16
+	notifyPeer   bool
+	resumeTimer  *time.Timer
+	resumeEpoch  uint64
+	checkStarted time.Time
+	secondProbe  time.Time
+	brokenID     uint64
+	brokenAt     time.Time
+	lastJoin     time.Time
 
 	done chan struct{}
 	wg   sync.WaitGroup
@@ -239,10 +244,18 @@ func (s *MPSession) Stats() ConnStats {
 	activeCap := s.activeLimitLocked()
 	direct := s.healthyDirectLocked()
 	activeCount := 0
+	now := time.Now()
+	loss, progress := s.brokenAt, time.Time{}
 	for i, p := range s.order {
 		isActive := false
 		if p.healthy() {
 			cs.Ready = true
+			if p.anyAcked && p.lastProgress.After(progress) {
+				progress = p.lastProgress
+			}
+			if stalled := p.routingStall(now); stalled.After(loss) {
+				loss = stalled
+			}
 			active := i == 0 || (activeCount < activeCap && (p.usefulSent > 0 || activeCap > 1))
 			if s.trial.active > 0 {
 				active = s.usableLocked(p, direct) && activeCount < activeCap
@@ -252,8 +265,12 @@ func (s *MPSession) Stats() ConnStats {
 				activeCount++
 			}
 		}
+		if p.suspect && !p.draining && p.suspectAt.After(loss) {
+			loss = p.suspectAt
+		}
 		cs.Paths = append(cs.Paths, p.info(isActive))
 	}
+	cs.AwaitingProgress = loss.After(progress)
 	return cs
 }
 

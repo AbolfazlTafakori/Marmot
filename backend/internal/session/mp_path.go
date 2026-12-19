@@ -108,6 +108,7 @@ type mpPath struct {
 	ptoCount        int
 	lastPTO         time.Time
 	fallbackPending bool      // carried frames while all lanes were suspect
+	flushedElicit   time.Time // last eliciting batch successfully written by the path writer
 	lastElicit      time.Time // last ack-eliciting packet sent
 	lastProgress    time.Time // last ACK that acknowledged something new
 	needProbe       bool

@@ -48,6 +48,7 @@ func (s *MPSession) attachPath(conn transport.Conn, keys crypto.CipherPair, meta
 	p.needProbe = true // measure RTT at once
 	p.rotatePending, p.rotateFloor = floor > 0, floor
 	s.paths[id] = p
+	s.lastJoin = p.created
 	if s.resumeTimer != nil {
 		s.resumeTimer.Stop()
 		s.resumeTimer = nil
@@ -283,6 +284,10 @@ func (s *MPSession) pathFailed(p *mpPath, cause error) {
 	}
 	if p.retireSent && errors.Is(cause, io.EOF) {
 		cause = errPathRetired
+	}
+	if s.tunnelID != "" && p.meta.Transport == "tcp" && s.role == Initiator &&
+		!p.draining && p.anyAcked && !errors.Is(cause, errPathRetired) && !errors.Is(cause, errPathTimeout) {
+		s.brokenID, s.brokenAt, s.checkStarted = p.id, time.Now(), time.Time{}
 	}
 	p.dead = true
 	wasFirst := len(s.order) > 0 && s.order[0] == p

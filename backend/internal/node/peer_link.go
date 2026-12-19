@@ -41,6 +41,7 @@ type linkDeps struct {
 	relayVias          func(target core.NodeID) []core.NodeID
 	hasConfiguredRelay func(target core.NodeID) bool
 	dialRelay          func(ctx context.Context, via, target core.NodeID) (transport.Conn, error)
+	standbyFor         func(*session.MPSession) *session.MPSession
 	reportDial         func(c mesh.Candidate, ok bool) // for the controller
 	reconnectSem       chan struct{}                   // global cap on concurrent reconnects
 	log                *slog.Logger
@@ -73,6 +74,7 @@ type peerLink struct {
 
 	wake      chan struct{} // wakes maintain
 	relayWake chan struct{} // wakes the relay watcher
+	ctx       context.Context
 	cancel    context.CancelFunc
 	done      chan struct{}
 }
@@ -82,7 +84,7 @@ func startLink(deps linkDeps, p config.Peer, key ed25519.PublicKey, routes linkR
 	l := &peerLink{
 		deps: deps, cfg: p, id: core.NodeID(p.ID), key: key, routes: routes,
 		plan: mesh.NewPlanner(routes.build(time.Now()), nil),
-		wake: make(chan struct{}, 1), relayWake: make(chan struct{}, 1), cancel: cancel, done: make(chan struct{}),
+		wake: make(chan struct{}, 1), relayWake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, done: make(chan struct{}),
 	}
 	l.laneTarget, l.laneTotal = deps.conn.TargetActiveLanes, 1+deps.standby
 	l.deps.log = deps.log.With("peer", p.ID)
@@ -484,4 +486,7 @@ func (l *peerLink) onPathDown(info session.PathInfo, cause error) {
 		"remote": info.Meta.Remote, "state": "down", "reason": fmt.Sprint(cause),
 	})
 	l.kick()
+	if l.deps.standbyFor != nil && info.Meta.Transport == "tcp" && info.Meta.Profile == "" {
+		go l.checkFailure(info)
+	}
 }

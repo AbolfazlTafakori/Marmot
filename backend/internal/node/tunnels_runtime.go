@@ -451,6 +451,9 @@ func (n *Node) startTunnelRuntime(tr *tunnelRuntime, cfg *config.Config, peersBy
 		routes, _ := routesFor(cfg, p)
 		deps := baseDeps
 		deps.tunnelID = tr.id
+		if m.Role == "exit" && len(tr.cfg.Members) > 1 {
+			deps.standbyFor = n.standbyFor
+		}
 		if tr.cfg.Policy.TargetActiveLanes > 0 {
 			deps.conn.TargetActiveLanes = tr.cfg.Policy.TargetActiveLanes
 		}

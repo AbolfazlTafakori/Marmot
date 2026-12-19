@@ -507,8 +507,9 @@ func rankPeerSessions(ss []session.PeerSession, proto core.Proto) ([]routedSessi
 		ready = append(ready, scored{
 			sess: s,
 			cand: scheduler.Candidate{
-				RTT:    p.RTT,
-				Jitter: p.RTTVar, Loss: p.Loss,
+				AwaitingProgress: st.AwaitingProgress,
+				RTT:              p.RTT,
+				Jitter:           p.RTTVar, Loss: p.Loss,
 				Relayed: rel,
 				Streams: s.NumStreams(),
 			},

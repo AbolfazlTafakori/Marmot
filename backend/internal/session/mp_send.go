@@ -35,6 +35,9 @@ func (s *MPSession) writeLoop(p *mpPath) {
 	defer t.Stop()
 	for {
 		s.mu.Lock()
+		// Only this writer advances lastElicit. Failed writes return before
+		// the next iteration, so a queued batch cannot count as a sent probe.
+		p.flushedElicit = p.lastElicit
 		now := time.Now()
 		if s.closed {
 			s.mu.Unlock()

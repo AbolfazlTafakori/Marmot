@@ -22,6 +22,7 @@ import (
 // drain state are independent fields so an unready direct session is never
 // disguised as relayed or picked ahead of a healthy alternative.
 type Candidate struct {
+	AwaitingProgress    bool // lost a lane and still waiting for a fresh ACK
 	Peer                core.NodeID
 	Weight              int           // configured peer weight; <= 0 excludes candidate
 	Priority            int           // lower value = higher priority in PolicyFailover
@@ -101,6 +102,14 @@ func (p *Picker) OrderWithPolicy(policy Policy, class core.Class, cands []Candid
 func byFailover(cands []Candidate, idx []int, profile CostProfile) []int {
 	slices.SortStableFunc(idx, func(a, b int) int {
 		ca, cb := &cands[a], &cands[b]
+		// Avoid sending an OPEN into a silent lane during the first probe
+		// timeout. Preserve the configured order when all paths are probing.
+		if ca.AwaitingProgress != cb.AwaitingProgress {
+			if ca.AwaitingProgress {
+				return 1
+			}
+			return -1
+		}
 		if c := cmp.Compare(ca.Priority, cb.Priority); c != 0 {
 			return c
 		}

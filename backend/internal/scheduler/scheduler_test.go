@@ -72,3 +72,29 @@ func TestEmpty(t *testing.T) {
 		t.Fatalf("got %v", o)
 	}
 }
+
+func TestFailoverOrdersOnlyEligiblePeersDuringRecovery(t *testing.T) {
+	p := New()
+	c := []Candidate{
+		{Peer: "primary", Priority: 1, Weight: 1, AwaitingProgress: true},
+		{Peer: "standby", Priority: 2, Weight: 1},
+		{Peer: "blocked", Priority: 1, Weight: 1, Denied: true},
+		{Peer: "relay", Priority: 1, Weight: 1, Relayed: true},
+	}
+	check := func(want ...int) {
+		t.Helper()
+		got := p.OrderWithPolicy(PolicyFailover, core.ClassTunneled, c)
+		if !slices.Equal(got, want) {
+			t.Fatalf("order %v, want %v", got, want)
+		}
+	}
+	check(1, 0, 3)
+	c[1].OverCap = true
+	check(0, 3)
+	c[1].OverCap = false
+	c[1].AwaitingProgress = true
+	check(0, 1, 3)
+	c[1].AwaitingProgress = false
+	c[0].AwaitingProgress = false
+	check(0, 1, 3)
+}
