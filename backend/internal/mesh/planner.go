@@ -16,6 +16,7 @@ const TransportRelay = "relay"
 // Route says where a path that is already up runs, as far as diversity is
 // concerned. Local may be invalid when it is not known.
 type Route struct {
+	Profile   string
 	Transport string
 	Local     netip.Addr
 	Remote    netip.AddrPort
@@ -24,7 +25,7 @@ type Route struct {
 
 // Route returns the candidate's route.
 func (c Candidate) Route() Route {
-	return Route{Transport: c.Transport, Local: c.Local, Remote: c.Remote, Via: c.Via}
+	return Route{Profile: c.Profile, Transport: c.Transport, Local: c.Local, Remote: c.Remote, Via: c.Via}
 }
 
 // Relayed reports whether the candidate runs through a relay node.
@@ -63,7 +64,7 @@ func distance(a, b Route) int {
 	if a.Local.IsValid() && b.Local.IsValid() && a.Local != b.Local {
 		d |= diffLocal
 	}
-	if a.Transport != b.Transport {
+	if a.Transport != b.Transport || a.Profile != b.Profile {
 		d |= diffTransport
 	}
 	if a.Remote.Port() != b.Remote.Port() {

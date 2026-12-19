@@ -108,7 +108,7 @@ func (n *Node) controlTick(ctl *controller.Controller, now time.Time) {
 		for i := range paths {
 			p := &paths[i]
 			in.Paths = append(in.Paths, controller.PathSample{
-				Tunnel: r.tunnelID, Session: key, Peer: r.s.Peer(), PathID: p.ID, Transport: p.Meta.Transport, Local: p.Meta.Local, Remote: p.Meta.Remote,
+				Tunnel: r.tunnelID, Session: key, Peer: r.s.Peer(), PathID: p.ID, Profile: p.Meta.Profile, Transport: p.Meta.Transport, Local: p.Meta.Local, Remote: p.Meta.Remote,
 				Relayed: isRelayed(p.Meta), Datagram: p.Datagram, RTT: p.RTT, RTTVar: p.RTTVar,
 				Sent: p.PacketsSent, Lost: p.PacketsLost, Recovered: p.Recovered,
 				Recv: p.PacketsRecv, RecvSpan: p.RecvSpan,
@@ -267,12 +267,12 @@ func routeScores(paths []controller.PathSample, scores map[controller.PathRef]co
 		if !ok {
 			continue
 		}
-		k := routeOf(session.PathMeta{Transport: p.Transport, Local: p.Local, Remote: p.Remote})
+		k := routeOf(session.PathMeta{Profile: p.Profile, Transport: p.Transport, Local: p.Local, Remote: p.Remote})
 		if !k.Remote.IsValid() {
 			continue
 		}
 		record(k, sc.Score)
-		record(mesh.Route{Transport: k.Transport, Remote: k.Remote}, sc.Score)
+		record(mesh.Route{Profile: k.Profile, Transport: k.Transport, Remote: k.Remote}, sc.Score)
 	}
 	return out
 }

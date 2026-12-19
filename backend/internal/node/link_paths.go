@@ -388,7 +388,7 @@ func routes(st session.ConnStats) []mesh.Route {
 
 func activePath(st session.ConnStats) (session.PathInfo, bool) {
 	for i := range st.Paths {
-		if st.Paths[i].Active {
+		if st.Paths[i].Active && !st.Paths[i].Draining && !st.Paths[i].Suspect {
 			return st.Paths[i], true
 		}
 	}

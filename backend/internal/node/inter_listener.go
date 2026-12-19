@@ -22,6 +22,7 @@ const maxPendingHandshakes = 256
 // and hands them to the acceptor.
 type interListener struct {
 	key       string
+	profile   string
 	transport string
 	l         transport.Listener
 	sem       chan struct{}
@@ -44,7 +45,7 @@ func startInterListener(ctx context.Context, tl config.TransportListen, acc *ses
 	if err != nil {
 		return nil, err
 	}
-	il := &interListener{key: listenerKey(tl), transport: tl.Transport, l: l, sem: make(chan struct{}, maxPendingHandshakes)}
+	il := &interListener{profile: managedProfile(tl.Transport, tl.Options), key: listenerKey(tl), transport: tl.Transport, l: l, sem: make(chan struct{}, maxPendingHandshakes)}
 	il.wg.Add(1)
 	go il.acceptLoop(ctx, acc, log)
 	log.Info("inter-node listener up", "transport", tl.Transport, "addr", l.Addr().String())
@@ -68,7 +69,7 @@ func (il *interListener) acceptLoop(ctx context.Context, acc *session.Acceptor, 
 			_ = c.Close() // too many handshakes in flight
 			continue
 		}
-		meta := session.PathMeta{Transport: il.transport, Local: c.LocalAddr().String(), Remote: c.RemoteAddr().String()}
+		meta := session.PathMeta{Profile: il.profile, Transport: il.transport, Local: c.LocalAddr().String(), Remote: c.RemoteAddr().String()}
 		il.wg.Add(1)
 		go func() {
 			defer il.wg.Done()

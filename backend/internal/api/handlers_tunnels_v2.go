@@ -11,6 +11,9 @@ import (
 )
 
 type laneView struct {
+	Profile      string  `json:"profile,omitempty"`
+	Sent         string  `json:"sentBytesText"`
+	Received     string  `json:"receivedBytesText"`
 	LaneDecision string  `json:"laneDecision,omitempty"`
 	Session      string  `json:"session"`
 	ID           uint64  `json:"id"`
@@ -143,7 +146,8 @@ func toTunnelView(t *node.TunnelStatus) tunnelView {
 		for i := range m.Paths {
 			path := &m.Paths[i]
 			p := path.Path
-			v := laneView{LaneDecision: path.LaneDecision, Session: path.Session, ID: p.ID, IDText: strconv.FormatUint(p.ID, 10), Transport: p.Meta.Transport, State: "standby", RTTMs: float64(p.RTT.Microseconds()) / 1000}
+			v := laneView{Profile: p.Meta.Profile, Sent: strconv.FormatUint(p.BytesSent, 10), Received: strconv.FormatUint(p.BytesRecv, 10),
+				LaneDecision: path.LaneDecision, Session: path.Session, ID: p.ID, IDText: strconv.FormatUint(p.ID, 10), Transport: p.Meta.Transport, State: "standby", RTTMs: float64(p.RTT.Microseconds()) / 1000}
 			switch {
 			case p.Draining:
 				v.State = "draining"

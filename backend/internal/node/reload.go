@@ -8,7 +8,9 @@ import (
 	"marmot/internal/config"
 	"marmot/internal/core"
 	"marmot/internal/mesh"
+	"marmot/internal/serviceprofile"
 	"marmot/internal/transport"
+	_ "marmot/internal/transport/managed"
 )
 
 // Reload applies a new validated configuration without a restart:
@@ -153,8 +155,16 @@ func peerSpec(p *config.Peer) mesh.PeerSpec {
 		if !e.Dialed() {
 			continue // the peer dials us here (ADR-0017)
 		}
+		var fixed netip.Addr
+		if serviceprofile.Managed(e.Transport) {
+			target, _ := e.Options["target"].(string)
+			fixed, _ = netip.ParseAddr(target)
+			if !fixed.IsValid() {
+				continue
+			}
+		}
 		spec.Endpoints = append(spec.Endpoints, mesh.Endpoint{
-			Transport: e.Transport, Ports: e.Ports, PortRange: [2]uint16{e.PortRange.Lo, e.PortRange.Hi}, Hop: e.HopInterval.D(),
+			Profile: managedProfile(e.Transport, e.Options), Fixed: fixed, Transport: e.Transport, Ports: e.Ports, PortRange: [2]uint16{e.PortRange.Lo, e.PortRange.Hi}, Hop: e.HopInterval.D(),
 			Family: mesh.ParseFamily(e.Family), Options: e.Options,
 		})
 	}
@@ -169,6 +179,14 @@ func parseAddrs(ss []string) []netip.Addr {
 		}
 	}
 	return out
+}
+
+func managedProfile(name string, opts map[string]any) string {
+	if !serviceprofile.Managed(name) {
+		return ""
+	}
+	unit, _ := opts["profile"].(string)
+	return unit
 }
 
 func transportKnown(name string) bool {

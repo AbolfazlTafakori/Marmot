@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"marmot/internal/core"
+	"marmot/internal/serviceprofile"
 )
 
 // Validate checks the whole configuration and returns every issue found.
@@ -273,6 +274,9 @@ func (c *Config) validateTransportListen(is *issues, user map[uint16]bool) {
 	for i, l := range c.TransportListen {
 		path := fmt.Sprintf("transport_listen[%d]", i)
 		validateWireOptions(is, path, l.Transport, l.Options)
+		if serviceprofile.Managed(l.Transport) && l.Port == 0 {
+			is.errf(path, "managed listener requires a fixed port")
+		}
 		if l.Transport == "" {
 			is.errf(path+".transport", "required")
 		}
@@ -334,7 +338,14 @@ func (c *Config) validatePeers(is *issues) {
 		validatePool(is, path+".ipv4_pool", p.IPv4Pool)
 		validatePool6(is, path+".ipv6_pool", p.IPv6Pool)
 		validateSubnet(is, path+".ipv6_subnet", p.IPv6Subnet)
-		if len(p.Endpoints) > 0 && len(p.IPv4Pool) == 0 && len(p.IPv6Pool) == 0 && p.IPv6Subnet == "" {
+		needsPool := false
+		for _, e := range p.Endpoints {
+			if !serviceprofile.Managed(e.Transport) {
+				needsPool = true
+				break
+			}
+		}
+		if needsPool && len(p.IPv4Pool) == 0 && len(p.IPv6Pool) == 0 && p.IPv6Subnet == "" {
 			is.errf(path, "endpoints need ipv4_pool, ipv6_pool or ipv6_subnet")
 		}
 		for j, e := range p.Endpoints {
@@ -348,6 +359,13 @@ func (c *Config) validatePeers(is *issues) {
 
 func validateEndpoint(is *issues, path string, e Endpoint) {
 	validateWireOptions(is, path, e.Transport, e.Options)
+	if serviceprofile.Managed(e.Transport) {
+		s, _ := e.Options["target"].(string)
+		a, err := netip.ParseAddr(s)
+		if len(e.Ports) != 1 || err != nil || a.Is4In6() || a.Zone() != "" || a.IsUnspecified() || a.IsMulticast() || e.Family == "ipv4" && !a.Is4() || e.Family == "ipv6" && !a.Is6() {
+			is.errf(path, "managed endpoint requires one port and a compatible target IP")
+		}
+	}
 	if e.Transport == "" {
 		is.errf(path+".transport", "required")
 	}
@@ -509,6 +527,17 @@ func validateSourceIPs(is *issues, path string, ips []string) {
 }
 
 func validateWireOptions(is *issues, path, name string, opts map[string]any) {
+	if serviceprofile.Managed(name) {
+		unit, _ := opts["profile"].(string)
+		if !serviceprofile.Name.MatchString(unit) || (name == "managed-udp") != strings.HasPrefix(unit, "marmot-shabdiz@") {
+			is.errf(path+".options.profile", "missing or incompatible managed profile")
+		}
+		for k := range opts {
+			if k != "profile" && (k != "target" || strings.HasPrefix(path, "transport_listen[")) {
+				is.errf(path+".options", "unsupported managed option %q", k)
+			}
+		}
+	}
 	if name == "https" || name == "http2" {
 		if v, ok := opts["path"]; ok {
 			p, _ := v.(string)

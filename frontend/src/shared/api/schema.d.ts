@@ -2585,6 +2585,12 @@ export interface components {
                 rttMs?: number;
                 laneDecision?: string;
                 ackedBytes?: number;
+                /** @description Local managed unit, if applicable */
+                profile?: string;
+                /** @description Session path bytes sent, not quota usage */
+                sentBytesText?: string;
+                /** @description Session path bytes received, not quota usage */
+                receivedBytesText?: string;
             }[];
             bytesUsed: number;
         };

@@ -137,18 +137,19 @@ func newTunnelRuntime(t config.Tunnel, prev *tunnelRuntime) *tunnelRuntime {
 	for i := range t.Members {
 		m := &t.Members[i]
 		pid := core.NodeID(m.PeerID)
-		if !m.IsEnabled() {
-			continue
-		}
-		allowed[pid] = true
-		mWeights[pid] = m.Weight
-		mPriorities[pid] = m.Priority
+		// Disabled members keep usage, including charges from draining streams.
 		if prev != nil && prev.memberQuotas[pid] != nil {
 			prev.memberQuotas[pid].SetLimit(uint64(m.Quota))
 			mQuotas[pid] = prev.memberQuotas[pid]
 		} else {
 			mQuotas[pid] = core.NewQuotaCounter(uint64(m.Quota))
 		}
+		if !m.IsEnabled() {
+			continue
+		}
+		allowed[pid] = true
+		mWeights[pid] = m.Weight
+		mPriorities[pid] = m.Priority
 		if m.RateBps > 0 {
 			if prev != nil && prev.memberLimiters[pid] != nil {
 				prev.memberLimiters[pid].SetRate(int64(m.RateBps))
@@ -732,6 +733,10 @@ func (n *Node) Tunnels() []TunnelStatus {
 			if mq := tr.memberQuotas[pid]; mq != nil {
 				ms.BytesUsed = mq.Used()
 			}
+			if !ms.Enabled || !tr.enabled {
+				ts.Members = append(ts.Members, ms)
+				continue
+			}
 			var sessions []session.PeerSession
 			if l := tr.links[pid]; l != nil {
 				if s := l.session(); s != nil && live(s) {
@@ -743,33 +748,21 @@ func (n *Node) Tunnels() []TunnelStatus {
 					sessions = append(sessions, s)
 				}
 			}
-			memberActive := 0
+			meetsTarget := false
 			for _, s := range sessions {
 				st := s.Stats()
-				if st.Ready {
-					ms.Ready = true
-				}
+				health := laneHealth(st, tr.cfg.Policy)
+				ms.Ready = ms.Ready || health.ready
+				meetsTarget = meetsTarget || health.onTarget
+				activeLanes += health.active
+				standbyLanes += health.standby
+				ms.Lanes += health.active + health.standby
 				for j := range st.Paths {
 					p := st.Paths[j]
 					ms.Paths = append(ms.Paths, TunnelPathStatus{LaneDecision: st.LaneDecision, Session: sessionKey(s), Version: s.Version(), Path: p})
-					if p.Draining || p.Suspect {
-						continue
-					}
-					ms.Lanes++
-					if p.Active {
-						memberActive++
-						activeLanes++
-					} else {
-						standbyLanes++
-					}
 				}
 			}
-			required := max(tr.cfg.Policy.MinReadyLanes, tr.cfg.Policy.TargetActiveLanes)
-			if tr.cfg.Policy.AdaptiveLanes {
-				required = max(1, tr.cfg.Policy.MinReadyLanes)
-				memberActive = ms.Lanes
-			}
-			if ms.Enabled && memberActive < required {
+			if !meetsTarget {
 				belowTarget = true
 			}
 			if ms.Ready {

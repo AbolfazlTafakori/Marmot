@@ -220,6 +220,9 @@ function MemberLanes({ member }: { member: TunnelView['members'][number] }) {
             {member.peerId} · {p.session} · {p.transport} #{id} · {p.state} · RTT{' '}
             {p.rttMs === undefined ? '—' : p.rttMs.toFixed(2) + ' ms'} · ACK{' '}
             {p.ackedBytes === undefined ? '—' : p.ackedBytes.toLocaleString('en-US') + ' B'} · {share}
+            {p.profile && ' · ' + p.profile}
+            {p.sentBytesText !== undefined && ' · TX ' + p.sentBytesText + ' B'}
+            {p.receivedBytesText !== undefined && ' · RX ' + p.receivedBytesText + ' B'}
             {p.laneDecision && ' · ' + p.laneDecision}
           </div>
         );

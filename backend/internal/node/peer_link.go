@@ -457,7 +457,7 @@ func (l *peerLink) dial(ctx context.Context, c mesh.Candidate) (transport.Conn, 
 	if err != nil {
 		return nil, session.PathMeta{}, err
 	}
-	meta := session.PathMeta{Transport: c.Transport, Local: conn.LocalAddr().String(), Remote: c.Remote.String()}
+	meta := session.PathMeta{Profile: c.Profile, Transport: c.Transport, Local: conn.LocalAddr().String(), Remote: c.Remote.String()}
 	return conn, meta, nil
 }
 

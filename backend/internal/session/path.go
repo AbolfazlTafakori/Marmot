@@ -10,6 +10,7 @@ import (
 
 // PathMeta says where a path runs; it is reported, never interpreted.
 type PathMeta struct {
+	Profile   string // local unit only, never taken from peer handshake
 	Transport string
 	Local     string
 	Remote    string

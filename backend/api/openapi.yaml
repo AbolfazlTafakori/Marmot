@@ -1461,6 +1461,9 @@ components:
               rttMs: { type: number }
               laneDecision: { type: string }
               ackedBytes: { type: integer }
+              profile: { type: string, description: "Local managed unit, if applicable" }
+              sentBytesText: { type: string, description: "Session path bytes sent, not quota usage" }
+              receivedBytesText: { type: string, description: "Session path bytes received, not quota usage" }
         bytesUsed: { type: integer }
 
     PortAddition:

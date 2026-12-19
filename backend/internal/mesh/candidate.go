@@ -47,6 +47,8 @@ func (f Family) allows(a netip.Addr) bool {
 
 // Endpoint is one way to reach a peer: a transport on a set of ports.
 type Endpoint struct {
+	Profile   string
+	Fixed     netip.Addr // profile-owned destination, independent of both address pools
 	Transport string
 	Ports     []uint16
 	PortRange [2]uint16     // inclusive; zero = unset
@@ -70,6 +72,7 @@ type Locals struct {
 
 // Candidate is one concrete path to try.
 type Candidate struct {
+	Profile   string
 	Transport string
 	Local     netip.Addr // invalid = OS chooses
 	Remote    netip.AddrPort
@@ -87,7 +90,11 @@ func (c Candidate) Key() string {
 	if c.Local.IsValid() {
 		local = c.Local.String()
 	}
-	return c.Transport + "|" + local + "|" + c.Remote.String()
+	key := c.Transport + "|" + local + "|" + c.Remote.String()
+	if c.Profile != "" {
+		key += "|" + c.Profile
+	}
+	return key
 }
 
 // rangeSample is how many ports of a port range are tried per address, so a
@@ -109,7 +116,11 @@ func Expand(p PeerSpec, locals Locals, known func(string) bool) ([]Candidate, []
 		if len(ports) == 0 {
 			ports = samplePorts(e.PortRange, rangeSample)
 		}
-		for _, addr := range p.Addrs {
+		addrs := p.Addrs
+		if e.Fixed.IsValid() {
+			addrs = []netip.Addr{e.Fixed}
+		}
+		for _, addr := range addrs {
 			addr = addr.Unmap()
 			if !e.Family.allows(addr) {
 				continue
@@ -118,12 +129,12 @@ func Expand(p PeerSpec, locals Locals, known func(string) bool) ([]Candidate, []
 			if addr.Is6() {
 				srcs = locals.V6
 			}
-			if len(srcs) == 0 {
+			if e.Fixed.IsValid() || len(srcs) == 0 {
 				srcs = []netip.Addr{{}}
 			}
 			for _, port := range ports {
 				for _, l := range srcs {
-					out = append(out, Candidate{Transport: e.Transport, Local: l,
+					out = append(out, Candidate{Profile: e.Profile, Transport: e.Transport, Local: l,
 						Remote: netip.AddrPortFrom(addr, port), Options: e.Options, Hop: e.Hop})
 				}
 			}

@@ -291,7 +291,7 @@ func routeOf(m session.PathMeta) mesh.Route {
 	if isRelayed(m) {
 		return mesh.Route{Transport: m.Transport, Via: core.NodeID(strings.TrimPrefix(m.Remote, relayMetaPrefix))}
 	}
-	r := mesh.Route{Transport: m.Transport}
+	r := mesh.Route{Profile: m.Profile, Transport: m.Transport}
 	if ap, err := netip.ParseAddrPort(m.Remote); err == nil {
 		r.Remote = netip.AddrPortFrom(ap.Addr().Unmap(), ap.Port())
 	}

@@ -116,7 +116,7 @@ func (l *peerLink) refreshPaths(ctx context.Context, s session.PeerSession, now 
 	st := s.Stats()
 	for i := range st.Paths {
 		p := &st.Paths[i]
-		if p.Draining || isRelayed(p.Meta) {
+		if p.Draining || isRelayed(p.Meta) || p.Meta.Profile != "" {
 			continue
 		}
 		local, _ := netip.ParseAddrPort(p.Meta.Local)

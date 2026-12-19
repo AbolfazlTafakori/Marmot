@@ -21,6 +21,7 @@ import (
 
 	"marmot/internal/config"
 	"marmot/internal/core"
+	"marmot/internal/serviceprofile"
 )
 
 const (
@@ -311,6 +312,11 @@ func ParseURIAt(uri string, now time.Time) (Envelope, error) {
 // ApplyEnvelope imports the initiator of a verified Envelope as a peer on cfg.
 // It never mutates cfg.Node.ID or cfg.Node.IdentityKeyFile (ADR-0004).
 func ApplyEnvelope(cfg *config.Config, env Envelope) error {
+	for _, ls := range env.Listeners {
+		if serviceprofile.Managed(ls.Transport) {
+			return errors.New("managed profiles must be configured locally")
+		}
+	}
 	if cfg.Node.ID != "" && env.InitiatorID == cfg.Node.ID {
 		return errors.New("cannot pair a node with its own pairing link")
 	}
@@ -525,14 +531,17 @@ func listenerMode(name string, opts map[string]any) string {
 	return name
 }
 func toListenerSpecs(tls []config.TransportListen) []ListenerSpec {
-	out := make([]ListenerSpec, len(tls))
-	for i, tl := range tls {
-		out[i] = ListenerSpec{
+	out := make([]ListenerSpec, 0, len(tls))
+	for _, tl := range tls {
+		if serviceprofile.Managed(tl.Transport) {
+			continue
+		}
+		out = append(out, ListenerSpec{
 			Transport: tl.Transport,
 			Port:      tl.Port,
 			PortRange: tl.PortRange,
 			Options:   pairingOptions(tl.Options),
-		}
+		})
 	}
 	return out
 }

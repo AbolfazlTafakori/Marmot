@@ -38,6 +38,7 @@ var fecThresholds = [...]float64{0.005, 0.02, 0.05, 0.10}
 // PathSample is what the node reports about one path of a live session.
 // Counters are cumulative; the controller works out the deltas.
 type PathSample struct {
+	Profile   string
 	Tunnel    core.NodeID
 	Session   string // identifies the session among all peers
 	Peer      core.NodeID

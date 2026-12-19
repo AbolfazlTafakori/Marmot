@@ -104,6 +104,7 @@ func TestJoinToken(t *testing.T) {
 			{Transport: "quic", PortRange: config.PortRange{Lo: 40000, Hi: 40010}, Options: map[string]any{"alpn": "doq"}},
 			{Transport: "ws", Port: 8080, Options: map[string]any{"path": "/edge", "tls": false, "key_file": "/k"}},
 			{Transport: "grpc", Port: 8443, Options: map[string]any{"service": "a.B"}},
+			{Transport: "managed-tcp", Port: 9001, Options: map[string]any{"profile": "marmot-awg@west"}},
 		},
 	}
 	tok, err := makeJoinToken(c, id.PublicKey(), id.Sign, time.Unix(1, 0))

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"marmot/internal/config"
+	"marmot/internal/serviceprofile"
 )
 
 // Join tokens let one node import another as a peer in one paste
@@ -49,6 +50,9 @@ func makeJoinToken(c *config.Config, pub ed25519.PublicKey, sign func([]byte) []
 	// endpoint with several ports.
 	byKey := map[string]int{}
 	for _, tl := range c.TransportListen {
+		if serviceprofile.Managed(tl.Transport) {
+			continue
+		} // Profile bindings are host-local.
 		var opts map[string]any
 		for _, k := range exportedOptions {
 			if v, ok := tl.Options[k]; ok && v != "" {
@@ -111,6 +115,9 @@ func parseJoinToken(token string, weight int) (config.Peer, error) {
 	// inbound-only and dials us.
 	if len(p.IPv4Pool) > 0 || len(p.IPv6Pool) > 0 || p.IPv6Subnet != "" {
 		for _, e := range p.Endpoints {
+			if serviceprofile.Managed(e.Transport) {
+				return config.Peer{}, errBadToken
+			}
 			peer.Endpoints = append(peer.Endpoints, config.Endpoint{Transport: e.Transport, Ports: e.Ports,
 				PortRange: e.PortRange, Options: e.Options})
 		}

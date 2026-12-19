@@ -39,6 +39,9 @@ type Profile struct {
 	Source     string `json:"source,omitempty"`
 }
 
+// Managed reports whether the endpoint owns its address independently of peer pools.
+func Managed(name string) bool { return name == "managed-tcp" || name == "managed-udp" }
+
 // Name limits systemd instances to fixed families and safe file names.
 var Name = regexp.MustCompile("^marmot-(carrier|tun|awg|openvpn|kernel|shabdiz)@[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
 

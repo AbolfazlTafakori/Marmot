@@ -94,7 +94,17 @@ describe('IndependentTunnelList (R10)', () => {
 
 it('groups ACK shares by session, preserves exact 64-bit IDs and omits unknown shares', () => {
   const paths: NonNullable<Schemas['TunnelMemberView']['paths']> = [
-    { session: 'a', id: 1, idText: '18014398509481985', state: 'active', transport: 'tcp', ackedBytes: 25 },
+    {
+      session: 'a',
+      id: 1,
+      idText: '18014398509481985',
+      state: 'active',
+      transport: 'tcp',
+      ackedBytes: 25,
+      profile: 'marmot-awg@west',
+      sentBytesText: '18014398509481987',
+      receivedBytesText: '0',
+    },
     { session: 'a', id: 2, state: 'active', transport: 'tcp', ackedBytes: 75 },
     { session: 'b', id: 3, state: 'active', transport: 'udp', ackedBytes: 1 },
     { session: 'c', id: 4, state: 'standby', transport: 'udp' },
@@ -131,7 +141,16 @@ it('groups ACK shares by session, preserves exact 64-bit IDs and omits unknown s
     </I18nProvider>,
   );
   const text = view.container.querySelector('details')?.textContent;
-  for (const value of ['#18014398509481985', '25.0%', '75.0%', '100.0%', 'ACK — · —'])
+  for (const value of [
+    '#18014398509481985',
+    '25.0%',
+    '75.0%',
+    '100.0%',
+    'ACK — · —',
+    'marmot-awg@west',
+    'TX 18014398509481987 B',
+    'RX 0 B',
+  ])
     expect(text).toContain(value);
 });
 
