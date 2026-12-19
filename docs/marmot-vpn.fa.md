@@ -27,3 +27,10 @@
 - Direct TLS بسته‌ها را با قاب‌بندی مارموت روی اتصال TLS حمل می‌کند و IPv4 و IPv6 داخلی دارد.
 - Direct MASQUE بسته‌ها را از طریق دیتاگرام HTTP/3 روی UDP منتقل می‌کند. آدرس داخلی IPv4 و MTU بین ۵۷۶ و ۱۱۵۰ لازم است. در صورت قطع، راه‌اندازی دوباره بر عهدهٔ systemd است. برای هر لینک از پورت مستقل استفاده کنید.
 - این دو حالت نقطه‌به‌نقطه‌اند. سازگاری با قالب سیمی بک‌پک یا اتصال مستقیم به سرویس ثالث آزمایش نشده است.
+
+## شواهد محلی
+
+- [تبادل پنج جفت](remediation-evidence/vpn-fleet/vpnpair.txt) با ابزارهای awg از نسخهٔ ee0f0a9 و amneziawg-go از نسخهٔ 1015ffb و تصویر آزمایشگاهی OpenVPN انجام شد.
+- [سه تکرار آزمون‌های TUN، VPN و پروفایل](remediation-evidence/vpn-fleet/typed.txt) با فعال بودن MARMOT_TEST_TUN، تشخیص رقابت داده، NET_ADMIN و دستگاه TUN در شبکهٔ جدا اجرا شد.
+- [آزمون دو پنل HTTPS](remediation-evidence/vpn-fleet/https.txt) با MARMOT_PROFILE_FLEET=1 و [ابزار هماهنگ‌سازی](marmot-fleet-profiles.fa.md) نسخهٔ پروفایل را تغییر داد و اعمال تکراری را بررسی کرد.
+- اجرای مجموعهٔ معمول [ویندوز](remediation-evidence/vpn-fleet/xwin.txt) و [لینوکس با race](remediation-evidence/vpn-fleet/xrace.txt) از الگوی `-skip 'Soak|TestR14'` استفاده کرد. آزمون‌های نیازمند امکانات اضافه به صورت جداگانه اجرا شدند. [نتیجهٔ lint](remediation-evidence/vpn-fleet/golint.txt) نیز ثبت شد.

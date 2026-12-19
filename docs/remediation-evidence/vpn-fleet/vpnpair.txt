@@ -1,0 +1,29 @@
+Signature ok
+subject=CN = server
+Getting CA Private Key
+Signature ok
+subject=CN = client
+Getting CA Private Key
+Signature ok
+subject=CN = server
+Getting CA Private Key
+Signature ok
+subject=CN = client
+Getting CA Private Key
+Signature ok
+subject=CN = server
+Getting CA Private Key
+Signature ok
+subject=CN = client
+Getting CA Private Key
+Signature ok
+subject=CN = server
+Getting CA Private Key
+Signature ok
+subject=CN = client
+Getting CA Private Key
+awg verified 10.77.0.2:43210 10.77.0.1:43210
+openvpn-udp verified 10.77.0.2:43210 10.77.0.1:43210
+openvpn-tcp verified 10.77.0.2:43210 10.77.0.1:43210
+direct-tls verified 10.77.0.2:43210 10.77.0.1:43210
+direct-masque verified 10.77.0.2:43210 10.77.0.1:43210

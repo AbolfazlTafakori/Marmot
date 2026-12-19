@@ -1,0 +1,4 @@
+=== RUN   TestProfileFleetHTTPS
+--- PASS: TestProfileFleetHTTPS (5.74s)
+PASS
+ok  	marmot/internal/api	6.325s
