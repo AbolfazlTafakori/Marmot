@@ -1,0 +1,11 @@
+ad351fa583dbe664c9f0e9b3f28b15191fbfdac7f578d92926d83f14929f0f77
+marmot-cpu-b6bd8e6258b54e4590729eb3f4b943c7
+marmot-cpu-b6bd8e6258b54e4590729eb3f4b943c7
+=== RUN   TestLiveCPUSizing
+procs=2
+procs=4
+procs=2
+--- PASS: TestLiveCPUSizing (2.01s)
+PASS
+ok  	marmot/internal/api	2.020s
+marmot-cpu-b6bd8e6258b54e4590729eb3f4b943c7

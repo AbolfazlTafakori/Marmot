@@ -1,0 +1,602 @@
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (3.16s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.06s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.16s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (2.99s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.08s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.16s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (3.28s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.07s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.18s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (2.75s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.06s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.14s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (3.54s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.07s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.16s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (3.24s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.08s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.20s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (3.27s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.07s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.15s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (3.32s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.06s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.14s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (2.59s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.06s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.13s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (2.82s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.06s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.16s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (3.21s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.06s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.14s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (2.93s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.06s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.15s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (2.73s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.07s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.14s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (2.97s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.07s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.16s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (3.12s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.07s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.14s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (3.14s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.07s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.14s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (2.81s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.07s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.15s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (3.51s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.05s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.16s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (3.27s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.09s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.20s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (4.29s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.09s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.03s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRotationRequiresProgress
+--- PASS: TestRotationRequiresProgress (0.00s)
+=== RUN   TestOrderedACKBurstBudget
+--- PASS: TestOrderedACKBurstBudget (0.00s)
+=== RUN   TestVIPCopyAcrossSmallerPackets
+--- PASS: TestVIPCopyAcrossSmallerPackets (0.00s)
+=== RUN   TestConcurrentRotationsPreserveCapacityAfterLoss
+--- PASS: TestConcurrentRotationsPreserveCapacityAfterLoss (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestVIPReservedBeforeImmediateACK
+--- PASS: TestVIPReservedBeforeImmediateACK (0.00s)
+=== RUN   TestVIPReservationSplitAndExpiry
+--- PASS: TestVIPReservationSplitAndExpiry (0.00s)
+=== RUN   TestRotationPreservesHealthyPathWhenAnotherStalls
+--- PASS: TestRotationPreservesHealthyPathWhenAnotherStalls (0.00s)
+=== RUN   TestRotationMakeBeforeBreak
+--- PASS: TestRotationMakeBeforeBreak (0.20s)
+PASS
+ok  	marmot/internal/session	69.639s

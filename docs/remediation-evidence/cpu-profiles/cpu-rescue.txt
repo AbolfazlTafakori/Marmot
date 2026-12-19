@@ -1,0 +1,202 @@
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (0.52s)
+=== RUN   TestV2BlackholeNoStall
+=== RUN   TestV2BlackholeNoStall/writes_vanish
+    mp_session_test.go:249: longest stall 45.8744ms
+=== RUN   TestV2BlackholeNoStall/writes_block
+    mp_session_test.go:249: longest stall 60.8333ms
+--- PASS: TestV2BlackholeNoStall (3.31s)
+    --- PASS: TestV2BlackholeNoStall/writes_vanish (1.77s)
+    --- PASS: TestV2BlackholeNoStall/writes_block (1.54s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (0.50s)
+=== RUN   TestV2BlackholeNoStall
+=== RUN   TestV2BlackholeNoStall/writes_vanish
+    mp_session_test.go:249: longest stall 29.9952ms
+=== RUN   TestV2BlackholeNoStall/writes_block
+    mp_session_test.go:249: longest stall 46.2441ms
+--- PASS: TestV2BlackholeNoStall (3.51s)
+    --- PASS: TestV2BlackholeNoStall/writes_vanish (1.75s)
+    --- PASS: TestV2BlackholeNoStall/writes_block (1.75s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (0.56s)
+=== RUN   TestV2BlackholeNoStall
+=== RUN   TestV2BlackholeNoStall/writes_vanish
+    mp_session_test.go:249: longest stall 55.6341ms
+=== RUN   TestV2BlackholeNoStall/writes_block
+    mp_session_test.go:249: longest stall 410.6598ms
+--- PASS: TestV2BlackholeNoStall (3.57s)
+    --- PASS: TestV2BlackholeNoStall/writes_vanish (1.75s)
+    --- PASS: TestV2BlackholeNoStall/writes_block (1.82s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (0.58s)
+=== RUN   TestV2BlackholeNoStall
+=== RUN   TestV2BlackholeNoStall/writes_vanish
+    mp_session_test.go:249: longest stall 36.0351ms
+=== RUN   TestV2BlackholeNoStall/writes_block
+    mp_session_test.go:249: longest stall 46.3435ms
+--- PASS: TestV2BlackholeNoStall (3.56s)
+    --- PASS: TestV2BlackholeNoStall/writes_vanish (1.78s)
+    --- PASS: TestV2BlackholeNoStall/writes_block (1.77s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.05s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (0.53s)
+=== RUN   TestV2BlackholeNoStall
+=== RUN   TestV2BlackholeNoStall/writes_vanish
+    mp_session_test.go:249: longest stall 56.5825ms
+=== RUN   TestV2BlackholeNoStall/writes_block
+    mp_session_test.go:249: longest stall 42.4801ms
+--- PASS: TestV2BlackholeNoStall (3.49s)
+    --- PASS: TestV2BlackholeNoStall/writes_vanish (1.74s)
+    --- PASS: TestV2BlackholeNoStall/writes_block (1.75s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.03s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (0.50s)
+=== RUN   TestV2BlackholeNoStall
+=== RUN   TestV2BlackholeNoStall/writes_vanish
+    mp_session_test.go:249: longest stall 37.5177ms
+=== RUN   TestV2BlackholeNoStall/writes_block
+    mp_session_test.go:249: longest stall 79.6542ms
+--- PASS: TestV2BlackholeNoStall (3.53s)
+    --- PASS: TestV2BlackholeNoStall/writes_vanish (1.77s)
+    --- PASS: TestV2BlackholeNoStall/writes_block (1.75s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (0.58s)
+=== RUN   TestV2BlackholeNoStall
+=== RUN   TestV2BlackholeNoStall/writes_vanish
+    mp_session_test.go:249: longest stall 43.5045ms
+=== RUN   TestV2BlackholeNoStall/writes_block
+    mp_session_test.go:249: longest stall 68.748ms
+--- PASS: TestV2BlackholeNoStall (3.50s)
+    --- PASS: TestV2BlackholeNoStall/writes_vanish (1.76s)
+    --- PASS: TestV2BlackholeNoStall/writes_block (1.74s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (0.51s)
+=== RUN   TestV2BlackholeNoStall
+=== RUN   TestV2BlackholeNoStall/writes_vanish
+    mp_session_test.go:249: longest stall 54.7647ms
+=== RUN   TestV2BlackholeNoStall/writes_block
+    mp_session_test.go:249: longest stall 102.5414ms
+--- PASS: TestV2BlackholeNoStall (3.52s)
+    --- PASS: TestV2BlackholeNoStall/writes_vanish (1.74s)
+    --- PASS: TestV2BlackholeNoStall/writes_block (1.78s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.04s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (0.84s)
+=== RUN   TestV2BlackholeNoStall
+=== RUN   TestV2BlackholeNoStall/writes_vanish
+    mp_session_test.go:249: longest stall 33.8134ms
+=== RUN   TestV2BlackholeNoStall/writes_block
+    mp_session_test.go:249: longest stall 50.6944ms
+--- PASS: TestV2BlackholeNoStall (3.53s)
+    --- PASS: TestV2BlackholeNoStall/writes_vanish (1.78s)
+    --- PASS: TestV2BlackholeNoStall/writes_block (1.75s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.03s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+=== RUN   TestV2ManyStreamsAndRotation
+--- PASS: TestV2ManyStreamsAndRotation (1.17s)
+=== RUN   TestV2BlackholeNoStall
+=== RUN   TestV2BlackholeNoStall/writes_vanish
+    mp_session_test.go:249: longest stall 58.4977ms
+=== RUN   TestV2BlackholeNoStall/writes_block
+    mp_session_test.go:249: longest stall 57.3293ms
+--- PASS: TestV2BlackholeNoStall (3.56s)
+    --- PASS: TestV2BlackholeNoStall/writes_vanish (1.77s)
+    --- PASS: TestV2BlackholeNoStall/writes_block (1.78s)
+=== RUN   TestWatchdogRechecksProgress
+--- PASS: TestWatchdogRechecksProgress (0.02s)
+=== RUN   TestWatchdogPauseBudget
+--- PASS: TestWatchdogPauseBudget (0.00s)
+=== RUN   TestResumeStaleOutage
+--- PASS: TestResumeStaleOutage (0.00s)
+=== RUN   TestWatchdogDelayedACK
+--- PASS: TestWatchdogDelayedACK (0.00s)
+=== RUN   TestRescueBeforeRetirement
+--- PASS: TestRescueBeforeRetirement (0.00s)
+PASS
+ok  	marmot/internal/session	42.091s

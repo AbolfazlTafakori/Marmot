@@ -1,0 +1,11 @@
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.11s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.10s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.13s)
+=== RUN   TestV2VIPDuplicated
+--- PASS: TestV2VIPDuplicated (0.13s)
+=== RUN   TestV2VIPDuplicated
+mp_session_test.go:305: path 3afbcf8c7ef36884 carried 98487 bytes of a 256 KiB VIP stream; both paths should
+--- FAIL: TestV2VIPDuplicated (0.13s)

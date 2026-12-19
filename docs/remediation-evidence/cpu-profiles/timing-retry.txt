@@ -1,0 +1,3 @@
+--- FAIL: TestV2BlackholeNoStall (3.58s)
+--- FAIL: TestV2BlackholeNoStall/writes_block (1.82s)
+mp_session_test.go:247: longest stall 748.3999ms with paths blackholed

@@ -1,0 +1,14 @@
+=== RUN   TestCmdDoctorJSON
+--- PASS: TestCmdDoctorJSON (0.23s)
+=== RUN   TestKeyAndConfigCommands
+--- PASS: TestKeyAndConfigCommands (0.05s)
+=== RUN   TestHealthCommand
+--- PASS: TestHealthCommand (0.08s)
+=== RUN   TestAdminCommands
+--- PASS: TestAdminCommands (1.07s)
+=== RUN   TestCmdSetupWritesValidConfig
+--- PASS: TestCmdSetupWritesValidConfig (0.03s)
+=== RUN   TestEmptyPanelSetup
+--- PASS: TestEmptyPanelSetup (0.07s)
+PASS
+ok  	marmot/cmd/marmot	1.958s

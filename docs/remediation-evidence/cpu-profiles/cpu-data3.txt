@@ -1,0 +1,14 @@
+6fa4e72f41f1d888c6cf01a3030fe95e20919a4860b6bb89bff9f92beb6ba6d9
+marmot-cpu-d1dd93df7c9948caba2347602a497724
+marmot-cpu-d1dd93df7c9948caba2347602a497724
+=== RUN   TestLiveCPUSizing
+sampled processors after encrypted round trips: map[0:321 1:319]
+procs=2
+sampled processors after encrypted round trips: map[0:145 1:166 2:170 3:159]
+procs=4
+sampled processors after encrypted round trips: map[0:307 1:333]
+procs=2
+--- PASS: TestLiveCPUSizing (6.20s)
+PASS
+ok  	marmot/internal/session	6.226s
+marmot-cpu-d1dd93df7c9948caba2347602a497724
