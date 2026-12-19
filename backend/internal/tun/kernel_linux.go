@@ -13,11 +13,8 @@ import (
 )
 
 func kernelLink(mode, name string, src, dst, local, peer netip.Addr, mtu int) (netlink.Link, error) {
-	if err := Validate(name, local, peer, mtu); err != nil {
+	if err := validateEndpoints(name, src, dst, local, peer, mtu); err != nil {
 		return nil, err
-	}
-	if !src.IsGlobalUnicast() || !dst.IsGlobalUnicast() || src.Is4In6() || dst.Is4In6() || src.Zone() != "" || dst.Zone() != "" || src.BitLen() != dst.BitLen() || src == dst || src == local || src == peer || dst == local || dst == peer {
-		return nil, errors.New("need distinct unicast underlay endpoints, separate from link addresses")
 	}
 	a := netlink.NewLinkAttrs()
 	a.Name = name
@@ -68,8 +65,8 @@ func KernelUDP(ctx context.Context, mode, name string, src, dst, local, peer net
 
 // KernelKeyed adds a 32-bit GRE tunnel identifier. It is not authentication.
 func KernelKeyed(ctx context.Context, mode, name string, src, dst, local, peer netip.Addr, mtu, port int, key uint32) (err error) {
-	if (key != 0) != (mode == "xgre") {
-		return errors.New("xgre alone requires a nonzero GRE key")
+	if err := ValidateKernel(mode, name, src, dst, local, peer, mtu, port, key); err != nil {
+		return err
 	}
 	base, listener, err := encapPlan(mode, port)
 	if err != nil {
@@ -86,7 +83,9 @@ func KernelKeyed(ctx context.Context, mode, name string, src, dst, local, peer n
 		gre := link.(*netlink.Gretun)
 		gre.IKey, gre.OKey = key, key
 		// TOS 1 selects inheritance from the inner IP packet on Linux.
-		gre.Ttl, gre.Tos, gre.PMtuDisc = 255, 1, 0
+		if mode == "xgre" {
+			gre.Ttl, gre.Tos, gre.PMtuDisc = 255, 1, 0
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return err

@@ -53,12 +53,13 @@ export function Editor({
   initial,
   stage,
 }: Props & { initial: RecordView; stage?: (v: RecordView) => void }) {
+  const kernel = name.startsWith('marmot-kernel@');
   const awg = name.startsWith('marmot-awg@');
   const openvpn = name.startsWith('marmot-openvpn@');
   const vpn = awg || openvpn;
-  const tun = vpn || name.startsWith('marmot-tun@');
+  const tun = kernel || vpn || name.startsWith('marmot-tun@');
   const blank: Fields = {
-    mode: awg ? 'awg' : openvpn ? 'openvpn-udp' : tun ? 'tun' : 'xhttp',
+    mode: kernel ? 'gre' : awg ? 'awg' : openvpn ? 'openvpn-udp' : tun ? 'tun' : 'xhttp',
     role: 'client',
     addr: '',
     ...(tun ? { mtu: 1400 } : {}),
@@ -98,13 +99,23 @@ export function Editor({
       <input
         className="rounded border bg-transparent p-2"
         dir="ltr"
-        type={key === 'id' ? 'password' : key === 'mtu' || key === 'keepalive' ? 'number' : 'text'}
+        type={
+          key === 'id'
+            ? 'password'
+            : ['mtu', 'keepalive', 'greKey', 'kernelPort'].includes(key)
+              ? 'number'
+              : 'text'
+        }
         autoComplete={key === 'id' ? 'new-password' : 'off'}
         required={required}
         placeholder={hint}
         value={form[key] ?? ''}
         onChange={(e) => {
-          update({ [key]: key === 'mtu' || key === 'keepalive' ? Number(e.target.value) : e.target.value });
+          update({
+            [key]: ['mtu', 'keepalive', 'greKey', 'kernelPort'].includes(key)
+              ? Number(e.target.value)
+              : e.target.value,
+          });
         }}
       />
     </label>
@@ -125,7 +136,7 @@ export function Editor({
           : 'Changes apply on the next service start or restart.'}
       </p>
       <fieldset disabled={save.isPending} className="grid gap-3 md:grid-cols-2">
-        {tun && !vpn && (
+        {tun && !vpn && !kernel && (
           <label>
             {fa ? 'روش' : 'Mode'}{' '}
             <select
@@ -183,14 +194,45 @@ export function Editor({
         {tun ? (
           <>
             {field('device', 'Interface', 'رابط', 'mt0')}
-            {vpn || direct
-              ? field(
-                  'addr',
-                  server ? 'Listen' : 'Server address',
-                  server ? 'شنود' : 'آدرس سرور',
-                  server ? '0.0.0.0:1194' : '192.0.2.1:1194',
-                )
-              : field('addr', 'Local TCP mapping', 'نگاشت محلی TCP', '127.0.0.1:9000')}
+            {kernel ? (
+              <>
+                <label>
+                  {fa ? 'روش' : 'Mode'}{' '}
+                  <select
+                    value={form.mode}
+                    onChange={(e) => {
+                      update({ mode: e.target.value, greKey: undefined, kernelPort: undefined });
+                    }}
+                  >
+                    {['gre', 'xgre', 'ip6gre', 'ipip', 'sit', 'fou-gre', 'gue-ipip'].map((m) => (
+                      <option key={m} value={m}>
+                        {m.toUpperCase()}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p>
+                  {fa
+                    ? 'ارتباط کرنل رمزنگاری ندارد. فقط روی شبکهٔ مورد اعتماد استفاده کنید.'
+                    : 'Unencrypted kernel link. Use only on trusted networks.'}
+                </p>
+                {field('source', 'Local underlay IP', 'آدرس بیرونی محلی', '192.0.2.1')}
+                {field('addr', 'Remote underlay IP', 'آدرس بیرونی همتا', '192.0.2.2')}
+                {(form.mode === 'xgre' || form.mode === 'fou-gre') &&
+                  field('greKey', 'GRE key', 'شناسه GRE', '', form.mode === 'xgre')}
+                {(form.mode === 'fou-gre' || form.mode === 'gue-ipip') &&
+                  field('kernelPort', 'UDP port', 'پورت UDP', '41005')}
+              </>
+            ) : vpn || direct ? (
+              field(
+                'addr',
+                server ? 'Listen' : 'Server address',
+                server ? 'شنود' : 'آدرس سرور',
+                server ? '0.0.0.0:1194' : '192.0.2.1:1194',
+              )
+            ) : (
+              field('addr', 'Local TCP mapping', 'نگاشت محلی TCP', '127.0.0.1:9000')
+            )}
             {field('local', 'Local IP', 'آدرس محلی', vpn || direct ? '10.77.0.1' : 'fd44::1')}
             {field('peer', 'Peer IP', 'آدرس همتا', vpn || direct ? '10.77.0.2' : 'fd44::2')}
             {field('mtu', 'MTU', 'MTU')}
@@ -210,8 +252,10 @@ export function Editor({
                 TLS Crypt (tls-crypt.key)
               </label>
             )}
-            {field('near', 'Local networks', 'شبکه‌های محلی', vpn ? '10.5.0.0/24' : 'fd55::/64', false)}
-            {field('far', 'Remote networks', 'شبکه‌های دور', vpn ? '10.6.0.0/24' : 'fd66::/64', false)}
+            {!kernel &&
+              field('near', 'Local networks', 'شبکه‌های محلی', vpn ? '10.5.0.0/24' : 'fd55::/64', false)}
+            {!kernel &&
+              field('far', 'Remote networks', 'شبکه‌های دور', vpn ? '10.6.0.0/24' : 'fd66::/64', false)}
           </>
         ) : (
           <>

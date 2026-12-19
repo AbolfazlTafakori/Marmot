@@ -95,3 +95,25 @@ it('switches local TUN to direct MASQUE with a bounded MTU', async () => {
   await user.type(screen.getByLabelText('Local IP'), 'fd77::1');
   expect(screen.getByLabelText('MTU')).toHaveValue(1280);
 });
+
+it('limits kernel options to the selected method', async () => {
+  stubFetchRoutes({
+    'GET /api/v1/system/units/marmot-kernel%40lab/profile': {
+      status: 200,
+      body: { revision: '', profile: {} },
+    },
+  });
+  const user = userEvent.setup();
+  renderWithProviders(<UnitEditor name="marmot-kernel@lab" fa={false} />);
+  await user.click(screen.getByText('Profile'));
+  const mode = await screen.findByLabelText('Mode');
+  await user.selectOptions(mode, 'fou-gre');
+  expect(screen.getByLabelText('UDP port')).toBeRequired();
+  await user.type(screen.getByLabelText('GRE key'), '123');
+  await user.selectOptions(mode, 'sit');
+  expect(screen.queryByLabelText('UDP port')).toBeNull();
+  expect(screen.queryByLabelText('GRE key')).toBeNull();
+  await user.selectOptions(mode, 'xgre');
+  expect(screen.getByLabelText('GRE key')).toBeRequired();
+  expect(screen.getByLabelText('GRE key')).toHaveValue(null);
+});

@@ -15,6 +15,7 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -43,7 +44,7 @@ func run() error {
 	near := flag.String("local-nets", "", "comma-separated private local prefixes")
 	far := flag.String("remote-nets", "", "comma-separated private peer prefixes")
 	mode := flag.String("kernel", "", "unencrypted kernel link on trusted underlay: gre, xgre, ip6gre, ipip, sit, fou-gre, gue-ipip")
-	keyID := flag.Uint64("gre-key", 0, "nonzero 32-bit GRE tunnel ID for xgre")
+	keyID := flag.Uint64("gre-key", 0, "32-bit xgre ID or optional 24-bit fou-gre ID")
 	port := flag.Int("kernel-port", 0, "shared UDP port for FOU/GUE (1024..65535)")
 	outer := flag.String("outer-local", "", "local underlay address")
 	target := flag.String("outer-peer", "", "remote underlay address")
@@ -57,6 +58,14 @@ func run() error {
 		p, err := serviceprofile.Load(*managed)
 		if err != nil {
 			return err
+		}
+		if strings.HasPrefix(*managed, "marmot-kernel@") {
+			if flag.NArg() != 0 {
+				return errors.New("unexpected positional argument")
+			}
+			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+			defer stop()
+			return tun.KernelKeyed(ctx, p.Mode, p.Device, netip.MustParseAddr(p.Source), netip.MustParseAddr(p.Addr), netip.MustParseAddr(p.Local), netip.MustParseAddr(p.Peer), p.MTU, p.KernelPort, p.GREKey)
 		}
 		if p.Mode == "direct-tls" || p.Mode == "direct-masque" {
 			direct = p.Mode

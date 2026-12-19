@@ -17,7 +17,8 @@ try {
     $a=(Invoke-LabDocker inspect $left|ConvertFrom-Json).NetworkSettings.Networks.$lab
     $b=(Invoke-LabDocker inspect $right|ConvertFrom-Json).NetworkSettings.Networks.$lab
     $i=0
-    foreach($mode in 'xgre','gre','ipip','sit','ip6gre','fou-gre','gue-ipip'){
+    foreach($case in 'keyed-fou','xgre','gre','ipip','sit','ip6gre','fou-gre','gue-ipip'){
+        $mode=if($case -eq 'keyed-fou'){'fou-gre'}else{$case}
         $i++
         $extra=@()
         if($mode -eq 'xgre'){$extra=@('-gre-key','4294967295')}
@@ -28,8 +29,18 @@ try {
         $l="10.73.$i.1"
         $r="10.73.$i.2"
         if($mode -eq 'sit'){$l='fd73::1';$r='fd73::2'}
+        if($case -eq 'keyed-fou'){
+            foreach($side in $left,$right){
+                $profile=@{mode=$mode;role='server';device="mt$i";local=$l;peer=$r;source=$x;addr=$y;mtu=1400;greKey=16777215;kernelPort=(41000+$i)}
+                if($side -eq $right){$profile.role='client';$profile.local=$r;$profile.peer=$l;$profile.source=$y;$profile.addr=$x}
+                $profile | ConvertTo-Json -Compress | docker exec -i $side sh -ec 'mkdir -p /var/lib/marmot/profiles; cat >/var/lib/marmot/profiles/marmot-kernel@lab.json'
+                if($LASTEXITCODE){throw 'cannot provision kernel test profile'}
+                Invoke-LabDocker exec -d $side sh -ec 'exec /binlab/tun -profile marmot-kernel@lab >/tmp/link.log 2>&1'
+            }
+        }else{
         Invoke-LabDocker exec -d $left sh -ec 'exec /binlab/tun "$@" >/tmp/link.log 2>&1' sh -kernel $mode -name "mt$i" -outer-local $x -outer-peer $y -local $l -peer $r @extra
         Invoke-LabDocker exec -d $right sh -ec 'exec /binlab/tun "$@" >/tmp/link.log 2>&1' sh -kernel $mode -name "mt$i" -outer-local $y -outer-peer $x -local $r -peer $l @extra
+        }
         foreach($side in $left,$right){
             Invoke-LabDocker exec $side sh -ec 'for n in 1 2 3 4 5; do if test -d "/sys/class/net/$1"; then exit 0; fi; sleep 1; done; cat /tmp/link.log; exit 1' sh "mt$i"
         }
@@ -39,7 +50,7 @@ try {
             Invoke-LabDocker exec $side pkill -TERM -x tun
             Invoke-LabDocker exec $side sh -ec 'for n in 1 2 3 4 5; do if [ ! -d "/sys/class/net/$1" ]; then exit 0; fi; sleep 1; done; exit 1' sh "mt$i"
         }
-        Write-Output "PASS $mode"
+        Write-Output "PASS $case"
     }
 } finally {
     docker rm -f "$lab-a" "$lab-b"

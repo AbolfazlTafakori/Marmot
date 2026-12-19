@@ -110,3 +110,35 @@ func TestDirectIPv6(t *testing.T) {
 		}
 	}
 }
+
+func TestManagedKernelProfiles(t *testing.T) {
+	const name = "marmot-kernel@link"
+	p := Profile{Mode: "fou-gre", Role: "server", Device: "mt1", Addr: "192.0.2.1", Source: "192.0.2.2", Local: "10.1.1.1", Peer: "10.1.1.2", MTU: 1400, KernelPort: 41005, GREKey: 0xffffff}
+	if err := p.Validate(name); err != nil {
+		t.Fatal(err)
+	}
+	p.GREKey++
+	if p.Validate(name) == nil {
+		t.Fatal("oversized FOU key")
+	}
+	p.Mode = "xgre"
+	if p.Validate(name) == nil {
+		t.Fatal("unexpected port")
+	}
+	p.KernelPort = 0
+	if err := p.Validate(name); err != nil {
+		t.Fatal(err)
+	}
+	p.Mode = "ipip"
+	if p.Validate(name) == nil {
+		t.Fatal("unexpected key")
+	}
+	p.GREKey = 0
+	if err := p.Validate(name); err != nil {
+		t.Fatal(err)
+	}
+	p.Source = p.Addr
+	if p.Validate(name) == nil {
+		t.Fatal("underlay loop")
+	}
+}

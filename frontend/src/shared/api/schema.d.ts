@@ -2220,6 +2220,8 @@ export interface components {
                 source?: string;
                 keepalive?: number;
                 tlsCrypt?: boolean;
+                greKey?: number;
+                kernelPort?: number;
             };
         };
         ManagedUnit: {

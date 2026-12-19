@@ -154,6 +154,9 @@ type groupRequest struct {
 }
 
 func paired(a, b serviceprofile.Profile) bool {
+	if a.Source != "" && b.Source != "" && (a.Source != b.Addr || b.Source != a.Addr || a.GREKey != b.GREKey || a.KernelPort != b.KernelPort) {
+		return false
+	}
 	return a.Role == "server" && b.Role == "client" && a.Mode == b.Mode && a.MTU == b.MTU && a.TLSCrypt == b.TLSCrypt && a.Local == b.Peer && a.Peer == b.Local && a.Near == b.Far && a.Far == b.Near
 }
 
@@ -286,10 +289,23 @@ func conflictingProfiles(a, b serviceprofile.Profile) bool {
 	if a.Device == b.Device || netip.MustParseAddr(a.Local) == netip.MustParseAddr(b.Local) {
 		return true
 	}
+	if a.KernelPort != 0 && a.KernelPort == b.KernelPort {
+		return true
+	}
+	udp := func(m string) bool { return m == "awg" || m == "openvpn-udp" || m == "direct-masque" }
+	x, ex := netip.ParseAddrPort(a.Addr)
+	y, ey := netip.ParseAddrPort(b.Addr)
+	if ex != nil && ey != nil {
+		return a.Source == b.Source && a.Addr == b.Addr && a.Mode == b.Mode && a.GREKey == b.GREKey
+	}
+	if ex != nil {
+		return b.Role == "server" && a.KernelPort != 0 && udp(b.Mode) && int(y.Port()) == a.KernelPort
+	}
+	if ey != nil {
+		return a.Role == "server" && b.KernelPort != 0 && udp(a.Mode) && int(x.Port()) == b.KernelPort
+	}
 	if a.Role != "server" || b.Role != "server" {
 		return false
 	}
-	udp := func(m string) bool { return m == "awg" || m == "openvpn-udp" || m == "direct-masque" }
-	x, y := netip.MustParseAddrPort(a.Addr), netip.MustParseAddrPort(b.Addr)
 	return udp(a.Mode) == udp(b.Mode) && x.Port() == y.Port() && (x.Addr() == y.Addr() || x.Addr().IsUnspecified() || y.Addr().IsUnspecified())
 }

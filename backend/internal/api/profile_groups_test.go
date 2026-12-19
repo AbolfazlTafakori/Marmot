@@ -133,3 +133,26 @@ func TestProfileGroupConfiguration(t *testing.T) {
 	pair[1].Token = pair[0].Token
 	check(false)
 }
+
+func TestFleetKernelGroups(t *testing.T) {
+	a := serviceprofile.Profile{Device: "m1", Role: "server", Mode: "fou-gre", Source: "192.0.2.1", Addr: "192.0.2.2", Peer: "10.1.1.2", Local: "10.1.1.1", KernelPort: 41000, GREKey: 1, MTU: 1400}
+	b := a
+	b.Role = "client"
+	b.Local, b.Peer = b.Peer, b.Local
+	b.Addr, b.Source = b.Source, b.Addr
+	if !paired(a, b) {
+		t.Fatal("valid kernel pair")
+	}
+	b.GREKey++
+	if paired(a, b) {
+		t.Fatal("key mismatch")
+	}
+	a = serviceprofile.Profile{Mode: "awg", Role: "server", Device: "m2", Local: "10.2.1.1", Addr: "0.0.0.0:41000"}
+	if !conflictingProfiles(a, b) || !conflictingProfiles(b, a) {
+		t.Fatal("UDP port collision")
+	}
+	a.Addr = "0.0.0.0:41001"
+	if conflictingProfiles(a, b) {
+		t.Fatal("independent listeners")
+	}
+}

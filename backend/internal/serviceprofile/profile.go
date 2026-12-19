@@ -19,6 +19,8 @@ import (
 
 // Profile configures one registered helper or point-to-point link.
 type Profile struct {
+	GREKey     uint32 `json:"greKey,omitempty"`
+	KernelPort int    `json:"kernelPort,omitempty"`
 	Keepalive  int    `json:"keepalive,omitempty"`
 	TLSCrypt   bool   `json:"tlsCrypt,omitempty"`
 	Mode       string `json:"mode"`
@@ -37,7 +39,7 @@ type Profile struct {
 }
 
 // Name limits systemd instances to fixed families and safe file names.
-var Name = regexp.MustCompile("^marmot-(carrier|tun|awg|openvpn)@[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
+var Name = regexp.MustCompile("^marmot-(carrier|tun|awg|openvpn|kernel)@[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
 
 // Directory is the single writable managed profile location.
 const Directory = "/var/lib/marmot/profiles"
@@ -79,6 +81,12 @@ func endpoint(s string) (netip.AddrPort, bool) {
 func (p Profile) Validate(name string) error {
 	if !Name.MatchString(name) || (p.Role != "client" && p.Role != "server") {
 		return errors.New("invalid unit or role")
+	}
+	if strings.HasPrefix(name, "marmot-kernel@") {
+		return p.validateKernel()
+	}
+	if p.GREKey != 0 || p.KernelPort != 0 {
+		return errors.New("unexpected kernel options")
 	}
 	addr, ok := endpoint(p.Addr)
 	if !ok {
@@ -175,3 +183,14 @@ func (p Profile) Validate(name string) error {
 
 // Credentials returns the administrator-provisioned certificate directory.
 func Credentials(name string) string { return fmt.Sprintf("/etc/marmot/credentials/%s/", name) }
+
+func (p Profile) validateKernel() error {
+	if p.ID != "" || p.Path != "" || p.ServerName != "" || p.Near != "" || p.Far != "" || p.TLSCrypt || p.Keepalive != 0 {
+		return errors.New("unexpected kernel fields")
+	}
+	src, _ := netip.ParseAddr(p.Source)
+	dst, _ := netip.ParseAddr(p.Addr)
+	local, _ := netip.ParseAddr(p.Local)
+	peer, _ := netip.ParseAddr(p.Peer)
+	return tun.ValidateKernel(p.Mode, p.Device, src, dst, local, peer, p.MTU, p.KernelPort, p.GREKey)
+}
