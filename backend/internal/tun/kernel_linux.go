@@ -2,10 +2,13 @@ package tun
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
+	"fmt"
 	"net/netip"
 
 	"github.com/vishvananda/netlink"
+	"github.com/vishvananda/netlink/nl"
 	"golang.org/x/sys/unix"
 )
 
@@ -32,12 +35,62 @@ func kernelLink(mode, name string, src, dst, local, peer netip.Addr, mtu int) (n
 // Kernel owns an unencrypted Linux point-to-point link until cancellation.
 // LinkAdd is exclusive. Never replace or delete a pre-existing interface.
 func Kernel(ctx context.Context, mode, name string, src, dst, local, peer netip.Addr, mtu int) (err error) {
-	link, err := kernelLink(mode, name, src, dst, local, peer, mtu)
+	return KernelUDP(ctx, mode, name, src, dst, local, peer, mtu, 0)
+}
+
+// encapPlan binds one UDP listener per instance. Both peers must agree
+// on the port. No existing host listener may be adopted or deleted.
+func encapPlan(mode string, port int) (string, *netlink.Fou, error) {
+	if mode != "fou-gre" && mode != "gue-ipip" {
+		if port != 0 {
+			return "", nil, errors.New("UDP port requires fou-gre or gue-ipip")
+		}
+		return mode, nil, nil
+	}
+	if port < 1024 || port > 65535 {
+		return "", nil, errors.New("kernel UDP port must be 1024..65535")
+	}
+	f := &netlink.Fou{Family: unix.AF_INET, Port: port}
+	if mode == "fou-gre" {
+		f.EncapType = netlink.FOU_ENCAP_DIRECT
+		f.Protocol = unix.IPPROTO_GRE
+		return "gre", f, nil
+	}
+	f.EncapType = netlink.FOU_ENCAP_GUE
+	return "ipip", f, nil
+}
+
+// KernelUDP also supports IPv4 underlays using Linux FOU or GUE.
+// Linux binds these ports on all addresses in the network namespace.
+func KernelUDP(ctx context.Context, mode, name string, src, dst, local, peer netip.Addr, mtu, port int) (err error) {
+	base, listener, err := encapPlan(mode, port)
+	if err != nil {
+		return err
+	}
+	link, err := kernelLink(base, name, src, dst, local, peer, mtu)
 	if err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if listener != nil {
+		if port < 1024 || port > 65535 {
+			return errors.New("invalid UDP port")
+		}
+		udpPort := uint16(port)
+		switch l := link.(type) {
+		case *netlink.Gretun:
+			l.EncapType, l.EncapDport = netlink.FOU_ENCAP_DIRECT, udpPort
+		case *netlink.Iptun:
+			l.EncapType, l.EncapDport = netlink.FOU_ENCAP_GUE, udpPort
+		default:
+			return errors.New("incompatible UDP encapsulation")
+		}
+		if err := addUDPListener(*listener, udpPort); err != nil {
+			return fmt.Errorf("create Linux %s listener: %w", mode, err)
+		}
+		defer func() { err = errors.Join(err, netlink.FouDel(*listener)) }()
 	}
 	if err := netlink.LinkAdd(link); err != nil {
 		return err
@@ -51,4 +104,24 @@ func Kernel(ctx context.Context, mode, name string, src, dst, local, peer netip.
 	}
 	<-ctx.Done()
 	return nil
+}
+
+// GUE identifies the inner protocol in its own header. netlink v1.3.1
+// includes an explicit zero IPPROTO attribute for GUE, which Linux kernels
+// with strict attribute validation reject with ERANGE. Omit it entirely.
+func addUDPListener(f netlink.Fou, port uint16) error {
+	if f.EncapType != netlink.FOU_ENCAP_GUE {
+		return netlink.FouAdd(f)
+	}
+	family, err := netlink.GenlFamilyGet(netlink.FOU_GENL_NAME)
+	if err != nil {
+		return err
+	}
+	req := nl.NewNetlinkRequest(int(family.ID), unix.NLM_F_ACK)
+	req.AddRawData([]byte{netlink.FOU_CMD_ADD, 1, 0, 0})
+	req.AddRawData(nl.NewRtAttr(netlink.FOU_ATTR_PORT, binary.BigEndian.AppendUint16(nil, port)).Serialize())
+	req.AddRawData(nl.NewRtAttr(netlink.FOU_ATTR_TYPE, []byte{netlink.FOU_ENCAP_GUE}).Serialize())
+	req.AddRawData(nl.NewRtAttr(netlink.FOU_ATTR_AF, []byte{unix.AF_INET}).Serialize())
+	_, err = req.Execute(unix.NETLINK_GENERIC, 0)
+	return err
 }

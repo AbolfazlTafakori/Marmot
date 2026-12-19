@@ -69,3 +69,26 @@ func TestKernelModes(t *testing.T) {
 		})
 	}
 }
+
+func TestEncapsulationPlan(t *testing.T) {
+	for _, mode := range []string{"fou-gre", "gue-ipip"} {
+		for _, bad := range []int{-1, 0, 1023, 65536} {
+			if _, _, err := encapPlan(mode, bad); err == nil {
+				t.Fatal(mode, bad)
+			}
+		}
+		base, f, err := encapPlan(mode, 41001)
+		if err != nil || f.Port != 41001 {
+			t.Fatal(err)
+		}
+		if mode == "fou-gre" && (base != "gre" || f.Protocol != 47 || f.EncapType != netlink.FOU_ENCAP_DIRECT) {
+			t.Fatal(mode)
+		}
+		if mode == "gue-ipip" && (base != "ipip" || f.Protocol != 0 || f.EncapType != netlink.FOU_ENCAP_GUE) {
+			t.Fatal(mode)
+		}
+	}
+	if _, _, err := encapPlan("gre", 41000); err == nil {
+		t.Fatal("port without encapsulation")
+	}
+}

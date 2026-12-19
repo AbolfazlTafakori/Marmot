@@ -41,7 +41,8 @@ func run() error {
 	pin := flag.String("peer-cert", "", "peer public leaf PEM")
 	near := flag.String("local-nets", "", "comma-separated private local prefixes")
 	far := flag.String("remote-nets", "", "comma-separated private peer prefixes")
-	mode := flag.String("kernel", "", "unencrypted kernel link on trusted underlay: gre, ip6gre, ipip, sit")
+	mode := flag.String("kernel", "", "unencrypted kernel link on trusted underlay: gre, ip6gre, ipip, sit, fou-gre, gue-ipip")
+	port := flag.Int("kernel-port", 0, "shared UDP port for FOU/GUE (1024..65535)")
 	outer := flag.String("outer-local", "", "local underlay address")
 	target := flag.String("outer-peer", "", "remote underlay address")
 	managed := flag.String("profile", "", "registered TUN service name")
@@ -94,9 +95,9 @@ func run() error {
 		if err != nil {
 			return err
 		}
-		return tun.Kernel(ctx, *mode, *name, src, dst, a, b, *mtu)
+		return tun.KernelUDP(ctx, *mode, *name, src, dst, a, b, *mtu, *port)
 	}
-	if *outer != "" || *target != "" {
+	if *port != 0 || *outer != "" || *target != "" {
 		return errors.New("underlay flags require -kernel")
 	}
 	ep, err := netip.ParseAddrPort(*addr)

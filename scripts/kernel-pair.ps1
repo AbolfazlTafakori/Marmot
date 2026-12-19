@@ -17,19 +17,26 @@ try {
     $a=(Invoke-LabDocker inspect $left|ConvertFrom-Json).NetworkSettings.Networks.$lab
     $b=(Invoke-LabDocker inspect $right|ConvertFrom-Json).NetworkSettings.Networks.$lab
     $i=0
-    foreach($mode in 'gre','ipip','sit','ip6gre'){
+    foreach($mode in 'gre','ipip','sit','ip6gre','fou-gre','gue-ipip'){
         $i++
+        $extra=@()
+        if($mode -in 'fou-gre','gue-ipip'){$extra=@('-kernel-port',(41000+$i))}
         $x=$a.IPAddress
         $y=$b.IPAddress
         if($mode -eq 'ip6gre'){$x=$a.GlobalIPv6Address;$y=$b.GlobalIPv6Address}
         $l="10.73.$i.1"
         $r="10.73.$i.2"
         if($mode -eq 'sit'){$l='fd73::1';$r='fd73::2'}
-        Invoke-LabDocker exec -d $left /binlab/tun -kernel $mode -name "mt$i" -outer-local $x -outer-peer $y -local $l -peer $r
-        Invoke-LabDocker exec -d $right /binlab/tun -kernel $mode -name "mt$i" -outer-local $y -outer-peer $x -local $r -peer $l
+        Invoke-LabDocker exec -d $left /binlab/tun -kernel $mode -name "mt$i" -outer-local $x -outer-peer $y -local $l -peer $r @extra
+        Invoke-LabDocker exec -d $right /binlab/tun -kernel $mode -name "mt$i" -outer-local $y -outer-peer $x -local $r -peer $l @extra
         Start-Sleep -Seconds 1
+        foreach($side in $left,$right){Invoke-LabDocker exec $side test -d "/sys/class/net/mt$i"}
         Invoke-LabDocker exec -d $right /binlab/echo "[$r]:43210" "[$l]:43210" echo
         Invoke-LabDocker exec $left /binlab/echo "[$l]:43210" "[$r]:43210" send
+        foreach($side in $left,$right){
+            Invoke-LabDocker exec $side pkill -TERM -x tun
+            Invoke-LabDocker exec $side sh -ec 'for n in 1 2 3 4 5; do if [ ! -d "/sys/class/net/$1" ]; then exit 0; fi; sleep 1; done; exit 1' sh "mt$i"
+        }
         Write-Output "PASS $mode"
     }
 } finally {
