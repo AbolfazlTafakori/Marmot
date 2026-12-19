@@ -58,12 +58,12 @@ func (s *Server) httpConnect(c *net.TCPConn, input io.Reader, client netip.AddrP
 	br := bufio.NewReader(limit)
 	req, err := http.ReadRequest(br)
 	if err != nil {
-		_, _ = io.WriteString(c, "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n")
+		rejectConnect(c, "400 Bad Request")
 		return
 	}
 	dst, ok := connectTarget(req)
 	if !ok {
-		_, _ = io.WriteString(c, "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n")
+		rejectConnect(c, "400 Bad Request")
 		return
 	}
 	limit.N = math.MaxInt64
@@ -71,7 +71,7 @@ func (s *Server) httpConnect(c *net.TCPConn, input io.Reader, client netip.AddrP
 	st, err := s.cfg.Opener.Connect(ctx, dst, client)
 	cancel()
 	if err != nil {
-		_, _ = io.WriteString(c, "HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n")
+		rejectConnect(c, "502 Bad Gateway")
 		return
 	}
 	if _, err = io.WriteString(c, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
@@ -80,4 +80,17 @@ func (s *Server) httpConnect(c *net.TCPConn, input io.Reader, client netip.AddrP
 	}
 	_ = c.SetDeadline(time.Time{})
 	core.Pipe(bufferedClient{c, br}, st)
+}
+
+// Closing a TCP socket with unread request bytes may reset the connection
+// before the peer reads the error. Send FIN first and allow a bounded drain.
+// Never parse the discarded bytes or extend the CONNECT header limit.
+func rejectConnect(c *net.TCPConn, status string) {
+	if _, err := io.WriteString(c, "HTTP/1.1 "+status+"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); err != nil {
+		return
+	}
+	if c.CloseWrite() != nil || c.SetReadDeadline(time.Now().Add(100*time.Millisecond)) != nil {
+		return
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(c, 32<<10))
 }
