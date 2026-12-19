@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"net"
 	"os"
@@ -22,10 +23,14 @@ func main() {
 		panic(err)
 	}
 	defer conn.Close()
+	payload := []byte("marmot")
+	if len(os.Args) == 5 && os.Args[4] == "full6" {
+		payload = bytes.Repeat(payload, 242)
+	}
 	buf := make([]byte, 1500)
 	for i := 0; i < 30; i++ {
 		if os.Args[3] == "send" {
-			if _, err := conn.WriteToUDP([]byte("marmot"), peer); err != nil {
+			if _, err := conn.WriteToUDP(payload, peer); err != nil {
 				panic(err)
 			}
 		}
@@ -36,7 +41,7 @@ func main() {
 		if err != nil {
 			continue
 		}
-		if !addr.IP.Equal(peer.IP) || addr.Port != peer.Port || string(buf[:n]) != "marmot" {
+		if !addr.IP.Equal(peer.IP) || addr.Port != peer.Port || !bytes.Equal(buf[:n], payload) {
 			panic("unexpected datagram")
 		}
 		if os.Args[3] == "echo" {
@@ -44,7 +49,7 @@ func main() {
 				panic(err)
 			}
 		}
-		fmt.Println("verified", local, peer)
+		fmt.Println("verified", local, peer, n)
 		return
 	}
 	panic("no reply")

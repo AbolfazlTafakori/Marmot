@@ -92,4 +92,6 @@ it('switches local TUN to direct MASQUE with a bounded MTU', async () => {
   await user.selectOptions(screen.getByLabelText('Mode'), 'direct-masque');
   expect(screen.getByLabelText('Server address')).toHaveValue('');
   expect(screen.getByLabelText('MTU')).toHaveValue(1150);
+  await user.type(screen.getByLabelText('Local IP'), 'fd77::1');
+  expect(screen.getByLabelText('MTU')).toHaveValue(1280);
 });

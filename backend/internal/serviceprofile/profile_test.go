@@ -93,3 +93,20 @@ func TestVPNOptions(t *testing.T) {
 		t.Fatal("default route")
 	}
 }
+
+func TestDirectIPv6(t *testing.T) {
+	p := Profile{Mode: "direct-masque", Role: "client", Local: "fd11::1", Peer: "fd11::2", Addr: "[2001:db8::1]:443", Device: "mt1", Far: "fd22::/64"}
+	for _, mtu := range []int{1150, 1279, 1280, 1400, 1500, 1501} {
+		p.MTU = mtu
+		if (p.Validate("marmot-tun@link") == nil) != (mtu >= 1280 && mtu <= 1500) {
+			t.Fatal(mtu)
+		}
+	}
+	p.MTU = 1280
+	for _, s := range []string{"[fd11:0::2]:443", "[fd22::7]:443"} {
+		p.Addr = s
+		if p.Validate("marmot-tun@link") == nil {
+			t.Fatal(s)
+		}
+	}
+}

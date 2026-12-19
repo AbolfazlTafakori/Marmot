@@ -24,6 +24,9 @@ def shell(side, command, data=None, background=False):
 
 
 def pair(mode, out):
+    ipv6 = mode == "direct-masque6"
+    if ipv6:
+        mode = "direct-masque"
     net = "vpn-" + uuid.uuid4().hex[:12]
     awg = mode == "awg"
     direct = mode.startswith("direct-")
@@ -69,6 +72,8 @@ def pair(mode, out):
             p = dict(mode=mode, role=role, device="mt0", mtu=1150 if direct else 1400,
                      addr=(ip if i else "0.0.0.0") + ":1194",
                      local=f"10.77.0.{i+1}", peer=f"10.77.0.{2-i}")
+            if ipv6:
+                p.update(local=f"fd77::{i+1}", peer=f"fd77::{2-i}", mtu=1500)
             if advanced:
                 p.update(near=f"10.88.{i}.0/24", far=f"10.88.{1-i}.0/24")
                 if not awg:
@@ -96,8 +101,10 @@ def pair(mode, out):
         if advanced:
             for i, side in enumerate(sides):
                 shell(side, f"grep -E '^mt0[[:space:]]+0{1-i}580A|^mt0[[:space:]]+000{1-i}580A' /proc/net/route")
-        shell(server, "exec /tmp/echo 10.77.0.1:43210 10.77.0.2:43210 echo", background=True)
-        print(mode, shell(client, "exec /tmp/echo 10.77.0.2:43210 10.77.0.1:43210 send").decode().strip())
+        a, b = ("[fd77::1]", "[fd77::2]") if ipv6 else ("10.77.0.1", "10.77.0.2")
+        extra = " full6" if ipv6 else ""
+        shell(server, f"exec /tmp/echo {a}:43210 {b}:43210 echo{extra}", background=True)
+        print(mode, shell(client, f"exec /tmp/echo {b}:43210 {a}:43210 send{extra}").decode().strip())
     except Exception:
         for side in sides:
             print(shell(side, "tail -20 /tmp/log 2>/dev/null || true").decode())
@@ -115,5 +122,5 @@ if __name__ == "__main__":
         for binary, src in [("echo", str(out / "echo.go")), ("marmot-vpn", "./cmd/marmot-vpn"), ("marmot-tun", "./cmd/marmot-tun")]:
             subprocess.run(["go", "build", "-o", str(out / binary), src], cwd=root / "backend",
                            env=dict(os.environ, GOOS="linux", CGO_ENABLED="0"), check=True)
-        for method in sys.argv[2:] or ["awg", "openvpn-udp", "openvpn-tcp", "direct-tls", "direct-masque"]:
+        for method in sys.argv[2:] or ["awg", "openvpn-udp", "openvpn-tcp", "direct-tls", "direct-masque", "direct-masque6"]:
             pair(method, out)

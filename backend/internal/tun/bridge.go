@@ -44,6 +44,14 @@ type PacketLink interface {
 
 // BridgePackets carries IP packets directly in authenticated datagrams.
 func BridgePackets(ctx context.Context, dev io.ReadWriteCloser, link PacketLink, local, peer netip.Addr, mtu int, routes Routes) error {
+	if local.Is6() {
+		if mtu > 1500 {
+			_ = dev.Close()
+			_ = link.Close()
+			return errors.New("IPv6 direct MTU exceeds 1500")
+		}
+		link = &segmentedLink{PacketLink: link, mtu: mtu}
+	}
 	return bridge(ctx, dev, link, local, peer, mtu, routes, link)
 }
 

@@ -100,11 +100,12 @@ func (p Profile) Validate(name string) error {
 				return errors.New("TUN requires loopback")
 			}
 		case "direct-masque", "direct-tls":
-			if p.Role == "client" && !addr.Addr().IsGlobalUnicast() || addr.Addr().String() == p.Local || addr.Addr().String() == p.Peer {
+			if p.Role == "client" && !addr.Addr().IsGlobalUnicast() {
 				return errors.New("invalid direct endpoint")
 			}
-			if p.Mode == "direct-masque" && p.MTU > 1150 {
-				return errors.New("direct MASQUE requires IPv4 and MTU 576..1150")
+			inner, _ := netip.ParseAddr(p.Local)
+			if p.Mode == "direct-masque" && (p.MTU > 1500 || inner.Is4() && p.MTU > 1150) {
+				return errors.New("direct MASQUE MTU must be 576..1150 for IPv4 or 1280..1500 for IPv6")
 			}
 		default:
 			return errors.New("unsupported TUN mode")
@@ -114,8 +115,19 @@ func (p Profile) Validate(name string) error {
 		if err := tun.Validate(p.Device, a, b, p.MTU); err != nil {
 			return err
 		}
-		_, err := tun.ParseRoutes(a, b, p.Near, p.Far)
-		return err
+		routes, err := tun.ParseRoutes(a, b, p.Near, p.Far)
+		if err != nil {
+			return err
+		}
+		if addr.Addr() == a || addr.Addr() == b {
+			return errors.New("underlay overlaps link")
+		}
+		for _, prefix := range routes.Remote() {
+			if prefix.Contains(addr.Addr()) {
+				return errors.New("underlay inside remote subnet")
+			}
+		}
+		return nil
 	}
 	if p.Local != "" || p.Near != "" || p.Far != "" || p.Device != "" || p.MTU != 0 {
 		return errors.New("unexpected TUN fields")

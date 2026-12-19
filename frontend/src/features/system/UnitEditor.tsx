@@ -75,6 +75,12 @@ export function Editor({
     },
   });
   function update(patch: Partial<Fields>) {
+    if (
+      form.mode === 'direct-masque' &&
+      patch.local !== undefined &&
+      patch.local.includes(':') !== (form.local ?? '').includes(':')
+    )
+      patch.mtu = patch.local.includes(':') ? 1280 : 1150;
     save.reset();
     const next = { ...draft, profile: { ...form, ...patch } };
     setDraft(next);
@@ -126,12 +132,16 @@ export function Editor({
               value={form.mode}
               onChange={(e) => {
                 const mode = e.target.value;
-                update({ mode, addr: '', mtu: mode === 'direct-masque' ? 1150 : 1400 });
+                update({
+                  mode,
+                  addr: '',
+                  mtu: mode === 'direct-masque' && !form.local?.includes(':') ? 1150 : 1400,
+                });
               }}
             >
               <option value="tun">Local TCP</option>
               <option value="direct-tls">Direct TLS</option>
-              <option value="direct-masque">Direct MASQUE (IPv4)</option>
+              <option value="direct-masque">Direct MASQUE (IPv4 / IPv6)</option>
             </select>
           </label>
         )}
