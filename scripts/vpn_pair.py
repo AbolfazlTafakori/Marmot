@@ -52,6 +52,10 @@ def pair(mode, out):
         ip = docker("inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", server).decode().strip()
         if not awg:
             shell(server, f"cd {cred}; umask 077; openssl req -new -x509 -nodes -days 1 -newkey rsa:2048 -subj /CN=test -keyout ca.key -out ca.pem 2>ca.log")
+        advanced = not direct and os.environ.get("VPN_ADVANCED") == "1"
+        if advanced and not awg:
+            shell(server, f"cd {cred}; umask 077; openvpn --genkey --secret tls-crypt.key")
+            shell(client, f"umask 077; cat >{cred}/tls-crypt.key", shell(server, f"cat {cred}/tls-crypt.key"))
         for i, side in enumerate(sides):
             role = ["server", "client"][i]
             if awg:
@@ -65,6 +69,14 @@ def pair(mode, out):
             p = dict(mode=mode, role=role, device="mt0", mtu=1150 if direct else 1400,
                      addr=(ip if i else "0.0.0.0") + ":1194",
                      local=f"10.77.0.{i+1}", peer=f"10.77.0.{2-i}")
+            if advanced:
+                p.update(near=f"10.88.{i}.0/24", far=f"10.88.{1-i}.0/24")
+                if not awg:
+                    p["tlsCrypt"] = True
+                    if i:
+                        p["source"] = docker("inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", client).decode().strip()
+                elif i:
+                    p["keepalive"] = 17
             shell(side, f"cat >{profiles}/{unit}.json", json.dumps(p).encode())
         for i, side in enumerate(sides):
             if direct:
@@ -81,6 +93,9 @@ def pair(mode, out):
             else:
                 raise RuntimeError("interface unavailable")
         time.sleep(.5)
+        if advanced:
+            for i, side in enumerate(sides):
+                shell(side, f"grep -E '^mt0[[:space:]]+0{1-i}580A|^mt0[[:space:]]+000{1-i}580A' /proc/net/route")
         shell(server, "exec /tmp/echo 10.77.0.1:43210 10.77.0.2:43210 echo", background=True)
         print(mode, shell(client, "exec /tmp/echo 10.77.0.2:43210 10.77.0.1:43210 send").decode().strip())
     except Exception:

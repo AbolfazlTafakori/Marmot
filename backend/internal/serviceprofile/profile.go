@@ -19,6 +19,8 @@ import (
 
 // Profile configures one registered helper or point-to-point link.
 type Profile struct {
+	Keepalive  int    `json:"keepalive,omitempty"`
+	TLSCrypt   bool   `json:"tlsCrypt,omitempty"`
 	Mode       string `json:"mode"`
 	Role       string `json:"role"`
 	Addr       string `json:"addr"`
@@ -84,6 +86,9 @@ func (p Profile) Validate(name string) error {
 	}
 	if strings.HasPrefix(name, "marmot-awg@") || strings.HasPrefix(name, "marmot-openvpn@") {
 		return p.validateVPN(name, addr)
+	}
+	if p.Keepalive != 0 || p.TLSCrypt {
+		return errors.New("unexpected VPN options")
 	}
 	if strings.HasPrefix(name, "marmot-tun@") {
 		if p.Source != "" || p.Path != "" || p.ID != "" || p.ServerName != "" {

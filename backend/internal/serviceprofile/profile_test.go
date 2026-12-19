@@ -54,3 +54,42 @@ func TestDirectProfile(t *testing.T) {
 		t.Fatal("external address on local TUN")
 	}
 }
+
+func TestVPNOptions(t *testing.T) {
+	p := Profile{Mode: "awg", Role: "client", Local: "10.1.1.1", Peer: "10.1.1.2", Addr: "192.0.2.1:443", Device: "mt1", MTU: 1400, Far: "10.9.0.0/16", Keepalive: 17}
+	const a = "marmot-awg@a"
+	const o = "marmot-openvpn@b"
+	if err := p.Validate(a); err != nil {
+		t.Fatal(err)
+	}
+	p.Keepalive = 65536
+	if p.Validate(a) == nil {
+		t.Fatal("too large")
+	}
+	p.Keepalive = 0
+	p.TLSCrypt = true
+	if p.Validate(a) == nil {
+		t.Fatal("wrong option")
+	}
+	p.Mode = "openvpn-udp"
+	p.Source = "192.0.2.2"
+	if err := p.Validate(o); err != nil {
+		t.Fatal(err)
+	}
+	p.Addr = "10.9.1.1:443"
+	if p.Validate(o) == nil {
+		t.Fatal("recursive route")
+	}
+	p.Addr = "[2001:db8::1]:443"
+	if p.Validate(o) == nil {
+		t.Fatal("mixed source")
+	}
+	p.Source = "2001:db8::2"
+	if err := p.Validate(o); err != nil {
+		t.Fatal(err)
+	}
+	p.Far = "0.0.0.0/0"
+	if p.Validate(o) == nil {
+		t.Fatal("default route")
+	}
+}

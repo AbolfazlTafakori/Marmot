@@ -936,6 +936,8 @@ components:
             id: { type: string, writeOnly: true }
             path: { type: string }
             source: { type: string }
+            keepalive: { type: integer, minimum: 0, maximum: 65535 }
+            tlsCrypt: { type: boolean }
     ManagedUnit:
       type: object
       required: [name, state]

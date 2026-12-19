@@ -70,7 +70,7 @@ def validate(pairs):
                 raise ValueError("invalid HTTPS panel URL")
             if not re.fullmatch(r"marmot-(tun|awg|openvpn)@[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}", name):
                 raise ValueError("unsupported service")
-            if p["role"] != role or set(p) - {"mode", "role", "addr", "device", "mtu", "local", "peer", "near", "far"}:
+            if p["role"] != role or set(p) - {"mode", "role", "addr", "device", "mtu", "local", "peer", "near", "far", "source", "keepalive", "tlsCrypt"}:
                 raise ValueError("unexpected role or fields")
             host = (url.hostname, url.port or 443, url.path)
             for seen, value in [(units, name), (interfaces, p["device"]), (addresses, ipaddress.ip_address(p["local"]))]:
@@ -90,7 +90,7 @@ def validate(pairs):
         a, b = (pair[r]["profile"] for r in ["server", "client"])
         if pair["server"]["panel"] == pair["client"]["panel"]:
             raise ValueError("expected distinct panels")
-        if (a["mode"] != b["mode"] or a["mtu"] != b["mtu"] or a["local"] != b["peer"]
+        if (a.get("tlsCrypt",False) != b.get("tlsCrypt",False) or a["mode"] != b["mode"] or a["mtu"] != b["mtu"] or a["local"] != b["peer"]
                 or a["peer"] != b["local"] or a.get("near", "") != b.get("far", "")
                 or a.get("far", "") != b.get("near", "")):
             raise ValueError("inconsistent link endpoints")

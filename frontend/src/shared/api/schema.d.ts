@@ -2140,6 +2140,8 @@ export interface components {
                 id?: string;
                 path?: string;
                 source?: string;
+                keepalive?: number;
+                tlsCrypt?: boolean;
             };
         };
         ManagedUnit: {

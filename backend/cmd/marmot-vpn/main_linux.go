@@ -66,9 +66,21 @@ func awgArgs(p serviceprofile.Profile, dir string, key string) ([]string, error)
 	if p.Role == "server" {
 		args = append(args, "listen-port", strconv.Itoa(int(addr.Port())))
 	}
-	args = append(args, "peer", key, "allowed-ips", netip.PrefixFrom(peer, peer.BitLen()).String())
+	allowed := []string{netip.PrefixFrom(peer, peer.BitLen()).String()}
+	routes, err := p.VPNRoutes()
+	if err != nil {
+		return nil, err
+	}
+	for _, prefix := range routes.Remote() {
+		allowed = append(allowed, prefix.String())
+	}
+	args = append(args, "peer", key, "allowed-ips", strings.Join(allowed, ","))
 	if p.Role == "client" {
-		args = append(args, "endpoint", addr.String(), "persistent-keepalive", "25")
+		interval := p.Keepalive
+		if interval == 0 {
+			interval = 25
+		}
+		args = append(args, "endpoint", addr.String(), "persistent-keepalive", strconv.Itoa(interval))
 	}
 	return args, nil
 }
@@ -127,7 +139,11 @@ func runAWG(ctx context.Context, p serviceprofile.Profile, dir string) error {
 			if err != nil {
 				return err
 			}
-			if err := tun.ConfigureLink(link, netip.MustParseAddr(p.Local), netip.MustParseAddr(p.Peer), p.MTU, tun.Routes{}); err != nil {
+			routes, err := p.VPNRoutes()
+			if err != nil {
+				return err
+			}
+			if err := tun.ConfigureLink(link, netip.MustParseAddr(p.Local), netip.MustParseAddr(p.Peer), p.MTU, routes); err != nil {
 				return err
 			}
 			err = <-exited
@@ -141,9 +157,13 @@ func runAWG(ctx context.Context, p serviceprofile.Profile, dir string) error {
 func openVPNArgs(p serviceprofile.Profile, dir string) []string {
 	a := netip.MustParseAddrPort(p.Addr)
 	port := strconv.Itoa(int(a.Port()))
-	proto := "udp4"
+	family := "4"
+	if a.Addr().Is6() {
+		family = "6"
+	}
+	proto := "udp" + family
 	if p.Mode == "openvpn-tcp" {
-		proto = "tcp4-" + p.Role
+		proto = "tcp" + family + "-" + p.Role
 	}
 	peer := "server"
 	if p.Role == "server" {
@@ -157,9 +177,24 @@ func openVPNArgs(p serviceprofile.Profile, dir string) []string {
 	if p.Role == "server" {
 		return append(args, "--dh", "none", "--local", a.Addr().String(), "--lport", port)
 	}
+	if p.Source != "" {
+		return append(args, "--local", p.Source, "--lport", "0", "--remote", a.Addr().String(), port)
+	}
 	return append(args, "--nobind", "--remote", a.Addr().String(), port)
 }
 
 func runOpenVPN(p serviceprofile.Profile, dir string) error {
-	return unix.Exec("/usr/sbin/openvpn", openVPNArgs(p, dir), []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin"})
+	args := openVPNArgs(p, dir)
+	if p.TLSCrypt {
+		args = append(args, "--tls-crypt", dir+"tls-crypt.key")
+	}
+	routes, err := p.VPNRoutes()
+	if err != nil {
+		return err
+	}
+	for _, prefix := range routes.Remote() {
+		mask := net.IP(net.CIDRMask(prefix.Bits(), 32))
+		args = append(args, "--route", prefix.Addr().String(), mask.String(), p.Peer)
+	}
+	return unix.Exec("/usr/sbin/openvpn", args, []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin"})
 }

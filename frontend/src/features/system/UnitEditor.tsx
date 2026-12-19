@@ -73,19 +73,25 @@ function Editor({ name, fa, initial }: Props & { initial: RecordView }) {
     save.reset();
     setDraft({ ...draft, profile: { ...form, ...patch } });
   }
-  const field = (key: keyof Fields, en: string, ir: string, hint = '', required = true) => (
+  const field = (
+    key: Exclude<keyof Fields, 'tlsCrypt'>,
+    en: string,
+    ir: string,
+    hint = '',
+    required = true,
+  ) => (
     <label className="grid gap-1">
       {fa ? ir : en}
       <input
         className="rounded border bg-transparent p-2"
         dir="ltr"
-        type={key === 'id' ? 'password' : key === 'mtu' ? 'number' : 'text'}
+        type={key === 'id' ? 'password' : key === 'mtu' || key === 'keepalive' ? 'number' : 'text'}
         autoComplete={key === 'id' ? 'new-password' : 'off'}
         required={required}
         placeholder={hint}
         value={form[key] ?? ''}
         onChange={(e) => {
-          update({ [key]: key === 'mtu' ? Number(e.target.value) : e.target.value });
+          update({ [key]: key === 'mtu' || key === 'keepalive' ? Number(e.target.value) : e.target.value });
         }}
       />
     </label>
@@ -150,7 +156,7 @@ function Editor({ name, fa, initial }: Props & { initial: RecordView }) {
           <select
             value={form.role}
             onChange={(e) => {
-              update({ role: e.target.value, source: '', addr: '', peer: '' });
+              update({ role: e.target.value, source: '', addr: '', peer: '', keepalive: undefined });
             }}
           >
             <option value="client">{fa ? 'کلاینت' : 'Client'}</option>
@@ -171,8 +177,24 @@ function Editor({ name, fa, initial }: Props & { initial: RecordView }) {
             {field('local', 'Local IP', 'آدرس محلی', vpn || direct ? '10.77.0.1' : 'fd44::1')}
             {field('peer', 'Peer IP', 'آدرس همتا', vpn || direct ? '10.77.0.2' : 'fd44::2')}
             {field('mtu', 'MTU', 'MTU')}
-            {!vpn && field('near', 'Local networks', 'شبکه‌های محلی', 'fd55::/64', false)}
-            {!vpn && field('far', 'Remote networks', 'شبکه‌های دور', 'fd66::/64', false)}
+            {awg &&
+              !server &&
+              field('keepalive', 'Keepalive (seconds)', 'فاصلهٔ نگه‌داری اتصال (ثانیه)', '25', false)}
+            {openvpn && !server && field('source', 'Source IP', 'آدرس مبدأ', '', false)}
+            {openvpn && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={form.tlsCrypt ?? false}
+                  onChange={(e) => {
+                    update({ tlsCrypt: e.target.checked });
+                  }}
+                />{' '}
+                TLS Crypt (tls-crypt.key)
+              </label>
+            )}
+            {field('near', 'Local networks', 'شبکه‌های محلی', vpn ? '10.5.0.0/24' : 'fd55::/64', false)}
+            {field('far', 'Remote networks', 'شبکه‌های دور', vpn ? '10.6.0.0/24' : 'fd66::/64', false)}
           </>
         ) : (
           <>

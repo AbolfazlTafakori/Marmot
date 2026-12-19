@@ -100,3 +100,6 @@ func packetAllowed(b []byte, src, dst netip.Addr, from, to []netip.Prefix) bool 
 	}
 	return permitted(s, src, from) && permitted(d, dst, to)
 }
+
+// Remote returns a private copy for external VPN route installation.
+func (r Routes) Remote() []netip.Prefix { return append([]netip.Prefix(nil), r.remote...) }
