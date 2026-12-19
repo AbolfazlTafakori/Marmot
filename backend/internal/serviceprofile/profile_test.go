@@ -142,3 +142,30 @@ func TestManagedKernelProfiles(t *testing.T) {
 		t.Fatal("underlay loop")
 	}
 }
+
+func TestManagedShabdiz(t *testing.T) {
+	const name = "marmot-shabdiz@pair"
+	for _, mode := range []string{"shabdiz-udp", "shabdiz-tcp"} {
+		p := Profile{Mode: mode, Role: "server", Addr: "0.0.0.0:24000", Peer: "127.0.0.1:22100"}
+		if err := p.Validate(name); err != nil {
+			t.Fatal(err)
+		}
+		p.Role = "client"
+		if p.Validate(name) == nil {
+			t.Fatal("wildcard client")
+		}
+		p.Addr = "192.0.2.1:24000"
+		if err := p.Validate(name); err != nil {
+			t.Fatal(err)
+		}
+		p.Peer = "192.0.2.2:53"
+		if p.Validate(name) == nil {
+			t.Fatal("nonlocal service")
+		}
+		p.Peer = "127.0.0.1:22100"
+		p.Mode = "other"
+		if p.Validate(name) == nil {
+			t.Fatal("unregistered carrier")
+		}
+	}
+}

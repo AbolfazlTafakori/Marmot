@@ -68,19 +68,32 @@ def validate(pairs):
                     or url.query or url.fragment or base.endswith("/") or not base.isascii()
                     or not re.fullmatch(r"https://[A-Za-z0-9.\[\]:_-]+(/[A-Za-z0-9_-]+)*", base)):
                 raise ValueError("invalid HTTPS panel URL")
-            if not re.fullmatch(r"marmot-(tun|awg|openvpn)@[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}", name):
+            if not re.fullmatch(r"marmot-(tun|awg|openvpn|kernel|shabdiz)@[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}", name):
                 raise ValueError("unsupported service")
-            if p["role"] != role or set(p) - {"mode", "role", "addr", "device", "mtu", "local", "peer", "near", "far", "source", "keepalive", "tlsCrypt", "psk"}:
+            if p["role"] != role or set(p) - {"mode", "role", "addr", "device", "mtu", "local", "peer", "near", "far", "source", "keepalive", "tlsCrypt", "psk", "greKey", "kernelPort"}:
                 raise ValueError("unexpected role or fields")
             host = (url.hostname, url.port or 443, url.path)
-            for seen, value in [(units, name), (interfaces, p["device"]), (addresses, ipaddress.ip_address(p["local"]))]:
+            datagram = name.startswith("marmot-shabdiz@")
+            kernel = name.startswith("marmot-kernel@")
+            resources = [(units, name)]
+            if not datagram:
+                resources.extend([(interfaces, p["device"]), (addresses, ipaddress.ip_address(p["local"]))])
+            for seen, value in resources:
                 key = (host, value)
                 if key in seen:
                     raise ValueError("duplicate unit, device or local address")
                 seen.add(key)
-            if role == "server":
-                protocol = "udp" if p["mode"] in ("awg", "openvpn-udp", "direct-masque") else "tcp"
-                addr, port = p["addr"].rsplit(":", 1)
+            listeners = []
+            if kernel:
+                if p.get("kernelPort"):
+                    listeners.append(("udp", "0.0.0.0:" + str(p["kernelPort"])))
+            elif role == "server":
+                protocol = "udp" if p["mode"] in ("awg", "openvpn-udp", "direct-masque", "shabdiz-udp") else "tcp"
+                listeners.append((protocol, p["addr"]))
+                if datagram:
+                    listeners.append(("udp", p["peer"]))
+            for protocol, endpoint in listeners:
+                addr, port = endpoint.rsplit(":", 1)
                 bind = (host, protocol, int(port))
                 ip = ipaddress.ip_address(addr.strip("[]"))
                 for previous, other in binds:
@@ -90,6 +103,14 @@ def validate(pairs):
         a, b = (pair[r]["profile"] for r in ["server", "client"])
         if pair["server"]["panel"] == pair["client"]["panel"]:
             raise ValueError("expected distinct panels")
+        if (pair["server"]["unit"].split("@")[0] != pair["client"]["unit"].split("@")[0]
+                or a["mode"] != b["mode"]):
+            raise ValueError("mixed unit families or modes")
+        if datagram:
+            continue
+        if kernel and (a["source"] != b["addr"] or b["source"] != a["addr"]
+                       or a.get("kernelPort") != b.get("kernelPort") or a.get("greKey") != b.get("greKey")):
+            raise ValueError("inconsistent kernel link")
         if (a.get("psk", False) != b.get("psk", False) or a.get("tlsCrypt",False) != b.get("tlsCrypt",False) or a["mode"] != b["mode"] or a["mtu"] != b["mtu"] or a["local"] != b["peer"]
                 or a["peer"] != b["local"] or a.get("near", "") != b.get("far", "")
                 or a.get("far", "") != b.get("near", "")):

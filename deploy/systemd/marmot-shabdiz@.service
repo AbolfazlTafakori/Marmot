@@ -1,0 +1,24 @@
+[Unit]
+Description=Marmot Shabdiz UDP service %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=marmot
+Group=marmot
+ExecStart=/usr/local/bin/marmot-shabdiz marmot-shabdiz@%i
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+DevicePolicy=closed
+Restart=on-failure
+RestartSec=5s
+KillMode=control-group
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

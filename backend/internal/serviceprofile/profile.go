@@ -40,7 +40,7 @@ type Profile struct {
 }
 
 // Name limits systemd instances to fixed families and safe file names.
-var Name = regexp.MustCompile("^marmot-(carrier|tun|awg|openvpn|kernel)@[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
+var Name = regexp.MustCompile("^marmot-(carrier|tun|awg|openvpn|kernel|shabdiz)@[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
 
 // Directory is the single writable managed profile location.
 const Directory = "/var/lib/marmot/profiles"
@@ -98,6 +98,16 @@ func (p Profile) Validate(name string) error {
 	}
 	if p.Keepalive != 0 || p.TLSCrypt || p.PSK {
 		return errors.New("unexpected VPN options")
+	}
+	if strings.HasPrefix(name, "marmot-shabdiz@") {
+		local, ok := endpoint(p.Peer)
+		if !ok || !local.Addr().IsLoopback() || p.Mode != "shabdiz-udp" && p.Mode != "shabdiz-tcp" || p.Local != "" || p.Device != "" || p.MTU != 0 || p.ID != "" || p.Path != "" || p.Source != "" || p.Near != "" || p.Far != "" || p.ServerName != "" {
+			return errors.New("expected a loopback UDP service and Shabdiz UDP or TCP")
+		}
+		if p.Role == "client" && !addr.Addr().IsGlobalUnicast() || p.Role == "server" && p.Mode == "shabdiz-udp" && addr.Port() == local.Port() {
+			return errors.New("invalid or conflicting endpoint")
+		}
+		return nil
 	}
 	if strings.HasPrefix(name, "marmot-tun@") {
 		if p.Source != "" || p.Path != "" || p.ID != "" || p.ServerName != "" {

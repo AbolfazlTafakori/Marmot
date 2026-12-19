@@ -77,6 +77,20 @@ class Fleet(unittest.TestCase):
         record = next(iter(self.panels["https://hub"].records.values()))
         self.assertEqual(record["revision"], "other")
 
+    def test_kernel_and_shabdiz(self):
+        plan = pair(1)
+        for role, src, dst in [("server", "192.0.2.1", "192.0.2.2"), ("client", "192.0.2.2", "192.0.2.1")]:
+            plan[role]["unit"] = "marmot-kernel@link"
+            plan[role]["profile"].update(mode="fou-gre", source=src, addr=dst, greKey=42, kernelPort=41234)
+        validate([plan])
+        plan["client"]["profile"]["greKey"] = 43
+        with self.assertRaises(ValueError):
+            validate([plan])
+        for role in ["server", "client"]:
+            plan[role]["unit"] = "marmot-shabdiz@lab"
+            plan[role]["profile"] = dict(mode="shabdiz-udp", role=role, addr="192.0.2.2:4000", peer="127.0.0.1:8080")
+        validate([plan])
+
     def test_invalid(self):
         for key, value in [("panel", "http://host"), ("panel", "https://a@b"), ("unit", "../etc")]:
             bad = pair(1)

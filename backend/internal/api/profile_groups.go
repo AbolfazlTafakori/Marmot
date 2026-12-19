@@ -154,6 +154,9 @@ type groupRequest struct {
 }
 
 func paired(a, b serviceprofile.Profile) bool {
+	if strings.HasPrefix(a.Mode, "shabdiz-") {
+		return a.Role == "server" && b.Role == "client" && a.Mode == b.Mode
+	}
 	if a.Source != "" && b.Source != "" && (a.Source != b.Addr || b.Source != a.Addr || a.GREKey != b.GREKey || a.KernelPort != b.KernelPort) {
 		return false
 	}
@@ -286,13 +289,18 @@ func (g *profileGroups) coordinate(ctx context.Context, q groupRequest) ([]group
 }
 
 func conflictingProfiles(a, b serviceprofile.Profile) bool {
-	if a.Device == b.Device || netip.MustParseAddr(a.Local) == netip.MustParseAddr(b.Local) {
+	if a.Device != "" && b.Device != "" && (a.Device == b.Device || netip.MustParseAddr(a.Local) == netip.MustParseAddr(b.Local)) {
+		return true
+	}
+	if a.Role == "server" && b.Role == "server" && strings.HasPrefix(a.Mode, "shabdiz-") && strings.HasPrefix(b.Mode, "shabdiz-") && a.Peer == b.Peer {
 		return true
 	}
 	if a.KernelPort != 0 && a.KernelPort == b.KernelPort {
 		return true
 	}
-	udp := func(m string) bool { return m == "awg" || m == "openvpn-udp" || m == "direct-masque" }
+	udp := func(m string) bool {
+		return m == "shabdiz-udp" || m == "awg" || m == "openvpn-udp" || m == "direct-masque"
+	}
 	x, ex := netip.ParseAddrPort(a.Addr)
 	y, ey := netip.ParseAddrPort(b.Addr)
 	if ex != nil && ey != nil {

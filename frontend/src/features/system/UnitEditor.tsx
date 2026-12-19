@@ -54,13 +54,24 @@ export function Editor({
   initial,
   stage,
 }: Props & { initial: RecordView; stage?: (v: RecordView) => void }) {
+  const datagram = name.startsWith('marmot-shabdiz@');
   const kernel = name.startsWith('marmot-kernel@');
   const awg = name.startsWith('marmot-awg@');
   const openvpn = name.startsWith('marmot-openvpn@');
   const vpn = awg || openvpn;
   const tun = kernel || vpn || name.startsWith('marmot-tun@');
   const blank: Fields = {
-    mode: kernel ? 'gre' : awg ? 'awg' : openvpn ? 'openvpn-udp' : tun ? 'tun' : 'xhttp',
+    mode: datagram
+      ? 'shabdiz-udp'
+      : kernel
+        ? 'gre'
+        : awg
+          ? 'awg'
+          : openvpn
+            ? 'openvpn-udp'
+            : tun
+              ? 'tun'
+              : 'xhttp',
     role: 'client',
     addr: '',
     ...(tun ? { mtu: 1400 } : {}),
@@ -211,7 +222,12 @@ export function Editor({
                 update({ mode: e.target.value, path: '' });
               }}
             >
-              {openvpn ? (
+              {datagram ? (
+                <>
+                  <option value="shabdiz-udp">Shabdiz UDP</option>
+                  <option value="shabdiz-tcp">Shabdiz TCP</option>
+                </>
+              ) : openvpn ? (
                 <>
                   <option value="openvpn-udp">OpenVPN UDP</option>
                   <option value="openvpn-tcp">OpenVPN TCP</option>
@@ -237,7 +253,27 @@ export function Editor({
             <option value="server">{fa ? 'سرور' : 'Server'}</option>
           </select>
         </label>
-        {tun ? (
+        {datagram ? (
+          <>
+            {field(
+              'addr',
+              server ? 'Tunnel listener' : 'Tunnel endpoint',
+              server ? 'شنود تونل' : 'مقصد تونل',
+              server ? '0.0.0.0:24000' : '192.0.2.1:24000',
+            )}
+            {field(
+              'peer',
+              server ? 'Local UDP listener' : 'Local UDP target',
+              server ? 'شنود محلی UDP' : 'مقصد محلی UDP',
+              server ? '127.0.0.1:22100' : '127.0.0.1:22101',
+            )}
+            <p>
+              {fa
+                ? 'هر نمونه یک سرویس UDP روی آدرس محلی را منتقل می‌کند.'
+                : 'One loopback UDP service per instance.'}
+            </p>
+          </>
+        ) : tun ? (
           <>
             {field('device', 'Interface', 'رابط', 'mt0')}
             {kernel ? (

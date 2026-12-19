@@ -117,3 +117,22 @@ it('limits kernel options to the selected method', async () => {
   expect(screen.getByLabelText('GRE key')).toBeRequired();
   expect(screen.getByLabelText('GRE key')).toHaveValue(null);
 });
+
+it('keeps Shabdiz UDP endpoints distinct from the transport selection', async () => {
+  stubFetchRoutes({
+    'GET /api/v1/system/units/marmot-shabdiz%40lab/profile': {
+      status: 200,
+      body: { revision: '', profile: {} },
+    },
+  });
+  const user = userEvent.setup();
+  renderWithProviders(<UnitEditor name="marmot-shabdiz@lab" fa={false} />);
+  await user.click(screen.getByText('Profile'));
+  const mode = await screen.findByLabelText('Mode');
+  expect(mode).toHaveValue('shabdiz-udp');
+  await user.selectOptions(mode, 'shabdiz-tcp');
+  expect(screen.getByLabelText('Local UDP target')).toBeRequired();
+  await user.selectOptions(screen.getByLabelText('Role'), 'server');
+  expect(screen.getByLabelText('Local UDP listener')).toBeRequired();
+  expect(screen.queryByLabelText('UUID')).toBeNull();
+});
