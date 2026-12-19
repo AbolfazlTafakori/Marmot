@@ -33,7 +33,7 @@ func TestCarrierValidation(t *testing.T) {
 	} {
 		p := client()
 		change(&p)
-		if _, _, err := p.compile("test"); err == nil {
+		if _, _, err := p.Compile("test"); err == nil {
 			t.Fatal("invalid configuration accepted")
 		}
 	}
@@ -56,11 +56,11 @@ func TestCarrierValidation(t *testing.T) {
 func TestVisionTLS(t *testing.T) {
 	p := client()
 	p.Mode = "vision"
-	if _, _, err := p.compile("test"); err == nil {
+	if _, _, err := p.Compile("test"); err == nil {
 		t.Fatal("ambiguous vision path")
 	}
 	p.Path = ""
-	_, o, err := p.compile("test")
+	_, o, err := p.Compile("test")
 	if err != nil {
 		t.Fatal(err)
 	}

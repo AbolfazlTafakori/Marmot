@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"marmot/internal/serviceprofile"
+	"marmot/internal/shabdiz"
 	"marmot/internal/tun"
 )
 
@@ -21,6 +22,12 @@ func run(ctx context.Context, name string, ready func()) error {
 	if strings.HasPrefix(name, "marmot-tun@") {
 		dir := serviceprofile.Credentials(name)
 		return RunTunnel(ctx, p, dir+"cert.pem", dir+"key.pem", dir+"peer.pem", ready)
+	}
+	if strings.HasPrefix(name, "marmot-carrier@") {
+		return runCarrier(ctx, name, p, ready)
+	}
+	if strings.HasPrefix(name, "marmot-shabdiz@") {
+		return shabdiz.Run(ctx, name, p, ready)
 	}
 	if p.Mode != "awg" {
 		return errors.New("unsupported native link mode")

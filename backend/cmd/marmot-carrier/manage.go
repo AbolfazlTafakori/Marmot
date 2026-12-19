@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/netip"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -16,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"marmot/internal/carrier"
 	"marmot/internal/serviceprofile"
 )
 
@@ -48,21 +48,9 @@ func runManaged(bin string, in io.Reader) error {
 }
 
 func managedInput(name string, p serviceprofile.Profile) (io.Reader, error) {
-	if err := p.Validate(name); err != nil {
+	c, err := carrier.FromManaged(name, p)
+	if err != nil {
 		return nil, err
-	}
-	if p.Mode != "vision" && p.Mode != "xhttp" {
-		return nil, errors.New("expected carrier profile")
-	}
-	c := profile{Mode: p.Mode, Role: p.Role, ID: p.ID, ServerName: p.ServerName, Path: p.Path, Listen: netip.MustParseAddrPort(p.Addr)}
-	if p.Role == "server" {
-		dir := serviceprofile.Credentials(name)
-		c.Local, c.CertFile, c.KeyFile = netip.MustParseAddrPort(p.Peer), dir+"cert.pem", dir+"key.pem"
-	} else {
-		c.Remote = netip.MustParseAddrPort(p.Peer)
-		if p.Source != "" {
-			c.Source = netip.MustParseAddr(p.Source)
-		}
 	}
 	b, err := json.Marshal([]profile{c})
 	return bytes.NewReader(b), err
@@ -81,7 +69,7 @@ func manage(ctx context.Context, bin string, in io.Reader, events io.Writer) err
 	}
 	configs := make([]bytes.Buffer, len(profiles))
 	for i := range profiles {
-		if err := encode(profiles[i:i+1], &configs[i]); err != nil {
+		if err := carrier.Encode(profiles[i:i+1], &configs[i]); err != nil {
 			return fmt.Errorf("profile %d: %w", i+1, err)
 		}
 	}

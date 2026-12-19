@@ -39,7 +39,7 @@ for size in [64,512,1024]:
 """
 
 
-def exercise(mode, helper):
+def exercise(mode, helper, native=None, roles=()):
     net = "pair-" + uuid.uuid4().hex[:12]
     sides, keys = [], []
     docker("network", "create", "--internal", net)
@@ -70,11 +70,18 @@ def exercise(mode, helper):
                 docker("exec", "-i", "-u", "65534", side, "sh", "-ec",
                        f"umask 077; cat >{cred}/{name}", data=value)
             shell(side, f"chmod 755 {cred}")
+            command = f"marmot-shabdiz {unit}"
+            if p["role"] in roles:
+                docker("cp", str(native), side + ":/tmp/marmot")
+                shell(side, "chmod 755 /tmp/marmot")
+                docker("exec", "-u", "65534", side, "/tmp/marmot", "keygen", "-out", "/tmp/identity")
+                shell(side, "cat >/tmp/node.toml", b'[node]\nid="lab"\nidentity_key_file="/tmp/identity"\n[api]\nlisten="127.0.0.1:19090"\ndata_dir="/tmp/data"\n')
+                command = f"env MARMOT_NATIVE_UNITS={unit} MARMOT_MANAGED_UNITS={unit} /tmp/marmot run -config /tmp/node.toml"
             docker("exec", "-d", "-u", "65534", side, "sh", "-ec",
-                   f"exec marmot-shabdiz {unit} >/tmp/worker.log 2>&1")
+                   f"exec {command} >/tmp/worker.log 2>&1")
         docker("exec", "-d", "-u", "65534", client, "python", "-c", echo)
         docker("exec", "-u", "65534", server, "python", "-c", check)
-        print(mode, "verified 64, 512 and 1024 byte UDP echoes")
+        print(mode, roles, "verified 64, 512 and 1024 byte UDP echoes")
     except Exception:
         for side in sides:
             log = shell(side, "tail -10 /tmp/worker.log 2>/dev/null || true")
@@ -91,5 +98,12 @@ if __name__ == "__main__":
         binary = Path(tmp) / "helper"
         subprocess.run(["go", "build", "-o", str(binary), "./cmd/marmot-shabdiz"],
                        cwd=root / "backend", env=dict(os.environ, GOOS="linux", CGO_ENABLED="0"), check=True)
-        for method in ["shabdiz-udp", "shabdiz-tcp"]:
-            exercise(method, binary)
+        native = Path(tmp) / "marmot"
+        matrix = [()]
+        if os.getenv("SHABDIZ_NATIVE") == "1":
+            subprocess.run(["go", "build", "-o", str(native), "./cmd/marmot"],
+                           cwd=root / "backend", env=dict(os.environ, GOOS="linux", CGO_ENABLED="0"), check=True)
+            matrix = [("server",), ("client",), ("server", "client")]
+        for roles in matrix:
+            for method in ["shabdiz-udp", "shabdiz-tcp"]:
+                exercise(method, binary, native, roles)
