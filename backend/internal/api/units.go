@@ -14,10 +14,11 @@ import (
 )
 
 type unitRegistry struct {
-	dir   string
-	names []string
-	run   func(context.Context, string, string) (string, error)
-	busy  sync.Map
+	groups profileGroups
+	dir    string
+	names  []string
+	run    func(context.Context, string, string) (string, error)
+	busy   sync.Map
 }
 type unitView struct {
 	Name     string `json:"name"`
@@ -38,6 +39,9 @@ func localUnits() (*unitRegistry, error) {
 			return nil, errors.New("invalid or duplicate MARMOT_MANAGED_UNITS entry")
 		}
 		seen[name] = true
+	}
+	if err := u.loadGroups(); err != nil {
+		return nil, err
 	}
 	return u, nil
 }

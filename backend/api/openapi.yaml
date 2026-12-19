@@ -110,6 +110,35 @@ paths:
       responses:
         '204': { description: Disabled }
 
+  /system/profile-groups:
+    get:
+      summary: List configured link groups
+      responses:
+        '200':
+          description: Group names
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+    post:
+      summary: Load, validate or update both endpoints of selected groups
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, groups]
+              properties:
+                action: { type: string, enum: [load, preview, apply] }
+                groups: { type: array, items: { type: string }, minItems: 1, maxItems: 16 }
+                items: { type: array, items: { $ref: '#/components/schemas/GroupProfile' } }
+      responses:
+        '200':
+          description: Ordered server and client profiles
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/GroupProfile' } }
+        '409': { description: Batch failed, reload affected units }
   /system/units/{name}/profile:
     parameters:
       - in: path
@@ -914,6 +943,14 @@ components:
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
 
   schemas:
+    GroupProfile:
+      type: object
+      required: [group, side, unit, value]
+      properties:
+        group: { type: string }
+        side: { type: integer }
+        unit: { type: string }
+        value: { $ref: '#/components/schemas/UnitProfile' }
     UnitProfile:
       type: object
       required: [revision, profile]

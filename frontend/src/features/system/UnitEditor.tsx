@@ -47,7 +47,12 @@ function LoadProfile({ name, fa }: Props) {
   );
 }
 
-function Editor({ name, fa, initial }: Props & { initial: RecordView }) {
+export function Editor({
+  name,
+  fa,
+  initial,
+  stage,
+}: Props & { initial: RecordView; stage?: (v: RecordView) => void }) {
   const awg = name.startsWith('marmot-awg@');
   const openvpn = name.startsWith('marmot-openvpn@');
   const vpn = awg || openvpn;
@@ -71,7 +76,9 @@ function Editor({ name, fa, initial }: Props & { initial: RecordView }) {
   });
   function update(patch: Partial<Fields>) {
     save.reset();
-    setDraft({ ...draft, profile: { ...form, ...patch } });
+    const next = { ...draft, profile: { ...form, ...patch } };
+    setDraft(next);
+    stage?.(next);
   }
   const field = (
     key: Exclude<keyof Fields, 'tlsCrypt'>,
@@ -103,7 +110,7 @@ function Editor({ name, fa, initial }: Props & { initial: RecordView }) {
       className="space-y-3 rounded-lg border p-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!save.isPending) save.mutate();
+        if (!stage && !save.isPending) save.mutate();
       }}
     >
       <p>
@@ -217,9 +224,11 @@ function Editor({ name, fa, initial }: Props & { initial: RecordView }) {
             )}
           </>
         )}
-        <button type="submit" className="rounded bg-emerald-700 px-3 py-2 text-white">
-          {fa ? 'ذخیره پروفایل' : 'Save profile'}
-        </button>
+        {!stage && (
+          <button type="submit" className="rounded bg-emerald-700 px-3 py-2 text-white">
+            {fa ? 'ذخیره پروفایل' : 'Save profile'}
+          </button>
+        )}
       </fieldset>
       {save.isSuccess && (
         <p role="status">

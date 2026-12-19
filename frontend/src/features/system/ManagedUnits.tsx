@@ -1,3 +1,4 @@
+import { ProfileGroups } from './ProfileGroups';
 import { UnitEditor } from './UnitEditor';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -102,6 +103,7 @@ export function ManagedUnits({ fa }: { fa: boolean }) {
       )}
       {change.isSuccess && <p role="status">{fa ? 'وضعیت سرویس تأیید شد.' : 'Service state confirmed.'}</p>}
       <ErrorMessage error={units.error ?? change.error} />
+      <ProfileGroups fa={fa} />
     </section>
   );
 }

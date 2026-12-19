@@ -37,6 +37,11 @@ func (s *Server) routes() http.Handler {
 	setupAllowed("PUT "+v1+"/auth/totp", store.RoleViewer, s.handleTOTPConfirm)
 	authed("DELETE "+v1+"/auth/totp", store.RoleViewer, s.handleTOTPDisable)
 
+	for _, method := range []string{"GET", "POST", "PUT"} {
+		public(method+" "+v1+"/system/delegated/{name}", s.delegatedProfile)
+	}
+	authed("GET "+v1+"/system/profile-groups", store.RoleOwner, s.groupProfiles)
+	authed("POST "+v1+"/system/profile-groups", store.RoleOwner, s.groupProfiles)
 	authed("GET "+v1+"/system/units/{name}/profile", store.RoleOwner, s.unitProfile)
 	authed("POST "+v1+"/system/units/{name}/profile", store.RoleOwner, s.unitProfile)
 	authed("PUT "+v1+"/system/units/{name}/profile", store.RoleOwner, s.unitProfile)
