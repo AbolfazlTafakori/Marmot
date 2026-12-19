@@ -1,0 +1,2 @@
+shabdiz-udp verified 64, 512 and 1024 byte UDP echoes
+shabdiz-tcp verified 64, 512 and 1024 byte UDP echoes

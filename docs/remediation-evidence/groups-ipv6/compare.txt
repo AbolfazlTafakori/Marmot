@@ -1,0 +1,274 @@
+=== RUN   TestLaneComparison
+=== RUN   TestLaneComparison/equal/1/0/0
+    lane_comparison_test.go:115: LAB network=equal flows=1 mode=0 run=0 MiBs=5.364 vip_p95_ms=52.431 probes=11 ack=[2119938]
+=== RUN   TestLaneComparison/equal/1/0/1
+    lane_comparison_test.go:115: LAB network=equal flows=1 mode=1 run=0 MiBs=10.408 vip_p95_ms=45.796 probes=7 ack=[1030739 1079364]
+=== RUN   TestLaneComparison/equal/1/0/2
+    lane_comparison_test.go:115: LAB network=equal flows=1 mode=2 run=0 MiBs=10.463 vip_p95_ms=40.728 probes=8 ack=[1070609 1058152]
+=== RUN   TestLaneComparison/equal/1/1/1
+    lane_comparison_test.go:115: LAB network=equal flows=1 mode=1 run=1 MiBs=10.125 vip_p95_ms=38.318 probes=8 ack=[1111061 1018865]
+=== RUN   TestLaneComparison/equal/1/1/2
+    lane_comparison_test.go:115: LAB network=equal flows=1 mode=2 run=1 MiBs=9.148 vip_p95_ms=52.655 probes=7 ack=[1007166 1123767]
+=== RUN   TestLaneComparison/equal/1/1/0
+    lane_comparison_test.go:115: LAB network=equal flows=1 mode=0 run=1 MiBs=5.643 vip_p95_ms=45.477 probes=10 ack=[2105965]
+=== RUN   TestLaneComparison/equal/1/2/2
+    lane_comparison_test.go:115: LAB network=equal flows=1 mode=2 run=2 MiBs=9.383 vip_p95_ms=52.385 probes=7 ack=[1053843 1074776]
+=== RUN   TestLaneComparison/equal/1/2/0
+    lane_comparison_test.go:115: LAB network=equal flows=1 mode=0 run=2 MiBs=5.327 vip_p95_ms=69.159 probes=9 ack=[2128910]
+=== RUN   TestLaneComparison/equal/1/2/1
+    lane_comparison_test.go:115: LAB network=equal flows=1 mode=1 run=2 MiBs=10.651 vip_p95_ms=55.988 probes=6 ack=[1018005 1105873]
+=== RUN   TestLaneComparison/equal/1/3/0
+    lane_comparison_test.go:115: LAB network=equal flows=1 mode=0 run=3 MiBs=5.915 vip_p95_ms=51.267 probes=10 ack=[2127895]
+=== RUN   TestLaneComparison/equal/1/3/1
+    lane_comparison_test.go:115: LAB network=equal flows=1 mode=1 run=3 MiBs=10.182 vip_p95_ms=41.290 probes=8 ack=[1220583 907035]
+=== RUN   TestLaneComparison/equal/1/3/2
+    lane_comparison_test.go:115: LAB network=equal flows=1 mode=2 run=3 MiBs=10.727 vip_p95_ms=50.658 probes=6 ack=[1092940 1025158]
+=== RUN   TestLaneComparison/equal/1/4/1
+    lane_comparison_test.go:115: LAB network=equal flows=1 mode=1 run=4 MiBs=9.066 vip_p95_ms=58.067 probes=10 ack=[1081984 1049372]
+=== RUN   TestLaneComparison/equal/1/4/2
+    lane_comparison_test.go:115: LAB network=equal flows=1 mode=2 run=4 MiBs=10.830 vip_p95_ms=48.070 probes=7 ack=[1094764 1032859]
+=== RUN   TestLaneComparison/equal/1/4/0
+    lane_comparison_test.go:115: LAB network=equal flows=1 mode=0 run=4 MiBs=5.494 vip_p95_ms=50.138 probes=11 ack=[2122260]
+=== RUN   TestLaneComparison/equal/4/0/0
+    lane_comparison_test.go:115: LAB network=equal flows=4 mode=0 run=0 MiBs=5.448 vip_p95_ms=46.659 probes=10 ack=[2109465]
+=== RUN   TestLaneComparison/equal/4/0/1
+    lane_comparison_test.go:115: LAB network=equal flows=4 mode=1 run=0 MiBs=10.183 vip_p95_ms=46.065 probes=7 ack=[1105338 971003]
+=== RUN   TestLaneComparison/equal/4/0/2
+    lane_comparison_test.go:115: LAB network=equal flows=4 mode=2 run=0 MiBs=10.331 vip_p95_ms=46.006 probes=8 ack=[1053016 1078097]
+=== RUN   TestLaneComparison/equal/4/1/1
+    lane_comparison_test.go:115: LAB network=equal flows=4 mode=1 run=1 MiBs=9.973 vip_p95_ms=46.582 probes=8 ack=[1216168 913774]
+=== RUN   TestLaneComparison/equal/4/1/2
+    lane_comparison_test.go:115: LAB network=equal flows=4 mode=2 run=1 MiBs=10.388 vip_p95_ms=47.721 probes=7 ack=[953799 1164446]
+=== RUN   TestLaneComparison/equal/4/1/0
+    lane_comparison_test.go:115: LAB network=equal flows=4 mode=0 run=1 MiBs=5.242 vip_p95_ms=48.966 probes=10 ack=[2131395]
+=== RUN   TestLaneComparison/equal/4/2/2
+    lane_comparison_test.go:115: LAB network=equal flows=4 mode=2 run=2 MiBs=10.642 vip_p95_ms=42.511 probes=9 ack=[1033372 1094411]
+=== RUN   TestLaneComparison/equal/4/2/0
+    lane_comparison_test.go:115: LAB network=equal flows=4 mode=0 run=2 MiBs=5.762 vip_p95_ms=45.677 probes=10 ack=[2122128]
+=== RUN   TestLaneComparison/equal/4/2/1
+    lane_comparison_test.go:115: LAB network=equal flows=4 mode=1 run=2 MiBs=8.678 vip_p95_ms=52.181 probes=7 ack=[979393 1149288]
+=== RUN   TestLaneComparison/equal/4/3/0
+    lane_comparison_test.go:115: LAB network=equal flows=4 mode=0 run=3 MiBs=5.589 vip_p95_ms=45.654 probes=10 ack=[2115209]
+=== RUN   TestLaneComparison/equal/4/3/1
+    lane_comparison_test.go:115: LAB network=equal flows=4 mode=1 run=3 MiBs=10.043 vip_p95_ms=41.623 probes=9 ack=[1171281 955391]
+=== RUN   TestLaneComparison/equal/4/3/2
+    lane_comparison_test.go:115: LAB network=equal flows=4 mode=2 run=3 MiBs=10.432 vip_p95_ms=48.361 probes=8 ack=[1078943 1051020]
+=== RUN   TestLaneComparison/equal/4/4/1
+    lane_comparison_test.go:115: LAB network=equal flows=4 mode=1 run=4 MiBs=9.229 vip_p95_ms=50.652 probes=8 ack=[991893 1135771]
+=== RUN   TestLaneComparison/equal/4/4/2
+    lane_comparison_test.go:115: LAB network=equal flows=4 mode=2 run=4 MiBs=11.009 vip_p95_ms=41.713 probes=7 ack=[1122507 984255]
+=== RUN   TestLaneComparison/equal/4/4/0
+    lane_comparison_test.go:115: LAB network=equal flows=4 mode=0 run=4 MiBs=5.340 vip_p95_ms=126.798 probes=8 ack=[2131113]
+=== RUN   TestLaneComparison/asymmetric/1/0/0
+    lane_comparison_test.go:115: LAB network=asymmetric flows=1 mode=0 run=0 MiBs=5.702 vip_p95_ms=42.904 probes=10 ack=[2123416]
+=== RUN   TestLaneComparison/asymmetric/1/0/1
+    lane_comparison_test.go:115: LAB network=asymmetric flows=1 mode=1 run=0 MiBs=7.249 vip_p95_ms=48.632 probes=9 ack=[1152618 965878]
+=== RUN   TestLaneComparison/asymmetric/1/0/2
+    lane_comparison_test.go:115: LAB network=asymmetric flows=1 mode=2 run=0 MiBs=8.103 vip_p95_ms=62.285 probes=7 ack=[1356965 731251]
+=== RUN   TestLaneComparison/asymmetric/1/1/1
+    lane_comparison_test.go:115: LAB network=asymmetric flows=1 mode=1 run=1 MiBs=8.090 vip_p95_ms=45.165 probes=8 ack=[1154869 964503]
+=== RUN   TestLaneComparison/asymmetric/1/1/2
+    lane_comparison_test.go:115: LAB network=asymmetric flows=1 mode=2 run=1 MiBs=8.321 vip_p95_ms=58.712 probes=7 ack=[1350485 729468]
+=== RUN   TestLaneComparison/asymmetric/1/1/0
+    lane_comparison_test.go:115: LAB network=asymmetric flows=1 mode=0 run=1 MiBs=5.743 vip_p95_ms=42.521 probes=10 ack=[2119829]
+=== RUN   TestLaneComparison/asymmetric/1/2/2
+    lane_comparison_test.go:115: LAB network=asymmetric flows=1 mode=2 run=2 MiBs=7.774 vip_p95_ms=47.554 probes=8 ack=[1126041 999256]
+=== RUN   TestLaneComparison/asymmetric/1/2/0
+    lane_comparison_test.go:115: LAB network=asymmetric flows=1 mode=0 run=2 MiBs=5.538 vip_p95_ms=41.193 probes=10 ack=[2115170]
+=== RUN   TestLaneComparison/asymmetric/1/2/1
+    lane_comparison_test.go:115: LAB network=asymmetric flows=1 mode=1 run=2 MiBs=7.817 vip_p95_ms=45.849 probes=9 ack=[1169062 932451]
+=== RUN   TestLaneComparison/asymmetric/1/3/0
+    lane_comparison_test.go:115: LAB network=asymmetric flows=1 mode=0 run=3 MiBs=5.774 vip_p95_ms=46.639 probes=10 ack=[2100133]
+=== RUN   TestLaneComparison/asymmetric/1/3/1
+    lane_comparison_test.go:115: LAB network=asymmetric flows=1 mode=1 run=3 MiBs=8.027 vip_p95_ms=43.644 probes=8 ack=[1133394 971071]
+=== RUN   TestLaneComparison/asymmetric/1/3/2
+    lane_comparison_test.go:115: LAB network=asymmetric flows=1 mode=2 run=3 MiBs=8.222 vip_p95_ms=57.273 probes=9 ack=[1212597 874707]
+=== RUN   TestLaneComparison/asymmetric/1/4/1
+    lane_comparison_test.go:115: LAB network=asymmetric flows=1 mode=1 run=4 MiBs=8.080 vip_p95_ms=49.867 probes=8 ack=[1150753 956008]
+=== RUN   TestLaneComparison/asymmetric/1/4/2
+    lane_comparison_test.go:115: LAB network=asymmetric flows=1 mode=2 run=4 MiBs=8.346 vip_p95_ms=59.282 probes=8 ack=[1336480 714758]
+=== RUN   TestLaneComparison/asymmetric/1/4/0
+    lane_comparison_test.go:115: LAB network=asymmetric flows=1 mode=0 run=4 MiBs=5.930 vip_p95_ms=46.334 probes=9 ack=[2090933]
+=== RUN   TestLaneComparison/asymmetric/4/0/0
+    lane_comparison_test.go:115: LAB network=asymmetric flows=4 mode=0 run=0 MiBs=5.572 vip_p95_ms=53.368 probes=10 ack=[2095966]
+=== RUN   TestLaneComparison/asymmetric/4/0/1
+    lane_comparison_test.go:115: LAB network=asymmetric flows=4 mode=1 run=0 MiBs=7.986 vip_p95_ms=46.681 probes=8 ack=[1182347 936059]
+=== RUN   TestLaneComparison/asymmetric/4/0/2
+    lane_comparison_test.go:115: LAB network=asymmetric flows=4 mode=2 run=0 MiBs=8.032 vip_p95_ms=46.275 probes=9 ack=[1271115 822098]
+=== RUN   TestLaneComparison/asymmetric/4/1/1
+    lane_comparison_test.go:115: LAB network=asymmetric flows=4 mode=1 run=1 MiBs=7.623 vip_p95_ms=51.095 probes=10 ack=[1127322 984419]
+=== RUN   TestLaneComparison/asymmetric/4/1/2
+    lane_comparison_test.go:115: LAB network=asymmetric flows=4 mode=2 run=1 MiBs=7.575 vip_p95_ms=59.280 probes=7 ack=[1192090 863722]
+=== RUN   TestLaneComparison/asymmetric/4/1/0
+    lane_comparison_test.go:115: LAB network=asymmetric flows=4 mode=0 run=1 MiBs=5.631 vip_p95_ms=49.256 probes=10 ack=[2123355]
+=== RUN   TestLaneComparison/asymmetric/4/2/2
+    lane_comparison_test.go:115: LAB network=asymmetric flows=4 mode=2 run=2 MiBs=7.966 vip_p95_ms=50.782 probes=8 ack=[1311064 639703]
+=== RUN   TestLaneComparison/asymmetric/4/2/0
+    lane_comparison_test.go:115: LAB network=asymmetric flows=4 mode=0 run=2 MiBs=5.619 vip_p95_ms=56.231 probes=9 ack=[2131254]
+=== RUN   TestLaneComparison/asymmetric/4/2/1
+    lane_comparison_test.go:115: LAB network=asymmetric flows=4 mode=1 run=2 MiBs=7.308 vip_p95_ms=66.506 probes=9 ack=[1140460 975790]
+=== RUN   TestLaneComparison/asymmetric/4/3/0
+    lane_comparison_test.go:115: LAB network=asymmetric flows=4 mode=0 run=3 MiBs=5.691 vip_p95_ms=48.769 probes=10 ack=[2131395]
+=== RUN   TestLaneComparison/asymmetric/4/3/1
+    lane_comparison_test.go:115: LAB network=asymmetric flows=4 mode=1 run=3 MiBs=7.495 vip_p95_ms=46.838 probes=9 ack=[1168235 945414]
+=== RUN   TestLaneComparison/asymmetric/4/3/2
+    lane_comparison_test.go:115: LAB network=asymmetric flows=4 mode=2 run=3 MiBs=7.354 vip_p95_ms=60.807 probes=8 ack=[1251728 859769]
+=== RUN   TestLaneComparison/asymmetric/4/4/1
+    lane_comparison_test.go:115: LAB network=asymmetric flows=4 mode=1 run=4 MiBs=7.962 vip_p95_ms=46.253 probes=8 ack=[1131273 980174]
+=== RUN   TestLaneComparison/asymmetric/4/4/2
+    lane_comparison_test.go:115: LAB network=asymmetric flows=4 mode=2 run=4 MiBs=7.106 vip_p95_ms=57.608 probes=8 ack=[1306984 813577]
+=== RUN   TestLaneComparison/asymmetric/4/4/0
+    lane_comparison_test.go:115: LAB network=asymmetric flows=4 mode=0 run=4 MiBs=5.596 vip_p95_ms=42.717 probes=10 ack=[2080870]
+=== RUN   TestLaneComparison/shared/1/0/0
+    lane_comparison_test.go:115: LAB network=shared flows=1 mode=0 run=0 MiBs=5.622 vip_p95_ms=43.838 probes=10 ack=[2100665]
+=== RUN   TestLaneComparison/shared/1/0/1
+    lane_comparison_test.go:115: LAB network=shared flows=1 mode=1 run=0 MiBs=4.816 vip_p95_ms=188.350 probes=5 ack=[975234 1094747]
+=== RUN   TestLaneComparison/shared/1/0/2
+    lane_comparison_test.go:115: LAB network=shared flows=1 mode=2 run=0 MiBs=5.877 vip_p95_ms=81.951 probes=6 ack=[1033500 1073068]
+=== RUN   TestLaneComparison/shared/1/1/1
+    lane_comparison_test.go:115: LAB network=shared flows=1 mode=1 run=1 MiBs=5.538 vip_p95_ms=133.120 probes=5 ack=[1155068 947994]
+=== RUN   TestLaneComparison/shared/1/1/2
+    lane_comparison_test.go:115: LAB network=shared flows=1 mode=2 run=1 MiBs=5.365 vip_p95_ms=82.104 probes=6 ack=[1061581 1054229]
+=== RUN   TestLaneComparison/shared/1/1/0
+    lane_comparison_test.go:115: LAB network=shared flows=1 mode=0 run=1 MiBs=5.309 vip_p95_ms=69.525 probes=9 ack=[2115026]
+=== RUN   TestLaneComparison/shared/1/2/2
+    lane_comparison_test.go:115: LAB network=shared flows=1 mode=2 run=2 MiBs=5.163 vip_p95_ms=116.476 probes=6 ack=[1088452 1037710]
+=== RUN   TestLaneComparison/shared/1/2/0
+    lane_comparison_test.go:115: LAB network=shared flows=1 mode=0 run=2 MiBs=4.672 vip_p95_ms=170.480 probes=7 ack=[2127803]
+=== RUN   TestLaneComparison/shared/1/2/1
+    lane_comparison_test.go:115: LAB network=shared flows=1 mode=1 run=2 MiBs=5.287 vip_p95_ms=124.383 probes=5 ack=[931522 1171296]
+=== RUN   TestLaneComparison/shared/1/3/0
+    lane_comparison_test.go:115: LAB network=shared flows=1 mode=0 run=3 MiBs=4.702 vip_p95_ms=47.080 probes=12 ack=[2131638]
+=== RUN   TestLaneComparison/shared/1/3/1
+    lane_comparison_test.go:115: LAB network=shared flows=1 mode=1 run=3 MiBs=5.135 vip_p95_ms=158.690 probes=5 ack=[962664 1167987]
+=== RUN   TestLaneComparison/shared/1/3/2
+    lane_comparison_test.go:115: LAB network=shared flows=1 mode=2 run=3 MiBs=5.274 vip_p95_ms=119.268 probes=6 ack=[1113755 1013569]
+=== RUN   TestLaneComparison/shared/1/4/1
+    lane_comparison_test.go:115: LAB network=shared flows=1 mode=1 run=4 MiBs=5.247 vip_p95_ms=114.272 probes=6 ack=[1144304 911323]
+=== RUN   TestLaneComparison/shared/1/4/2
+    lane_comparison_test.go:115: LAB network=shared flows=1 mode=2 run=4 MiBs=5.262 vip_p95_ms=79.141 probes=6 ack=[1047692 1070395]
+=== RUN   TestLaneComparison/shared/1/4/0
+    lane_comparison_test.go:115: LAB network=shared flows=1 mode=0 run=4 MiBs=5.204 vip_p95_ms=52.055 probes=11 ack=[2131497]
+=== RUN   TestLaneComparison/shared/4/0/0
+    lane_comparison_test.go:115: LAB network=shared flows=4 mode=0 run=0 MiBs=5.365 vip_p95_ms=52.338 probes=10 ack=[2095551]
+=== RUN   TestLaneComparison/shared/4/0/1
+    lane_comparison_test.go:115: LAB network=shared flows=4 mode=1 run=0 MiBs=5.265 vip_p95_ms=92.533 probes=6 ack=[1067219 1054433]
+=== RUN   TestLaneComparison/shared/4/0/2
+    lane_comparison_test.go:115: LAB network=shared flows=4 mode=2 run=0 MiBs=5.576 vip_p95_ms=99.261 probes=6 ack=[1064952 1057809]
+=== RUN   TestLaneComparison/shared/4/1/1
+    lane_comparison_test.go:115: LAB network=shared flows=4 mode=1 run=1 MiBs=4.764 vip_p95_ms=183.547 probes=6 ack=[954366 1102610]
+=== RUN   TestLaneComparison/shared/4/1/2
+    lane_comparison_test.go:115: LAB network=shared flows=4 mode=2 run=1 MiBs=5.308 vip_p95_ms=91.026 probes=6 ack=[1083754 1027452]
+=== RUN   TestLaneComparison/shared/4/1/0
+    lane_comparison_test.go:115: LAB network=shared flows=4 mode=0 run=1 MiBs=5.545 vip_p95_ms=51.210 probes=10 ack=[2131395]
+=== RUN   TestLaneComparison/shared/4/2/2
+    lane_comparison_test.go:115: LAB network=shared flows=4 mode=2 run=2 MiBs=5.430 vip_p95_ms=95.085 probes=6 ack=[1050292 1064253]
+=== RUN   TestLaneComparison/shared/4/2/0
+    lane_comparison_test.go:115: LAB network=shared flows=4 mode=0 run=2 MiBs=5.634 vip_p95_ms=48.599 probes=10 ack=[2123169]
+=== RUN   TestLaneComparison/shared/4/2/1
+    lane_comparison_test.go:115: LAB network=shared flows=4 mode=1 run=2 MiBs=5.593 vip_p95_ms=94.146 probes=6 ack=[1088648 1021433]
+=== RUN   TestLaneComparison/shared/4/3/0
+    lane_comparison_test.go:115: LAB network=shared flows=4 mode=0 run=3 MiBs=5.439 vip_p95_ms=46.945 probes=11 ack=[2114199]
+=== RUN   TestLaneComparison/shared/4/3/1
+    lane_comparison_test.go:115: LAB network=shared flows=4 mode=1 run=3 MiBs=5.698 vip_p95_ms=87.339 probes=6 ack=[1114696 958434]
+=== RUN   TestLaneComparison/shared/4/3/2
+    lane_comparison_test.go:115: LAB network=shared flows=4 mode=2 run=3 MiBs=5.865 vip_p95_ms=79.468 probes=6 ack=[1099101 1023678]
+=== RUN   TestLaneComparison/shared/4/4/1
+    lane_comparison_test.go:115: LAB network=shared flows=4 mode=1 run=4 MiBs=5.465 vip_p95_ms=87.270 probes=6 ack=[1065804 1003828]
+=== RUN   TestLaneComparison/shared/4/4/2
+    lane_comparison_test.go:115: LAB network=shared flows=4 mode=2 run=4 MiBs=5.650 vip_p95_ms=98.540 probes=6 ack=[1093207 1020319]
+=== RUN   TestLaneComparison/shared/4/4/0
+    lane_comparison_test.go:115: LAB network=shared flows=4 mode=0 run=4 MiBs=5.158 vip_p95_ms=64.337 probes=11 ack=[2120016]
+--- PASS: TestLaneComparison (30.71s)
+    --- PASS: TestLaneComparison/equal/1/0/0 (0.42s)
+    --- PASS: TestLaneComparison/equal/1/0/1 (0.22s)
+    --- PASS: TestLaneComparison/equal/1/0/2 (0.22s)
+    --- PASS: TestLaneComparison/equal/1/1/1 (0.23s)
+    --- PASS: TestLaneComparison/equal/1/1/2 (0.25s)
+    --- PASS: TestLaneComparison/equal/1/1/0 (0.38s)
+    --- PASS: TestLaneComparison/equal/1/2/2 (0.25s)
+    --- PASS: TestLaneComparison/equal/1/2/0 (0.40s)
+    --- PASS: TestLaneComparison/equal/1/2/1 (0.21s)
+    --- PASS: TestLaneComparison/equal/1/3/0 (0.37s)
+    --- PASS: TestLaneComparison/equal/1/3/1 (0.23s)
+    --- PASS: TestLaneComparison/equal/1/3/2 (0.21s)
+    --- PASS: TestLaneComparison/equal/1/4/1 (0.25s)
+    --- PASS: TestLaneComparison/equal/1/4/2 (0.21s)
+    --- PASS: TestLaneComparison/equal/1/4/0 (0.39s)
+    --- PASS: TestLaneComparison/equal/4/0/0 (0.39s)
+    --- PASS: TestLaneComparison/equal/4/0/1 (0.22s)
+    --- PASS: TestLaneComparison/equal/4/0/2 (0.22s)
+    --- PASS: TestLaneComparison/equal/4/1/1 (0.23s)
+    --- PASS: TestLaneComparison/equal/4/1/2 (0.21s)
+    --- PASS: TestLaneComparison/equal/4/1/0 (0.41s)
+    --- PASS: TestLaneComparison/equal/4/2/2 (0.22s)
+    --- PASS: TestLaneComparison/equal/4/2/0 (0.37s)
+    --- PASS: TestLaneComparison/equal/4/2/1 (0.25s)
+    --- PASS: TestLaneComparison/equal/4/3/0 (0.38s)
+    --- PASS: TestLaneComparison/equal/4/3/1 (0.24s)
+    --- PASS: TestLaneComparison/equal/4/3/2 (0.22s)
+    --- PASS: TestLaneComparison/equal/4/4/1 (0.26s)
+    --- PASS: TestLaneComparison/equal/4/4/2 (0.21s)
+    --- PASS: TestLaneComparison/equal/4/4/0 (0.41s)
+    --- PASS: TestLaneComparison/asymmetric/1/0/0 (0.37s)
+    --- PASS: TestLaneComparison/asymmetric/1/0/1 (0.30s)
+    --- PASS: TestLaneComparison/asymmetric/1/0/2 (0.33s)
+    --- PASS: TestLaneComparison/asymmetric/1/1/1 (0.28s)
+    --- PASS: TestLaneComparison/asymmetric/1/1/2 (0.33s)
+    --- PASS: TestLaneComparison/asymmetric/1/1/0 (0.37s)
+    --- PASS: TestLaneComparison/asymmetric/1/2/2 (0.35s)
+    --- PASS: TestLaneComparison/asymmetric/1/2/0 (0.38s)
+    --- PASS: TestLaneComparison/asymmetric/1/2/1 (0.29s)
+    --- PASS: TestLaneComparison/asymmetric/1/3/0 (0.37s)
+    --- PASS: TestLaneComparison/asymmetric/1/3/1 (0.28s)
+    --- PASS: TestLaneComparison/asymmetric/1/3/2 (0.33s)
+    --- PASS: TestLaneComparison/asymmetric/1/4/1 (0.27s)
+    --- PASS: TestLaneComparison/asymmetric/1/4/2 (0.33s)
+    --- PASS: TestLaneComparison/asymmetric/1/4/0 (0.36s)
+    --- PASS: TestLaneComparison/asymmetric/4/0/0 (0.38s)
+    --- PASS: TestLaneComparison/asymmetric/4/0/1 (0.28s)
+    --- PASS: TestLaneComparison/asymmetric/4/0/2 (0.34s)
+    --- PASS: TestLaneComparison/asymmetric/4/1/1 (0.29s)
+    --- PASS: TestLaneComparison/asymmetric/4/1/2 (0.35s)
+    --- PASS: TestLaneComparison/asymmetric/4/1/0 (0.38s)
+    --- PASS: TestLaneComparison/asymmetric/4/2/2 (0.33s)
+    --- PASS: TestLaneComparison/asymmetric/4/2/0 (0.40s)
+    --- PASS: TestLaneComparison/asymmetric/4/2/1 (0.30s)
+    --- PASS: TestLaneComparison/asymmetric/4/3/0 (0.39s)
+    --- PASS: TestLaneComparison/asymmetric/4/3/1 (0.30s)
+    --- PASS: TestLaneComparison/asymmetric/4/3/2 (0.37s)
+    --- PASS: TestLaneComparison/asymmetric/4/4/1 (0.28s)
+    --- PASS: TestLaneComparison/asymmetric/4/4/2 (0.38s)
+    --- PASS: TestLaneComparison/asymmetric/4/4/0 (0.39s)
+    --- PASS: TestLaneComparison/shared/1/0/0 (0.38s)
+    --- PASS: TestLaneComparison/shared/1/0/1 (0.44s)
+    --- PASS: TestLaneComparison/shared/1/0/2 (0.37s)
+    --- PASS: TestLaneComparison/shared/1/1/1 (0.39s)
+    --- PASS: TestLaneComparison/shared/1/1/2 (0.40s)
+    --- PASS: TestLaneComparison/shared/1/1/0 (0.40s)
+    --- PASS: TestLaneComparison/shared/1/2/2 (0.42s)
+    --- PASS: TestLaneComparison/shared/1/2/0 (0.47s)
+    --- PASS: TestLaneComparison/shared/1/2/1 (0.40s)
+    --- PASS: TestLaneComparison/shared/1/3/0 (0.47s)
+    --- PASS: TestLaneComparison/shared/1/3/1 (0.44s)
+    --- PASS: TestLaneComparison/shared/1/3/2 (0.41s)
+    --- PASS: TestLaneComparison/shared/1/4/1 (0.40s)
+    --- PASS: TestLaneComparison/shared/1/4/2 (0.41s)
+    --- PASS: TestLaneComparison/shared/1/4/0 (0.43s)
+    --- PASS: TestLaneComparison/shared/4/0/0 (0.39s)
+    --- PASS: TestLaneComparison/shared/4/0/1 (0.41s)
+    --- PASS: TestLaneComparison/shared/4/0/2 (0.39s)
+    --- PASS: TestLaneComparison/shared/4/1/1 (0.45s)
+    --- PASS: TestLaneComparison/shared/4/1/2 (0.40s)
+    --- PASS: TestLaneComparison/shared/4/1/0 (0.39s)
+    --- PASS: TestLaneComparison/shared/4/2/2 (0.39s)
+    --- PASS: TestLaneComparison/shared/4/2/0 (0.38s)
+    --- PASS: TestLaneComparison/shared/4/2/1 (0.39s)
+    --- PASS: TestLaneComparison/shared/4/3/0 (0.40s)
+    --- PASS: TestLaneComparison/shared/4/3/1 (0.38s)
+    --- PASS: TestLaneComparison/shared/4/3/2 (0.38s)
+    --- PASS: TestLaneComparison/shared/4/4/1 (0.39s)
+    --- PASS: TestLaneComparison/shared/4/4/2 (0.39s)
+    --- PASS: TestLaneComparison/shared/4/4/0 (0.41s)
+PASS
+ok  	marmot/internal/session	30.781s

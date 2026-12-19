@@ -1,0 +1,26 @@
+Certificate request self-signature ok
+subject=CN=server
+Certificate request self-signature ok
+subject=CN=client
+Certificate request self-signature ok
+subject=CN=server
+Certificate request self-signature ok
+subject=CN=client
+Certificate request self-signature ok
+subject=CN=server
+Certificate request self-signature ok
+subject=CN=client
+Certificate request self-signature ok
+subject=CN=server
+Certificate request self-signature ok
+subject=CN=client
+Certificate request self-signature ok
+subject=CN=server
+Certificate request self-signature ok
+subject=CN=client
+direct-masque verified [fd77::2]:43210 [fd77::1]:43210 1452
+direct-masque verified 10.77.0.2:43210 10.77.0.1:43210 6
+direct-tls verified 10.77.0.2:43210 10.77.0.1:43210 6
+awg verified 10.77.0.2:43210 10.77.0.1:43210 6
+openvpn-udp verified 10.77.0.2:43210 10.77.0.1:43210 6
+openvpn-tcp verified 10.77.0.2:43210 10.77.0.1:43210 6

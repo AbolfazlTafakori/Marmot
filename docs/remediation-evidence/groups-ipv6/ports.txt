@@ -1,0 +1,304 @@
+=== RUN   TestDialDirectionMatrix
+=== RUN   TestDialDirectionMatrix/1x3/reverse=false
+=== RUN   TestDialDirectionMatrix/1x3/reverse=true
+=== RUN   TestDialDirectionMatrix/3x1/reverse=false
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x1/reverse=true
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x3/reverse=false
+=== RUN   TestDialDirectionMatrix/3x3/reverse=true
+--- PASS: TestDialDirectionMatrix (2.47s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=false (0.34s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=true (0.51s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=false (0.64s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=true (0.22s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=false (0.39s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=true (0.37s)
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.68s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates (0.26s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate (1.42s)
+=== RUN   TestPhase08MixedFramerTunnelsAndMultiTransportLanes
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.64s)
+=== RUN   TestDialDirectionMatrix
+=== RUN   TestDialDirectionMatrix/1x3/reverse=false
+=== RUN   TestDialDirectionMatrix/1x3/reverse=true
+=== RUN   TestDialDirectionMatrix/3x1/reverse=false
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x1/reverse=true
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x3/reverse=false
+=== RUN   TestDialDirectionMatrix/3x3/reverse=true
+--- PASS: TestDialDirectionMatrix (34.61s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=false (1.46s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=true (0.82s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=false (0.40s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=true (30.64s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=false (0.83s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=true (0.46s)
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.57s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates (0.24s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate (1.33s)
+=== RUN   TestPhase08MixedFramerTunnelsAndMultiTransportLanes
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.30s)
+=== RUN   TestDialDirectionMatrix
+=== RUN   TestDialDirectionMatrix/1x3/reverse=false
+=== RUN   TestDialDirectionMatrix/1x3/reverse=true
+=== RUN   TestDialDirectionMatrix/3x1/reverse=false
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x1/reverse=true
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x3/reverse=false
+=== RUN   TestDialDirectionMatrix/3x3/reverse=true
+--- PASS: TestDialDirectionMatrix (1.77s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=false (0.18s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=true (0.17s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=false (0.19s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=true (0.27s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=false (0.49s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=true (0.48s)
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.38s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates (0.20s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate (1.17s)
+=== RUN   TestPhase08MixedFramerTunnelsAndMultiTransportLanes
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.25s)
+=== RUN   TestDialDirectionMatrix
+=== RUN   TestDialDirectionMatrix/1x3/reverse=false
+=== RUN   TestDialDirectionMatrix/1x3/reverse=true
+=== RUN   TestDialDirectionMatrix/3x1/reverse=false
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x1/reverse=true
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x3/reverse=false
+=== RUN   TestDialDirectionMatrix/3x3/reverse=true
+--- PASS: TestDialDirectionMatrix (2.83s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=false (0.28s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=true (0.23s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=false (0.32s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=true (0.27s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=false (0.79s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=true (0.93s)
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.88s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates (0.67s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate (1.21s)
+=== RUN   TestPhase08MixedFramerTunnelsAndMultiTransportLanes
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.28s)
+=== RUN   TestDialDirectionMatrix
+=== RUN   TestDialDirectionMatrix/1x3/reverse=false
+=== RUN   TestDialDirectionMatrix/1x3/reverse=true
+=== RUN   TestDialDirectionMatrix/3x1/reverse=false
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x1/reverse=true
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x3/reverse=false
+=== RUN   TestDialDirectionMatrix/3x3/reverse=true
+--- PASS: TestDialDirectionMatrix (1.28s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=false (0.15s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=true (0.15s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=false (0.14s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=true (0.29s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=false (0.25s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=true (0.29s)
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.81s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates (0.51s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate (1.30s)
+=== RUN   TestPhase08MixedFramerTunnelsAndMultiTransportLanes
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.23s)
+=== RUN   TestDialDirectionMatrix
+=== RUN   TestDialDirectionMatrix/1x3/reverse=false
+=== RUN   TestDialDirectionMatrix/1x3/reverse=true
+=== RUN   TestDialDirectionMatrix/3x1/reverse=false
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x1/reverse=true
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x3/reverse=false
+=== RUN   TestDialDirectionMatrix/3x3/reverse=true
+--- PASS: TestDialDirectionMatrix (1.63s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=false (0.17s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=true (0.18s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=false (0.18s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=true (0.30s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=false (0.45s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=true (0.34s)
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.95s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates (0.33s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate (1.62s)
+=== RUN   TestPhase08MixedFramerTunnelsAndMultiTransportLanes
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.84s)
+=== RUN   TestDialDirectionMatrix
+=== RUN   TestDialDirectionMatrix/1x3/reverse=false
+=== RUN   TestDialDirectionMatrix/1x3/reverse=true
+=== RUN   TestDialDirectionMatrix/3x1/reverse=false
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x1/reverse=true
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x3/reverse=false
+=== RUN   TestDialDirectionMatrix/3x3/reverse=true
+--- PASS: TestDialDirectionMatrix (31.53s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=false (0.21s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=true (0.20s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=false (0.21s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=true (30.34s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=false (0.24s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=true (0.33s)
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.38s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates (0.20s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate (1.18s)
+=== RUN   TestPhase08MixedFramerTunnelsAndMultiTransportLanes
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.28s)
+=== RUN   TestDialDirectionMatrix
+=== RUN   TestDialDirectionMatrix/1x3/reverse=false
+=== RUN   TestDialDirectionMatrix/1x3/reverse=true
+=== RUN   TestDialDirectionMatrix/3x1/reverse=false
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x1/reverse=true
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x3/reverse=false
+=== RUN   TestDialDirectionMatrix/3x3/reverse=true
+--- PASS: TestDialDirectionMatrix (1.96s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=false (0.52s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=true (0.18s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=false (0.24s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=true (0.29s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=false (0.36s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=true (0.37s)
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.43s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates (0.20s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate (1.22s)
+=== RUN   TestPhase08MixedFramerTunnelsAndMultiTransportLanes
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.22s)
+=== RUN   TestDialDirectionMatrix
+=== RUN   TestDialDirectionMatrix/1x3/reverse=false
+=== RUN   TestDialDirectionMatrix/1x3/reverse=true
+=== RUN   TestDialDirectionMatrix/3x1/reverse=false
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x1/reverse=true
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x3/reverse=false
+=== RUN   TestDialDirectionMatrix/3x3/reverse=true
+--- PASS: TestDialDirectionMatrix (1.28s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=false (0.20s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=true (0.18s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=false (0.14s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=true (0.20s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=false (0.19s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=true (0.37s)
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.48s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates (0.20s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate (1.28s)
+=== RUN   TestPhase08MixedFramerTunnelsAndMultiTransportLanes
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.42s)
+=== RUN   TestDialDirectionMatrix
+=== RUN   TestDialDirectionMatrix/1x3/reverse=false
+=== RUN   TestDialDirectionMatrix/1x3/reverse=true
+=== RUN   TestDialDirectionMatrix/3x1/reverse=false
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x1/reverse=true
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x3/reverse=false
+=== RUN   TestDialDirectionMatrix/3x3/reverse=true
+--- PASS: TestDialDirectionMatrix (1.34s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=false (0.23s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=true (0.16s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=false (0.16s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=true (0.24s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=false (0.27s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=true (0.29s)
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates
+=== RUN   TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate
+--- PASS: TestPhase06MultiServerOneToThreeBothDialDirections (1.70s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/ingress_initiates (0.24s)
+    --- PASS: TestPhase06MultiServerOneToThreeBothDialDirections/exits_initiate (1.46s)
+=== RUN   TestPhase08MixedFramerTunnelsAndMultiTransportLanes
+--- PASS: TestPhase08MixedFramerTunnelsAndMultiTransportLanes (0.95s)
+PASS
+ok  	marmot/internal/node	101.935s
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.08s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp (0.04s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp (0.03s)
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.04s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp (0.02s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp (0.02s)
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.06s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp (0.03s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp (0.02s)
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.06s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp (0.04s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp (0.02s)
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.11s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp (0.09s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp (0.02s)
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.04s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp (0.02s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp (0.02s)
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.12s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp (0.09s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp (0.03s)
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.08s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp (0.03s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp (0.05s)
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.06s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp (0.02s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp (0.04s)
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp
+=== RUN   TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp
+--- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders (0.06s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/tcp_then_udp (0.03s)
+    --- PASS: TestR03TCPAndUDPOnSamePortDifferentTunnelsBothOrders/udp_then_tcp (0.03s)
+PASS
+ok  	marmot/internal/steering	4.108s

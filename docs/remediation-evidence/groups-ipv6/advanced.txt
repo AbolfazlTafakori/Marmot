@@ -1,0 +1,17 @@
+Certificate request self-signature ok
+subject=CN=server
+Certificate request self-signature ok
+subject=CN=client
+Certificate request self-signature ok
+subject=CN=server
+Certificate request self-signature ok
+subject=CN=client
+Certificate request self-signature ok
+subject=CN=server
+Certificate request self-signature ok
+subject=CN=client
+awg verified 10.77.0.2:43210 10.77.0.1:43210 6
+openvpn-udp-outer6 verified 10.77.0.2:43210 10.77.0.1:43210 6
+openvpn-tcp-outer6 verified 10.77.0.2:43210 10.77.0.1:43210 6
+awg-outer6 verified 10.77.0.2:43210 10.77.0.1:43210 6
+direct-masque-outer6 verified [fd77::2]:43210 [fd77::1]:43210 1452

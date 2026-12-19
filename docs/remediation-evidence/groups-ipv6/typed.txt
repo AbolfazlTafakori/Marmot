@@ -1,0 +1,154 @@
+=== RUN   TestTunnelBridge
+--- PASS: TestTunnelBridge (0.00s)
+=== RUN   TestTunnelCancel
+--- PASS: TestTunnelCancel (0.00s)
+=== RUN   TestLinuxTUN
+--- PASS: TestLinuxTUN (0.06s)
+=== RUN   TestLinuxIPv6Routes
+--- PASS: TestLinuxIPv6Routes (0.13s)
+=== RUN   TestKernelModes
+=== RUN   TestKernelModes/ipip
+=== RUN   TestKernelModes/gre
+=== RUN   TestKernelModes/sit
+=== RUN   TestKernelModes/ip6gre
+--- PASS: TestKernelModes (0.24s)
+    --- PASS: TestKernelModes/ipip (0.06s)
+    --- PASS: TestKernelModes/gre (0.04s)
+    --- PASS: TestKernelModes/sit (0.06s)
+    --- PASS: TestKernelModes/ip6gre (0.07s)
+=== RUN   TestEncapsulationPlan
+--- PASS: TestEncapsulationPlan (0.00s)
+=== RUN   TestKeyedGREBounds
+--- PASS: TestKeyedGREBounds (0.00s)
+=== RUN   TestRoutes
+--- PASS: TestRoutes (0.00s)
+=== RUN   TestDirectIPv6Fragments
+--- PASS: TestDirectIPv6Fragments (0.00s)
+=== RUN   TestDirectFragmentLimits
+--- PASS: TestDirectFragmentLimits (0.00s)
+=== RUN   TestTunnelBridge
+--- PASS: TestTunnelBridge (0.00s)
+=== RUN   TestTunnelCancel
+--- PASS: TestTunnelCancel (0.00s)
+=== RUN   TestLinuxTUN
+--- PASS: TestLinuxTUN (0.06s)
+=== RUN   TestLinuxIPv6Routes
+--- PASS: TestLinuxIPv6Routes (0.19s)
+=== RUN   TestKernelModes
+=== RUN   TestKernelModes/ipip
+=== RUN   TestKernelModes/gre
+=== RUN   TestKernelModes/sit
+=== RUN   TestKernelModes/ip6gre
+--- PASS: TestKernelModes (0.32s)
+    --- PASS: TestKernelModes/ipip (0.08s)
+    --- PASS: TestKernelModes/gre (0.09s)
+    --- PASS: TestKernelModes/sit (0.07s)
+    --- PASS: TestKernelModes/ip6gre (0.06s)
+=== RUN   TestEncapsulationPlan
+--- PASS: TestEncapsulationPlan (0.00s)
+=== RUN   TestKeyedGREBounds
+--- PASS: TestKeyedGREBounds (0.00s)
+=== RUN   TestRoutes
+--- PASS: TestRoutes (0.00s)
+=== RUN   TestDirectIPv6Fragments
+--- PASS: TestDirectIPv6Fragments (0.00s)
+=== RUN   TestDirectFragmentLimits
+--- PASS: TestDirectFragmentLimits (0.00s)
+=== RUN   TestTunnelBridge
+--- PASS: TestTunnelBridge (0.00s)
+=== RUN   TestTunnelCancel
+--- PASS: TestTunnelCancel (0.00s)
+=== RUN   TestLinuxTUN
+--- PASS: TestLinuxTUN (0.04s)
+=== RUN   TestLinuxIPv6Routes
+--- PASS: TestLinuxIPv6Routes (0.09s)
+=== RUN   TestKernelModes
+=== RUN   TestKernelModes/ipip
+=== RUN   TestKernelModes/gre
+=== RUN   TestKernelModes/sit
+=== RUN   TestKernelModes/ip6gre
+--- PASS: TestKernelModes (0.26s)
+    --- PASS: TestKernelModes/ipip (0.05s)
+    --- PASS: TestKernelModes/gre (0.05s)
+    --- PASS: TestKernelModes/sit (0.07s)
+    --- PASS: TestKernelModes/ip6gre (0.08s)
+=== RUN   TestEncapsulationPlan
+--- PASS: TestEncapsulationPlan (0.00s)
+=== RUN   TestKeyedGREBounds
+--- PASS: TestKeyedGREBounds (0.00s)
+=== RUN   TestRoutes
+--- PASS: TestRoutes (0.00s)
+=== RUN   TestDirectIPv6Fragments
+--- PASS: TestDirectIPv6Fragments (0.00s)
+=== RUN   TestDirectFragmentLimits
+--- PASS: TestDirectFragmentLimits (0.00s)
+PASS
+ok  	marmot/internal/tun	2.628s
+=== RUN   TestTunnelMutualPin
+--- PASS: TestTunnelMutualPin (0.08s)
+=== RUN   TestTunnelMutualPin
+--- PASS: TestTunnelMutualPin (0.08s)
+=== RUN   TestTunnelMutualPin
+--- PASS: TestTunnelMutualPin (0.06s)
+PASS
+ok  	marmot/cmd/marmot-tun	1.317s
+=== RUN   TestVPN
+--- PASS: TestVPN (0.00s)
+=== RUN   TestVPNKeyAndEndpointOptions
+--- PASS: TestVPNKeyAndEndpointOptions (0.00s)
+=== RUN   TestVPN
+--- PASS: TestVPN (0.00s)
+=== RUN   TestVPNKeyAndEndpointOptions
+--- PASS: TestVPNKeyAndEndpointOptions (0.00s)
+=== RUN   TestVPN
+--- PASS: TestVPN (0.00s)
+=== RUN   TestVPNKeyAndEndpointOptions
+--- PASS: TestVPNKeyAndEndpointOptions (0.00s)
+PASS
+ok  	marmot/cmd/marmot-vpn	1.075s
+=== RUN   TestSettings
+--- PASS: TestSettings (0.02s)
+=== RUN   TestSettings
+--- PASS: TestSettings (0.00s)
+=== RUN   TestSettings
+--- PASS: TestSettings (0.00s)
+PASS
+ok  	marmot/cmd/marmot-shabdiz	1.102s
+=== RUN   TestProfileLimitsAndRoles
+--- PASS: TestProfileLimitsAndRoles (0.00s)
+=== RUN   TestDirectProfile
+--- PASS: TestDirectProfile (0.00s)
+=== RUN   TestVPNOptions
+--- PASS: TestVPNOptions (0.00s)
+=== RUN   TestDirectIPv6
+--- PASS: TestDirectIPv6 (0.00s)
+=== RUN   TestManagedKernelProfiles
+--- PASS: TestManagedKernelProfiles (0.00s)
+=== RUN   TestManagedShabdiz
+--- PASS: TestManagedShabdiz (0.00s)
+=== RUN   TestProfileLimitsAndRoles
+--- PASS: TestProfileLimitsAndRoles (0.00s)
+=== RUN   TestDirectProfile
+--- PASS: TestDirectProfile (0.00s)
+=== RUN   TestVPNOptions
+--- PASS: TestVPNOptions (0.00s)
+=== RUN   TestDirectIPv6
+--- PASS: TestDirectIPv6 (0.00s)
+=== RUN   TestManagedKernelProfiles
+--- PASS: TestManagedKernelProfiles (0.00s)
+=== RUN   TestManagedShabdiz
+--- PASS: TestManagedShabdiz (0.00s)
+=== RUN   TestProfileLimitsAndRoles
+--- PASS: TestProfileLimitsAndRoles (0.00s)
+=== RUN   TestDirectProfile
+--- PASS: TestDirectProfile (0.00s)
+=== RUN   TestVPNOptions
+--- PASS: TestVPNOptions (0.00s)
+=== RUN   TestDirectIPv6
+--- PASS: TestDirectIPv6 (0.00s)
+=== RUN   TestManagedKernelProfiles
+--- PASS: TestManagedKernelProfiles (0.00s)
+=== RUN   TestManagedShabdiz
+--- PASS: TestManagedShabdiz (0.00s)
+PASS
+ok  	marmot/internal/serviceprofile	1.080s

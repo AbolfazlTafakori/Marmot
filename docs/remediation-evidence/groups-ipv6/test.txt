@@ -1,0 +1,15 @@
+> marmot-panel@0.1.0 test
+> vitest run
+
+
+ RUN  v5.0.5 D:/Project File/Marmot/frontend
+
+
+ Test Files  18 passed (18)
+      Tests  294 passed (294)
+   Start at  10:12:54
+   Duration  14.50s (environment 52%, tests 29%, import 8%, setup 5%, transform 4%, worker 1%)
+
+Environment  jsdom was created 18 times · 76.03s total, 52% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments

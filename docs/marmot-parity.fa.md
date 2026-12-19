@@ -85,3 +85,20 @@
 - پشتیبانی از حالت‌های مستقل به‌خودی‌خود به معنی استفاده از لاین‌ها، سهمیه‌ها یا کنترل نشست مارموت در آن حالت نیست.
 
 - [Shabdiz UDP و TCP](marmot-shabdiz.fa.md) با باینری مستقل رخش اجرا می‌شوند. هر نمونه یک سرویس UDP محلی دارد و وارد نشست چندلاین مارموت نمی‌شود.
+
+## شواهد آزمایش گروه‌ها و IPv6
+
+| دامنه | آنچه بررسی شد |
+|---|---|
+| [مرورگر مدیریت گروهی](remediation-evidence/groups-ipv6/groupbrowser.txt) | دو پنل مستقل با HTTPS، تغییر MTU دو سمت در Chromium و Firefox و بازخوانی بعد از بارگذاری صفحه |
+| [API گروه‌ها](remediation-evidence/groups-ipv6/https.txt) | رد نقش غیرمالک، توکن اشتباه، نسخهٔ قدیمی، ناسازگاری تنظیمات و برگشت بعد از خطای مقصد دوم |
+| [VPN و ارتباط مستقیم](remediation-evidence/groups-ipv6/vpn.txt) | انتقال UDP بین دو کانتینر و عبور ۱۴۵۲ بایت دادهٔ UDP در بستهٔ IPv6 با اندازهٔ ۱۵۰۰ بایت |
+| [شبکهٔ بیرونی IPv6](remediation-evidence/groups-ipv6/advanced.txt) | AWG با PSK، دو روش OpenVPN و Direct MASQUE |
+| [کرنل](remediation-evidence/groups-ipv6/kernelpair.txt) | هشت سناریو شامل پروفایل FOU-GRE کلیددار، ارسال و دریافت و حذف رابط |
+| [Shabdiz](remediation-evidence/groups-ipv6/shabdiz.txt) | حمل یک سرویس UDP روی هر دو حامل عادی با باینری رسمی مستقل |
+| [بار و توپولوژی](remediation-evidence/groups-ipv6/topology.txt) | چهار دور ۱۰ هزار اتصال و سناریوی ۳×۳ همراه با بارگذاری دوباره |
+| [تست‌های رابط وب](remediation-evidence/groups-ipv6/test.txt) | ۲۹۴ تست شامل منطق ویرایش، رد گزینه‌های فایل نامعتبر و تأیید گروهی |
+| [ویندوز](remediation-evidence/groups-ipv6/finalwin.txt) و [لینوکس](remediation-evidence/groups-ipv6/finalrace.txt) | مجموعهٔ معمول Go با الگوی حذف `Soak|TestR14` و تشخیص رقابت داده روی لینوکس |
+| [تست‌های اختصاصی](remediation-evidence/groups-ipv6/typed.txt) | سه تکرار روی Linux با MARMOT_TEST_TUN=1، دسترسی به TUN در شبکهٔ جدا و تشخیص رقابت داده |
+
+برای بازتولید تست گروه‌ها پس از ساخت رابط وب و به‌روزکردن فایل‌های تعبیه‌شده، با Playwright و دو مرورگر نصب‌شده `python scripts/group_browser.py` را اجرا کنید. آزمون از overlay موقت Go استفاده می‌کند. در آزمایش شبکهٔ بیرونی IPv6 از تصویر محلی دارای OpenVPN 2.6.14، متغیر VPN_ADVANCED=1 و آرگومان‌های `awg openvpn-udp-outer6 openvpn-tcp-outer6 awg-outer6 direct-masque6-outer6` در scripts/vpn_pair.py استفاده شد. آزمون‌های جفت، برنامه‌ها را در کانتینر اجرا می‌کنند و جای نصب کامل systemd روی میزبان را نمی‌گیرند.

@@ -1,0 +1,18 @@
+=== RUN   TestProfileFleetHTTPS
+--- PASS: TestProfileFleetHTTPS (3.07s)
+=== RUN   TestFleetProfileGroups
+--- PASS: TestFleetProfileGroups (1.50s)
+=== RUN   TestProfileGroupConfiguration
+--- PASS: TestProfileGroupConfiguration (0.03s)
+=== RUN   TestFleetKernelGroups
+--- PASS: TestFleetKernelGroups (0.00s)
+=== RUN   TestProfileFleetHTTPS
+--- PASS: TestProfileFleetHTTPS (2.96s)
+=== RUN   TestFleetProfileGroups
+--- PASS: TestFleetProfileGroups (1.31s)
+=== RUN   TestProfileGroupConfiguration
+--- PASS: TestProfileGroupConfiguration (0.02s)
+=== RUN   TestFleetKernelGroups
+--- PASS: TestFleetKernelGroups (0.00s)
+PASS
+ok  	marmot/internal/api	9.276s

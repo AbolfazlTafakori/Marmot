@@ -1,0 +1,7 @@
+=== RUN   TestFleetProfileGroups
+    profile_groups_test.go:70: chromium group preview, apply and reload verified 1320
+        firefox group preview, apply and reload verified 1400
+
+--- PASS: TestFleetProfileGroups (14.55s)
+PASS
+ok  	marmot/internal/api	15.009s

@@ -1,0 +1,43 @@
+=== RUN   TestEndToEndCapacity
+    capacity_e2e_test.go:123: clients=100 round=0 backendA=50 backendB=50 failures=0 elapsed=2.183708947s heapMiB=9 goroutines=578
+    capacity_e2e_test.go:123: clients=100 round=1 backendA=50 backendB=50 failures=0 elapsed=2.61151ms heapMiB=9 goroutines=578
+    capacity_e2e_test.go:123: clients=100 round=2 backendA=50 backendB=50 failures=0 elapsed=6.81324ms heapMiB=9 goroutines=578
+    capacity_e2e_test.go:123: clients=100 round=3 backendA=50 backendB=50 failures=0 elapsed=18.877942ms heapMiB=9 goroutines=578
+    capacity_e2e_test.go:123: clients=1000 round=0 backendA=500 backendB=500 failures=0 elapsed=2.431629565s heapMiB=70 goroutines=5078
+    capacity_e2e_test.go:123: clients=1000 round=1 backendA=500 backendB=500 failures=0 elapsed=54.385261ms heapMiB=71 goroutines=5078
+    capacity_e2e_test.go:123: clients=1000 round=2 backendA=500 backendB=500 failures=0 elapsed=57.923867ms heapMiB=72 goroutines=5078
+    capacity_e2e_test.go:123: clients=1000 round=3 backendA=500 backendB=500 failures=0 elapsed=64.110357ms heapMiB=73 goroutines=5078
+    capacity_e2e_test.go:123: clients=10000 round=0 backendA=5000 backendB=5000 failures=0 elapsed=6.134704688s heapMiB=700 goroutines=50078
+    capacity_e2e_test.go:123: clients=10000 round=1 backendA=5000 backendB=5000 failures=0 elapsed=1.231127072s heapMiB=717 goroutines=50078
+    capacity_e2e_test.go:123: clients=10000 round=2 backendA=5000 backendB=5000 failures=0 elapsed=1.11236188s heapMiB=725 goroutines=50078
+    capacity_e2e_test.go:123: clients=10000 round=3 backendA=5000 backendB=5000 failures=0 elapsed=915.028114ms heapMiB=732 goroutines=50078
+--- PASS: TestEndToEndCapacity (17.87s)
+=== RUN   TestResizeLiveLanes
+--- PASS: TestResizeLiveLanes (0.13s)
+=== RUN   TestDialDirectionMatrix
+=== RUN   TestDialDirectionMatrix/1x3/reverse=false
+=== RUN   TestDialDirectionMatrix/1x3/reverse=true
+=== RUN   TestDialDirectionMatrix/3x1/reverse=false
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x1/reverse=true
+    direction_matrix_test.go:177: two existing sockets survived loss of the third entry
+=== RUN   TestDialDirectionMatrix/3x3/reverse=false
+=== RUN   TestDialDirectionMatrix/3x3/reverse=true
+--- PASS: TestDialDirectionMatrix (0.32s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=false (0.05s)
+    --- PASS: TestDialDirectionMatrix/1x3/reverse=true (0.05s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=false (0.05s)
+    --- PASS: TestDialDirectionMatrix/3x1/reverse=true (0.05s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=false (0.05s)
+    --- PASS: TestDialDirectionMatrix/3x3/reverse=true (0.06s)
+=== RUN   TestPhase11Reference3x3TopologyAndABCDTunnels
+--- PASS: TestPhase11Reference3x3TopologyAndABCDTunnels (0.09s)
+=== RUN   TestR08Weighted1To3TenThousandConnections
+    r08_routing_eval_test.go:237: simultaneously live=10000 second-wave errors=0
+    r08_routing_eval_test.go:243: real backend accepts: weight1=2519 weight3=7481
+--- PASS: TestR08Weighted1To3TenThousandConnections (6.52s)
+=== RUN   TestTenTunnelsThreeByThreeReload
+    ten_tunnels_test.go:155: 3x3, 10 tunnels per entry, 30 persistent TCP connections, 100 live reloads, 3030 verified replies
+--- PASS: TestTenTunnelsThreeByThreeReload (2.57s)
+PASS
+ok  	marmot/internal/node	28.127s
