@@ -45,7 +45,8 @@ describe('PortsPage & SystemPage', () => {
     expect(screen.getByText(':2053 → :2053 (2x Zero-Drop)')).toBeInTheDocument();
     expect(screen.getByText(/:22\/TCP — OpenSSH Daemon/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'ذخیره و اعمال' }));
+    // Summary rows can render before the editable form is initialized.
+    await user.click(await screen.findByRole('button', { name: 'ذخیره و اعمال' }));
     await waitFor(() => {
       expect(savedBody).not.toBeNull();
     });

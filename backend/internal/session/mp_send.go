@@ -163,12 +163,27 @@ func (s *MPSession) closePath(p *mpPath) {
 	}
 }
 
+// A cold or high-variance path can have a PTO longer than the silence
+// threshold. Rescue its bytes on a usable alternative before the final
+// retirement check. Subsequent probes retain normal exponential backoff.
+func (s *MPSession) probeDeadlineLocked(p *mpPath) (time.Time, bool) {
+	d, armed := p.ptoDeadline()
+	if !armed || p.ptoCount != 0 || p.datagram || s.cfg.DeadAfter <= 0 || len(s.order) < 2 {
+		return d, armed
+	}
+	budget := s.cfg.DeadAfter / 2
+	if p.pto() <= budget || !s.otherHealthyLocked(p) {
+		return d, armed
+	}
+	return p.progressBase().Add(budget), true
+}
+
 // onTimersLocked runs the loss and probe timers of p (spec §11.4).
 func (s *MPSession) onTimersLocked(p *mpPath, now time.Time) {
 	if !p.lossTime.IsZero() && !now.Before(p.lossTime) {
 		s.detectLostLocked(p, now)
 	}
-	d, ok := p.ptoDeadline()
+	d, ok := s.probeDeadlineLocked(p)
 	if !ok || now.Before(d) {
 		return
 	}
@@ -251,7 +266,7 @@ func (s *MPSession) nextDeadlineLocked(p *mpPath, now time.Time) time.Time {
 		earlier(p.ackDue)
 	}
 	earlier(p.lossTime)
-	if d, ok := p.ptoDeadline(); ok {
+	if d, ok := s.probeDeadlineLocked(p); ok {
 		earlier(d)
 	}
 	if p.elicitCount == 0 {

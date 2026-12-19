@@ -147,3 +147,24 @@ func TestConcurrentRotationsPreserveCapacityAfterLoss(t *testing.T) {
 		t.Fatal("rotation changed target capacity")
 	}
 }
+
+func TestRescueBeforeRetirement(t *testing.T) {
+	now := time.Now()
+	p := &mpPath{lastProgress: now, elicitCount: 1, sent: []*sentPacket{{at: now, ackEliciting: true}}}
+	backup := &mpPath{cwnd: 1024}
+	s := &MPSession{cfg: testConnConfig(Initiator), order: []*mpPath{p, backup}}
+	if d, ok := s.probeDeadlineLocked(p); !ok || d.Sub(now) != s.cfg.DeadAfter/2 {
+		t.Fatal(d, ok)
+	}
+	backup.suspect = true
+	natural, _ := p.ptoDeadline()
+	if d, _ := s.probeDeadlineLocked(p); !d.Equal(natural) {
+		t.Fatal("no viable backup")
+	}
+	backup.suspect = false
+	p.ptoCount = 1
+	natural, _ = p.ptoDeadline()
+	if d, _ := s.probeDeadlineLocked(p); !d.Equal(natural) {
+		t.Fatal("lost backoff")
+	}
+}
