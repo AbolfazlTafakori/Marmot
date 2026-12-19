@@ -36,7 +36,7 @@ func (carrier) Name() string         { return "masque" }
 func (carrier) Kind() transport.Kind { return transport.Datagram }
 
 func config() *quic.Config {
-	return &quic.Config{EnableDatagrams: true, InitialPacketSize: 1240, HandshakeIdleTimeout: timeout, MaxIdleTimeout: 30 * time.Second, MaxIncomingStreams: 1}
+	return &quic.Config{EnableDatagrams: true, InitialPacketSize: 1240, HandshakeIdleTimeout: timeout, KeepAlivePeriod: 10 * time.Second, MaxIdleTimeout: 30 * time.Second, MaxIncomingStreams: 1}
 }
 
 type datagrams interface {
@@ -100,6 +100,14 @@ func (carrier) Dial(ctx context.Context, ep transport.Endpoint, local netip.Addr
 			return nil, errors.New("masque: invalid CA")
 		}
 	}
+	return DialTLS(ctx, ep.Addr, local, conf, name)
+}
+
+// DialTLS carries datagrams using caller-provided peer authentication.
+func DialTLS(ctx context.Context, addr netip.AddrPort, local netip.Addr, conf *tls.Config, name string) (transport.Conn, error) {
+	conf = conf.Clone()
+	conf.MinVersion = tls.VersionTLS13
+	conf.NextProtos = []string{http3.NextProtoH3}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	bind := ":0"
@@ -113,12 +121,12 @@ func (carrier) Dial(ctx context.Context, ep transport.Endpoint, local netip.Addr
 	}
 	tr := &quic.Transport{Conn: pc}
 	release := func() { _ = tr.Close(); _ = pc.Close() }
-	qc, err := tr.Dial(ctx, net.UDPAddrFromAddrPort(ep.Addr), conf, config())
+	qc, err := tr.Dial(ctx, net.UDPAddrFromAddrPort(addr), conf, config())
 	if err != nil {
 		release()
 		return nil, err
 	}
-	stream, err := connect(ctx, qc, net.JoinHostPort(name, fmt.Sprint(ep.Addr.Port())))
+	stream, err := connect(ctx, qc, net.JoinHostPort(name, fmt.Sprint(addr.Port())))
 	if err != nil {
 		_ = qc.CloseWithError(0, "")
 		release()
@@ -186,9 +194,16 @@ func (carrier) Listen(ctx context.Context, cfg transport.ListenConfig) (transpor
 	if err != nil {
 		return nil, err
 	}
+	return ListenTLS(ctx, cfg.Addr, conf)
+}
+
+// ListenTLS accepts CONNECT-UDP with a dedicated TLS policy.
+func ListenTLS(ctx context.Context, addr netip.AddrPort, conf *tls.Config) (transport.Listener, error) {
+	conf = conf.Clone()
+	conf.NextProtos = []string{http3.NextProtoH3}
 	conf.MinVersion = tls.VersionTLS13
 	var lc net.ListenConfig
-	pc, err := lc.ListenPacket(ctx, "udp", cfg.Addr.String())
+	pc, err := lc.ListenPacket(ctx, "udp", addr.String())
 	if err != nil {
 		return nil, err
 	}

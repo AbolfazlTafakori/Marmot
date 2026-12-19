@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"marmot/internal/serviceprofile"
+	"marmot/internal/transport/masque"
 	"marmot/internal/tun"
 )
 
@@ -47,6 +48,7 @@ func run() error {
 	target := flag.String("outer-peer", "", "remote underlay address")
 	managed := flag.String("profile", "", "registered TUN service name")
 	flag.Parse()
+	direct := ""
 	if *managed != "" {
 		if flag.NFlag() != 1 {
 			return errors.New("profile cannot be mixed with CLI settings")
@@ -55,7 +57,9 @@ func run() error {
 		if err != nil {
 			return err
 		}
-		if p.Mode != "tun" {
+		if p.Mode == "direct-tls" || p.Mode == "direct-masque" {
+			direct = p.Mode
+		} else if p.Mode != "tun" {
 			return errors.New("expected TUN profile")
 		}
 		dir := serviceprofile.Credentials(*managed)
@@ -101,12 +105,41 @@ func run() error {
 		return errors.New("underlay flags require -kernel")
 	}
 	ep, err := netip.ParseAddrPort(*addr)
-	if err != nil || !ep.Addr().IsLoopback() || ep.Port() == 0 {
+	if err != nil || (direct == "" && !ep.Addr().IsLoopback()) || ep.Port() == 0 {
 		return errors.New("need loopback host and nonzero port")
 	}
 	cfg, err := credentials(*cert, *key, *pin)
 	if err != nil {
 		return err
+	}
+	if direct == "direct-masque" {
+		var link tun.PacketLink
+		if *listen {
+			l, e := masque.ListenTLS(ctx, ep, cfg)
+			if e != nil {
+				return e
+			}
+			defer func() { _ = l.Close() }()
+			cancel := context.AfterFunc(ctx, func() { _ = l.Close() })
+			defer cancel()
+			c, e := l.Accept()
+			if e != nil {
+				return e
+			}
+			link = c.(tun.PacketLink)
+		} else {
+			c, e := masque.DialTLS(ctx, ep, netip.Addr{}, cfg, ep.Addr().String())
+			if e != nil {
+				return e
+			}
+			link = c.(tun.PacketLink)
+		}
+		dev, e := tun.OpenRoutes(*name, a, b, *mtu, routes)
+		if e != nil {
+			_ = link.Close()
+			return e
+		}
+		return tun.BridgePackets(ctx, dev, link, a, b, *mtu, routes)
 	}
 	var ln net.Listener
 	if *listen {

@@ -91,6 +91,7 @@ function Editor({ name, fa, initial }: Props & { initial: RecordView }) {
     </label>
   );
   const server = form.role === 'server';
+  const direct = form.mode.startsWith('direct-');
   return (
     <form
       className="space-y-3 rounded-lg border p-3"
@@ -105,6 +106,22 @@ function Editor({ name, fa, initial }: Props & { initial: RecordView }) {
           : 'Changes apply on the next service start or restart.'}
       </p>
       <fieldset disabled={save.isPending} className="grid gap-3 md:grid-cols-2">
+        {tun && !vpn && (
+          <label>
+            {fa ? 'روش' : 'Mode'}{' '}
+            <select
+              value={form.mode}
+              onChange={(e) => {
+                const mode = e.target.value;
+                update({ mode, addr: '', mtu: mode === 'direct-masque' ? 1150 : 1400 });
+              }}
+            >
+              <option value="tun">Local TCP</option>
+              <option value="direct-tls">Direct TLS</option>
+              <option value="direct-masque">Direct MASQUE (IPv4)</option>
+            </select>
+          </label>
+        )}
         {(!tun || openvpn) && (
           <label>
             {fa ? 'روش' : 'Mode'}{' '}
@@ -143,7 +160,7 @@ function Editor({ name, fa, initial }: Props & { initial: RecordView }) {
         {tun ? (
           <>
             {field('device', 'Interface', 'رابط', 'mt0')}
-            {vpn
+            {vpn || direct
               ? field(
                   'addr',
                   server ? 'Listen' : 'Server address',
@@ -151,8 +168,8 @@ function Editor({ name, fa, initial }: Props & { initial: RecordView }) {
                   server ? '0.0.0.0:1194' : '192.0.2.1:1194',
                 )
               : field('addr', 'Local TCP mapping', 'نگاشت محلی TCP', '127.0.0.1:9000')}
-            {field('local', 'Local IP', 'آدرس محلی', vpn ? '10.77.0.1' : 'fd44::1')}
-            {field('peer', 'Peer IP', 'آدرس همتا', vpn ? '10.77.0.2' : 'fd44::2')}
+            {field('local', 'Local IP', 'آدرس محلی', vpn || direct ? '10.77.0.1' : 'fd44::1')}
+            {field('peer', 'Peer IP', 'آدرس همتا', vpn || direct ? '10.77.0.2' : 'fd44::2')}
             {field('mtu', 'MTU', 'MTU')}
             {!vpn && field('near', 'Local networks', 'شبکه‌های محلی', 'fd55::/64', false)}
             {!vpn && field('far', 'Remote networks', 'شبکه‌های دور', 'fd66::/64', false)}

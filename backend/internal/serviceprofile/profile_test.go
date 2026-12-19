@@ -34,3 +34,23 @@ func TestProfileLimitsAndRoles(t *testing.T) {
 		t.Fatal("wrong unit")
 	}
 }
+
+func TestDirectProfile(t *testing.T) {
+	const name = "marmot-tun@link"
+	p := Profile{Mode: "direct-masque", Role: "client", Local: "10.1.1.1", Peer: "10.1.1.2", Addr: "192.0.2.1:443", Device: "mt1", MTU: 1150}
+	if err := p.Validate(name); err != nil {
+		t.Fatal(err)
+	}
+	p.MTU++
+	if p.Validate(name) == nil {
+		t.Fatal("oversized packet")
+	}
+	p.Mode = "direct-tls"
+	if err := p.Validate(name); err != nil {
+		t.Fatal(err)
+	}
+	p.Mode = "tun"
+	if p.Validate(name) == nil {
+		t.Fatal("external address on local TUN")
+	}
+}

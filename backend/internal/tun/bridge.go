@@ -32,6 +32,22 @@ func Bridge(ctx context.Context, dev, stream io.ReadWriteCloser, local, peer net
 
 // BridgeRoutes applies the configured networks in opposite directions.
 func BridgeRoutes(ctx context.Context, dev, stream io.ReadWriteCloser, local, peer netip.Addr, mtu int, routes Routes) error {
+	return bridge(ctx, dev, stream, local, peer, mtu, routes, nil)
+}
+
+// PacketLink preserves packet boundaries without stream framing.
+type PacketLink interface {
+	io.ReadWriteCloser
+	SendDatagram([]byte) error
+	ReceiveDatagram(context.Context) ([]byte, error)
+}
+
+// BridgePackets carries IP packets directly in authenticated datagrams.
+func BridgePackets(ctx context.Context, dev io.ReadWriteCloser, link PacketLink, local, peer netip.Addr, mtu int, routes Routes) error {
+	return bridge(ctx, dev, link, local, peer, mtu, routes, link)
+}
+
+func bridge(ctx context.Context, dev, stream io.ReadWriteCloser, local, peer netip.Addr, mtu int, routes Routes, packets PacketLink) error {
 	if err := Validate("tun", local, peer, mtu); err != nil {
 		_ = stream.Close()
 		_ = dev.Close()
@@ -50,7 +66,12 @@ func BridgeRoutes(ctx context.Context, dev, stream io.ReadWriteCloser, local, pe
 			if n > mtu || !packetAllowed(buf[:n], local, peer, routes.local, routes.remote) {
 				continue
 			}
-			if err := frame.WriteDatagram(stream, scratch, buf[:n]); err != nil {
+			if packets != nil {
+				err = packets.SendDatagram(buf[:n])
+			} else {
+				err = frame.WriteDatagram(stream, scratch, buf[:n])
+			}
+			if err != nil {
 				done <- err
 				return
 			}
@@ -59,7 +80,19 @@ func BridgeRoutes(ctx context.Context, dev, stream io.ReadWriteCloser, local, pe
 	go func() {
 		buf := make([]byte, mtu)
 		for {
-			n, err := frame.ReadDatagram(stream, buf)
+			var n int
+			var err error
+			if packets != nil {
+				var pkt []byte
+				pkt, err = packets.ReceiveDatagram(ctx)
+				if err == nil && len(pkt) > mtu {
+					done <- errors.New("oversized IP datagram")
+					return
+				}
+				n = copy(buf, pkt)
+			} else {
+				n, err = frame.ReadDatagram(stream, buf)
+			}
 			if err != nil {
 				done <- err
 				return

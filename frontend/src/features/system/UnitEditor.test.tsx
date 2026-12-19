@@ -76,3 +76,20 @@ it.each(['awg', 'openvpn'])('creates a %s profile without carrier credentials', 
     expect(sent).toMatchObject({ revision: '', profile });
   });
 });
+
+it('switches local TUN to direct MASQUE with a bounded MTU', async () => {
+  const name = 'marmot-tun@link';
+  stubFetchRoutes({
+    'GET /api/v1/system/units/marmot-tun%40link/profile': {
+      status: 200,
+      body: { revision: '', profile: {} },
+    },
+  });
+  const user = userEvent.setup();
+  renderWithProviders(<UnitEditor name={name} fa={false} />);
+  await user.click(screen.getByText('Profile'));
+  await user.type(await screen.findByLabelText('Local TCP mapping'), '127.0.0.1:8080');
+  await user.selectOptions(screen.getByLabelText('Mode'), 'direct-masque');
+  expect(screen.getByLabelText('Server address')).toHaveValue('');
+  expect(screen.getByLabelText('MTU')).toHaveValue(1150);
+});

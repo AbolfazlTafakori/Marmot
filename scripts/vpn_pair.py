@@ -26,7 +26,8 @@ def shell(side, command, data=None, background=False):
 def pair(mode, out):
     net = "vpn-" + uuid.uuid4().hex[:12]
     awg = mode == "awg"
-    unit = "marmot-" + ("awg" if awg else "openvpn") + "@test"
+    direct = mode.startswith("direct-")
+    unit = "marmot-" + ("awg" if awg else "tun" if direct else "openvpn") + "@test"
     cred = "/etc/marmot/credentials/" + unit
     profiles = "/var/lib/marmot/profiles"
     sides = []
@@ -61,11 +62,17 @@ def pair(mode, out):
                 if i:
                     shell(side, f"cat >{cred}/ca.pem", shell(server, f"cat {cred}/ca.pem"))
                 shell(side, f"cat >{cred}/cert.pem", cert)
-            p = dict(mode=mode, role=role, device="mt0", mtu=1400,
+            p = dict(mode=mode, role=role, device="mt0", mtu=1150 if direct else 1400,
                      addr=(ip if i else "0.0.0.0") + ":1194",
                      local=f"10.77.0.{i+1}", peer=f"10.77.0.{2-i}")
             shell(side, f"cat >{profiles}/{unit}.json", json.dumps(p).encode())
-            shell(side, f"exec /tmp/marmot-vpn {unit} >/tmp/log 2>&1", background=True)
+        for i, side in enumerate(sides):
+            if direct:
+                shell(side, f"cat >{cred}/peer.pem", shell(sides[1-i], f"cat {cred}/cert.pem"))
+                docker("cp", str(out / "marmot-tun"), side + ":/tmp/marmot-tun")
+                shell(side, "chmod 700 /tmp/marmot-tun")
+            command = "marmot-tun -profile" if direct else "marmot-vpn"
+            shell(side, f"exec /tmp/{command} {unit} >/tmp/log 2>&1", background=True)
         for side in sides:
             for _ in range(100):
                 if shell(side, "test -e /sys/class/net/mt0 && echo up || true").strip():
@@ -90,8 +97,8 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
         (out / "echo.go").write_bytes((root / "scripts/kernel_echo.go.txt").read_bytes())
-        for binary, src in [("echo", str(out / "echo.go")), ("marmot-vpn", "./cmd/marmot-vpn")]:
+        for binary, src in [("echo", str(out / "echo.go")), ("marmot-vpn", "./cmd/marmot-vpn"), ("marmot-tun", "./cmd/marmot-tun")]:
             subprocess.run(["go", "build", "-o", str(out / binary), src], cwd=root / "backend",
                            env=dict(os.environ, GOOS="linux", CGO_ENABLED="0"), check=True)
-        for method in sys.argv[2:] or ["awg", "openvpn-udp", "openvpn-tcp"]:
+        for method in sys.argv[2:] or ["awg", "openvpn-udp", "openvpn-tcp", "direct-tls", "direct-masque"]:
             pair(method, out)

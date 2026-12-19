@@ -86,8 +86,23 @@ func (p Profile) Validate(name string) error {
 		return p.validateVPN(name, addr)
 	}
 	if strings.HasPrefix(name, "marmot-tun@") {
-		if p.Mode != "tun" || !addr.Addr().IsLoopback() || p.Source != "" || p.Path != "" || p.ID != "" || p.ServerName != "" {
-			return errors.New("TUN requires loopback and no carrier fields")
+		if p.Source != "" || p.Path != "" || p.ID != "" || p.ServerName != "" {
+			return errors.New("unexpected carrier fields")
+		}
+		switch p.Mode {
+		case "tun":
+			if !addr.Addr().IsLoopback() {
+				return errors.New("TUN requires loopback")
+			}
+		case "direct-masque", "direct-tls":
+			if p.Role == "client" && !addr.Addr().IsGlobalUnicast() || addr.Addr().String() == p.Local || addr.Addr().String() == p.Peer {
+				return errors.New("invalid direct endpoint")
+			}
+			if p.Mode == "direct-masque" && p.MTU > 1150 {
+				return errors.New("direct MASQUE requires IPv4 and MTU 576..1150")
+			}
+		default:
+			return errors.New("unsupported TUN mode")
 		}
 		a, _ := netip.ParseAddr(p.Local)
 		b, _ := netip.ParseAddr(p.Peer)
