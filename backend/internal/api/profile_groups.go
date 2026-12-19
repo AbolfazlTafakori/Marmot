@@ -157,7 +157,7 @@ func paired(a, b serviceprofile.Profile) bool {
 	if a.Source != "" && b.Source != "" && (a.Source != b.Addr || b.Source != a.Addr || a.GREKey != b.GREKey || a.KernelPort != b.KernelPort) {
 		return false
 	}
-	return a.Role == "server" && b.Role == "client" && a.Mode == b.Mode && a.MTU == b.MTU && a.TLSCrypt == b.TLSCrypt && a.Local == b.Peer && a.Peer == b.Local && a.Near == b.Far && a.Far == b.Near
+	return a.Role == "server" && b.Role == "client" && a.Mode == b.Mode && a.MTU == b.MTU && a.PSK == b.PSK && a.TLSCrypt == b.TLSCrypt && a.Local == b.Peer && a.Peer == b.Local && a.Near == b.Far && a.Far == b.Near
 }
 
 func (s *Server) groupProfiles(w http.ResponseWriter, r *http.Request, a *authCtx) {

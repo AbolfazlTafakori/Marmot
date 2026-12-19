@@ -24,6 +24,8 @@ def shell(side, command, data=None, background=False):
 
 
 def pair(mode, out):
+    outer6 = mode.endswith("-outer6")
+    mode = mode.removesuffix("-outer6")
     ipv6 = mode == "direct-masque6"
     if ipv6:
         mode = "direct-masque"
@@ -34,7 +36,7 @@ def pair(mode, out):
     cred = "/etc/marmot/credentials/" + unit
     profiles = "/var/lib/marmot/profiles"
     sides = []
-    docker("network", "create", "--internal", net)
+    docker("network", "create", "--internal", *(["--ipv6"] if outer6 else []), net)
     try:
         for role in ["server", "client"]:
             side = net + role
@@ -52,10 +54,16 @@ def pair(mode, out):
             else:
                 shell(side, f"cd {cred}; umask 077; openssl req -new -newkey rsa:2048 -nodes -subj /CN={role} -keyout key.pem -out req 2>gen.log")
         server, client = sides
-        ip = docker("inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", server).decode().strip()
+        addr_template = "{{range .NetworkSettings.Networks}}{{.GlobalIPv6Address}}{{end}}" if outer6 else "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}"
+        ip = docker("inspect", "-f", addr_template, server).decode().strip()
+        if outer6:
+            ip = "[" + ip + "]"
         if not awg:
             shell(server, f"cd {cred}; umask 077; openssl req -new -x509 -nodes -days 1 -newkey rsa:2048 -subj /CN=test -keyout ca.key -out ca.pem 2>ca.log")
         advanced = not direct and os.environ.get("VPN_ADVANCED") == "1"
+        if advanced and awg:
+            shell(server, f"umask 077; awg genpsk >{cred}/preshared.key")
+            shell(client, f"umask 077; cat >{cred}/preshared.key", shell(server, f"cat {cred}/preshared.key"))
         if advanced and not awg:
             shell(server, f"cd {cred}; umask 077; openvpn --genkey --secret tls-crypt.key")
             shell(client, f"umask 077; cat >{cred}/tls-crypt.key", shell(server, f"cat {cred}/tls-crypt.key"))
@@ -70,7 +78,7 @@ def pair(mode, out):
                     shell(side, f"cat >{cred}/ca.pem", shell(server, f"cat {cred}/ca.pem"))
                 shell(side, f"cat >{cred}/cert.pem", cert)
             p = dict(mode=mode, role=role, device="mt0", mtu=1150 if direct else 1400,
-                     addr=(ip if i else "0.0.0.0") + ":1194",
+                     addr=(ip if i else "[::]" if outer6 and not awg else "0.0.0.0") + ":1194",
                      local=f"10.77.0.{i+1}", peer=f"10.77.0.{2-i}")
             if ipv6:
                 p.update(local=f"fd77::{i+1}", peer=f"fd77::{2-i}", mtu=1500)
@@ -79,9 +87,11 @@ def pair(mode, out):
                 if not awg:
                     p["tlsCrypt"] = True
                     if i:
-                        p["source"] = docker("inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", client).decode().strip()
-                elif i:
-                    p["keepalive"] = 17
+                        p["source"] = docker("inspect", "-f", addr_template, client).decode().strip()
+                else:
+                    p["psk"] = True
+                    if i:
+                        p["keepalive"] = 17
             shell(side, f"cat >{profiles}/{unit}.json", json.dumps(p).encode())
         for i, side in enumerate(sides):
             if direct:
@@ -104,7 +114,7 @@ def pair(mode, out):
         a, b = ("[fd77::1]", "[fd77::2]") if ipv6 else ("10.77.0.1", "10.77.0.2")
         extra = " full6" if ipv6 else ""
         shell(server, f"exec /tmp/echo {a}:43210 {b}:43210 echo{extra}", background=True)
-        print(mode, shell(client, f"exec /tmp/echo {b}:43210 {a}:43210 send{extra}").decode().strip())
+        print(mode + ("-outer6" if outer6 else ""), shell(client, f"exec /tmp/echo {b}:43210 {a}:43210 send{extra}").decode().strip())
     except Exception:
         for side in sides:
             print(shell(side, "tail -20 /tmp/log 2>/dev/null || true").decode())

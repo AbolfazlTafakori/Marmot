@@ -74,7 +74,11 @@ func awgArgs(p serviceprofile.Profile, dir string, key string) ([]string, error)
 	for _, prefix := range routes.Remote() {
 		allowed = append(allowed, prefix.String())
 	}
-	args = append(args, "peer", key, "allowed-ips", strings.Join(allowed, ","))
+	args = append(args, "peer", key)
+	if p.PSK {
+		args = append(args, "preshared-key", dir+"preshared.key")
+	}
+	args = append(args, "allowed-ips", strings.Join(allowed, ","))
 	if p.Role == "client" {
 		interval := p.Keepalive
 		if interval == 0 {

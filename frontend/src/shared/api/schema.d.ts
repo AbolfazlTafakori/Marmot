@@ -2220,6 +2220,7 @@ export interface components {
                 source?: string;
                 keepalive?: number;
                 tlsCrypt?: boolean;
+                psk?: boolean;
                 greKey?: number;
                 kernelPort?: number;
             };

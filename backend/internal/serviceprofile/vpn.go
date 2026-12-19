@@ -33,7 +33,7 @@ func (p Profile) validateVPN(name string, addr netip.AddrPort) error {
 	if !awg && !local.Is4() {
 		return errors.New("OpenVPN requires private IPv4 link addresses")
 	}
-	if p.Keepalive < 0 || p.Keepalive > 65535 || p.Keepalive != 0 && (!awg || p.Role != "client") || p.TLSCrypt && awg {
+	if p.Keepalive < 0 || p.Keepalive > 65535 || p.Keepalive != 0 && (!awg || p.Role != "client") || p.TLSCrypt && awg || p.PSK && !awg {
 		return errors.New("invalid VPN options")
 	}
 	if p.Source != "" {

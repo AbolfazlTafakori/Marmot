@@ -19,6 +19,7 @@ import (
 
 // Profile configures one registered helper or point-to-point link.
 type Profile struct {
+	PSK        bool   `json:"psk,omitempty"`
 	GREKey     uint32 `json:"greKey,omitempty"`
 	KernelPort int    `json:"kernelPort,omitempty"`
 	Keepalive  int    `json:"keepalive,omitempty"`
@@ -95,7 +96,7 @@ func (p Profile) Validate(name string) error {
 	if strings.HasPrefix(name, "marmot-awg@") || strings.HasPrefix(name, "marmot-openvpn@") {
 		return p.validateVPN(name, addr)
 	}
-	if p.Keepalive != 0 || p.TLSCrypt {
+	if p.Keepalive != 0 || p.TLSCrypt || p.PSK {
 		return errors.New("unexpected VPN options")
 	}
 	if strings.HasPrefix(name, "marmot-tun@") {
@@ -185,7 +186,7 @@ func (p Profile) Validate(name string) error {
 func Credentials(name string) string { return fmt.Sprintf("/etc/marmot/credentials/%s/", name) }
 
 func (p Profile) validateKernel() error {
-	if p.ID != "" || p.Path != "" || p.ServerName != "" || p.Near != "" || p.Far != "" || p.TLSCrypt || p.Keepalive != 0 {
+	if p.ID != "" || p.Path != "" || p.ServerName != "" || p.Near != "" || p.Far != "" || p.TLSCrypt || p.PSK || p.Keepalive != 0 {
 		return errors.New("unexpected kernel fields")
 	}
 	src, _ := netip.ParseAddr(p.Source)

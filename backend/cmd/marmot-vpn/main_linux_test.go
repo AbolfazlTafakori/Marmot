@@ -58,3 +58,25 @@ func TestVPN(t *testing.T) {
 		t.Fatal(args, err)
 	}
 }
+
+func TestVPNKeyAndEndpointOptions(t *testing.T) {
+	p := serviceprofile.Profile{Role: "client", Mode: "awg", Device: "mt1", Local: "10.77.0.1", Peer: "10.77.0.2", MTU: 1400, Addr: "[2001:db8::1]:1194", Far: "10.8.0.0/16", Keepalive: 17, PSK: true}
+	args, err := awgArgs(p, "/fixed/", strings.Repeat("B", 42)+"A=")
+	if err != nil || !strings.Contains(strings.Join(args, " "), "preshared-key /fixed/preshared.key allowed-ips 10.77.0.2/32,10.8.0.0/16 endpoint [2001:db8::1]:1194 persistent-keepalive 17") {
+		t.Fatal(err, args)
+	}
+	p.Mode = "openvpn-udp"
+	p.Keepalive = 0
+	if p.Validate("marmot-openvpn@lab") == nil {
+		t.Fatal("unexpected PSK")
+	}
+	p.PSK = false
+	p.Source = "2001:db8::2"
+	if err := p.Validate("marmot-openvpn@lab"); err != nil {
+		t.Fatal(err)
+	}
+	s := strings.Join(openVPNArgs(p, "/fixed/"), " ")
+	if !strings.Contains(s, "--proto udp6") || !strings.Contains(s, "--local 2001:db8::2 --lport 0 --remote 2001:db8::1 1194") {
+		t.Fatal(s)
+	}
+}

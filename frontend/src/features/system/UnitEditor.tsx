@@ -1,3 +1,4 @@
+import { readOpenVPN } from './openvpn';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, call, type Schemas } from '@/shared/api/client';
@@ -68,6 +69,19 @@ export function Editor({
     initial.revision ? initial : { revision: '', profile: blank },
   );
   const form = draft.profile;
+  const [importState, setImportState] = useState<'reading' | 'ok' | 'failed'>();
+  async function importSettings(file: File) {
+    setImportState('reading');
+    try {
+      if (file.size > 16384) throw new Error();
+      const profile = readOpenVPN(await file.text());
+      save.reset();
+      setDraft({ revision: draft.revision, profile });
+      setImportState('ok');
+    } catch {
+      setImportState('failed');
+    }
+  }
   const save = useMutation({
     mutationFn: () =>
       call(api.PUT('/system/units/{name}/profile', { params: { path: { name } }, body: draft })),
@@ -88,7 +102,7 @@ export function Editor({
     stage?.(next);
   }
   const field = (
-    key: Exclude<keyof Fields, 'tlsCrypt'>,
+    key: Exclude<keyof Fields, 'tlsCrypt' | 'psk'>,
     en: string,
     ir: string,
     hint = '',
@@ -127,7 +141,7 @@ export function Editor({
       className="space-y-3 rounded-lg border p-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!stage && !save.isPending) save.mutate();
+        if (!stage && !save.isPending && importState !== 'reading') save.mutate();
       }}
     >
       <p>
@@ -135,7 +149,39 @@ export function Editor({
           ? 'ذخیره، اتصال فعال را تغییر نمی‌دهد. برای اعمال، سرویس را شروع یا دوباره راه‌اندازی کنید.'
           : 'Changes apply on the next service start or restart.'}
       </p>
-      <fieldset disabled={save.isPending} className="grid gap-3 md:grid-cols-2">
+      <fieldset disabled={save.isPending || importState === 'reading'} className="grid gap-3 md:grid-cols-2">
+        {openvpn && !stage && (
+          <div className="space-y-2 md:col-span-2">
+            <label>
+              {fa ? 'خواندن تنظیمات شبکهٔ OpenVPN' : 'Import OpenVPN network settings'}
+              <input
+                type="file"
+                accept=".ovpn,.conf"
+                className="block"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) void importSettings(file);
+                }}
+              />
+            </label>
+            <p>
+              {fa
+                ? 'فقط پروفایل نقطه‌به‌نقطهٔ بدون کلید و اسکریپت. فایل روی مرورگر خوانده می‌شود و جای پیش‌نویس را می‌گیرد.'
+                : 'Local network-only point-to-point file. Replaces this draft. Keys and scripts are rejected.'}
+            </p>
+            {importState === 'failed' && (
+              <p role="alert">
+                {fa ? 'فایل پشتیبانی نمی‌شود. پیش‌نویس تغییر نکرد.' : 'Unsupported file. Draft unchanged.'}
+              </p>
+            )}
+            {importState === 'ok' && (
+              <p role="status">
+                {fa ? 'پیش‌نویس را پیش از ذخیره بررسی کنید.' : 'Review the draft before saving.'}
+              </p>
+            )}
+          </div>
+        )}
         {tun && !vpn && !kernel && (
           <label>
             {fa ? 'روش' : 'Mode'}{' '}
@@ -239,6 +285,18 @@ export function Editor({
             {awg &&
               !server &&
               field('keepalive', 'Keepalive (seconds)', 'فاصلهٔ نگه‌داری اتصال (ثانیه)', '25', false)}
+            {awg && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={form.psk ?? false}
+                  onChange={(e) => {
+                    update({ psk: e.target.checked });
+                  }}
+                />{' '}
+                PSK (preshared.key)
+              </label>
+            )}
             {openvpn && !server && field('source', 'Source IP', 'آدرس مبدأ', '', false)}
             {openvpn && (
               <label>
