@@ -41,8 +41,8 @@ func (s *MPSession) attachPath(conn transport.Conn, keys crypto.CipherPair, meta
 	if _, unpaced := conn.(transport.Unpaced); unpaced && datagram {
 		p.pace, p.tokens, p.paceAt = true, float64(paceBurst*maxBody), time.Now()
 	}
-	// Do not queue a full initial window behind an unconfirmed TCP join.
-	if !datagram && len(s.paths) > 0 {
+	// Avoid blocking ACKs behind a full initial window on an unmeasured TCP path.
+	if !datagram {
 		p.cwnd = minCwnd
 	}
 	p.needProbe = true // measure RTT at once
@@ -115,13 +115,22 @@ func (s *MPSession) finishRotationLocked(p *mpPath, now time.Time) {
 	if s.establishedCountLocked() <= p.rotateFloor {
 		return
 	}
+	// If another path is already failing, use the replacement for
+	// that slot instead of retiring a healthy path and then losing two.
+	// Prefer an earlier generation when concurrent joins complete out of order.
+	var victim *mpPath
 	for _, q := range s.order {
-		if q != p && !q.rotatePending && !q.draining && !q.dead {
-			q.draining, q.drainSince = true, now
-			s.reorderLocked()
-			signal(q.wake)
-			break
+		if q == p || q.rotatePending || q.draining || q.dead {
+			continue
 		}
+		if victim == nil || q.suspect && !victim.suspect || (q.suspect == victim.suspect && victim.created.After(p.created) && !q.created.After(p.created)) {
+			victim = q
+		}
+	}
+	if victim != nil {
+		victim.draining, victim.drainSince = true, now
+		s.reorderLocked()
+		signal(victim.wake)
 	}
 }
 

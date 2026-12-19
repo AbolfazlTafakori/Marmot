@@ -223,3 +223,15 @@ func TestVIPReservationSplitAndExpiry(t *testing.T) {
 		t.Fatal("expired copy retained")
 	}
 }
+
+func TestRotationPreservesHealthyPathWhenAnotherStalls(t *testing.T) {
+	now := time.Now()
+	healthy := &mpPath{id: 1, wake: make(chan struct{}, 1)}
+	stalled := &mpPath{id: 2, wake: make(chan struct{}, 1), suspect: true}
+	replacement := &mpPath{id: 3, rotatePending: true, rotateFloor: 2, anyAcked: true}
+	s := &MPSession{paths: map[uint64]*mpPath{1: healthy, 2: stalled, 3: replacement}, order: []*mpPath{healthy, replacement, stalled}}
+	s.finishRotationLocked(replacement, now)
+	if healthy.draining || !stalled.draining || replacement.draining {
+		t.Fatal("retired healthy capacity")
+	}
+}

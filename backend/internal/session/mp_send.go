@@ -1,6 +1,7 @@
 package session
 
 import (
+	"runtime"
 	"time"
 
 	"marmot/internal/frame"
@@ -81,7 +82,14 @@ func (s *MPSession) writeLoop(p *mpPath) {
 			n++
 		}
 		if n > 0 {
+			// Give the signalled secondary writer a scheduling opportunity
+			// before a fast origin can monopolize the session lock. Do not
+			// block on the secondary or wait for network I/O.
+			handoff := len(s.dupQ) > 0 && s.dupQ[len(s.dupQ)-1].origin == p.id && s.dupQ[len(s.dupQ)-1].at.Equal(now)
 			s.mu.Unlock()
+			if handoff {
+				runtime.Gosched()
+			}
 			var err error
 			if wire, err = writeBatch(p.conn, stream, wire, types[:n], bodies[:n]); err != nil {
 				s.pathFailed(p, err)

@@ -157,11 +157,12 @@ func (s *MPSession) appendDupLocked(p *mpPath, b []byte, fr []sentFrame, limit i
 		}
 		end := d.off + uint64(d.n)
 		off, n := max(d.off, st.ackBase), 0
-		if len(d.reserved) > 0 {
+		switch {
+		case len(d.reserved) > 0:
 			off, n = d.off, d.n
-		} else if off < end {
+		case off < end:
 			n = int(end - off)
-		} else {
+		default:
 			off = end
 		}
 		if n == 0 && (!d.fin || st.finAcked) {
