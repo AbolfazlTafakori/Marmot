@@ -1,0 +1,97 @@
+"""Linux integration test. Pass a directory with awg-tool and amneziawg-go.
+Set OPENVPN_IMAGE to a locally available image with openvpn and openssl.
+"""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+
+root = Path(__file__).resolve().parents[1]
+tools = Path(sys.argv[1]).resolve()
+ovpn = os.environ.get("OPENVPN_IMAGE", "kylemanna/openvpn:latest")
+
+
+def docker(*args, data=None):
+    return subprocess.check_output(["docker", *args], input=data)
+
+
+def shell(side, command, data=None, background=False):
+    return docker("exec", "-d" if background else "-i", side, "sh", "-ec", command, data=data)
+
+
+def pair(mode, out):
+    net = "vpn-" + uuid.uuid4().hex[:12]
+    awg = mode == "awg"
+    unit = "marmot-" + ("awg" if awg else "openvpn") + "@test"
+    cred = "/etc/marmot/credentials/" + unit
+    profiles = "/var/lib/marmot/profiles"
+    sides = []
+    docker("network", "create", "--internal", net)
+    try:
+        for role in ["server", "client"]:
+            side = net + role
+            docker("run", "-d", "--pull=never", "--name", side, "--network", net,
+                   "--device", "/dev/net/tun", "--cap-add", "NET_ADMIN",
+                   "--entrypoint", "sh", "golang:1.27" if awg else ovpn, "-c", "sleep 300")
+            sides.append(side)
+            for binary in ["marmot-vpn", "echo"]:
+                docker("cp", str(out / binary), side + ":/tmp/" + binary)
+            shell(side, f"umask 077; mkdir -p {cred} {profiles}; chmod 700 /tmp/marmot-vpn /tmp/echo")
+            if awg:
+                for src, dst in [("awg-tool", "/usr/bin/awg"), ("amneziawg-go", "/usr/local/bin/amneziawg-go")]:
+                    docker("cp", str(tools / src), side + ":" + dst)
+                shell(side, f"cd {cred}; chmod +x /usr/bin/awg /usr/local/bin/amneziawg-go; umask 077; awg genkey >private.key")
+            else:
+                shell(side, f"cd {cred}; umask 077; openssl req -new -newkey rsa:2048 -nodes -subj /CN={role} -keyout key.pem -out req 2>gen.log")
+        server, client = sides
+        ip = docker("inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", server).decode().strip()
+        if not awg:
+            shell(server, f"cd {cred}; umask 077; openssl req -new -x509 -nodes -days 1 -newkey rsa:2048 -subj /CN=test -keyout ca.key -out ca.pem 2>ca.log")
+        for i, side in enumerate(sides):
+            role = ["server", "client"][i]
+            if awg:
+                shell(side, f"cat >{cred}/peer.pub", shell(sides[1-i], f"awg pubkey <{cred}/private.key"))
+            else:
+                req = shell(side, f"cat {cred}/req")
+                cert = shell(server, f"cd {cred}; echo keyUsage=digitalSignature,keyEncipherment >ext; echo extendedKeyUsage={role}Auth >>ext; openssl x509 -req -days 1 -CA ca.pem -CAkey ca.key -set_serial {i+1} -extfile ext", req)
+                if i:
+                    shell(side, f"cat >{cred}/ca.pem", shell(server, f"cat {cred}/ca.pem"))
+                shell(side, f"cat >{cred}/cert.pem", cert)
+            p = dict(mode=mode, role=role, device="mt0", mtu=1400,
+                     addr=(ip if i else "0.0.0.0") + ":1194",
+                     local=f"10.77.0.{i+1}", peer=f"10.77.0.{2-i}")
+            shell(side, f"cat >{profiles}/{unit}.json", json.dumps(p).encode())
+            shell(side, f"exec /tmp/marmot-vpn {unit} >/tmp/log 2>&1", background=True)
+        for side in sides:
+            for _ in range(100):
+                if shell(side, "test -e /sys/class/net/mt0 && echo up || true").strip():
+                    break
+                time.sleep(.1)
+            else:
+                raise RuntimeError("interface unavailable")
+        time.sleep(.5)
+        shell(server, "exec /tmp/echo 10.77.0.1:43210 10.77.0.2:43210 echo", background=True)
+        print(mode, shell(client, "exec /tmp/echo 10.77.0.2:43210 10.77.0.1:43210 send").decode().strip())
+    except Exception:
+        for side in sides:
+            print(shell(side, "tail -20 /tmp/log 2>/dev/null || true").decode())
+        raise
+    finally:
+        for side in sides:
+            docker("rm", "-f", "-v", side)
+        docker("network", "rm", net)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        (out / "echo.go").write_bytes((root / "scripts/kernel_echo.go.txt").read_bytes())
+        for binary, src in [("echo", str(out / "echo.go")), ("marmot-vpn", "./cmd/marmot-vpn")]:
+            subprocess.run(["go", "build", "-o", str(out / binary), src], cwd=root / "backend",
+                           env=dict(os.environ, GOOS="linux", CGO_ENABLED="0"), check=True)
+        for method in sys.argv[2:] or ["awg", "openvpn-udp", "openvpn-tcp"]:
+            pair(method, out)

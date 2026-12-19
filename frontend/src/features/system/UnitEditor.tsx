@@ -48,9 +48,12 @@ function LoadProfile({ name, fa }: Props) {
 }
 
 function Editor({ name, fa, initial }: Props & { initial: RecordView }) {
-  const tun = name.startsWith('marmot-tun@');
+  const awg = name.startsWith('marmot-awg@');
+  const openvpn = name.startsWith('marmot-openvpn@');
+  const vpn = awg || openvpn;
+  const tun = vpn || name.startsWith('marmot-tun@');
   const blank: Fields = {
-    mode: tun ? 'tun' : 'xhttp',
+    mode: awg ? 'awg' : openvpn ? 'openvpn-udp' : tun ? 'tun' : 'xhttp',
     role: 'client',
     addr: '',
     ...(tun ? { mtu: 1400 } : {}),
@@ -102,7 +105,7 @@ function Editor({ name, fa, initial }: Props & { initial: RecordView }) {
           : 'Changes apply on the next service start or restart.'}
       </p>
       <fieldset disabled={save.isPending} className="grid gap-3 md:grid-cols-2">
-        {!tun && (
+        {(!tun || openvpn) && (
           <label>
             {fa ? 'روش' : 'Mode'}{' '}
             <select
@@ -111,8 +114,17 @@ function Editor({ name, fa, initial }: Props & { initial: RecordView }) {
                 update({ mode: e.target.value, path: '' });
               }}
             >
-              <option value="xhttp">XHTTP</option>
-              <option value="vision">Vision</option>
+              {openvpn ? (
+                <>
+                  <option value="openvpn-udp">OpenVPN UDP</option>
+                  <option value="openvpn-tcp">OpenVPN TCP</option>
+                </>
+              ) : (
+                <>
+                  <option value="xhttp">XHTTP</option>
+                  <option value="vision">Vision</option>
+                </>
+              )}
             </select>
           </label>
         )}
@@ -131,12 +143,19 @@ function Editor({ name, fa, initial }: Props & { initial: RecordView }) {
         {tun ? (
           <>
             {field('device', 'Interface', 'رابط', 'mt0')}
-            {field('addr', 'Local TCP mapping', 'نگاشت محلی TCP', '127.0.0.1:9000')}
-            {field('local', 'Local IP', 'آدرس محلی', 'fd44::1')}
-            {field('peer', 'Peer IP', 'آدرس همتا', 'fd44::2')}
+            {vpn
+              ? field(
+                  'addr',
+                  server ? 'Listen' : 'Server address',
+                  server ? 'شنود' : 'آدرس سرور',
+                  server ? '0.0.0.0:1194' : '192.0.2.1:1194',
+                )
+              : field('addr', 'Local TCP mapping', 'نگاشت محلی TCP', '127.0.0.1:9000')}
+            {field('local', 'Local IP', 'آدرس محلی', vpn ? '10.77.0.1' : 'fd44::1')}
+            {field('peer', 'Peer IP', 'آدرس همتا', vpn ? '10.77.0.2' : 'fd44::2')}
             {field('mtu', 'MTU', 'MTU')}
-            {field('near', 'Local networks', 'شبکه‌های محلی', 'fd55::/64', false)}
-            {field('far', 'Remote networks', 'شبکه‌های دور', 'fd66::/64', false)}
+            {!vpn && field('near', 'Local networks', 'شبکه‌های محلی', 'fd55::/64', false)}
+            {!vpn && field('far', 'Remote networks', 'شبکه‌های دور', 'fd66::/64', false)}
           </>
         ) : (
           <>

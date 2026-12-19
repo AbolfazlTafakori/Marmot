@@ -35,7 +35,9 @@ export function ManagedUnits({ fa }: { fa: boolean }) {
   };
   return (
     <section className="space-y-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-      <h2 className="font-semibold">{fa ? 'سرویس‌های محلی Helper و TUN' : 'Local helpers and TUN'}</h2>
+      <h2 className="font-semibold">
+        {fa ? 'سرویس‌های محلی Helper، TUN و VPN' : 'Local helpers, TUN and VPN'}
+      </h2>
       <p className="text-xs">
         {fa
           ? 'وضعیت سرویس لینوکس را می‌بینید. سلامت اتصال را در صفحهٔ تونل‌ها بررسی کنید.'

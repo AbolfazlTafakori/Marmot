@@ -51,7 +51,7 @@ func managedInput(name string, p serviceprofile.Profile) (io.Reader, error) {
 	if err := p.Validate(name); err != nil {
 		return nil, err
 	}
-	if p.Mode == "tun" {
+	if p.Mode != "vision" && p.Mode != "xhttp" {
 		return nil, errors.New("expected carrier profile")
 	}
 	c := profile{Mode: p.Mode, Role: p.Role, ID: p.ID, ServerName: p.ServerName, Path: p.Path, Listen: netip.MustParseAddrPort(p.Addr)}

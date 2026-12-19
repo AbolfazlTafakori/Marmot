@@ -35,7 +35,7 @@ type Profile struct {
 }
 
 // Name limits systemd instances to fixed families and safe file names.
-var Name = regexp.MustCompile("^marmot-(carrier|tun)@[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
+var Name = regexp.MustCompile("^marmot-(carrier|tun|awg|openvpn)@[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
 
 // Directory is the single writable managed profile location.
 const Directory = "/var/lib/marmot/profiles"
@@ -81,6 +81,9 @@ func (p Profile) Validate(name string) error {
 	addr, ok := endpoint(p.Addr)
 	if !ok {
 		return errors.New("invalid listen address")
+	}
+	if strings.HasPrefix(name, "marmot-awg@") || strings.HasPrefix(name, "marmot-openvpn@") {
+		return p.validateVPN(name, addr)
 	}
 	if strings.HasPrefix(name, "marmot-tun@") {
 		if p.Mode != "tun" || !addr.Addr().IsLoopback() || p.Source != "" || p.Path != "" || p.ID != "" || p.ServerName != "" {

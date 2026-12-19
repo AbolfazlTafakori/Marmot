@@ -99,7 +99,7 @@ func KernelUDP(ctx context.Context, mode, name string, src, dst, local, peer net
 		return errors.New("kernel did not return interface index")
 	}
 	defer func() { err = errors.Join(err, netlink.LinkDel(link)) }()
-	if err := configure(link, local, peer, mtu, Routes{}); err != nil {
+	if err := ConfigureLink(link, local, peer, mtu, Routes{}); err != nil {
 		return err
 	}
 	<-ctx.Done()

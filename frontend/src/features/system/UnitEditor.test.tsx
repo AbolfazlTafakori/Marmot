@@ -39,3 +39,40 @@ it('edits a TUN profile with its loaded revision and no restart', async () => {
   });
   expect(await screen.findByRole('status')).toHaveTextContent('Saved');
 });
+
+it.each(['awg', 'openvpn'])('creates a %s profile without carrier credentials', async (family) => {
+  const name = 'marmot-' + family + '@branch';
+  const path = '/api/v1/system/units/' + encodeURIComponent(name) + '/profile';
+  let sent: unknown = null;
+  const profile = {
+    mode: family === 'awg' ? 'awg' : 'openvpn-tcp',
+    role: 'client',
+    addr: '192.0.2.1:1194',
+    device: 'mt0',
+    local: '10.77.0.1',
+    peer: '10.77.0.2',
+    mtu: 1400,
+  };
+  stubFetchRoutes({
+    ['GET ' + path]: { status: 200, body: { revision: '', profile: {} } },
+    ['PUT ' + path]: (req) => {
+      void req.json().then((v) => {
+        sent = v;
+      });
+      return { status: 200, body: { revision: 'saved', profile } };
+    },
+  });
+  const user = userEvent.setup();
+  renderWithProviders(<UnitEditor name={name} fa={false} />);
+  await user.click(screen.getByText('Profile'));
+  await user.type(await screen.findByLabelText('Server address'), profile.addr);
+  await user.type(screen.getByLabelText('Interface'), profile.device);
+  await user.type(screen.getByLabelText('Local IP'), profile.local);
+  await user.type(screen.getByLabelText('Peer IP'), profile.peer);
+  if (family === 'openvpn') await user.selectOptions(screen.getByLabelText('Mode'), profile.mode);
+  expect(screen.queryByLabelText('UUID')).toBeNull();
+  await user.click(screen.getByText('Save profile'));
+  await waitFor(() => {
+    expect(sent).toMatchObject({ revision: '', profile });
+  });
+});

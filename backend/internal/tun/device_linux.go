@@ -43,7 +43,7 @@ func OpenRoutes(name string, local, peer netip.Addr, mtu int, routes Routes) (*o
 	if err != nil {
 		return nil, err
 	}
-	if err := configure(link, local, peer, mtu, routes); err != nil {
+	if err := ConfigureLink(link, local, peer, mtu, routes); err != nil {
 		return nil, err
 	}
 	ok = true
@@ -51,7 +51,8 @@ func OpenRoutes(name string, local, peer netip.Addr, mtu int, routes Routes) (*o
 	return os.NewFile(uintptr(fd), name), nil
 }
 
-func configure(link netlink.Link, local, peer netip.Addr, mtu int, routes Routes) error {
+// ConfigureLink sets addresses and private routes on an exclusively owned interface.
+func ConfigureLink(link netlink.Link, local, peer netip.Addr, mtu int, routes Routes) error {
 	if err := netlink.LinkSetMTU(link, mtu); err != nil {
 		return err
 	}

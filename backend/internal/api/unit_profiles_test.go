@@ -13,7 +13,7 @@ func TestManagedUnitProfiles(t *testing.T) {
 	const name = "marmot-carrier@edge"
 	const path = "/api/v1/system/units/" + name + "/profile"
 	const id = "a1234567-0000-4040-8040-a12345678901"
-	t.Setenv("MARMOT_MANAGED_UNITS", name+" marmot-tun@link")
+	t.Setenv("MARMOT_MANAGED_UNITS", name+" marmot-tun@link marmot-awg@vpn marmot-openvpn@vpn")
 	t.Setenv("MARMOT_MANAGED_PROFILES", "")
 	f := newFixture(t)
 	owner := f.login("root", ownerPassword)
@@ -66,5 +66,25 @@ func TestManagedUnitProfiles(t *testing.T) {
 	res.Profile.Far = "fd77::/64"
 	if owner.do("PUT", tp, res, nil) != 200 {
 		t.Fatal("tun edit")
+	}
+
+	for _, family := range []string{"awg", "openvpn"} {
+		res = profileView{}
+		path := "/api/v1/system/units/marmot-" + family + "@vpn/profile"
+		mode := family
+		if family == "openvpn" {
+			mode += "-udp"
+		}
+		req = profileView{Profile: serviceprofile.Profile{Mode: mode, Role: "server", Addr: "0.0.0.0:1194", Device: "mt1", Local: "10.77.0.1", Peer: "10.77.0.2", MTU: 1400}}
+		if owner.do("PUT", path, req, &res) != 200 || res.Revision == "" || res.Profile != req.Profile {
+			t.Fatal(family, "create")
+		}
+		if owner.do("PUT", path, req, nil) != 409 || ops.do("GET", path, nil, nil) != 403 {
+			t.Fatal(family, "permissions or revision")
+		}
+		res.Profile.Path = "/unexpected"
+		if owner.do("PUT", path, res, nil) != 400 {
+			t.Fatal(family, "carrier field")
+		}
 	}
 }

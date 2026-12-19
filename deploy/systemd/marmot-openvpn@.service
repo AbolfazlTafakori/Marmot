@@ -1,0 +1,25 @@
+[Unit]
+Description=Marmot openvpn instance %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=marmot
+Group=marmot
+ExecStart=/usr/local/bin/marmot-vpn marmot-openvpn@%i
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+DevicePolicy=closed
+DeviceAllow=/dev/net/tun rw
+Restart=on-failure
+RestartSec=5s
+KillMode=control-group
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
