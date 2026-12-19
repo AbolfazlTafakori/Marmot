@@ -21,6 +21,27 @@ func OpenRoutes(name string, local, peer netip.Addr, mtu int, routes Routes) (*o
 	if err := Validate(name, local, peer, mtu); err != nil {
 		return nil, err
 	}
+	f, err := CreateExclusive(name, false)
+	if err != nil {
+		return nil, err
+	}
+	link, err := netlink.LinkByName(name)
+	if err == nil {
+		err = ConfigureLink(link, local, peer, mtu, routes)
+	}
+	if err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
+// CreateExclusive attaches a new queue. Only consumers supporting virtio
+// headers may request offloads. A pre-existing interface is never adopted.
+func CreateExclusive(name string, offload bool) (*os.File, error) {
+	if !validName.MatchString(name) {
+		return nil, fmt.Errorf("invalid TUN name")
+	}
 	req, err := unix.NewIfreq(name)
 	if err != nil {
 		return nil, err
@@ -35,16 +56,13 @@ func OpenRoutes(name string, local, peer netip.Addr, mtu int, routes Routes) (*o
 			_ = unix.Close(fd)
 		}
 	}()
-	req.SetUint16(unix.IFF_TUN | unix.IFF_NO_PI | unix.IFF_TUN_EXCL)
+	flags := uint16(unix.IFF_TUN | unix.IFF_NO_PI | unix.IFF_TUN_EXCL)
+	if offload {
+		flags |= unix.IFF_VNET_HDR
+	}
+	req.SetUint16(flags)
 	if err := unix.IoctlIfreq(fd, unix.TUNSETIFF, req); err != nil {
 		return nil, fmt.Errorf("create %s: %w", name, err)
-	}
-	link, err := netlink.LinkByName(name)
-	if err != nil {
-		return nil, err
-	}
-	if err := ConfigureLink(link, local, peer, mtu, routes); err != nil {
-		return nil, err
 	}
 	ok = true
 	// Register with the Go poller only after TUNSETIFF attaches the queue.

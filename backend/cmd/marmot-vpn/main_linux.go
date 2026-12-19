@@ -3,24 +3,19 @@ package main
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"net"
 	"net/netip"
 	"os"
-	"os/exec"
 	"os/signal"
 	"strconv"
-	"strings"
 	"syscall"
-	"time"
 
-	"github.com/vishvananda/netlink"
 	"golang.org/x/sys/unix"
 
+	"marmot/internal/native"
 	"marmot/internal/serviceprofile"
-	"marmot/internal/tun"
 )
 
 func main() {
@@ -47,7 +42,17 @@ func run(args []string) error {
 	case "awg":
 		ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 		defer stop()
-		return runAWG(ctx, p, dir)
+		d, err := native.OpenAWG(name, p)
+		if err != nil {
+			return err
+		}
+		defer d.Close()
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-d.Wait():
+			return errors.New("AWG stopped unexpectedly")
+		}
 	case "openvpn-udp", "openvpn-tcp":
 		return runOpenVPN(p, dir)
 	default:
@@ -55,109 +60,6 @@ func run(args []string) error {
 	}
 }
 
-func awgArgs(p serviceprofile.Profile, dir string, key string) ([]string, error) {
-	raw, err := base64.StdEncoding.Strict().DecodeString(key)
-	if err != nil || len(raw) != 32 || base64.StdEncoding.EncodeToString(raw) != key || [32]byte(raw) == [32]byte{} {
-		return nil, errors.New("invalid peer public key")
-	}
-	addr := netip.MustParseAddrPort(p.Addr)
-	peer := netip.MustParseAddr(p.Peer)
-	args := []string{"set", p.Device, "private-key", dir + "private.key"}
-	if p.Role == "server" {
-		args = append(args, "listen-port", strconv.Itoa(int(addr.Port())))
-	}
-	allowed := []string{netip.PrefixFrom(peer, peer.BitLen()).String()}
-	routes, err := p.VPNRoutes()
-	if err != nil {
-		return nil, err
-	}
-	for _, prefix := range routes.Remote() {
-		allowed = append(allowed, prefix.String())
-	}
-	args = append(args, "peer", key)
-	if p.PSK {
-		args = append(args, "preshared-key", dir+"preshared.key")
-	}
-	args = append(args, "allowed-ips", strings.Join(allowed, ","))
-	if p.Role == "client" {
-		interval := p.Keepalive
-		if interval == 0 {
-			interval = 25
-		}
-		args = append(args, "endpoint", addr.String(), "persistent-keepalive", strconv.Itoa(interval))
-	}
-	return args, nil
-}
-
-func runAWG(ctx context.Context, p serviceprofile.Profile, dir string) error {
-	key, err := os.ReadFile(dir + "peer.pub") //nolint:gosec // Fixed root and serviceprofile.Name-validated instance.
-	if err != nil {
-		return err
-	}
-	args, err := awgArgs(p, dir, strings.TrimSpace(string(key)))
-	if err != nil {
-		return err
-	}
-	cmd := exec.CommandContext(ctx, "/usr/local/bin/amneziawg-go", "-f", p.Device) //nolint:gosec // Fixed executable and validated interface.
-	cmd.Env = []string{"PATH=/usr/bin:/bin"}
-	cmd.Stderr = os.Stderr
-	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
-	cmd.WaitDelay = 3 * time.Second
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	exited := make(chan error, 1)
-	go func() { exited <- cmd.Wait(); close(exited) }()
-	defer func() {
-		select {
-		case <-exited: //nolint:errcheck // Already returning setup failure.
-			return
-		default:
-			_ = cmd.Process.Kill()
-			<-exited //nolint:errcheck // Reap after forced shutdown.
-		}
-	}()
-	timeout := time.NewTimer(8 * time.Second)
-	defer timeout.Stop()
-	tick := time.NewTicker(50 * time.Millisecond)
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case err := <-exited:
-			return errors.Join(errors.New("AWG exited before setup"), err)
-		case <-timeout.C:
-			return errors.New("AWG control socket unavailable")
-		case <-tick.C:
-			if _, err := os.Stat("/run/amneziawg/" + p.Device + ".sock"); err != nil {
-				continue
-			}
-			setup, cancel := context.WithTimeout(ctx, 4*time.Second)
-			err := exec.CommandContext(setup, "/usr/bin/awg", args...).Run() //nolint:gosec // Fixed executable and typed arguments.
-			cancel()
-			if err != nil {
-				return fmt.Errorf("AWG peer setup: %w", err)
-			}
-			link, err := netlink.LinkByName(p.Device)
-			if err != nil {
-				return err
-			}
-			routes, err := p.VPNRoutes()
-			if err != nil {
-				return err
-			}
-			if err := tun.ConfigureLink(link, netip.MustParseAddr(p.Local), netip.MustParseAddr(p.Peer), p.MTU, routes); err != nil {
-				return err
-			}
-			err = <-exited
-			if ctx.Err() != nil {
-				return nil
-			}
-			return errors.Join(errors.New("AWG stopped unexpectedly"), err)
-		}
-	}
-}
 func openVPNArgs(p serviceprofile.Profile, dir string) []string {
 	a := netip.MustParseAddrPort(p.Addr)
 	port := strconv.Itoa(int(a.Port()))

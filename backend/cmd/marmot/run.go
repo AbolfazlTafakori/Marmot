@@ -16,6 +16,7 @@ import (
 	"marmot/internal/api"
 	"marmot/internal/config"
 	"marmot/internal/crypto"
+	"marmot/internal/native"
 	"marmot/internal/node"
 	"marmot/internal/store"
 	"marmot/internal/telemetry"
@@ -69,10 +70,15 @@ func cmdRun(args []string) error {
 	if err != nil {
 		return err
 	}
+	links, err := native.Start(ctx, os.Getenv("MARMOT_NATIVE_UNITS"), os.Getenv("MARMOT_MANAGED_UNITS"))
+	if err != nil {
+		return err
+	}
+	defer links.Close()
 	if err := n.Start(); err != nil {
 		return err
 	}
-	srv, err := api.New(api.Config{FleetURL: os.Getenv("MARMOT_FLEET_URL"), Node: n, Store: st, ConfigPath: path, WebFS: webui.DistFS(), Logs: logs,
+	srv, err := api.New(api.Config{Native: links, FleetURL: os.Getenv("MARMOT_FLEET_URL"), Node: n, Store: st, ConfigPath: path, WebFS: webui.DistFS(), Logs: logs,
 		Logger: log.With("component", "api"), Version: version})
 	if err != nil {
 		_ = n.Stop()

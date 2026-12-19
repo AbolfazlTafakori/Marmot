@@ -23,6 +23,10 @@ import (
 
 // Config holds what the API needs. Node, Store and ConfigPath are required.
 type Config struct {
+	Native interface {
+		Owns(string) bool
+		Action(context.Context, string, string) (string, error)
+	}
 	FleetURL   string // optional HTTPS base URL for signed status reporting
 	Node       *node.Node
 	Store      *store.Store
@@ -90,6 +94,15 @@ func New(cfg Config) (*Server, error) {
 	s.units, err = localUnits()
 	if err != nil {
 		return nil, err
+	}
+	if cfg.Native != nil {
+		fallback := s.units.run
+		s.units.run = func(ctx context.Context, action, name string) (string, error) {
+			if cfg.Native.Owns(name) {
+				return cfg.Native.Action(ctx, action, name)
+			}
+			return fallback(ctx, action, name)
+		}
 	}
 	s.fleet = fleet
 	s.traffic = newTrafficSampler(cfg.Node, cfg.Store, log)

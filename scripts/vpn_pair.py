@@ -1,4 +1,4 @@
-"""Linux integration test. Pass a directory with awg-tool and amneziawg-go.
+"""Linux integration test. Pass a directory with awg-tool for test key generation only.
 Set OPENVPN_IMAGE to a locally available image with openvpn and openssl.
 """
 import json
@@ -31,6 +31,7 @@ def pair(mode, out):
         mode = "direct-masque"
     net = "vpn-" + uuid.uuid4().hex[:12]
     awg = mode == "awg"
+    native = os.environ.get("VPN_NATIVE") == "1"
     direct = mode.startswith("direct-")
     unit = "marmot-" + ("awg" if awg else "tun" if direct else "openvpn") + "@test"
     cred = "/etc/marmot/credentials/" + unit
@@ -44,13 +45,12 @@ def pair(mode, out):
                    "--device", "/dev/net/tun", "--cap-add", "NET_ADMIN",
                    "--entrypoint", "sh", "golang:1.27" if awg else ovpn, "-c", "sleep 300")
             sides.append(side)
-            for binary in ["marmot-vpn", "echo"]:
+            for binary in ["marmot" if native else "marmot-vpn", "echo"]:
                 docker("cp", str(out / binary), side + ":/tmp/" + binary)
-            shell(side, f"umask 077; mkdir -p {cred} {profiles}; chmod 700 /tmp/marmot-vpn /tmp/echo")
+            shell(side, f"umask 077; mkdir -p {cred} {profiles}; chmod 700 /tmp/marmot* /tmp/echo")
             if awg:
-                for src, dst in [("awg-tool", "/usr/bin/awg"), ("amneziawg-go", "/usr/local/bin/amneziawg-go")]:
-                    docker("cp", str(tools / src), side + ":" + dst)
-                shell(side, f"cd {cred}; chmod +x /usr/bin/awg /usr/local/bin/amneziawg-go; umask 077; awg genkey >private.key")
+                docker("cp", str(tools / "awg-tool"), side + ":/usr/bin/awg")
+                shell(side, f"cd {cred}; chmod +x /usr/bin/awg; umask 077; awg genkey >private.key")
             else:
                 shell(side, f"cd {cred}; umask 077; openssl req -new -newkey rsa:2048 -nodes -subj /CN={role} -keyout key.pem -out req 2>gen.log")
         server, client = sides
@@ -94,12 +94,21 @@ def pair(mode, out):
                         p["keepalive"] = 17
             shell(side, f"cat >{profiles}/{unit}.json", json.dumps(p).encode())
         for i, side in enumerate(sides):
+            if awg:
+                shell(side, "rm /usr/bin/awg; test ! -e /usr/local/bin/amneziawg-go")
             if direct:
                 shell(side, f"cat >{cred}/peer.pem", shell(sides[1-i], f"cat {cred}/cert.pem"))
-                docker("cp", str(out / "marmot-tun"), side + ":/tmp/marmot-tun")
-                shell(side, "chmod 700 /tmp/marmot-tun")
-            command = "marmot-tun -profile" if direct else "marmot-vpn"
-            shell(side, f"exec /tmp/{command} {unit} >/tmp/log 2>&1", background=True)
+                if not native:
+                    docker("cp", str(out / "marmot-tun"), side + ":/tmp/marmot-tun")
+                    shell(side, "chmod 700 /tmp/marmot-tun")
+            if native:
+                shell(side, "/tmp/marmot keygen -out /tmp/identity")
+                shell(side, "cat >/tmp/node.toml", b'[node]\nid="lab"\nidentity_key_file="/tmp/identity"\n[api]\nlisten="127.0.0.1:19090"\ndata_dir="/tmp/data"\n')
+                command = f"env MARMOT_NATIVE_UNITS={unit} MARMOT_MANAGED_UNITS={unit} /tmp/marmot run -config /tmp/node.toml"
+            else:
+                binary = "marmot-tun -profile" if direct else "marmot-vpn"
+                command = f"/tmp/{binary} {unit}"
+            shell(side, f"exec {command} >/tmp/log 2>&1", background=True)
         for side in sides:
             for _ in range(100):
                 if shell(side, "test -e /sys/class/net/mt0 && echo up || true").strip():
@@ -129,8 +138,13 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
         (out / "echo.go").write_bytes((root / "scripts/kernel_echo.go.txt").read_bytes())
-        for binary, src in [("echo", str(out / "echo.go")), ("marmot-vpn", "./cmd/marmot-vpn"), ("marmot-tun", "./cmd/marmot-tun")]:
+        native = os.environ.get("VPN_NATIVE") == "1"
+        binaries = ["marmot"] if native else ["marmot-vpn", "marmot-tun"]
+        for binary, src in [("echo", str(out / "echo.go"))] + [(b, "./cmd/" + b) for b in binaries]:
             subprocess.run(["go", "build", "-o", str(out / binary), src], cwd=root / "backend",
                            env=dict(os.environ, GOOS="linux", CGO_ENABLED="0"), check=True)
-        for method in sys.argv[2:] or ["awg", "openvpn-udp", "openvpn-tcp", "direct-tls", "direct-masque", "direct-masque6"]:
+        defaults = ["awg", "direct-tls", "direct-masque", "direct-masque6"]
+        if not native:
+            defaults.extend(["openvpn-udp", "openvpn-tcp"])
+        for method in sys.argv[2:] or defaults:
             pair(method, out)
