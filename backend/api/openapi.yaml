@@ -124,6 +124,20 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UnitProfile' }
+    post:
+      summary: Validate a proposed profile and revision without saving
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UnitProfile' }
+      responses:
+        '200':
+          description: Validated profile without credentials
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UnitProfile' }
+        '409': { description: Profile changed or busy }
     put:
       summary: Save a profile for next service start
       requestBody:

@@ -89,7 +89,7 @@ func (s *Server) unitProfile(w http.ResponseWriter, r *http.Request, a *authCtx)
 		writeError(w, 500, "profile_read", "cannot read service profile")
 		return
 	}
-	if r.Method == http.MethodPut {
+	if r.Method == http.MethodPut || r.Method == http.MethodPost {
 		var req profileView
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2*serviceprofile.Limit))
 		dec.DisallowUnknownFields()
@@ -106,6 +106,11 @@ func (s *Server) unitProfile(w http.ResponseWriter, r *http.Request, a *authCtx)
 		}
 		if err := req.Profile.Validate(name); err != nil {
 			writeError(w, 400, "invalid_profile", err.Error())
+			return
+		}
+		if r.Method == http.MethodPost {
+			req.Profile.ID = ""
+			writeJSON(w, http.StatusOK, req)
 			return
 		}
 		rev, err := saveProfile(u.dir, name, req.Profile)

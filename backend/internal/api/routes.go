@@ -38,6 +38,7 @@ func (s *Server) routes() http.Handler {
 	authed("DELETE "+v1+"/auth/totp", store.RoleViewer, s.handleTOTPDisable)
 
 	authed("GET "+v1+"/system/units/{name}/profile", store.RoleOwner, s.unitProfile)
+	authed("POST "+v1+"/system/units/{name}/profile", store.RoleOwner, s.unitProfile)
 	authed("PUT "+v1+"/system/units/{name}/profile", store.RoleOwner, s.unitProfile)
 	authed("GET "+v1+"/system/units", store.RoleOwner, s.listUnits)
 	authed("POST "+v1+"/system/units", store.RoleOwner, s.changeUnit)

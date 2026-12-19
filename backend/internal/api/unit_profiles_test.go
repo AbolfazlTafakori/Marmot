@@ -32,10 +32,16 @@ func TestManagedUnitProfiles(t *testing.T) {
 		t.Fatal("initial")
 	}
 	req := profileView{Profile: serviceprofile.Profile{Role: "client", Mode: "vision", Addr: "127.0.0.1:8001", Peer: "192.0.2.1:443", ServerName: "example.org", ID: id}}
+	if ops.do("POST", path, req, nil) != 403 || owner.do("POST", path, req, &res) != 200 || res.Revision != "" || res.Profile.ID != "" || res.Profile.Peer != req.Profile.Peer {
+		t.Fatal("preview")
+	}
+	if _, err := os.Stat(filepath.Join(dir, name+".json")); !os.IsNotExist(err) {
+		t.Fatal("preview wrote profile")
+	}
 	if owner.do("PUT", path, req, &res) != 200 || res.Revision == "" || res.Profile.ID != "" {
 		t.Fatal("save")
 	}
-	if owner.do("PUT", path, req, nil) != 409 {
+	if owner.do("POST", path, req, nil) != 409 || owner.do("PUT", path, req, nil) != 409 {
 		t.Fatal("overwrite")
 	}
 	if owner.do("GET", path, nil, &res) != 200 || res.Profile.ID != "" {

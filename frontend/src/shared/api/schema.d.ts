@@ -307,7 +307,40 @@ export interface paths {
                 };
             };
         };
-        post?: never;
+        /** Validate a proposed profile and revision without saving */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UnitProfile"];
+                };
+            };
+            responses: {
+                /** @description Validated profile without credentials */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnitProfile"];
+                    };
+                };
+                /** @description Profile changed or busy */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
