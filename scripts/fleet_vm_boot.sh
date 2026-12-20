@@ -12,6 +12,7 @@ cp /scripts/fleet_vm.sh qa/run
 cp /scripts/fleet_vm_probe.py qa/probe.py
 cp /scripts/generation_probe.py qa/flow.py
 cp /scripts/fleet_vm_live.py qa/live.py
+cp /scripts/fleet_pressure.py qa/fleet_pressure.py
 cp /build/candidate qa/candidate
 chmod 755 qa/candidate
 cp /project/internal/provision/bootstrap.sh qa/

@@ -119,7 +119,12 @@ def main():
         ips = [docker('inspect', '-f', '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}',
                       h).decode().strip() for h in hosts]
         url = 'https://' + ips[0] + ':7443'
-        docker('cp', str(Path(binary).resolve()), control + ':/tmp/marmot')
+        controller_binary = sys.argv[sys.argv.index('--controller') + 1] if '--controller' in sys.argv else binary
+        docker('cp', str(Path(controller_binary).resolve()), control + ':/tmp/marmot')
+        if controller_binary != binary:
+            docker('cp', str(Path(binary).resolve()), control + ':/tmp/base')
+        else:
+            shell(control, 'ln /tmp/marmot /tmp/base')
         shell(control, "cd /tmp; chmod 755 marmot; ssh-keygen -q -t ed25519 -N '' -f id; "
               f"openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 "
               f"-subj /CN=lab -addext subjectAltName=IP:{ips[0]} -keyout key.pem -out ca.pem")
@@ -140,10 +145,10 @@ def main():
                         "-E /tmp/ssh.log; cat /tmp/host.pub")
             known += ip.encode() + b' ' + pub
         shell(control, 'cat >/tmp/known', known)
-        digest = shell(control, "sha256sum /tmp/marmot").decode().split()[0]
+        digest = shell(control, "sha256sum /tmp/base").decode().split()[0]
         nodes = [dict(id=name, ip=ip, sshPort=22)
                  for name, ip in zip(['entry', 'primary', 'backup'], ips[1:])]
-        inv = dict(controller=url, binary='/tmp/marmot', sha256=digest, identity='/tmp/id',
+        inv = dict(controller=url, binary='/tmp/base', sha256=digest, identity='/tmp/id',
                    knownHosts='/tmp/known', plans=[dict(id='lab', mode=mode, entries=nodes[:1], exits=nodes[1:],
                    transportPort=24000, listenPort=25000, targetPort=26000)])
         shell(control, 'cat >/tmp/plan', json.dumps(inv).encode())
@@ -198,6 +203,16 @@ def main():
                     break
             else:
                 raise AssertionError(shell(control,'cat /tmp/flow'))
+            if 'pressure' in sys.argv:
+                shell(entry, 'cat >/tmp/fleet_pressure.py', Path(__file__).with_name('fleet_pressure.py').read_bytes())
+                docker('exec', '-d', entry, 'sh', '-ec',
+                       'cd /tmp; python3 -u fleet_pressure.py >/tmp/load 2>&1')
+                for _ in range(25):
+                    time.sleep(1)
+                    if b'LOAD READY' in shell(entry, 'cat /tmp/load'):
+                        break
+                else:
+                    raise AssertionError(shell(entry, 'cat /tmp/load'))
         if 'renew' in sys.argv:
             def fingerprint():
                 return shell(first,'sha256sum /opt/marmot-fleet/assets.tar').split()[0]
@@ -330,6 +345,16 @@ with socket.socket(socket.AF_UNIX) as c:
             result=shell(control,'tail -4 /tmp/flow')
             print(result.decode())
             assert b'PASS' in result, 'traffic interrupted'
+            if 'pressure' in sys.argv:
+                shell(entry, 'touch /tmp/release')
+                for _ in range(25):
+                    time.sleep(1)
+                    output = shell(entry, 'cat /tmp/load')
+                    if b'QA PRESSURE' in output:
+                        print(output.decode())
+                        break
+                else:
+                    raise AssertionError(output)
             shell(first, 'pkill -KILL -x marmot || true')
             for _ in range(10):
                 if shell(control,'if python3 /tmp/probe.py '+ips[1]+' once 2>/dev/null; then echo ready;fi').strip():

@@ -1,4 +1,4 @@
-"""Exercise real supervisor commands in the disposable systemd guest only."""
+"""Exercise real supervisor commands in an isolated guest or container."""
 import json
 import os
 from pathlib import Path
@@ -7,6 +7,7 @@ import socket
 import subprocess
 import sys
 import time
+from fleet_pressure import Pressure, exchange
 
 assert Path("/qa/guest-only").exists()
 mode = sys.argv[1]
@@ -29,6 +30,14 @@ def run(side, action, token):
     return subprocess.run(["/qa/marmot", "generation", str(state[side]), action, token],
                           cwd="/opt/marmot-" + side, timeout=85,
                           stderr=subprocess.PIPE, capture_output=False, stdout=subprocess.PIPE)
+
+
+def inventory(side, token):
+    output = subprocess.check_output(["/qa/candidate", "generation", str(state[side]),
+                                      "inventory", token], timeout=15)
+    version, bits = output.strip().split(b":")
+    assert version in (b"live", b"v2")
+    return version, int(bits, 16 if version == b"v2" else 10)
 
 
 def upgrade(slot):
@@ -54,18 +63,27 @@ def upgrade(slot):
             assert result.returncode == 0, (side, action, slot, result.stderr, log.read_text()[-300:])
     time.sleep(2)
     assert flow.poll() is None, log.read_text()[-500:]
+    if slot == 1:
+        for side in sides:
+            versions = {snapshot(path)["Version"] for path in state[side].glob(".plane-*/.meter")}
+            assert len(versions) == 2, (side, versions)
+            print("QA WORKERS", side, *sorted(versions), flush=True)
     totals = snapshot(state["left"] / ".totals")
     assert totals["Ports"][0]["ActiveTCP"] and totals["Ports"][0]["ActiveUDP"]
     streams = [s["Streams"] for p in totals["Peers"] for s in p["Sessions"] or []]
     assert sum(streams) >= 2, (streams, totals["Ports"], log.read_text()[-300:])
     assert len(totals["Peers"][0]["Sessions"]) >= 2
-    assert int(run("left", "slots", token).stdout.split(b":")[1]) & (1 << slot)
+    for side in sides:
+        assert inventory(side, token)[1] & (1 << slot)
+    load.progress()
     return totals["Peers"][0]["BytesSent"]
 
 
 with log.open("w") as out:
     flow = subprocess.Popen([sys.executable, "/qa/flow.py", "127.0.0.1"], stdout=out,
                             stderr=subprocess.STDOUT, env=dict(os.environ, PROBE_TIMEOUT="15"))
+load = None
+pins = []
 try:
     for _ in range(100):
         if flow.poll() is not None:
@@ -75,14 +93,37 @@ try:
         time.sleep(.2)
     else:
         raise RuntimeError("no initial traffic")
+    container = Path("/scripts/fleet_side.py").exists()
+    load = Pressure(16 if container else 2)
+    load.progress()
     sent = upgrade(1)
     if mode == "tcp+udp":
-        assert upgrade(2) > sent
+        token = "A" * 26
+        extended = inventory("left", token)[0] == b"v2"
+        for slot in range(2, 6 if extended and container else 3):
+            pins.append(socket.create_connection(("127.0.0.1", 25000), 12))
+            for client in pins:
+                exchange(client, 1024)
+            current = upgrade(slot)
+            assert current > sent
+            sent = current
+            for client in pins:
+                exchange(client, 1024)
+            for side in sides:
+                assert inventory(side, token)[1] == (1 << (slot + 1)) - 1
+            print("QA PINNED", slot + 1, flush=True)
         print("QA REPEAT PASS", flush=True)
+    load.progress()
     release.touch()
     assert flow.wait(timeout=20) == 0, log.read_text()[-500:]
+    load.finish()
+    load = None
     print("QA LIVE", mode, log.read_text().splitlines()[-1], flush=True)
 finally:
     if flow.poll() is None:
         flow.kill()
         flow.wait()
+    for client in pins:
+        client.close()
+    if load is not None:
+        load.finish(report=False)

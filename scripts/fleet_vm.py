@@ -5,6 +5,8 @@ Requires local golang:1.27 and populated Go dependency cache (marmot-gomod).
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 import os
+import tempfile
+import zipfile
 import subprocess
 import sys
 import uuid
@@ -17,15 +19,39 @@ def docker(*args, capture=False, timeout=600):
                           stdout=subprocess.PIPE if capture else None)
 
 
+def revision(ref):
+    return subprocess.check_output(["git", "rev-parse", "--verify", "--end-of-options",
+                                    ref + "^{commit}"], cwd=root, text=True).strip()
+
+
 def build_fixtures(name, base, env=()):
     docker(*base, *env, "-v", str(root / "backend") + ":/backend:ro", "-w", "/backend",
            "-v", "marmot-gomod:/go/pkg/mod", "-v", "marmot-gobuild-cache:/root/.cache/go-build",
-           "-v", name + ":/out", "-e", "CGO_ENABLED=0", "-e", "GOTOOLCHAIN=local",
-           "-e", "GOPROXY=off", "golang:1.27", "sh", "-ec",
+           "-v", name + ":/out", "-e", "BASE_REF=" + os.getenv("MARMOT_BASE_REF", ""), "-e", "CGO_ENABLED=0", "-e", "GOTOOLCHAIN=local",
+           "-e", "GOPROXY=off", "-e", "CANDIDATE=" + revision("HEAD"), "golang:1.27", "sh", "-ec",
            """echo '{"Replace":{"/backend/internal/provision/vm_test.go":"/scripts/fleet_vm_test.go.txt"}}' >/tmp/overlay.json
 go test -count=1 -overlay=/tmp/overlay.json -run ^TestVMFixtures$ ./internal/provision
-python3 -B /scripts/embedded_xray.py build -o /out/marmot ./cmd/marmot
-python3 -B /scripts/embedded_xray.py build -ldflags "-X main.version=next" -o /out/candidate ./cmd/marmot""")
+if [ -z "$BASE_REF" ]; then python3 -B /scripts/embedded_xray.py build -o /out/marmot ./cmd/marmot; fi
+python3 -B /scripts/embedded_xray.py build -ldflags "-X main.version=$CANDIDATE" -o /out/candidate ./cmd/marmot""")
+    if not os.getenv("MARMOT_BASE_REF"):
+        return
+    old, new = revision(os.environ["MARMOT_BASE_REF"]), revision("HEAD")
+    if old == new:
+        raise ValueError("choose a distinct base revision")
+    subprocess.run(["git", "diff", "--exit-code", "HEAD", "--", "backend"], cwd=root, check=True)
+    print("QA VERSIONS", old, new, flush=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = Path(tmp) / "base.zip"
+        subprocess.run(["git", "archive", "--format=zip", "-o", str(archive), old,
+                        "backend", "scripts/embedded_xray.py"], cwd=root, check=True)
+        with zipfile.ZipFile(archive) as source:
+            source.extractall(tmp)
+        docker(*base, "-v", tmp + ":/old:ro", "-w", "/old/backend", "-v", name + ":/out",
+               "-v", "marmot-gomod:/go/pkg/mod", "-v", "marmot-gobuild-cache:/root/.cache/go-build",
+               "-e", "CGO_ENABLED=0", "-e", "GOTOOLCHAIN=local", "-e", "GOPROXY=off",
+               "golang:1.27", "sh", "-ec",
+               'python3 -B /old/scripts/embedded_xray.py build -ldflags "-X main.version=' +
+               old + '" -o /out/marmot ./cmd/marmot; sha256sum /out/marmot /out/candidate')
 
 
 def main():

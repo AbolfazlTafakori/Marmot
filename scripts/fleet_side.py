@@ -16,6 +16,15 @@ root, state = base / "opt" / side, base / "state" / side
 failed = []
 for number, mode in enumerate(modes):
     stem = base / str(number)
+    # Wait until the previous listener has exited. Redialling an old
+    # listener on the same port would attach to a retiring generation.
+    if side == "left":
+        for _ in range(250):
+            if stem.with_suffix(".ready").exists():
+                break
+            time.sleep(.1)
+        else:
+            raise TimeoutError("peer setup failed")
     for folder in (state, root):
         if folder.exists():
             shutil.rmtree(folder)
@@ -45,10 +54,6 @@ for number, mode in enumerate(modes):
                     time.sleep(.2)
             else:
                 print("QA START", mode, flush=True)
-                for _ in range(100):
-                    if stem.with_suffix(".ready").exists():
-                        break
-                    time.sleep(.1)
                 subprocess.run(["python3", "/scripts/fleet_vm_probe.py", "client"], timeout=35, check=True)
                 subprocess.run(["python3", "/scripts/fleet_vm_live.py", mode], timeout=110, check=True)
                 print("QA PASS", mode, flush=True)

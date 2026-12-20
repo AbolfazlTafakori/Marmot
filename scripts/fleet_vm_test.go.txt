@@ -56,7 +56,7 @@ func TestVMFixtures(t *testing.T) {
 			}
 			keys[h.ID] = config.FormatPublicKey(key.PublicKey())
 		}
-		for slot := 1; slot <= 3; slot++ {
+		for slot := 1; slot <= 5; slot++ {
 			if slot > 1 && mode != "tcp+udp" {
 				break
 			}

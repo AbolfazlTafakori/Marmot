@@ -140,7 +140,7 @@ func writeSnapshot(c net.Conn, value node.Status) error {
 	if err != nil {
 		return err
 	}
-	if err = c.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
+	if err := c.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
 		return err
 	}
 	_, err = c.Write(data)
