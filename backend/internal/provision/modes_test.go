@@ -67,6 +67,10 @@ func TestEveryFleetMode(t *testing.T) {
 }
 func TestInvalidFleetMode(t *testing.T) {
 	p := example()
+	p.Mode = "gre"
+	if p.Validate("test") == nil {
+		t.Fatal("mixed kernel address families")
+	}
 	p.Mode = "managed-tcp"
 	if p.Validate("test") == nil {
 		t.Fatal("unbound managed adapter accepted")

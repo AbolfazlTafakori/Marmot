@@ -16,10 +16,9 @@ import (
 	"slices"
 	"strings"
 
-	"marmot/internal/serviceprofile"
-
 	"marmot/internal/config"
 	"marmot/internal/core"
+	"marmot/internal/serviceprofile"
 )
 
 // Host is an approved endpoint. Exit ordering determines failover priority.
@@ -126,6 +125,9 @@ func (p Plan) validate(self string) error {
 		_, idErr := core.ParseNodeID(h.ID)
 		if err != nil || idErr != nil || !ip.IsGlobalUnicast() || ip.Is4In6() || ip.Zone() != "" || ip.String() != h.IP || seen[h.ID] || seen[h.IP] || h.SSHPort == 0 || ports[h.SSHPort] {
 			return errors.New("invalid or duplicate host, address or SSH port")
+		}
+		if serviceprofile.FamilyFor(p.Mode) == serviceprofile.Kernel && ip.Is6() != (p.Mode == "ip6gre") {
+			return errors.New("ip6gre requires IPv6 hosts and other kernel modes require IPv4 hosts")
 		}
 		seen[h.ID], seen[h.IP] = true, true
 	}

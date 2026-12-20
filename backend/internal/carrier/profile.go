@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -161,12 +162,16 @@ func FromManaged(name string, p serviceprofile.Profile) (Profile, error) {
 		return Profile{}, errors.New("expected carrier profile")
 	}
 	c := Profile{Mode: p.Mode, Role: p.Role, ID: p.ID, ServerName: p.ServerName, Path: p.Path, Listen: netip.MustParseAddrPort(p.Addr)}
+	dir, err := filepath.Abs(serviceprofile.Credentials(name))
+	if err != nil {
+		return Profile{}, err
+	}
+	dir += string(filepath.Separator)
 	if p.Role == "server" {
-		dir := serviceprofile.Credentials(name)
 		c.Local, c.CertFile, c.KeyFile = netip.MustParseAddrPort(p.Peer), dir+"cert.pem", dir+"key.pem"
 	} else {
 		if serviceprofile.Fleet() {
-			c.CAFile = serviceprofile.Credentials(name) + "ca.pem"
+			c.CAFile = dir + "ca.pem"
 		}
 		c.Remote = netip.MustParseAddrPort(p.Peer)
 		if p.Source != "" {
