@@ -24,6 +24,7 @@ type Operation struct {
 	Token   string
 	Target  string
 	Upgrade bool
+	Renew   bool
 }
 
 var tokenPattern = regexp.MustCompile("^[A-Za-z0-9]{20,64}$")
@@ -31,8 +32,17 @@ var tokenPattern = regexp.MustCompile("^[A-Za-z0-9]{20,64}$")
 // Valid prevents corrupted journal data from reaching the SSH process.
 func (op Operation) Valid(self string) bool {
 	d := op.Before
-	return d.Plan.Validate(self) == nil && tokenPattern.MatchString(op.Token) && tokenPattern.MatchString(d.Attempt) && digest.MatchString(op.Target) && digest.MatchString(d.Digest) &&
-		((op.Upgrade && op.Token != d.Attempt && op.Target != d.Digest) || (!op.Upgrade && op.Token == d.Attempt && op.Target == d.Digest))
+	if d.Plan.Validate(self) != nil || !tokenPattern.MatchString(op.Token) || !tokenPattern.MatchString(d.Attempt) || !digest.MatchString(op.Target) || !digest.MatchString(d.Digest) {
+		return false
+	}
+	switch {
+	case op.Renew:
+		return !op.Upgrade && d.Plan.UsesCertificates() && op.Token != d.Attempt && op.Target == d.Digest
+	case op.Upgrade:
+		return op.Token != d.Attempt && op.Target != d.Digest
+	default:
+		return op.Token == d.Attempt && op.Target == d.Digest
+	}
 }
 
 // Updater ensures only a matching managed installation can be changed.
@@ -124,7 +134,7 @@ func (op Operation) Recover(ctx context.Context, self string, r Remote) ([]strin
 	if !op.Valid(self) {
 		return nil, errors.New("invalid deployment journal")
 	}
-	if op.Upgrade {
+	if op.Upgrade || op.Renew {
 		u, ok := r.(Updater)
 		if !ok {
 			return nil, errors.New("updater unavailable")

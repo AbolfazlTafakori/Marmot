@@ -41,7 +41,7 @@ func (p *pendingFleet) finish(ctx context.Context, keys map[string]string) error
 }
 
 func (p *pendingFleet) Complete(ctx context.Context, op provision.Operation) error {
-	if !op.Upgrade || op.Token != p.token {
+	if (!op.Upgrade && !op.Renew) || op.Token != p.token {
 		return errors.New("operation changed")
 	}
 	p.deployment.Digest = op.Target

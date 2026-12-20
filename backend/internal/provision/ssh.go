@@ -34,10 +34,10 @@ func (s SSH) command(ctx context.Context, h Host, stage, attempt string, input [
 	script := strings.NewReplacer("@OP@", stage, "@RUN@", attempt, "@SHA@", v.Digest, "@URL@", v.Controller).Replace(remoteScript)
 	if len(updates) > 0 {
 		op := updates[0]
-		if !op.Valid("") || !op.Upgrade || op.Token != attempt {
+		if !op.Valid("") || (!op.Upgrade && !op.Renew) || op.Token != attempt {
 			return "", errors.New("invalid operation")
 		}
-		script = strings.NewReplacer("@INSTALL@", op.Before.Attempt, "@OLD@", op.Before.Digest, "@TARGET@", op.Target).Replace(script)
+		script = strings.NewReplacer("@WINDOW@", strconv.Itoa(int(renewalWindow.Seconds())), "@INSTALL@", op.Before.Attempt, "@OLD@", op.Before.Digest, "@TARGET@", op.Target).Replace(script)
 	}
 	cmd := exec.CommandContext(ctx, "/usr/bin/ssh", //nolint:gosec // Validated inventory, pinned trusted host and fixed operations.
 		"-F", "/dev/null", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
@@ -70,7 +70,11 @@ func (s SSH) Replace(ctx context.Context, h Host, op Operation, raw []byte) erro
 
 // Restore reverts only an interrupted switch with the matching token.
 func (s SSH) Restore(ctx context.Context, h Host, op Operation) error {
-	_, err := s.command(ctx, h, "restore", op.Token, nil, op)
+	stage := "restore"
+	if op.Renew {
+		stage = "restore-cert"
+	}
+	_, err := s.command(ctx, h, stage, op.Token, nil, op)
 	return err
 }
 

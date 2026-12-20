@@ -28,7 +28,7 @@ healthy() {
     return 1
 }
 case "$op" in
-inspect|replace|restore)
+inspect|replace|restore|expiry|stage-cert|activate-cert|restore-cert)
     install_id='@INSTALL@'
     old='@OLD@'
     target='@TARGET@'
@@ -40,6 +40,67 @@ inspect|replace|restore)
     backup="previous-$run"
     marker="switch-$run"
     matches() { printf '%s  %s\n' "$1" "$2" | sha256sum -c - >/dev/null; }
+    renewal="cert-$run"
+    case "$op" in
+    expiry)
+        matches "$old" marmot
+        files=$(tar -tf assets.tar | grep -E '(^|/)(cert|ca|peer)\.pem$')
+        test -n "$files"
+        for file in $files; do
+            if ! tar -xOf assets.tar "$file" | openssl x509 -noout -checkend @WINDOW@ >/dev/null; then
+                echo due
+                exit 0
+            fi
+        done
+        echo valid
+        exit 0 ;;
+    stage-cert)
+        matches "$old" marmot
+        test -f "$state/node.toml" && test ! -L "$state/node.toml" || exit 1
+        cmp -s node.toml "$state/node.toml"
+        mkdir -m 700 "$renewal"
+        tar --no-same-owner -xf - -C "$renewal"
+        ./marmot check -config "$renewal/node.toml" >/dev/null
+        ln node.toml "$renewal/old.toml"
+        if test -f assets.tar; then
+            test -f "$renewal/assets.tar"
+            ln assets.tar "$renewal/old.tar"
+        fi
+        exit 0 ;;
+    activate-cert)
+        matches "$old" marmot
+        test node.toml -ef "$renewal/old.toml"
+        cmp -s node.toml "$state/node.toml"
+        touch "$renewal/switch"
+        systemctl stop marmot-fleet.service
+        cmp -s node.toml "$state/node.toml"
+        touch "$renewal/changed"
+        mv -Tf "$renewal/node.toml" node.toml
+        if test -f "$renewal/assets.tar"; then mv -Tf "$renewal/assets.tar" assets.tar; fi
+        rm -- "$state/node.toml"
+        systemctl start marmot-fleet.service
+        healthy 20
+        exit 0 ;;
+    restore-cert)
+        if test -f "$renewal/switch"; then
+            matches "$old" marmot
+            systemctl stop marmot-fleet.service
+            for pair in old.toml:node.toml old.tar:assets.tar; do
+                source="$renewal/${pair%:*}"
+                dest="${pair#*:}"
+                if test -f "$source" && ! test "$source" -ef "$dest"; then
+                    cp "$source" "$renewal/revert"
+                    mv -Tf "$renewal/revert" "$dest"
+                fi
+            done
+            if test -f "$renewal/changed"; then rm -f -- "$state/node.toml"; fi
+            systemctl start marmot-fleet.service
+            healthy 20
+            rm -- "$renewal/switch"
+        fi
+        rm -f -- "$renewal/assets.tar" "$renewal/node.toml"
+        exit 0 ;;
+    esac
     if [ "$op" = restore ]; then
         if [ ! -f "$marker" ]; then matches "$old" marmot; exit 0; fi
         matches "$old" "$backup"
