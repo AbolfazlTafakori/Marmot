@@ -302,6 +302,7 @@ id = "tun-a"
 mode = "relay"
   [[tunnels.members]]
   peer_id = "entry-lanes"
+  lanes = {active=2, warm=0, ready=2, adaptive=false}
   role = "entry"
   [[tunnels.services]]
   id = "svc-a"
@@ -314,6 +315,7 @@ id = "tun-c"
 mode = "relay"
   [[tunnels.members]]
   peer_id = "entry-lanes"
+  lanes = {active=2, warm=0, ready=2, adaptive=false}
   role = "entry"
   [[tunnels.services]]
   id = "svc-c"
@@ -374,9 +376,10 @@ mode = "relay"
 `, config.FormatPublicKey(exitID.PublicKey()), inter1, inter2,
 		userA, backendA, userC, backendC)
 
-	_ = startTestNode(t, exitTOML, exitID)
+	exit := startTestNode(t, exitTOML, exitID)
 	entry := startTestNode(t, entryTOML, entryID)
 	waitTunnelsReady(t, entry, []string{"tun-a", "tun-c"}, 10*time.Second)
+	waitTunnelsReady(t, exit, []string{"tun-a", "tun-c"}, 10*time.Second)
 
 	// Wait until both tunnels reach 2 established lanes independently.
 	waitPhase06(t, 10*time.Second, func() bool {
@@ -445,5 +448,26 @@ mode = "relay"
 		for _, p := range ss.Stats().Paths {
 			t.Logf("%s path=%d useful_ack=%d", tc.id, p.ID, p.UsefulBytesAcked)
 		}
+		waitPhase06(t, 3*time.Second, func() bool {
+			for _, in := range exit.acceptor.Sessions() {
+				if string(in.TunnelID()) != tc.id {
+					continue
+				}
+				paths := in.Stats().Paths
+				if len(paths) == 2 && paths[0].Active && paths[1].Active && paths[0].UsefulBytesAcked >= 16384 && paths[1].UsefulBytesAcked >= 16384 {
+					return true
+				}
+			}
+			return false
+		})
 	}
+	before := exit.Tunnels()[0].Members[0].Paths[0].Session
+	reduced := strings.Replace(exitTOML, "active=2, warm=0, ready=2", "active=1, warm=1, ready=1", 1)
+	if err := exit.Reload(parseNodeCfg(t, reduced)); err != nil {
+		t.Fatal(err)
+	}
+	waitPhase06(t, 3*time.Second, func() bool {
+		ts := exit.Tunnels()
+		return len(ts) == 2 && ts[0].ActiveLanes == 1 && ts[0].StandbyLanes == 1 && ts[1].ActiveLanes == 2 && ts[0].Members[0].Paths[0].Session == before
+	})
 }

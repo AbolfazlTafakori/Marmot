@@ -396,6 +396,11 @@ func (n *Node) applyTunnels(prevCfg, cfg *config.Config) error {
 		}
 	}
 	n.tunnels = nextMap
+	if n.acceptor != nil {
+		for _, s := range n.acceptor.Sessions() {
+			n.applyInboundLanesLocked(s)
+		}
+	}
 	n.mu.Unlock()
 
 	var errs []error

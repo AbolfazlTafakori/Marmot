@@ -269,7 +269,25 @@ func (n *Node) stopLocked() {
 }
 
 // onInbound starts serving a session a peer dialed to us.
+// applyInboundLanesLocked runs before accepting streams and when publishing
+// a new tunnel snapshot. Serializing both with n.mu prevents a late Hello
+// from restoring a superseded target. Legacy sessions keep their own policy.
+func (n *Node) applyInboundLanesLocked(s session.PeerSession) {
+	mp, ok := s.(*session.MPSession)
+	if !ok || s.TunnelID() == "" {
+		return
+	}
+	tr := n.tunnels[s.TunnelID()]
+	if tr == nil || !tr.enabled || !tr.allowedMembers[s.Peer()] {
+		return
+	}
+	mp.SetActiveLanes(tr.cfg.PolicyFor(string(s.Peer())).TargetActiveLanes)
+}
+
 func (n *Node) onInbound(s session.PeerSession) {
+	n.mu.RLock()
+	n.applyInboundLanesLocked(s)
+	n.mu.RUnlock()
 	n.events.publish(EventPeerState, map[string]any{"peer": s.Peer(), "state": "up", "direction": "inbound"})
 	n.serveSession(s)
 }
