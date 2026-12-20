@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/big"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,6 +21,8 @@ func (s SSH) step(ctx context.Context, h Host, op Operation, action string, data
 }
 func generationSupport(ctx context.Context, g generationRemote, op *Operation) (bool, error) {
 	live := 0
+	op.used = new(big.Int)
+	op.limit = op.Before.Plan.capacity()
 	hosts := op.Before.Order()
 	for _, h := range hosts {
 		out, e := g.step(ctx, h, *op, "probe-gen", nil)
@@ -29,14 +32,27 @@ func generationSupport(ctx context.Context, g generationRemote, op *Operation) (
 		switch out {
 		case "live":
 			live++
-			op.used |= 12
+			op.limit = min(op.limit, 2)
 		case "classic":
 		default:
+			if raw, ok := strings.CutPrefix(out, "v2:"); ok {
+				if len(raw) == 0 || len(raw) > 16384 || strings.Trim(raw, "0123456789abcdef") != "" {
+					return false, errors.New("invalid slot bitmap")
+				}
+				bits, ok := new(big.Int).SetString(raw, 16)
+				if !ok || bits.Sign() == 0 || bits.BitLen() > op.Before.Plan.capacity() {
+					return false, errors.New("invalid slot range")
+				}
+				op.used.Or(op.used, bits)
+				live++
+				continue
+			}
+			op.limit = min(op.limit, 4)
 			mask, e := strconv.ParseUint(strings.TrimPrefix(out, "live:"), 10, 4)
 			if e != nil || !strings.HasPrefix(out, "live:") || mask == 0 {
 				return false, errors.New("invalid generation probe")
 			}
-			op.used |= uint8(mask)
+			op.used.Or(op.used, new(big.Int).SetUint64(mask))
 			live++
 		}
 	}
@@ -44,6 +60,12 @@ func generationSupport(ctx context.Context, g generationRemote, op *Operation) (
 		return false, errors.New("mixed fleet capabilities")
 	}
 	return live != 0, nil
+}
+
+// Check reserved ports before generating credentials or rendering bundles.
+func (p Plan) available(slot int) bool {
+	p.TransportPort += uint16(slot * p.width())
+	return p.Validate("") == nil
 }
 
 func generationPayloads(d Deployment, alt bool) (map[string][]byte, error) {
@@ -94,23 +116,32 @@ func switchGeneration(ctx context.Context, g generationRemote, j Journal, op Ope
 	if d.Alternate {
 		current = 1
 	}
-	op.used |= 1 << current
+	if current < 0 || current >= d.Plan.capacity() {
+		return
+	}
+	if op.used == nil {
+		op.used = new(big.Int)
+		op.limit = min(2, d.Plan.capacity())
+	}
+	op.used.SetBit(op.used, current, 1)
 	var payloads map[string][]byte
 	var e error
-	for slot := 0; slot < 4; slot++ {
-		if op.used&(1<<slot) != 0 {
+	for slot := 0; slot < op.limit; slot++ {
+		if op.used.Bit(slot) != 0 {
+			continue
+		}
+		if !d.Plan.available(slot) {
 			continue
 		}
 		payloads, e = payloadsAt(d, slot)
-		if e == nil {
-			op.Slot = slot
-			break
+		if e != nil {
+			return
 		}
+		op.Slot = slot
+		break
 	}
 	if payloads == nil {
-		if op.used == 15 {
-			result.Stage = "drain"
-		}
+		result.Stage = "drain"
 		return
 	}
 	result.Stage = "preflight"

@@ -21,7 +21,7 @@ type SSH struct{ Inventory *Inventory }
 type smallOutput struct{ buf bytes.Buffer }
 
 func (w *smallOutput) Write(b []byte) (int, error) {
-	if w.buf.Len()+len(b) > 1024 {
+	if w.buf.Len()+len(b) > 16400 {
 		return 0, errors.New("unexpected remote output")
 	}
 	return w.buf.Write(b)

@@ -29,6 +29,8 @@ it('reviews pinned hosts and submits only the revision and plan after confirmati
   expect(screen.getByText('19002–19003')).toBeVisible();
   expect(screen.getByText('19004–19005')).toBeVisible();
   expect(screen.getByText('19006–19007')).toBeVisible();
+  expect(screen.getByText('19008–19009')).toBeVisible();
+  expect(screen.getByText(/Further ranges in steps of 2 through 65535/)).toBeVisible();
   fireEvent.click(screen.getByText('Review installation'));
   fireEvent.click(screen.getByText('Cancel'));
   expect(post).not.toHaveBeenCalled();

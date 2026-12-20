@@ -7,12 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -30,6 +32,7 @@ var valid = regexp.MustCompile("^[A-Za-z0-9]{20,64}$")
 
 type request struct {
 	Action, Token  string
+	Extended       bool
 	Config, Assets []byte
 }
 
@@ -43,6 +46,10 @@ func Command(args []string) error {
 		return errUnavailable
 	}
 	req := request{Action: args[1], Token: args[2]}
+	if req.Action == "inventory" {
+		req.Action = "slots"
+		req.Extended = true
+	}
 	if req.Action == "stage" || req.Action == "recover" {
 		dir := "next-" + req.Token
 		binary := "candidate-" + req.Token
@@ -73,8 +80,12 @@ func Command(args []string) error {
 		return err
 	}
 	if req.Action == "slots" {
-		var mask [1]byte
-		if _, e := io.ReadFull(c, mask[:]); e != nil || mask[0] == 0 || mask[0] > 15 {
+		mask, e := io.ReadAll(io.LimitReader(c, 16390))
+		if e == nil && req.Extended && bytes.HasPrefix(mask, []byte("v2:")) && len(mask) <= 16387 {
+			fmt.Println(string(mask))
+			return nil
+		}
+		if e != nil || len(mask) != 1 || mask[0] == 0 || mask[0] > 15 {
 			return errUnavailable
 		}
 		fmt.Printf("live:%d\n", mask[0])
@@ -92,7 +103,7 @@ func ack(c net.Conn) error {
 }
 
 type worker struct {
-	slot       uint8
+	slot       int
 	token, dir string
 	cmd        *exec.Cmd
 	done       chan struct{}
@@ -204,6 +215,9 @@ func (s *supervisor) Open(ctx context.Context, _ steering.Rule, h frame.StreamHe
 }
 
 func (s *supervisor) launch(token, bin string, raw, assets []byte) (*worker, error) {
+	if slotOf(raw) < 0 {
+		return nil, errUnavailable
+	}
 	dir, err := os.MkdirTemp(".", ".plane-")
 	if err != nil {
 		return nil, err
@@ -240,23 +254,27 @@ func (s *supervisor) launch(token, bin string, raw, assets []byte) (*worker, err
 	return nil, errUnavailable
 }
 
-func slotOf(raw []byte) uint8 {
+func slotOf(raw []byte) int {
 	const prefix = "# fleet-slot="
-	if bytes.HasPrefix(raw, []byte(prefix)) && len(raw) > len(prefix) {
-		if n := raw[len(prefix)] - '0'; n < 4 {
-			return n
-		}
+	if !bytes.HasPrefix(raw, []byte(prefix)) {
+		return 0
 	}
-	return 0
+	line, _, _ := bytes.Cut(raw[len(prefix):], []byte("\n"))
+	n, e := strconv.ParseUint(string(line), 10, 16)
+	if e != nil {
+		return -1
+	}
+	return int(n)
 }
 
-func (s *supervisor) occupied() uint8 {
-	mask := uint8(1) << s.active.slot
+func (s *supervisor) occupied() *big.Int {
+	mask := new(big.Int)
+	mask.SetBit(mask, s.active.slot, 1)
 	if s.other != nil {
-		mask |= 1 << s.other.slot
+		mask.SetBit(mask, s.other.slot, 1)
 	}
 	for _, w := range s.draining {
-		mask |= 1 << w.slot
+		mask.SetBit(mask, w.slot, 1)
 	}
 	return mask
 }
@@ -279,7 +297,8 @@ func (s *supervisor) change(q request) bool {
 	}
 	switch q.Action {
 	case "stage":
-		if s.active.token == q.Token || s.occupied()&(1<<slotOf(q.Config)) != 0 {
+		slot := slotOf(q.Config)
+		if slot < 0 || s.active.token == q.Token || s.occupied().Bit(slot) != 0 {
 			return false
 		}
 		if s.other != nil {
@@ -458,7 +477,16 @@ func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Cont
 		var q request
 		if json.NewDecoder(io.LimitReader(conn, 8<<20)).Decode(&q) == nil {
 			if q.Action == "slots" && valid.MatchString(q.Token) {
-				_, _ = conn.Write([]byte{s.occupied()})
+				mask := s.occupied()
+				if q.Extended {
+					_, _ = io.WriteString(conn, "v2:"+mask.Text(16))
+				} else {
+					// Legacy controllers cannot safely allocate above slot three.
+					if mask.BitLen() > 4 {
+						mask.SetInt64(15)
+					}
+					_, _ = conn.Write([]byte{byte(mask.Uint64())})
+				}
 			} else if s.change(q) {
 				_, _ = conn.Write([]byte{1})
 			}

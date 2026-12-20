@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"math/big"
 	"regexp"
 	"slices"
 	"time"
@@ -23,7 +24,8 @@ type Deployment struct {
 // the previous committed digest, even after the controller binary changes.
 type Operation struct {
 	Slot    int `json:",omitempty"`
-	used    uint8
+	used    *big.Int
+	limit   int
 	Live    bool `json:",omitempty"`
 	Before  Deployment
 	Token   string
@@ -40,7 +42,7 @@ var tokenPattern = regexp.MustCompile("^[A-Za-z0-9]{20,64}$")
 // Valid prevents corrupted journal data from reaching the SSH process.
 func (op Operation) Valid(self string) bool {
 	d := op.Before
-	if d.Slot < 0 || d.Slot >= 4 || op.Slot < 0 || op.Slot >= 4 || op.Live && !op.Upgrade && !op.Renew {
+	if d.Slot < 0 || d.Slot >= d.Plan.capacity() || op.Slot < 0 || op.Slot >= d.Plan.capacity() || op.Live && !op.Upgrade && !op.Renew {
 		return false
 	}
 	if d.Plan.Validate(self) != nil || !tokenPattern.MatchString(op.Token) || !tokenPattern.MatchString(d.Attempt) || !digest.MatchString(op.Target) || !digest.MatchString(d.Digest) {

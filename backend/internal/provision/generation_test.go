@@ -152,7 +152,7 @@ func TestKernelInterfaceStableAcrossSlots(t *testing.T) {
 		if err != nil {
 			t.Fatal(m, err)
 		}
-		for slot := 1; slot < 4; slot++ {
+		for _, slot := range []int{1, 2, 3, 4, 12, 65} {
 			next, err := p.compileSlot(slot)
 			if err != nil {
 				t.Fatal(m, slot, err)
@@ -165,6 +165,52 @@ func TestKernelInterfaceStableAcrossSlots(t *testing.T) {
 					t.Fatal(m, slot, id, "worker endpoints overlap")
 				}
 			}
+		}
+	}
+}
+
+func TestDynamicSlots(t *testing.T) {
+	d := genDeployment(t)
+	for _, tc := range []struct {
+		a, b string
+		want int
+	}{
+		{"v2:f", "v2:10", 5}, {"v2:ffffffffffffffff", "v2:1", 64}, {"v2:1d", "v2:1", 1}, {"v2:f", "live:1", -1}, {"v2:0", "v2:1", -2}, {"v2:-1", "v2:1", -2}, {"v2:1" + strings.Repeat("0", 16384), "v2:1", -2},
+	} {
+		p := &slotProbe{genLab: &genLab{}, masks: map[string]string{"ir": tc.a, "ir2": "v2:1", "nl": "v2:1", "de": tc.b}, chosen: -1}
+		op := Operation{Upgrade: true, Target: strings.Repeat("b", 64), Token: strings.Repeat("B", 26), Before: d}
+		live, err := generationSupport(t.Context(), p, &op)
+		if tc.want == -2 {
+			if err == nil {
+				t.Fatal("accepted invalid inventory")
+			}
+			continue
+		}
+		if err != nil || !live {
+			t.Fatal(err)
+		}
+		result := switchGeneration(t.Context(), p, p, op, nil)
+		if p.chosen != tc.want || (result.Stage == "ready") != (tc.want >= 0) {
+			t.Fatal(tc.want, p.chosen, result)
+		}
+	}
+}
+func TestExtendedProfiles(t *testing.T) {
+	p := genDeployment(t).Plan
+	for _, mode := range Modes() {
+		if mode == "ip6gre" {
+			continue
+		}
+		p.Mode = mode
+		p.Entries = p.Entries[:1]
+		p.Exits = p.Exits[:1]
+		for _, slot := range []int{4, 10, p.capacity() - 1} {
+			if _, e := p.compileSlot(slot); e != nil {
+				t.Fatal(mode, slot, e)
+			}
+		}
+		if _, e := p.compileSlot(p.capacity()); e == nil {
+			t.Fatal(mode)
 		}
 	}
 }

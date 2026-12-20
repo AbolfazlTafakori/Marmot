@@ -53,7 +53,7 @@ probe-gen|load-gen|warm-gen|check-gen|switch-gen|finish-gen|revert-gen|inspect|r
         systemctl is-active --quiet marmot-fleet.service
         if test -f current; then
             test -S "$state/.generation"
-            gen slots "$(cat current)" 2>/dev/null || echo live
+            gen inventory "$(cat current)" 2>/dev/null || gen slots "$(cat current)" 2>/dev/null || echo live
         else
             echo classic
         fi

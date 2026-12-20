@@ -51,9 +51,12 @@ func (p Plan) width() int {
 func (p Plan) compile() (map[string]*layout, error) {
 	return p.compileSlot(0)
 }
+func (p Plan) capacity() int {
+	return (65536 - int(p.TransportPort)) / max(1, p.width())
+}
 func (p Plan) compileSlot(slot int) (map[string]*layout, error) {
 	if slot != 0 {
-		if slot < 0 || slot >= 4 || int(p.TransportPort)+(slot+1)*p.width()-1 > 65535 {
+		if slot < 0 || slot >= p.capacity() {
 			return nil, errors.New("generation port range unavailable")
 		}
 		p.TransportPort += uint16(slot * p.width())
@@ -113,13 +116,18 @@ func (p Plan) pair(a, b *layout, f serviceprofile.Family, in, out Host, n, slot 
 		// The supervisor owns this interface for its full lifetime.
 		outer -= slot * p.width()
 	} else {
-		n += slot * 64
+		// Preserve existing device and address assignments for slots 0..3.
+		if slot < 4 {
+			n += slot * 64
+		} else {
+			n += 256 + (slot-4)*len(p.Entries)*len(p.Exits)
+		}
 	}
 	socket := func(ip string, port int) string {
 		return netip.AddrPortFrom(netip.MustParseAddr(ip), uint16(port)).String()
 	}
 	loop := socket("127.0.0.1", inner)
-	left, right := fmt.Sprintf("10.253.%d.1", n), fmt.Sprintf("10.253.%d.2", n)
+	left, right := fmt.Sprintf("10.%d.%d.1", 253-n/256, n%256), fmt.Sprintf("10.%d.%d.2", 253-n/256, n%256)
 	if p.Mode == "sit" {
 		left, right = fmt.Sprintf("fd73:%x::1", n), fmt.Sprintf("fd73:%x::2", n)
 	}

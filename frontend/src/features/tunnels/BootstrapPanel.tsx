@@ -93,7 +93,9 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
               7443, p.listenPort, p.targetPort,
               ...p.entries.map((h) => h.sshPort), ...p.exits.map((h) => h.sshPort),
             ];
-            const ranges = [1, 2, 3].map((slot) => {
+            const capacity = Math.floor((65536 - p.transportPort) / width);
+            const ranges = Array.from({ length: Math.min(5, Math.max(0, capacity - 1)) }, (_, i) => {
+              const slot = i + 1;
               const start = p.transportPort + slot * width;
               const end = start + width - 1;
               const conflict = end > 65535 || reserved.some((port) => port >= start && port <= end);
@@ -138,6 +140,7 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
                 </p>
                 <p>
                   {fa ? 'بازه‌های رزرو برای ارتقاهای پیاپی' : 'Reserve ranges for successive upgrades'}
+                  {capacity < 2 && <strong>{fa ? ' بدون ظرفیت ارتقای زنده' : ' No live upgrade capacity'}</strong>}
                   {ranges.map(({ slot, conflict, label }) => (
                     <span key={slot}>
                       {' · '}
@@ -148,6 +151,13 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
                       )}
                     </span>
                   ))}
+                  {capacity > 6 && (
+                    <small>
+                      {fa
+                        ? ` · ادامه با گام ${width} پورت تا ${p.transportPort + capacity * width - 1}، با رد کردن بازه‌های دارای تداخل`
+                        : ` · Further ranges in steps of ${width} through ${p.transportPort + capacity * width - 1}, skipping conflicts`}
+                    </small>
+                  )}
                 </p>
                 {p.mode && data.devices?.includes(p.mode) && (
                   <p>
