@@ -150,6 +150,9 @@ func (s *Server) serve(ctx context.Context, ln net.Listener) error {
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 	}
 	var wg sync.WaitGroup
+	if s.bootstrap.inventory != nil {
+		wg.Go(func() { s.recoveryLoop(ctx) })
+	}
 	if s.fleet.url != "" {
 		wg.Go(func() { s.reportLoop(ctx) })
 	}

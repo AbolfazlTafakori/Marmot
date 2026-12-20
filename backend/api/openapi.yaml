@@ -226,6 +226,9 @@ paths:
                 required: [revision, plans]
                 properties:
                   revision: { type: string }
+                  candidate: { type: string }
+                  installed: { type: object, additionalProperties: { type: string } }
+                  pending: { type: boolean }
                   modes: { type: array, items: { type: string } }
                   managed: { type: array, items: { type: string } }
                   devices: { type: array, items: { type: string } }
@@ -262,6 +265,7 @@ paths:
               additionalProperties: false
               required: [id, revision]
               properties:
+                upgrade: { type: boolean }
                 id: { type: string }
                 revision: { type: string }
       responses:
@@ -1423,7 +1427,7 @@ components:
       type: object
       required: [stage]
       properties:
-        stage: { type: string, enum: [binary, preflight, identity, config, enroll, start, verify, ready] }
+        stage: { type: string, enum: [binary, preflight, identity, config, enroll, start, upgrade, verify, ready] }
         host: { type: string }
         unconfirmed: { type: array, items: { type: string } }
     FleetIdentity:

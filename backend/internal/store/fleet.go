@@ -52,13 +52,16 @@ func (s *Store) ForgetNode(ctx context.Context, id, key string) error {
 // EnrollGroup persists the complete installation or none of its identities.
 func (s *Store) EnrollGroup(ctx context.Context, keys map[string]string) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
-		for id, key := range keys {
-			if _, err := tx.ExecContext(ctx, "INSERT INTO fleet_nodes(id,public_key) VALUES (?,?)", id, key); err != nil {
-				return err
-			}
-		}
-		return nil
+		return insertGroup(ctx, tx, keys)
 	})
+}
+func insertGroup(ctx context.Context, tx *sql.Tx, keys map[string]string) error {
+	for id, key := range keys {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO fleet_nodes(id,public_key) VALUES (?,?)", id, key); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // DeploymentPlans returns a stable ordering for optimistic revision checks.

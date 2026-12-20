@@ -27,11 +27,18 @@ func (w *smallOutput) Write(b []byte) (int, error) {
 	return w.buf.Write(b)
 }
 
-func (s SSH) command(ctx context.Context, h Host, stage, attempt string, input []byte) (string, error) {
+func (s SSH) command(ctx context.Context, h Host, stage, attempt string, input []byte, updates ...Operation) (string, error) {
 	v := s.Inventory
 	// The script and operation are compiled into the controller. No HTTP
 	// parameter or peer response is interpolated into a shell command.
 	script := strings.NewReplacer("@OP@", stage, "@RUN@", attempt, "@SHA@", v.Digest, "@URL@", v.Controller).Replace(remoteScript)
+	if len(updates) > 0 {
+		op := updates[0]
+		if !op.Valid("") || !op.Upgrade || op.Token != attempt {
+			return "", errors.New("invalid operation")
+		}
+		script = strings.NewReplacer("@INSTALL@", op.Before.Attempt, "@OLD@", op.Before.Digest, "@TARGET@", op.Target).Replace(script)
+	}
 	cmd := exec.CommandContext(ctx, "/usr/bin/ssh", //nolint:gosec // Validated inventory, pinned trusted host and fixed operations.
 		"-F", "/dev/null", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
 		"-o", "UserKnownHostsFile="+v.KnownHosts, "-o", "GlobalKnownHostsFile=/dev/null",
@@ -47,6 +54,24 @@ func (s SSH) command(ctx context.Context, h Host, stage, attempt string, input [
 		return "", fmt.Errorf("SSH %s failed: %w", stage, err)
 	}
 	return strings.TrimSpace(out.buf.String()), nil
+}
+
+// Inspect verifies the previous binary, service and installation identity.
+func (s SSH) Inspect(ctx context.Context, h Host, op Operation) error {
+	_, err := s.command(ctx, h, "inspect", op.Token, nil, op)
+	return err
+}
+
+// Replace stages a verified binary and retains the current binary and state.
+func (s SSH) Replace(ctx context.Context, h Host, op Operation, raw []byte) error {
+	_, err := s.command(ctx, h, "replace", op.Token, raw, op)
+	return err
+}
+
+// Restore reverts only an interrupted switch with the matching token.
+func (s SSH) Restore(ctx context.Context, h Host, op Operation) error {
+	_, err := s.command(ctx, h, "restore", op.Token, nil, op)
+	return err
 }
 
 // Check checks a host for an existing installation.

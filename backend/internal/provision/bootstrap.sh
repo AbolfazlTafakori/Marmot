@@ -1,4 +1,4 @@
-# Embedded by the Linux controller. stdin carries only the binary or TOML.
+# Embedded by the Linux controller. stdin carries a binary, generated assets or TOML.
 set -eu
 umask 077
 dir=/opt/marmot-fleet
@@ -16,9 +16,65 @@ empty_host() {
     for name in marmot.service marmot-fleet.service; do
         test "$(systemctl show -p LoadState --value "$name")" = not-found || return 1
     done
-    for tool in install sha256sum systemctl openssl; do command -v "$tool" >/dev/null; done
+    for tool in install sha256sum systemctl openssl tar; do command -v "$tool" >/dev/null; done
+}
+healthy() {
+    remaining=$1
+    while [ "$remaining" -gt 0 ]; do
+        remaining=$((remaining - 1))
+        if systemctl is-active --quiet marmot-fleet.service && ./marmot health -config node.toml >/dev/null 2>&1; then return 0; fi
+        sleep 1
+    done
+    return 1
 }
 case "$op" in
+inspect|replace|restore)
+    install_id='@INSTALL@'
+    old='@OLD@'
+    target='@TARGET@'
+    test "$(cat "$dir/attempt")" = "$install_id"
+    test "$unit" -ef "$unit.$install_id"
+    cd "$dir"
+    state="/var/lib/private/marmot-$install_id"
+    saved="$state.before-$run"
+    backup="previous-$run"
+    marker="switch-$run"
+    matches() { printf '%s  %s\n' "$1" "$2" | sha256sum -c - >/dev/null; }
+    if [ "$op" = restore ]; then
+        if [ ! -f "$marker" ]; then matches "$old" marmot; exit 0; fi
+        matches "$old" "$backup"
+        matches "$old" marmot || matches "$target" marmot
+        systemctl stop marmot-fleet.service
+        if [ -d "$saved" ]; then
+            if [ -d "$state" ]; then mv -T "$state" "$state.failed-$run"; fi
+            mv -T "$saved" "$state"
+        fi
+        if ! test marmot -ef "$backup"; then
+            test "restoring-$run" -ef "$backup" || ln "$backup" "restoring-$run"
+            mv -Tf "restoring-$run" marmot
+        fi
+        systemctl start marmot-fleet.service
+        healthy 20
+        rm -- "$marker"
+        exit 0
+    fi
+    matches "$old" marmot
+    test -d "$state" && test ! -L "$state" || exit 1
+    systemctl is-active --quiet marmot-fleet.service
+    if [ "$op" = inspect ]; then exit 0; fi
+    (set -C; cat >"candidate-$run")
+    matches "$target" "candidate-$run"
+    chmod 755 "candidate-$run"
+    "./candidate-$run" check -config "$state/node.toml" >/dev/null
+    ln marmot "$backup"
+    touch "$marker"
+    systemctl stop marmot-fleet.service
+    cp -a --reflink=auto "$state" "$saved.tmp"
+    mv -T "$saved.tmp" "$saved"
+    mv -Tf "candidate-$run" marmot
+    systemctl start marmot-fleet.service
+    healthy 20
+    exit 0 ;;
 check) empty_host; exit 0 ;;
 prepare)
     empty_host
@@ -122,10 +178,6 @@ start)
     ln "$unit.$run" "$unit"
     systemctl daemon-reload
     systemctl enable --now marmot-fleet.service
-    for i in 1 2 3 4 5 6 7 8 9 10; do
-        if systemctl is-active --quiet marmot-fleet.service && ./marmot health -config node.toml >/dev/null 2>&1; then exit 0; fi
-        sleep 1
-    done
-    exit 1 ;;
+    healthy 10 ;;
 *) exit 2 ;;
 esac

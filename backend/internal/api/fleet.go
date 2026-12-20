@@ -50,6 +50,7 @@ func (r fleetReport) message() []byte {
 }
 
 type fleetEntry struct {
+	checking    bool
 	provisional bool
 	key         ed25519.PublicKey
 	nonce       string
@@ -164,6 +165,11 @@ func (s *Server) enrollFleet(w http.ResponseWriter, r *http.Request, a *authCtx)
 }
 
 func (s *Server) forgetFleet(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	if !s.bootstrap.busy.CompareAndSwap(false, true) {
+		writeError(w, 409, "busy", "installation pending")
+		return
+	}
+	defer s.bootstrap.busy.Store(false)
 	id := r.PathValue("nodeId")
 	key := r.Header.Get("If-Match")
 	if key == "" {
@@ -198,7 +204,7 @@ func (s *Server) fleetChallenge(w http.ResponseWriter, r *http.Request) {
 	s.fleet.mu.RLock()
 	if n := s.fleet.entries[r.PathValue("nodeId")]; n != nil {
 		nonce = n.nonce
-		if n.provisional {
+		if n.provisional || n.checking {
 			w.Header().Set("Marmot-Fleet-Check", "peers")
 		}
 	}

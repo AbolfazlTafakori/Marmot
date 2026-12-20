@@ -1,0 +1,72 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+)
+
+// Deployments returns committed group snapshots, independent of editable plans.
+func (s *Store) Deployments(ctx context.Context) (map[string][]byte, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT id,body FROM deployments ORDER BY id")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string][]byte{}
+	for rows.Next() {
+		var id string
+		var raw []byte
+		if err := rows.Scan(&id, &raw); err != nil {
+			return nil, err
+		}
+		out[id] = raw
+	}
+	return out, rows.Err()
+}
+
+// BeginDeployment records intent before the first remote mutation. A unique
+// slot prevents replacing an operation whose outcome is still uncertain.
+func (s *Store) BeginDeployment(ctx context.Context, token string, body []byte) error {
+	_, err := s.db.ExecContext(ctx, "INSERT INTO deployment_pending(slot,token,body) VALUES(1,?,?)", token, body)
+	return err
+}
+
+// PendingDeployment is also read on startup after an unclean shutdown.
+func (s *Store) PendingDeployment(ctx context.Context) ([]byte, error) {
+	var raw []byte
+	err := s.db.QueryRowContext(ctx, "SELECT body FROM deployment_pending WHERE slot=1").Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return raw, err
+}
+
+// AbortDeployment forgets only the operation whose rollback was acknowledged.
+func (s *Store) AbortDeployment(ctx context.Context, token string) error {
+	_, err := s.db.ExecContext(ctx, "DELETE FROM deployment_pending WHERE token=?", token)
+	return err
+}
+
+// FinishDeployment commits the snapshot, optional new identities and journal
+// retirement atomically. No successful installation can be undone by replay.
+func (s *Store) FinishDeployment(ctx context.Context, id, token string, body []byte, keys map[string]string) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, "DELETE FROM deployment_pending WHERE token=?", token)
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return ErrNotFound
+		}
+		if err := insertGroup(ctx, tx, keys); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, "INSERT INTO deployments(id,body) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body", id, body)
+		return err
+	})
+}

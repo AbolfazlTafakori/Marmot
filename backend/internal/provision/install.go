@@ -43,17 +43,30 @@ type Result struct {
 // installation to be rolled back.
 func (v *Inventory) Install(ctx context.Context, p Plan, r Remote, registry Enrollment) (result Result) {
 	result.Stage = "binary"
-	f, err := os.Open(v.Binary)
+	binary, err := v.binary()
 	if err != nil {
 		return
+	}
+	return v.install(ctx, p, r, registry, binary)
+}
+func (v *Inventory) binary() ([]byte, error) {
+	f, err := os.Open(v.Binary)
+	if err != nil {
+		return nil, err
 	}
 	defer func() { _ = f.Close() }()
 	const limit = 128 << 20
 	binary, err := io.ReadAll(io.LimitReader(f, limit+1))
 	if err != nil || len(binary) == 0 || len(binary) > limit || fmt.Sprintf("%x", sha256.Sum256(binary)) != v.Digest {
+		return nil, errors.New("invalid binary digest")
+	}
+	return binary, nil
+}
+func (v *Inventory) install(ctx context.Context, p Plan, r Remote, registry Enrollment, binary []byte) (result Result) {
+	result.Stage = "config"
+	if p.Validate("") != nil {
 		return
 	}
-	result.Stage = "config"
 	if p.RequiresDevice() && !v.AllowDevices {
 		return
 	}
@@ -70,6 +83,14 @@ func (v *Inventory) Install(ctx context.Context, p Plan, r Remote, registry Enro
 		}
 	}
 	attempt := rand.Text()
+	if tracker, ok := registry.(interface {
+		Begin(context.Context, Operation) error
+	}); ok {
+		op := Operation{Before: Deployment{Plan: p, Attempt: attempt, Digest: v.Digest}, Token: attempt, Target: v.Digest}
+		if tracker.Begin(ctx, op) != nil {
+			return
+		}
+	}
 	var touched []Host
 	defer func() {
 		if result.Stage == "ready" {

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -186,5 +188,53 @@ func TestBootstrapOwnerAndEnrollment(t *testing.T) {
 	}
 	if code := owner.do("POST", path, body, nil); code != 409 || d.calls != 2 {
 		t.Fatal(code, d.calls)
+	}
+}
+
+type recoveryRemote struct {
+	*testDeployment
+	failed   bool
+	restored []string
+}
+
+func (d *recoveryRemote) Rollback(_ context.Context, h provision.Host, _ string) error {
+	d.restored = append(d.restored, h.ID)
+	if d.failed && h.ID == "entry" {
+		return errors.New("offline")
+	}
+	return nil
+}
+func TestControllerReplaysUnfinishedInstall(t *testing.T) {
+	m := newFixture(t)
+	d := &recoveryRemote{failed: true}
+	p := provision.Plan{ID: "link", Entries: []provision.Host{{ID: "entry", IP: "192.0.2.1", SSHPort: 22}}, Exits: []provision.Host{{ID: "exit", IP: "198.51.100.1", SSHPort: 22}}, ListenPort: 9000, TransportPort: 19000, TargetPort: 8443}
+	op := provision.Operation{Token: rand.Text(), Target: strings.Repeat("a", 64)}
+	op.Before = provision.Deployment{Plan: p, Attempt: op.Token, Digest: op.Target}
+	tracker := pendingFleet{s: m.srv}
+	if err := tracker.Begin(t.Context(), op); err != nil {
+		t.Fatal(err)
+	}
+	// Recreate the server-side worker with no in-memory state from the request.
+	next := &Server{cfg: m.srv.cfg}
+	next.bootstrap.remote = d
+	if err := next.recoverDeployment(t.Context()); err == nil {
+		t.Fatal("unconfirmed rollback forgotten")
+	}
+	if err := tracker.Begin(t.Context(), op); err == nil {
+		t.Fatal("journal overwritten")
+	}
+	d.failed = false
+	if err := next.recoverDeployment(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := next.recoverDeployment(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(d.restored, ",") != "entry,exit,entry,exit" {
+		t.Fatal(d.restored)
+	}
+	data, err := m.store.PendingDeployment(t.Context())
+	if err != nil || len(data) > 0 {
+		t.Fatal(err)
 	}
 }

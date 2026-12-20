@@ -90,6 +90,21 @@ func (s *Server) bootstrapPlans(w http.ResponseWriter, r *http.Request, a *authC
 		snapshot.Revision = fmt.Sprintf("%x", sha256.Sum256(append([]byte(v.Revision), raw...)))
 	}
 	v = &snapshot
+	groups, versions, err := s.deployed(r.Context(), v)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	pending, err := s.cfg.Store.PendingDeployment(r.Context())
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	if len(pending) > 0 && r.Method != http.MethodGet {
+		writeError(w, 409, "recovery", "pending rollback")
+		return
+	}
+	editable = slices.DeleteFunc(editable, func(id string) bool { return versions[id] != "" })
 	if r.Method == http.MethodGet {
 		if v.Plans == nil {
 			v.Plans = []provision.Plan{}
@@ -104,7 +119,7 @@ func (s *Server) bootstrapPlans(w http.ResponseWriter, r *http.Request, a *authC
 			}
 			modes = append(modes, m)
 		}
-		writeJSON(w, 200, map[string]any{"plans": v.Plans, "revision": v.Revision, "editable": editable, "modes": modes, "devices": devices, "managed": serviceprofile.Modes()})
+		writeJSON(w, 200, map[string]any{"installed": versions, "candidate": v.Digest, "pending": len(pending) > 0, "plans": v.Plans, "revision": v.Revision, "editable": editable, "modes": modes, "devices": devices, "managed": serviceprofile.Modes()})
 		return
 	}
 	if r.Method == http.MethodPut {
@@ -153,6 +168,7 @@ func (s *Server) bootstrapPlans(w http.ResponseWriter, r *http.Request, a *authC
 		return
 	}
 	var request struct {
+		Upgrade  bool   `json:"upgrade"`
 		ID       string `json:"id"`
 		Revision string `json:"revision"`
 	}
@@ -167,31 +183,14 @@ func (s *Server) bootstrapPlans(w http.ResponseWriter, r *http.Request, a *authC
 		writeError(w, 409, "plan_changed", "review the installation plan again")
 		return
 	}
-	for _, hosts := range [][]provision.Host{p.Entries, p.Exits} {
-		for _, h := range hosts {
-			s.fleet.mu.RLock()
-			exists := s.fleet.entries[h.ID] != nil
-			s.fleet.mu.RUnlock()
-			if exists {
-				writeError(w, 409, "already_enrolled", "node already enrolled")
-				return
-			}
-		}
-	}
-	s.audit(r, a, "fleet.install.requested", p.ID)
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
-	defer cancel()
-	result := v.Install(ctx, p, b.remote, &pendingFleet{s: s})
-	s.audit(r, a, "fleet.install."+result.Stage, p.ID+" "+result.Host)
-	for _, id := range result.Unconfirmed {
-		s.audit(r, a, "fleet.install.rollback_unconfirmed", id)
-	}
-	writeJSON(w, 200, result)
+	s.runDeployment(w, r, a, v, p, groups[p.ID], request.Upgrade)
 }
 
 type pendingFleet struct {
-	s    *Server
-	keys map[string]string
+	token      string
+	deployment provision.Deployment
+	s          *Server
+	keys       map[string]string
 }
 
 // Reserve accepts reports only for fresh identities. No database changes
@@ -265,7 +264,13 @@ func (p *pendingFleet) Commit(parent context.Context, plan provision.Plan) error
 			}
 		}
 		if ready {
-			err := p.s.cfg.Store.EnrollGroup(ctx, p.keys)
+			var err error
+			if p.token == "" {
+				err = p.s.cfg.Store.EnrollGroup(ctx, p.keys)
+			} else {
+				p.deployment.Keys = p.keys
+				err = p.finish(ctx, p.keys)
+			}
 			if err == nil {
 				for id := range p.keys {
 					f.entries[id].provisional = false

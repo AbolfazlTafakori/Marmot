@@ -95,3 +95,35 @@ it('adds a backup and persists a draft without SSH', async () => {
   });
   expect(post).not.toHaveBeenCalled();
 });
+
+it('requires explicit upgrade confirmation for the reviewed digest', async () => {
+  vi.spyOn(api, 'GET').mockResolvedValue({
+    data: { revision: 'r2', plans: [plan], installed: { link1: 'old' }, candidate: 'new' },
+    response: new Response(),
+  });
+  const post = vi
+    .spyOn(api, 'POST')
+    .mockResolvedValue({ data: { stage: 'ready' }, response: new Response() });
+  renderWithProviders(<BootstrapPanel fa={false} />);
+  fireEvent.click(screen.getByText(/Install on fresh/));
+  fireEvent.click(await screen.findByText('Review upgrade'));
+  expect(screen.getByText(/Connections may drop/)).toBeVisible();
+  expect(post).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Confirm group upgrade'));
+  expect(await screen.findByText(/Upgrade verified/)).toBeVisible();
+  expect(post).toHaveBeenCalledWith('/fleet/bootstrap', {
+    body: { id: 'link1', revision: 'r2', upgrade: true },
+  });
+});
+
+it('blocks new installs and upgrades while recovery is pending', async () => {
+  vi.spyOn(api, 'GET').mockResolvedValue({
+    data: { revision: 'pending', pending: true, plans: [plan] },
+    response: new Response(),
+  });
+  renderWithProviders(<BootstrapPanel fa={false} />);
+  fireEvent.click(screen.getByText(/Install on fresh/));
+  expect(await screen.findByText(/recovery is pending/)).toBeVisible();
+  expect(screen.getByText('Review installation')).toBeDisabled();
+  expect(screen.queryByText('New group')).not.toBeInTheDocument();
+});

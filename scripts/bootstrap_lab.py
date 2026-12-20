@@ -29,7 +29,8 @@ set -eu
 case "$1" in
  show) echo not-found ;;
  daemon-reload) ;;
- enable)
+ enable|start)
+   if test "$1" = start && test -f /tmp/break-upgrade; then rm /tmp/break-upgrade; exit 1;fi
    unit=/etc/systemd/system/marmot-fleet.service
    systemd-analyze verify "$unit" >/tmp/verify 2>&1 || { cat /tmp/verify; exit 1; }
    if test -f /tmp/fail-start; then exit 1; fi
@@ -41,12 +42,14 @@ case "$1" in
      export MARMOT_NATIVE_UNITS="$MARMOT_MANAGED_UNITS"
    fi
    export SSL_CERT_FILE=/tmp/ca.pem
-   cd "$(mktemp -d)"
+   dir="/var/lib/private/marmot-$(cat /opt/marmot-fleet/attempt)"
+   mkdir -p "$dir"
+   cd "$dir"
    /opt/marmot-fleet/init
    nohup /opt/marmot-fleet/marmot run -config node.toml 9>&- </dev/null >/tmp/node.log 2>&1 &
    echo $! >/tmp/pid ;;
  is-active) kill -0 "$(cat /tmp/pid)" ;;
- disable) if test -f /tmp/pid; then kill "$(cat /tmp/pid)" || true; fi ;;
+ disable|stop) if test -f /tmp/pid; then kill "$(cat /tmp/pid)" || true; fi ;;
  *) exit 1 ;;
 esac
 """
@@ -62,13 +65,26 @@ def request(path,body=None):
  with op.open(req,timeout=180) as resp:return json.load(resp)
 csrf=request('auth/login',{'username':'owner','password':open('/tmp/pass').read().strip()})['csrfToken']
 plan=request('fleet/bootstrap')
-result=request('fleet/bootstrap',{'id':'lab','revision':plan['revision']})
+if 'upgrade' in sys.argv:
+ for _ in range(80):
+  nodes=request('fleet')['nodes']
+  if len(nodes)==3 and all(n['state']=='fresh' for n in nodes) and not plan['pending']:break
+  time.sleep(1)
+  plan=request('fleet/bootstrap')
+ assert plan['candidate']!=plan['installed']['lab']
+result=request('fleet/bootstrap',{'id':'lab','revision':plan['revision'],'upgrade':'upgrade' in sys.argv})
+if 'broken' in sys.argv:
+ assert result=={'stage':'upgrade','host':'backup'},result
+ assert not request('fleet/bootstrap')['pending']
+ print('verified upgrade rollback')
+ sys.exit(0)
 print(result,flush=True)
-if len(sys.argv)>2:
+if 'fail' in sys.argv:
  assert result=={'stage':'start','host':'entry'},result
  assert not request('fleet')['nodes']
  sys.exit(0)
-assert result['stage']=='ready'
+assert result['stage']=='ready',result
+assert request('fleet/bootstrap')['installed']['lab']==plan['candidate']
 nodes=request('fleet')['nodes']
 assert len(nodes)==3 and all(n['state']=='fresh' for n in nodes)
 """
@@ -84,7 +100,7 @@ def main():
         for i in range(4):
             host = network + str(i)
             docker('run', '-d', '--name', host, '--pull=never', '--network', network,
-                   '--entrypoint', '/bin/sleep', image if i else 'golang:1.27', '480')
+                   '--entrypoint', '/bin/sleep', image if i else 'golang:1.27', '900')
             hosts.append(host)
         control, entry, first, spare = hosts
         ips = [docker('inspect', '-f', '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}',
@@ -120,15 +136,73 @@ def main():
         shell(control, 'cd /tmp; cat >config; ./marmot keygen -out key >/dev/null; '
               './marmot admin create -config config -username owner <pass', cfg)
         docker('exec', '-d', control, 'sh', '-ec',
-               'cd /tmp; MARMOT_BOOTSTRAP=/tmp/plan ./marmot run -config config >/tmp/node.log 2>&1')
+               'cd /tmp; echo $$ >/tmp/panel-pid; export MARMOT_BOOTSTRAP=/tmp/plan; exec ./marmot run -config config >/tmp/node.log 2>&1')
         time.sleep(2)
+        if 'crash' in sys.argv:
+            docker('exec','-d',control,'sh','-ec','python3 /tmp/check.py '+url+' >/tmp/aborted 2>&1')
+            for _ in range(90):
+                if shell(first, 'if test -f /opt/marmot-fleet/identity.key; then echo ready; fi').strip():
+                    break
+                time.sleep(0.3)
+            else:
+                raise AssertionError('no in-progress operation')
+            shell(control,'kill -KILL "$(cat /tmp/panel-pid)"')
+            time.sleep(1)
+            docker('exec','-d',control,'sh','-ec',
+                   'cd /tmp; echo $$ >/tmp/panel-pid; export MARMOT_BOOTSTRAP=/tmp/plan; exec ./marmot run -config config >/tmp/node.log 2>&1')
+            for _ in range(60):
+                if shell(first, 'if test -f /opt/marmot-fleet.failed-*/attempt; then echo restored; fi').strip():
+                    break
+                time.sleep(1)
+            else:
+                raise AssertionError('recovery incomplete')
+            time.sleep(2)
+            for host in hosts[1:]:
+                shell(host,'test ! -e /opt/marmot-fleet')
+            print('verified automatic rollback after controller process kill')
         shell(entry, 'touch /tmp/fail-start')
         print('injected start failure', shell(control, 'python3 /tmp/check.py ' + url + ' fail').decode())
         for host in hosts[1:]:
             shell(host, 'test ! -e /etc/systemd/system/marmot-fleet.service; '
-                  'test ! -e /opt/marmot-fleet; test -f /opt/marmot-fleet.failed-*/attempt')
+                  'test ! -e /opt/marmot-fleet; ls /opt/marmot-fleet.failed-*/attempt >/dev/null')
         shell(entry, 'rm /tmp/fail-start')
         print(shell(control, 'python3 /tmp/check.py ' + url).decode())
+        if 'upgrade' in sys.argv:
+            if '--candidate' in sys.argv:
+                candidate = Path(sys.argv[sys.argv.index('--candidate') + 1]).resolve()
+                docker('cp', str(candidate), control + ':/tmp/candidate')
+            else:
+                shell(control, 'cd /tmp; cp marmot candidate; printf x >>candidate')
+            inv['binary']='/tmp/candidate'
+            inv['sha256']=shell(control,'sha256sum /tmp/candidate').decode().split()[0]
+            shell(control,'cat >/tmp/plan; kill -KILL "$(cat /tmp/panel-pid)"',json.dumps(inv).encode())
+            docker('exec','-d',control,'sh','-ec','cd /tmp; echo $$ >/tmp/panel-pid; export MARMOT_BOOTSTRAP=/tmp/plan; exec ./marmot run -config config >/tmp/node.log 2>&1')
+            time.sleep(2)
+            shell(spare,'touch /tmp/break-upgrade')
+            print(shell(control,'python3 /tmp/check.py '+url+' upgrade broken').decode())
+            assert shell(spare,'sha256sum /opt/marmot-fleet/marmot').decode().split()[0]==digest
+            if 'crash' in sys.argv:
+                docker('exec','-d',control,'sh','-ec','python3 /tmp/check.py '+url+' upgrade >/tmp/restart 2>&1')
+                for _ in range(90):
+                    if shell(spare,'sha256sum /opt/marmot-fleet/marmot').decode().split()[0]==inv['sha256']:
+                        break
+                    time.sleep(0.5)
+                else:
+                    raise AssertionError('candidate never activated')
+                shell(control,'kill -KILL "$(cat /tmp/panel-pid)"')
+                time.sleep(1)
+                docker('exec','-d',control,'sh','-ec',
+                       'cd /tmp; MARMOT_BOOTSTRAP=/tmp/plan ./marmot run -config config >/tmp/node.log 2>&1')
+                for _ in range(90):
+                    if shell(spare,'sha256sum /opt/marmot-fleet/marmot').decode().split()[0]==digest:
+                        break
+                    time.sleep(1)
+                else:
+                    raise AssertionError('rollback after controller crash failed')
+                print('verified previous binary after interrupted upgrade')
+            print('rolling upgrade',shell(control,'python3 /tmp/check.py '+url+' upgrade').decode())
+            for h in hosts[1:]:
+                assert shell(h,'sha256sum /opt/marmot-fleet/marmot').decode().split()[0]==inv['sha256']
         for h in (first, spare):
             docker('exec', '-d', h, 'openssl', 's_server', '-accept', '127.0.0.1:26000',
                    '-nocert', '-quiet', '-rev', '-psk', 'abcd', '-tls1_2')

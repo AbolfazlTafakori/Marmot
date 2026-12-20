@@ -1,0 +1,135 @@
+package provision
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"regexp"
+	"slices"
+	"time"
+)
+
+// Deployment pins a successful install independently of mutable panel drafts.
+type Deployment struct {
+	Plan    Plan
+	Attempt string
+	Digest  string
+	Keys    map[string]string
+}
+
+// Operation is persisted before mutation. Upgrade rollback always uses
+// the previous committed digest, even after the controller binary changes.
+type Operation struct {
+	Before  Deployment
+	Token   string
+	Target  string
+	Upgrade bool
+}
+
+var tokenPattern = regexp.MustCompile("^[A-Za-z0-9]{20,64}$")
+
+// Valid prevents corrupted journal data from reaching the SSH process.
+func (op Operation) Valid(self string) bool {
+	d := op.Before
+	return d.Plan.Validate(self) == nil && tokenPattern.MatchString(op.Token) && tokenPattern.MatchString(d.Attempt) && digest.MatchString(op.Target) && digest.MatchString(d.Digest) &&
+		((op.Upgrade && op.Token != d.Attempt && op.Target != d.Digest) || (!op.Upgrade && op.Token == d.Attempt && op.Target == d.Digest))
+}
+
+// Updater ensures only a matching managed installation can be changed.
+type Updater interface {
+	Inspect(context.Context, Host, Operation) error
+	Replace(context.Context, Host, Operation, []byte) error
+	Restore(context.Context, Host, Operation) error
+}
+
+// Journal guards operations with durable intent, signed health and atomic commit.
+type Journal interface {
+	Begin(context.Context, Operation) error
+	Healthy(context.Context, Host, Deployment) error
+	Complete(context.Context, Operation) error
+}
+
+// Order restarts lower priority exits before primary, then entries.
+func (d Deployment) Order() []Host {
+	nodes := slices.Clone(d.Plan.Exits)
+	slices.Reverse(nodes)
+	return append(nodes, d.Plan.Entries...)
+}
+
+// Upgrade rolls back all touched nodes if a replacement, report or commit fails.
+func (v *Inventory) Upgrade(ctx context.Context, d Deployment, r Updater, j Journal) (result Result) {
+	result.Stage = "binary"
+	binary, err := v.binary()
+	if err != nil {
+		return
+	}
+	op := Operation{Before: d, Token: rand.Text(), Target: v.Digest, Upgrade: true}
+	result.Stage = "preflight"
+	if !op.Valid("") {
+		return
+	}
+	nodes := d.Order()
+	for _, h := range nodes {
+		result.Host = h.ID
+		if r.Inspect(ctx, h, op) != nil {
+			return
+		}
+	}
+	result.Host = ""
+	if j.Begin(ctx, op) != nil {
+		return
+	}
+	var touched []Host
+	defer func() {
+		if result.Stage != "ready" {
+			result.Unconfirmed = undo(context.Background(), touched, func(c context.Context, h Host) error { return r.Restore(c, h, op) })
+		}
+	}()
+	for _, h := range nodes {
+		result.Stage = "upgrade"
+		result.Host = h.ID
+		touched = append(touched, h)
+		if r.Replace(ctx, h, op, binary) != nil {
+			return
+		}
+		result.Stage = "verify"
+		if j.Healthy(ctx, h, d) != nil {
+			return
+		}
+	}
+	result.Host = ""
+	if j.Complete(ctx, op) != nil {
+		return
+	}
+	result.Stage = "ready"
+	return
+}
+
+func undo(parent context.Context, nodes []Host, fn func(context.Context, Host) error) []string {
+	var failed []string
+	for i := len(nodes) - 1; i >= 0; i-- {
+		h := nodes[i]
+		ctx, cancel := context.WithTimeout(parent, 30*time.Second)
+		err := fn(ctx, h)
+		cancel()
+		if err != nil {
+			failed = append(failed, h.ID)
+		}
+	}
+	return failed
+}
+
+// Recover is idempotent and safe to repeat across process restarts.
+func (op Operation) Recover(ctx context.Context, self string, r Remote) ([]string, error) {
+	if !op.Valid(self) {
+		return nil, errors.New("invalid deployment journal")
+	}
+	if op.Upgrade {
+		u, ok := r.(Updater)
+		if !ok {
+			return nil, errors.New("updater unavailable")
+		}
+		return undo(ctx, op.Before.Order(), func(c context.Context, h Host) error { return u.Restore(c, h, op) }), nil
+	}
+	return undo(ctx, op.Before.Plan.hosts(), func(c context.Context, h Host) error { return r.Rollback(c, h, op.Token) }), nil
+}

@@ -523,6 +523,11 @@ export interface paths {
                     content: {
                         "application/json": {
                             revision: string;
+                            candidate?: string;
+                            installed?: {
+                                [key: string]: string;
+                            };
+                            pending?: boolean;
                             modes?: string[];
                             managed?: string[];
                             devices?: string[];
@@ -585,6 +590,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        upgrade?: boolean;
                         id: string;
                         revision: string;
                     };
@@ -2634,7 +2640,7 @@ export interface components {
         };
         BootstrapResult: {
             /** @enum {string} */
-            stage: "binary" | "preflight" | "identity" | "config" | "enroll" | "start" | "verify" | "ready";
+            stage: "binary" | "preflight" | "identity" | "config" | "enroll" | "start" | "upgrade" | "verify" | "ready";
             host?: string;
             unconfirmed?: string[];
         };

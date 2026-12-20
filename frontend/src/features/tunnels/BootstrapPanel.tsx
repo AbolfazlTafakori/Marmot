@@ -11,6 +11,7 @@ const steps: Record<Schemas['BootstrapResult']['stage'], [string, string]> = {
   config: ['اعتبارسنجی تنظیمات', 'Configuration'],
   enroll: ['ثبت موقت سرورها', 'Enrollment'],
   start: ['راه‌اندازی سرویس', 'Service startup'],
+  upgrade: ['ارتقای سرویس', 'Service upgrade'],
   verify: ['تأیید گزارش امضاشده و مسیرها', 'Signed status and route verification'],
   ready: ['گروه نصب و اتصال ورودی‌ها تأیید شد', 'Group installed and entry tunnels verified'],
 };
@@ -22,10 +23,12 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
   const plans = useQuery({
     queryKey: ['bootstrap-plans'],
     enabled: open,
+    refetchInterval: (query) => (query.state.data?.pending ? 5000 : false),
     queryFn: () => call(api.GET('/fleet/bootstrap')),
   });
   const deploy = useMutation({
-    mutationFn: (body: { id: string; revision: string }) => call(api.POST('/fleet/bootstrap', { body })),
+    mutationFn: (body: { id: string; revision: string; upgrade?: boolean }) =>
+      call(api.POST('/fleet/bootstrap', { body })),
     retry: false,
     onSettled: () => {
       setReview(null);
@@ -47,13 +50,18 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
         }}
       >
         {open ? '− ' : '+ '}
-        {fa ? 'نصب گروهی روی سرورهای خالی' : 'Install on fresh servers'}
+        {fa ? 'نصب گروهی روی سرورهای خالی و ارتقای گروه‌ها' : 'Install on fresh servers or upgrade groups'}
       </button>
       {open && (
         <div className="mt-3 space-y-3">
           <ErrorMessage error={plans.error ?? deploy.error} />
           {plans.isLoading && <Loading />}
-          {data?.revision && (
+          {data?.pending && (
+            <p role="status">
+              {fa ? 'عملیات گروهی در حال اجرا یا بازیابی است.' : 'A deployment or recovery is pending.'}
+            </p>
+          )}
+          {data?.revision && !data.pending && (
             <DeploymentEditor
               fa={fa}
               revision={data.revision}
@@ -70,6 +78,8 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
             </p>
           )}
           {data?.plans.map((p) => {
+            const installed = data.installed?.[p.id];
+            const current = installed && installed === data.candidate;
             const selected = review?.id === p.id && review.revision === data.revision;
             return (
               <div key={p.id} className="space-y-2 border-t border-zinc-300 pt-3 dark:border-zinc-700">
@@ -112,30 +122,58 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
                       : 'Requires network administration on destination hosts'}
                   </p>
                 )}
-                {!selected ? (
+                {installed && (
+                  <p dir="ltr" className="break-all text-xs">
+                    SHA256 {installed}
+                    {!current && <> → {data.candidate}</>}
+                  </p>
+                )}
+                {current ? (
+                  <p>{fa ? 'نسخهٔ تأییدشده نصب است' : 'Approved build installed'}</p>
+                ) : !selected ? (
                   <Button
-                    disabled={deploy.isPending}
+                    disabled={deploy.isPending || !!data.pending}
                     onClick={() => {
                       deploy.reset();
                       setReview({ id: p.id, revision: data.revision });
                     }}
                   >
-                    {fa ? 'بازبینی نصب' : 'Review installation'}
+                    {installed
+                      ? fa
+                        ? 'بازبینی ارتقا'
+                        : 'Review upgrade'
+                      : fa
+                        ? 'بازبینی نصب'
+                        : 'Review installation'}
                   </Button>
                 ) : (
                   <div className="space-y-2">
                     <p>
-                      {fa
-                        ? 'روی همهٔ میزبان‌های بالا با SSH سرویس جدید نصب و فعال می‌شود. پورت ورودی روی همهٔ آدرس‌های IPv4 در دسترس خواهد بود. تا پایان تأیید، صفحه را باز نگه دارید.'
-                        : 'SSH will install and enable a new service on all listed hosts. The entry port listens on all IPv4 interfaces. Keep this page open until verified.'}
+                      {installed
+                        ? fa
+                          ? 'اول پشتیبان‌ها، سپس خروجی اصلی و ورودی‌ها راه‌اندازی مجدد می‌شوند. احتمال قطع نشست وجود دارد. تا پایان عملیات صفحه را باز نگه دارید.'
+                          : 'Backups, primary and entries will restart in order. Connections may drop. Keep this page open.'
+                        : fa
+                          ? 'روی همهٔ میزبان‌های بالا با SSH سرویس جدید نصب و فعال می‌شود. پورت ورودی روی همهٔ آدرس‌های IPv4 در دسترس خواهد بود. تا پایان تأیید، صفحه را باز نگه دارید.'
+                          : 'SSH will install and enable a new service on all listed hosts. The entry port listens on all IPv4 interfaces. Keep this page open until verified.'}
                     </p>
                     <Button
-                      disabled={deploy.isPending || plans.isFetching}
+                      disabled={deploy.isPending || plans.isFetching || !!data.pending}
                       onClick={() => {
-                        deploy.mutate({ id: p.id, revision: data.revision });
+                        deploy.mutate({
+                          id: p.id,
+                          revision: data.revision,
+                          ...(installed ? { upgrade: true } : {}),
+                        });
                       }}
                     >
-                      {fa ? 'تأیید و نصب گروه' : 'Confirm and install group'}
+                      {installed
+                        ? fa
+                          ? 'تأیید ارتقای گروه'
+                          : 'Confirm group upgrade'
+                        : fa
+                          ? 'تأیید و نصب گروه'
+                          : 'Confirm and install group'}
                     </Button>
                     <button
                       type="button"
@@ -154,14 +192,32 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
           })}
           {deploy.isPending && (
             <p role="status">
-              {fa ? 'در حال نصب و بررسی گزارش‌های زنده…' : 'Installing and verifying live reports…'}
+              {deploy.variables.upgrade
+                ? fa
+                  ? 'در حال ارتقای مرحله‌ای و بررسی اتصال هر سرور…'
+                  : 'Upgrading one host at a time and checking connectivity…'
+                : fa
+                  ? 'در حال نصب و بررسی گزارش‌های زنده…'
+                  : 'Installing and verifying live reports…'}
             </p>
           )}
           {result && (
             <div role={result.stage === 'ready' ? 'status' : 'alert'}>
               <bdi>{deploy.variables.id}</bdi> ·{' '}
-              {result.stage !== 'ready' && (fa ? 'نصب تکمیل نشد · ' : 'Installation incomplete · ')}
-              {steps[result.stage][fa ? 0 : 1]} <bdi>{result.host}</bdi>
+              {result.stage !== 'ready' &&
+                (deploy.variables.upgrade
+                  ? fa
+                    ? 'ارتقا تکمیل نشد · '
+                    : 'Upgrade incomplete · '
+                  : fa
+                    ? 'نصب تکمیل نشد · '
+                    : 'Installation incomplete · ')}
+              {result.stage === 'ready' && deploy.variables.upgrade
+                ? fa
+                  ? 'ارتقا تأیید شد'
+                  : 'Upgrade verified'
+                : steps[result.stage][fa ? 0 : 1]}{' '}
+              <bdi>{result.host}</bdi>
               {!!result.unconfirmed?.length && (
                 <p>
                   {fa ? 'بازگشت تأیید نشد' : 'Rollback unconfirmed'} · {result.unconfirmed.join(', ')}
