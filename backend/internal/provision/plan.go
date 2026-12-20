@@ -1,0 +1,185 @@
+// Package provision installs a reviewed group of new Linux nodes. HTTP
+// clients can select an inventory revision, never supply shell arguments.
+package provision
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/netip"
+	"net/url"
+	"os"
+	"regexp"
+	"strings"
+
+	"marmot/internal/config"
+	"marmot/internal/core"
+)
+
+// Host is an approved endpoint. Exit ordering determines failover priority.
+type Host struct {
+	ID      string `json:"id"`
+	IP      string `json:"ip"`
+	SSHPort uint16 `json:"sshPort"`
+}
+
+// Plan contains only fields that are safe to show to the panel owner.
+type Plan struct {
+	ID            string `json:"id"`
+	Entries       []Host `json:"entries"`
+	Exits         []Host `json:"exits"`
+	TransportPort uint16 `json:"transportPort"`
+	ListenPort    uint16 `json:"listenPort"`
+	TargetPort    uint16 `json:"targetPort"`
+}
+
+// Inventory is local administrator configuration. Never serialize it to a panel.
+type Inventory struct {
+	Controller string `json:"controller"`
+	Identity   string `json:"identity"`
+	KnownHosts string `json:"knownHosts"`
+	Binary     string `json:"binary"`
+	Digest     string `json:"sha256"`
+	Plans      []Plan `json:"plans"`
+	Revision   string `json:"-"`
+}
+
+var cleanPath = regexp.MustCompile("^/[a-zA-Z0-9_./-]+$")
+var digest = regexp.MustCompile("^[0-9a-f]{64}$")
+var controller = regexp.MustCompile(`^https://[a-zA-Z0-9.:\[\]-]+(/[a-zA-Z0-9._/-]*)?$`)
+
+// Load pins the exact inventory revision offered for review.
+func Load(path, self string) (*Inventory, error) {
+	if path == "" {
+		return nil, nil
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	data, err := io.ReadAll(io.LimitReader(f, 65537))
+	if err != nil || len(data) > 65536 {
+		return nil, errors.New("cannot read provisioning inventory")
+	}
+	var v Inventory
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&v) != nil || dec.Decode(new(any)) != io.EOF {
+		return nil, errors.New("invalid provisioning inventory")
+	}
+	u, err := url.Parse(v.Controller)
+	if err != nil || u.Hostname() == "" || !controller.MatchString(v.Controller) || !digest.MatchString(v.Digest) || len(v.Plans) == 0 || len(v.Plans) > 64 {
+		return nil, errors.New("invalid provisioning controller, binary digest or plan count")
+	}
+	for _, p := range []string{v.Identity, v.KnownHosts, v.Binary} {
+		if !cleanPath.MatchString(p) {
+			return nil, errors.New("invalid provisioning path")
+		}
+	}
+	seen := map[string]bool{}
+	for _, p := range v.Plans {
+		if seen[p.ID] {
+			return nil, errors.New("duplicate provisioning plan")
+		}
+		seen[p.ID] = true
+		if err := p.validate(self); err != nil {
+			return nil, fmt.Errorf("plan %s: %w", p.ID, err)
+		}
+	}
+	v.Revision = fmt.Sprintf("%x", sha256.Sum256(data))
+	return &v, nil
+}
+
+func (p Plan) validate(self string) error {
+	if _, err := core.ParseNodeID(p.ID); err != nil || len(p.Entries) == 0 || len(p.Exits) == 0 || len(p.Entries)+len(p.Exits) > 16 {
+		return errors.New("need a tunnel ID and 2 to 16 servers on two sides")
+	}
+	seen := map[string]bool{self: true}
+	ports := map[uint16]bool{7443: true}
+	for _, port := range []uint16{p.TransportPort, p.TransportPort + 1, p.ListenPort, p.TargetPort} {
+		if port < 1024 || ports[port] {
+			return errors.New("use distinct unprivileged ports excluding the panel")
+		}
+		ports[port] = true
+	}
+	for _, h := range p.hosts() {
+		ip, err := netip.ParseAddr(h.IP)
+		_, idErr := core.ParseNodeID(h.ID)
+		if err != nil || idErr != nil || !ip.IsGlobalUnicast() || ip.Is4In6() || ip.Zone() != "" || ip.String() != h.IP || seen[h.ID] || seen[h.IP] || h.SSHPort == 0 || ports[h.SSHPort] {
+			return errors.New("invalid or duplicate host, address or SSH port")
+		}
+		seen[h.ID], seen[h.IP] = true, true
+	}
+	return nil
+}
+
+func (p Plan) hosts() []Host { return append(append([]Host{}, p.Exits...), p.Entries...) }
+
+// Config builds one side with public keys only. The identity never leaves its host.
+func (p Plan) Config(h Host, keys map[string]string) ([]byte, error) {
+	exit := false
+	for _, x := range p.Exits {
+		if x.ID == h.ID {
+			exit = true
+		}
+	}
+	var b, members strings.Builder
+	fmt.Fprintf(&b, `schema_version = 2
+[node]
+id = %q
+role = "relay"
+identity_key_file = "identity.key"
+[api]
+listen = "127.0.0.1:7443"
+data_dir = "."
+[panel_integration]
+target_host = "127.0.0.1"
+preserve_client_ip = "none"
+[session]
+version = 2
+probe_interval = "500ms"
+`, h.ID)
+	peers, role, bind := p.Exits, "exit", "0.0.0.0"
+	if exit {
+		peers, role, bind = p.Entries, "entry", "127.0.0.1"
+		for offset, t := range []string{"tcp", "udp"} {
+			fmt.Fprintf(&b, "[[transport_listen]]\ntransport = %q\nport = %d\n", t, int(p.TransportPort)+offset)
+		}
+	}
+	for i, peer := range peers {
+		fmt.Fprintf(&b, "[[peers]]\nid = %q\npublic_key = %q\n", peer.ID, keys[peer.ID])
+		if !exit {
+			family := "ipv4_pool"
+			if netip.MustParseAddr(peer.IP).Is6() {
+				family = "ipv6_pool"
+			}
+			fmt.Fprintf(&b, "%s = [%q]\n", family, peer.IP)
+			for offset, t := range []string{"tcp", "udp"} {
+				fmt.Fprintf(&b, "[[peers.endpoints]]\ntransport = %q\nports = [%d]\n", t, int(p.TransportPort)+offset)
+			}
+		}
+		fmt.Fprintf(&members, "[[tunnels.members]]\npeer_id = %q\nrole = %q\npriority = %d\n", peer.ID, role, i+1)
+	}
+	fmt.Fprintf(&b, `[[tunnels]]
+id = %q
+mode = "relay"
+[tunnels.policy]
+routing = "standby"
+target_active_lanes = 2
+max_total_lanes = 2
+%s[[tunnels.services]]
+id = "app"
+kind = "port"
+bind = %q
+port = %d
+target_port = %d
+protocols = ["tcp","udp"]
+`, p.ID, members.String(), bind, p.ListenPort, p.TargetPort)
+	raw := []byte(b.String())
+	_, err := config.Parse(raw)
+	return raw, err
+}

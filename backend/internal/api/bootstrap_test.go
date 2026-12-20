@@ -1,0 +1,167 @@
+package api
+
+import (
+	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"marmot/internal/config"
+	"marmot/internal/crypto"
+	"marmot/internal/provision"
+	"marmot/internal/store"
+)
+
+type testDeployment struct {
+	t       *testing.T
+	manager *Server
+	ids     map[string]*crypto.Identity
+	calls   int
+}
+
+func (d *testDeployment) Check(context.Context, provision.Host) error { d.calls++; return nil }
+func (d *testDeployment) Prepare(_ context.Context, h provision.Host, _ string, _ []byte) (string, error) {
+	id, err := crypto.GenerateIdentity()
+	if err != nil {
+		return "", err
+	}
+	d.ids[h.ID] = id
+	return config.FormatPublicKey(id.PublicKey()), nil
+}
+func (d *testDeployment) Configure(_ context.Context, _ provision.Host, _ string, b []byte) error {
+	_, err := config.Parse(b)
+	return err
+}
+func (d *testDeployment) Start(_ context.Context, h provision.Host, _ string) error {
+	f := d.manager.fleet
+	f.mu.RLock()
+	nonce := f.entries[h.ID].nonce
+	f.mu.RUnlock()
+	now := d.manager.now()
+	r := fleetReport{ID: h.ID, At: now.Unix(), Running: true, Connected: 1, Sessions: 2, Tunnels: 1, Ready: 1, Challenge: nonce}
+	sig := d.ids[h.ID].Sign(r.message())
+	if !f.accept(signedReport{Report: r, Signature: sig}, now) {
+		d.t.Error("signed report refused")
+	}
+	return nil
+}
+func (d *testDeployment) Rollback(context.Context, provision.Host, string) error {
+	d.t.Error("unexpected rollback")
+	return nil
+}
+
+func TestMultipleLanesCannotMaskMissingPeer(t *testing.T) {
+	m := newFixture(t)
+	p := pendingFleet{s: m.srv}
+	plan := provision.Plan{Entries: []provision.Host{{ID: "in"}}, Exits: []provision.Host{{ID: "main"}, {ID: "backup"}}}
+	keys := map[string]string{}
+	for _, id := range []string{"in", "main", "backup"} {
+		key, err := crypto.GenerateIdentity()
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys[id] = config.FormatPublicKey(key.PublicKey())
+	}
+	if err := p.Reserve(keys); err != nil {
+		t.Fatal(err)
+	}
+	defer p.Release()
+	f := m.srv.fleet
+	if rows, _ := f.views(m.srv.now()); len(rows) != 0 {
+		t.Fatal("uncommitted identities visible")
+	}
+	f.mu.Lock()
+	for _, e := range f.entries {
+		e.seen = m.srv.now()
+		e.report = &fleetReport{Running: true, Sessions: 2, Connected: 1, Tunnels: 1, Ready: 1}
+	}
+	f.mu.Unlock()
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if err := p.Commit(ctx, plan); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("incomplete group: %v", err)
+	}
+	if rows, err := m.store.FleetKeys(t.Context()); err != nil || len(rows) != 0 {
+		t.Fatal(rows, err)
+	}
+	f.mu.Lock()
+	f.entries["in"].report.Connected = 2
+	f.mu.Unlock()
+	if err := p.Commit(t.Context(), plan); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestBootstrapOwnerAndEnrollment(t *testing.T) {
+	m := newFixture(t)
+	m.addAdmin("reader", ownerPassword, store.RoleViewer)
+	path := "/api/v1/fleet/bootstrap"
+	bin := filepath.Join(t.TempDir(), "marmot")
+	if err := os.WriteFile(bin, []byte("test"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	plan := provision.Plan{ID: "pair", Entries: []provision.Host{{ID: "entry", IP: "192.0.2.1", SSHPort: 22}}, Exits: []provision.Host{{ID: "exit", IP: "198.51.100.1", SSHPort: 22}}, ListenPort: 9000, TransportPort: 19000, TargetPort: 8443}
+	d := &testDeployment{t: t, manager: m.srv, ids: map[string]*crypto.Identity{}}
+	m.srv.bootstrap.inventory = &provision.Inventory{Plans: []provision.Plan{plan}, Revision: "review", Binary: bin, Digest: fmt.Sprintf("%x", sha256.Sum256([]byte("test")))}
+	m.srv.bootstrap.remote = d
+	body := map[string]string{"id": "pair", "revision": "review"}
+	if code := m.login("root", ownerPassword).do("POST", path, body, nil); code != 403 {
+		t.Fatal(code)
+	}
+	tls := httptest.NewTLSServer(m.srv.Handler())
+	defer tls.Close()
+	login := func(user string) *client {
+		c := m.anon()
+		cp := *m
+		cp.ts = tls
+		c.f = &cp
+		c.hc.Transport = tls.Client().Transport
+		var me meView
+		if code := c.do("POST", "/api/v1/auth/login", loginRequest{Username: user, Password: ownerPassword}, &me); code != 200 {
+			t.Fatal(code)
+		}
+		c.csrf = me.CSRFToken
+		return c
+	}
+	reader := login("reader")
+	for _, verb := range []string{"GET", "POST"} {
+		if code := reader.do(verb, path, nil, nil); code != 403 {
+			t.Fatal(code)
+		}
+	}
+	owner := login("root")
+	var review struct {
+		Revision string
+		Plans    []provision.Plan
+	}
+	if code := owner.do(http.MethodGet, path, nil, &review); code != 200 || len(review.Plans) != 1 || review.Revision != "review" {
+		t.Fatal(code, review)
+	}
+	body["revision"] = "stale"
+	if code := owner.do("POST", path, body, nil); code != 409 {
+		t.Fatal(code)
+	}
+	body["revision"] = "review"
+	body["command"] = "not allowed"
+	if code := owner.do("POST", path, body, nil); code != 400 || d.calls != 0 {
+		t.Fatal(code)
+	}
+	delete(body, "command")
+	var result provision.Result
+	if code := owner.do("POST", path, body, &result); code != 200 || result.Stage != "ready" {
+		t.Fatalf("HTTP %d: %+v", code, result)
+	}
+	keys, err := m.store.FleetKeys(t.Context())
+	if err != nil || len(keys) != 2 {
+		t.Fatal(keys, err)
+	}
+	if code := owner.do("POST", path, body, nil); code != 409 || d.calls != 2 {
+		t.Fatal(code, d.calls)
+	}
+}

@@ -213,6 +213,44 @@ paths:
               schema: { $ref: '#/components/schemas/ManagedUnit' }
         '409': { description: Service changed or busy }
         '502': { description: State could not be confirmed }
+  /fleet/bootstrap:
+    get:
+      summary: Review preconfigured Linux deployment plans (owner)
+      responses:
+        '200':
+          description: Plans enabled on this HTTPS controller
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revision, plans]
+                properties:
+                  revision: { type: string }
+                  plans:
+                    type: array
+                    items: { $ref: '#/components/schemas/BootstrapPlan' }
+    post:
+      summary: Install a reviewed group and confirm signed status reports (owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [id, revision]
+              properties:
+                id: { type: string }
+                revision: { type: string }
+      responses:
+        '200':
+          description: Installation outcome. Only ready means verified success.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BootstrapResult' }
+        '400': { description: Invalid selection }
+        '403': { description: Owner and enabled HTTPS deployment required }
+        '409': { description: Stale plan, concurrent operation or registered node }
   /fleet:
     get:
       summary: Read enrolled remote health and local reporting state
@@ -1337,6 +1375,34 @@ components:
         rateBps: { type: integer }
         quotaExceeded: { type: boolean }
 
+    BootstrapHost:
+      type: object
+      required: [id, ip, sshPort]
+      properties:
+        id: { type: string }
+        ip: { type: string }
+        sshPort: { type: integer }
+    BootstrapPlan:
+      type: object
+      required: [id, entries, exits, transportPort, listenPort, targetPort]
+      properties:
+        id: { type: string }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/BootstrapHost' }
+        exits:
+          type: array
+          items: { $ref: '#/components/schemas/BootstrapHost' }
+        transportPort: { type: integer }
+        listenPort: { type: integer }
+        targetPort: { type: integer }
+    BootstrapResult:
+      type: object
+      required: [stage]
+      properties:
+        stage: { type: string, enum: [binary, preflight, identity, config, enroll, start, verify, ready] }
+        host: { type: string }
+        unconfirmed: { type: array, items: { type: string } }
     FleetIdentity:
       type: object
       required: [id, publicKey]

@@ -1,6 +1,9 @@
 package store
 
-import "context"
+import (
+	"context"
+	"database/sql"
+)
 
 // FleetKeys returns the public identities enrolled for health reports.
 func (s *Store) FleetKeys(ctx context.Context) (map[string]string, error) {
@@ -44,4 +47,16 @@ func (s *Store) ForgetNode(ctx context.Context, id, key string) error {
 		return ErrNotFound
 	}
 	return err
+}
+
+// EnrollGroup persists the complete installation or none of its identities.
+func (s *Store) EnrollGroup(ctx context.Context, keys map[string]string) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		for id, key := range keys {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO fleet_nodes(id,public_key) VALUES (?,?)", id, key); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }

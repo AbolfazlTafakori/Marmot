@@ -60,9 +60,15 @@ func (s *Server) pushReport(parent context.Context, client *http.Client) error {
 	}
 	st := s.cfg.Node.Snapshot()
 	report := fleetReport{ID: st.NodeID, At: s.now().Unix(), Version: st.Version, Running: st.Running, Challenge: challenge}
+	// Older controllers require the original signed payload. Only include
+	// the distinct peer count when requested during group enrollment.
+	checkPeers := res.Header.Get("Marmot-Fleet-Check") == "peers"
 	for i := range st.Peers {
 		sessions := st.Peers[i].Sessions
 		report.Sessions += len(sessions)
+		if checkPeers && len(sessions) > 0 {
+			report.Connected++
+		}
 		for j := range sessions {
 			report.Streams += sessions[j].Streams
 		}

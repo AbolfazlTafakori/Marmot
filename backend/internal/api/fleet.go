@@ -33,6 +33,7 @@ type fleetReport struct {
 	Version   string `json:"version"`
 	Running   bool   `json:"running"`
 	Sessions  int    `json:"sessions"`
+	Connected int    `json:"connected,omitempty"`
 	Streams   int    `json:"streams"`
 	Tunnels   int    `json:"tunnels"`
 	Ready     int    `json:"ready"`
@@ -49,10 +50,11 @@ func (r fleetReport) message() []byte {
 }
 
 type fleetEntry struct {
-	key    ed25519.PublicKey
-	nonce  string
-	report *fleetReport
-	seen   time.Time
+	provisional bool
+	key         ed25519.PublicKey
+	nonce       string
+	report      *fleetReport
+	seen        time.Time
 }
 
 type fleetRegistry struct {
@@ -96,6 +98,9 @@ func (f *fleetRegistry) views(now time.Time) ([]fleetView, int64) {
 	defer f.mu.RUnlock()
 	out := make([]fleetView, 0, len(f.entries))
 	for id, n := range f.entries {
+		if n.provisional {
+			continue
+		}
 		v := fleetView{fleetIdentity: fleetIdentity{id, config.FormatPublicKey(n.key)}, State: "pending"}
 		if n.report != nil {
 			v.LastSeen = n.seen.Unix()
@@ -105,6 +110,7 @@ func (f *fleetRegistry) views(now time.Time) ([]fleetView, int64) {
 			}
 			copyReport := *n.report
 			copyReport.Challenge = ""
+			copyReport.Connected = 0
 			v.Report = &copyReport
 		}
 		out = append(out, v)
@@ -135,6 +141,11 @@ func (s *Server) enrollFleet(w http.ResponseWriter, r *http.Request, a *authCtx)
 	}
 	f := s.fleet
 	f.mu.Lock()
+	if e := f.entries[req.ID]; e != nil && e.provisional {
+		f.mu.Unlock()
+		writeError(w, 409, "busy", "installation pending")
+		return
+	}
 	err = s.cfg.Store.EnrollNode(r.Context(), req.ID, req.Key)
 	if err == nil {
 		f.entries[req.ID] = &fleetEntry{key: key, nonce: rand.Text()}
@@ -187,6 +198,9 @@ func (s *Server) fleetChallenge(w http.ResponseWriter, r *http.Request) {
 	s.fleet.mu.RLock()
 	if n := s.fleet.entries[r.PathValue("nodeId")]; n != nil {
 		nonce = n.nonce
+		if n.provisional {
+			w.Header().Set("Marmot-Fleet-Check", "peers")
+		}
 	}
 	s.fleet.mu.RUnlock()
 	w.Header().Set("Cache-Control", "no-store")
@@ -216,7 +230,7 @@ func (s *Server) receiveReport(w http.ResponseWriter, r *http.Request) {
 
 func (f *fleetRegistry) accept(msg signedReport, now time.Time) bool {
 	r := msg.Report
-	if r.At < now.Add(-time.Minute).Unix() || r.At > now.Add(time.Minute).Unix() || len(r.Version) > 128 || r.Sessions < 0 || r.Streams < 0 || r.Ready < 0 || r.Ready > r.Tunnels {
+	if r.At < now.Add(-time.Minute).Unix() || r.At > now.Add(time.Minute).Unix() || len(r.Version) > 128 || r.Connected < 0 || r.Connected > r.Sessions || r.Sessions < 0 || r.Streams < 0 || r.Ready < 0 || r.Ready > r.Tunnels {
 		return false
 	}
 	f.mu.RLock()

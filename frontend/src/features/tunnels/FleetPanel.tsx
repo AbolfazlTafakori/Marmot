@@ -1,3 +1,4 @@
+import { BootstrapPanel } from './BootstrapPanel';
 import { fleetAlert } from './fleetAlert';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -84,6 +85,7 @@ export function FleetPanel({ fa, owner }: { fa: boolean; owner: boolean }) {
                   ? 'ارسال گزارش از این گره خاموش است.'
                   : 'Reporting from this node is off.'}
             </p>
+            {owner && <BootstrapPanel fa={fa} />}
             {owner && (
               <details>
                 <summary className="cursor-pointer">

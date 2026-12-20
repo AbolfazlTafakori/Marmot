@@ -50,6 +50,7 @@ const (
 
 // Server serves the panel API.
 type Server struct {
+	bootstrap bootstrapState
 	units     *unitRegistry
 	fleet     *fleetRegistry
 	cfg       Config
@@ -109,6 +110,9 @@ func New(cfg Config) (*Server, error) {
 		}
 	}
 	s.fleet = fleet
+	if err := s.loadBootstrap(); err != nil {
+		return nil, err
+	}
 	s.traffic = newTrafficSampler(cfg.Node, cfg.Store, log)
 	s.handler = s.routes()
 	return s, nil

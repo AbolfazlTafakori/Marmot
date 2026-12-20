@@ -498,6 +498,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fleet/bootstrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review preconfigured Linux deployment plans (owner) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Plans enabled on this HTTPS controller */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            revision: string;
+                            plans: components["schemas"]["BootstrapPlan"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Install a reviewed group and confirm signed status reports (owner) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        id: string;
+                        revision: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Installation outcome. Only ready means verified success. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BootstrapResult"];
+                    };
+                };
+                /** @description Invalid selection */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Owner and enabled HTTPS deployment required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Stale plan */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fleet": {
         parameters: {
             query?: never;
@@ -2486,6 +2573,25 @@ export interface components {
             quotaBytes?: number;
             rateBps?: number;
             quotaExceeded?: boolean;
+        };
+        BootstrapHost: {
+            id: string;
+            ip: string;
+            sshPort: number;
+        };
+        BootstrapPlan: {
+            id: string;
+            entries: components["schemas"]["BootstrapHost"][];
+            exits: components["schemas"]["BootstrapHost"][];
+            transportPort: number;
+            listenPort: number;
+            targetPort: number;
+        };
+        BootstrapResult: {
+            /** @enum {string} */
+            stage: "binary" | "preflight" | "identity" | "config" | "enroll" | "start" | "verify" | "ready";
+            host?: string;
+            unconfirmed?: string[];
         };
         FleetIdentity: {
             id: string;

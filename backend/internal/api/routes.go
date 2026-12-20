@@ -47,6 +47,8 @@ func (s *Server) routes() http.Handler {
 	authed("PUT "+v1+"/system/units/{name}/profile", store.RoleOwner, s.unitProfile)
 	authed("GET "+v1+"/system/units", store.RoleOwner, s.listUnits)
 	authed("POST "+v1+"/system/units", store.RoleOwner, s.changeUnit)
+	authed("GET "+v1+"/fleet/bootstrap", store.RoleOwner, s.bootstrapPlans)
+	authed("POST "+v1+"/fleet/bootstrap", store.RoleOwner, s.bootstrapPlans)
 	authed("GET "+v1+"/fleet", store.RoleViewer, s.handleFleet)
 	authed("POST "+v1+"/fleet", store.RoleOwner, s.enrollFleet)
 	authed("DELETE "+v1+"/fleet/{nodeId}", store.RoleOwner, s.forgetFleet)

@@ -1,0 +1,154 @@
+"""Exercise the actual Linux SSH installer on an internal Docker network.
+Requires a trusted local Ubuntu image with openssh-server, systemd-analyze,
+flock and openssl. No privileged containers or published ports. The service
+manager is simulated, while sshd, unit validation, HTTPS, nodes and traffic
+are real. Pass the Linux binary and the local SSH image as arguments.
+"""
+import json
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import time
+import uuid
+
+
+def docker(*args, data=b''):
+    return subprocess.run(['docker', *args], input=data, stdout=subprocess.PIPE,
+                          check=True, timeout=220).stdout
+
+
+def shell(host, script, data=b''):
+    return docker('exec', '-i', host, 'sh', '-ec', script, data=data)
+
+
+# Docker's unprivileged PID namespace has no system manager. Validate the
+# real service and emulate only its filesystem and startup contract.
+manager = b"""#!/bin/sh
+set -eu
+case "$1" in
+ show) echo not-found ;;
+ daemon-reload) ;;
+ enable)
+   unit=/etc/systemd/system/marmot-fleet.service
+   systemd-analyze verify "$unit" >/tmp/verify 2>&1 || { cat /tmp/verify; exit 1; }
+   if test -f /tmp/fail-start; then exit 1; fi
+   export CREDENTIALS_DIRECTORY=/opt/marmot-fleet
+   export MARMOT_FLEET_URL=$(sed -n 's/^Environment=MARMOT_FLEET_URL=//p' "$unit")
+   export SSL_CERT_FILE=/tmp/ca.pem
+   cd "$(mktemp -d)"
+   /opt/marmot-fleet/init
+   nohup /opt/marmot-fleet/marmot run -config node.toml 9>&- </dev/null >/tmp/node.log 2>&1 &
+   echo $! >/tmp/pid ;;
+ is-active) kill -0 "$(cat /tmp/pid)" ;;
+ disable) if test -f /tmp/pid; then kill "$(cat /tmp/pid)" || true; fi ;;
+ *) exit 1 ;;
+esac
+"""
+
+client = b"""import http.cookiejar,json,ssl,urllib.request,sys,time
+op=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),
+ urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile='/tmp/ca.pem')))
+base=sys.argv[1]
+csrf=''
+def request(path,body=None):
+ data=json.dumps(body).encode() if body else None
+ req=urllib.request.Request(base+'/api/v1/'+path,data,{'Content-Type':'application/json','X-CSRF-Token':csrf})
+ with op.open(req,timeout=180) as resp:return json.load(resp)
+csrf=request('auth/login',{'username':'owner','password':open('/tmp/pass').read().strip()})['csrfToken']
+plan=request('fleet/bootstrap')
+result=request('fleet/bootstrap',{'id':'lab','revision':plan['revision']})
+print(result,flush=True)
+if len(sys.argv)>2:
+ assert result=={'stage':'start','host':'entry'},result
+ assert not request('fleet')['nodes']
+ sys.exit(0)
+assert result['stage']=='ready'
+nodes=request('fleet')['nodes']
+assert len(nodes)==3 and all(n['state']=='fresh' for n in nodes)
+"""
+
+
+def main():
+    binary, image = sys.argv[1:]
+    network = 'marmot-install-' + uuid.uuid4().hex[:10]
+    hosts = []
+    docker('network', 'create', '--internal', network)
+    try:
+        for i in range(4):
+            host = network + str(i)
+            docker('run', '-d', '--name', host, '--pull=never', '--network', network,
+                   '--entrypoint', '/bin/sleep', image if i else 'golang:1.27', '480')
+            hosts.append(host)
+        control, entry, first, spare = hosts
+        ips = [docker('inspect', '-f', '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}',
+                      h).decode().strip() for h in hosts]
+        url = 'https://' + ips[0] + ':7443'
+        docker('cp', str(Path(binary).resolve()), control + ':/tmp/marmot')
+        shell(control, "cd /tmp; chmod 755 marmot; ssh-keygen -q -t ed25519 -N '' -f id; "
+              f"openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 "
+              f"-subj /CN=lab -addext subjectAltName=IP:{ips[0]} -keyout key.pem -out ca.pem")
+        key = shell(control, 'cat /tmp/id.pub')
+        ca = shell(control, 'cat /tmp/ca.pem')
+        known = b''
+        for host, ip in zip(hosts[1:], ips[1:]):
+            shell(host, 'mkdir -p /run/systemd/system /run/sshd /root/.ssh; '
+                  'chmod 700 /root/.ssh; cat >/root/.ssh/authorized_keys; chmod 600 /root/.ssh/authorized_keys', key)
+            shell(host, 'cat >/tmp/ca.pem', ca)
+            shell(host, 'cat >/usr/bin/systemctl; chmod 755 /usr/bin/systemctl', manager)
+            pub = shell(host, "ssh-keygen -q -t ed25519 -N '' -f /tmp/host; "
+                        "/usr/sbin/sshd -h /tmp/host -o PasswordAuthentication=no -o PermitRootLogin=prohibit-password "
+                        "-E /tmp/ssh.log; cat /tmp/host.pub")
+            known += ip.encode() + b' ' + pub
+        shell(control, 'cat >/tmp/known', known)
+        digest = shell(control, "sha256sum /tmp/marmot").decode().split()[0]
+        nodes = [dict(id=name, ip=ip, sshPort=22)
+                 for name, ip in zip(['entry', 'primary', 'backup'], ips[1:])]
+        inv = dict(controller=url, binary='/tmp/marmot', sha256=digest, identity='/tmp/id',
+                   knownHosts='/tmp/known', plans=[dict(id='lab', entries=nodes[:1], exits=nodes[1:],
+                   transportPort=24000, listenPort=25000, targetPort=26000)])
+        shell(control, 'cat >/tmp/plan', json.dumps(inv).encode())
+        shell(control, 'umask 077; cat >/tmp/pass', secrets.token_urlsafe(24).encode()+b'\n')
+        shell(control, 'cat >/tmp/check.py', client)
+        cfg = b'[node]\nid="controller"\nidentity_key_file="/tmp/key"\n[api]\nlisten="0.0.0.0:7443"\ndata_dir="/tmp/data"\ntls_cert="/tmp/ca.pem"\ntls_key="/tmp/key.pem"\n'
+        shell(control, 'cd /tmp; cat >config; ./marmot keygen -out key >/dev/null; '
+              './marmot admin create -config config -username owner <pass', cfg)
+        docker('exec', '-d', control, 'sh', '-ec',
+               'cd /tmp; MARMOT_BOOTSTRAP=/tmp/plan ./marmot run -config config >/tmp/node.log 2>&1')
+        time.sleep(2)
+        shell(entry, 'touch /tmp/fail-start')
+        print('injected start failure', shell(control, 'python3 /tmp/check.py ' + url + ' fail').decode())
+        for host in hosts[1:]:
+            shell(host, 'test ! -e /etc/systemd/system/marmot-fleet.service; '
+                  'test ! -e /opt/marmot-fleet; test -f /opt/marmot-fleet.failed-*/attempt')
+        shell(entry, 'rm /tmp/fail-start')
+        print(shell(control, 'python3 /tmp/check.py ' + url).decode())
+        for h in (first, spare):
+            docker('exec', '-d', h, 'openssl', 's_server', '-accept', '127.0.0.1:26000',
+                   '-nocert', '-quiet', '-rev', '-psk', 'abcd', '-tls1_2')
+        time.sleep(1)
+        def probe():
+            return shell(control, f"(echo marmot; sleep 1) | timeout 6 openssl s_client -connect {ips[1]}:25000 "
+                    "-quiet -psk abcd -tls1_2 -no_ign_eof 2>/dev/null || true")
+        if b'tomram' not in probe():
+            raise AssertionError('missing echo')
+        print('verified entry to exit traffic')
+        shell(first, 'kill -KILL "$(cat /tmp/pid)"')
+        for _ in range(5):
+            if b'tomram' in probe():
+                print('verified new connection with primary offline')
+                break
+        else:
+            raise AssertionError('missing backup echo')
+    except Exception:
+        for h in hosts:
+            print(shell(h, 'tail -n 5 /tmp/node.log /tmp/verify /tmp/ssh.log 2>/dev/null || true').decode(errors='replace'))
+        raise
+    finally:
+        for h in reversed(hosts):
+            docker('rm', '-f', '-v', h)
+        docker('network', 'rm', network)
+
+
+if __name__ == '__main__':
+    main()
