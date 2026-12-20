@@ -1,0 +1,37 @@
+#!/bin/sh
+# Inside an unprivileged builder container. No host disk or KVM is required.
+set -eu
+mkdir -p /guest
+tar -cf - bin sbin lib lib64 etc usr var/lib var/log root boot | tar -xf - -C /guest
+cd /guest
+mkdir -p dev proc sys run tmp opt home var/tmp qa
+chmod 1777 tmp var/tmp
+: >etc/fstab
+: >etc/machine-id
+cp /scripts/fleet_vm.sh qa/run
+cp /scripts/fleet_vm_probe.py qa/probe.py
+cp /project/internal/provision/bootstrap.sh qa/
+cp /build/marmot qa/
+chmod 755 qa/marmot
+cp -a /build/fixtures qa/
+touch qa/guest-only
+printf '%s\n' "$@" >qa/modes
+cat >etc/systemd/system/qa.service <<'UNIT'
+[Unit]
+Description=Offline fleet verification
+SuccessAction=poweroff-force
+FailureAction=poweroff-force
+After=basic.target
+Requires=basic.target
+[Service]
+Type=oneshot
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/ttyS0
+TimeoutStartSec=45min
+ExecStart=/bin/sh /qa/run
+UNIT
+cd /
+truncate -s 1500M /disk
+mkfs.ext4 -q -F -d /guest /disk
+exec qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 2 -m 1800 -display none -serial stdio -no-reboot -nic none -kernel /vmlinuz -initrd /initrd.img -drive file=/disk,if=virtio,format=raw -append 'root=/dev/vda rw noresume console=ttyS0 quiet systemd.unit=qa.service panic=1'

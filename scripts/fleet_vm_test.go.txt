@@ -1,0 +1,62 @@
+package provision
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"marmot/internal/config"
+	"marmot/internal/crypto"
+)
+
+// Loaded only through a Go overlay in the disposable VM builder.
+func TestVMFixtures(t *testing.T) {
+	for _, mode := range Modes() {
+		p := Plan{ID: "test", Mode: mode, Entries: []Host{{"left", "192.0.2.1", 22}}, Exits: []Host{{"right", "192.0.2.2", 22}}, TransportPort: 24000, ListenPort: 25000, TargetPort: 26000}
+		if mode == "ip6gre" {
+			p.Entries[0].IP = "2001:db8::1"
+			p.Exits[0].IP = "2001:db8::2"
+		}
+		if err := p.Validate("controller"); err != nil {
+			t.Fatal(mode, err)
+		}
+		ls, err := p.compile()
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys := map[string]string{}
+		dir := func(id string) string { return filepath.Join("/out/fixtures", mode, id) }
+		for _, h := range p.hosts() {
+			if err := os.MkdirAll(dir(h.ID), 0700); err != nil {
+				t.Fatal(err)
+			}
+			key, e := crypto.GenerateIdentity()
+			if e != nil {
+				t.Fatal(e)
+			}
+			if e = key.SaveIdentity(filepath.Join(dir(h.ID), "identity.key")); e != nil {
+				t.Fatal(e)
+			}
+			keys[h.ID] = config.FormatPublicKey(key.PublicKey())
+		}
+		for _, h := range p.hosts() {
+			l := ls[h.ID]
+			raw, e := p.render(h, keys, l)
+			if e != nil {
+				t.Fatal(e)
+			}
+			if e = os.WriteFile(filepath.Join(dir(h.ID), "node.toml"), raw, 0600); e != nil {
+				t.Fatal(e)
+			}
+			if len(l.files) > 0 {
+				b, err := l.assets()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if e = os.WriteFile(filepath.Join(dir(h.ID), "assets.tar"), b, 0600); e != nil {
+					t.Fatal(e)
+				}
+			}
+		}
+	}
+}
