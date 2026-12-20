@@ -27,6 +27,9 @@ type Operation struct {
 	Renew   bool
 }
 
+var errDrain = errors.New("node could not reserve an idle interval")
+var errLegacy = errors.New("node lacks maintenance socket")
+
 var tokenPattern = regexp.MustCompile("^[A-Za-z0-9]{20,64}$")
 
 // Valid prevents corrupted journal data from reaching the SSH process.
@@ -81,7 +84,10 @@ func (v *Inventory) Upgrade(ctx context.Context, d Deployment, r Updater, j Jour
 	nodes := d.Order()
 	for _, h := range nodes {
 		result.Host = h.ID
-		if r.Inspect(ctx, h, op) != nil {
+		if e := r.Inspect(ctx, h, op); e != nil {
+			if errors.Is(e, errLegacy) {
+				result.Stage = "legacy"
+			}
 			return
 		}
 	}
@@ -99,7 +105,10 @@ func (v *Inventory) Upgrade(ctx context.Context, d Deployment, r Updater, j Jour
 		result.Stage = "upgrade"
 		result.Host = h.ID
 		touched = append(touched, h)
-		if r.Replace(ctx, h, op, binary) != nil {
+		if e := r.Replace(ctx, h, op, binary); e != nil {
+			if errors.Is(e, errDrain) {
+				result.Stage = "drain"
+			}
 			return
 		}
 		result.Stage = "verify"
@@ -119,7 +128,7 @@ func undo(parent context.Context, nodes []Host, fn func(context.Context, Host) e
 	var failed []string
 	for i := len(nodes) - 1; i >= 0; i-- {
 		h := nodes[i]
-		ctx, cancel := context.WithTimeout(parent, 30*time.Second)
+		ctx, cancel := context.WithTimeout(parent, 100*time.Second)
 		err := fn(ctx, h)
 		cancel()
 		if err != nil {

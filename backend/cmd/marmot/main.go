@@ -36,6 +36,7 @@ commands:
   doctor  -config FILE      probe configured peers and rank transports
   link    SUBCOMMAND        create or apply a marmot:// pairing link (create, apply)
   setup   -config FILE      interactive two-server configuration wizard
+  drain   STATE_DIR         reserve an idle fleet node for maintenance
   health  -config FILE      exit 0 if the running node is ready (container health check)
   version                   print the version
 `
@@ -74,6 +75,8 @@ func dispatch(args []string, out io.Writer) error {
 		return cmdLink(rest, out)
 	case "setup":
 		return cmdSetup(rest, os.Stdin, out)
+	case "drain":
+		return cmdDrain(rest)
 	case "health":
 		return cmdHealth(rest, out)
 	case "version":

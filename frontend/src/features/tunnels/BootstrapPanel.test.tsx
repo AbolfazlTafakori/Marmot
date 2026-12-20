@@ -107,7 +107,7 @@ it('requires explicit upgrade confirmation for the reviewed digest', async () =>
   renderWithProviders(<BootstrapPanel fa={false} />);
   fireEvent.click(screen.getByText(/Install on fresh/));
   fireEvent.click(await screen.findByText('Review upgrade'));
-  expect(screen.getByText(/Connections may drop/)).toBeVisible();
+  expect(screen.getByText(/active streams to finish/)).toBeVisible();
   expect(post).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Confirm group upgrade'));
   expect(await screen.findByText(/Upgrade verified/)).toBeVisible();

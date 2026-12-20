@@ -51,6 +51,15 @@ func (s SSH) command(ctx context.Context, h Host, stage, attempt string, input [
 	cmd.Stdin = bytes.NewReader(input)
 	cmd.WaitDelay = 2 * time.Second
 	if err := cmd.Run(); err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) {
+			if exit.ExitCode() == 75 {
+				return "", errDrain
+			}
+			if exit.ExitCode() == 76 {
+				return "", errLegacy
+			}
+		}
 		return "", fmt.Errorf("SSH %s failed: %w", stage, err)
 	}
 	return strings.TrimSpace(out.buf.String()), nil

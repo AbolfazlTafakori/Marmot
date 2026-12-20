@@ -40,6 +40,11 @@ inspect|replace|restore|expiry|stage-cert|activate-cert|restore-cert)
     backup="previous-$run"
     marker="switch-$run"
     matches() { printf '%s  %s\n' "$1" "$2" | sha256sum -c - >/dev/null; }
+    reserve_idle() {
+        # The running core owns the decision. A timed-out or unsupported
+        # drain must never fall through to a forced service restart.
+        ./marmot drain "$state" >/dev/null || exit 75
+    }
     renewal="cert-$run"
     case "$op" in
     expiry)
@@ -55,6 +60,7 @@ inspect|replace|restore|expiry|stage-cert|activate-cert|restore-cert)
         echo valid
         exit 0 ;;
     stage-cert)
+        test -S "$state/.fleet-maintenance"
         matches "$old" marmot
         test -f "$state/node.toml" && test ! -L "$state/node.toml" || exit 1
         cmp -s node.toml "$state/node.toml"
@@ -71,6 +77,7 @@ inspect|replace|restore|expiry|stage-cert|activate-cert|restore-cert)
         matches "$old" marmot
         test node.toml -ef "$renewal/old.toml"
         cmp -s node.toml "$state/node.toml"
+        reserve_idle
         touch "$renewal/switch"
         systemctl stop marmot-fleet.service
         cmp -s node.toml "$state/node.toml"
@@ -84,6 +91,7 @@ inspect|replace|restore|expiry|stage-cert|activate-cert|restore-cert)
     restore-cert)
         if test -f "$renewal/switch"; then
             matches "$old" marmot
+            if systemctl is-active --quiet marmot-fleet.service; then reserve_idle; fi
             systemctl stop marmot-fleet.service
             for pair in old.toml:node.toml old.tar:assets.tar; do
                 source="$renewal/${pair%:*}"
@@ -102,9 +110,15 @@ inspect|replace|restore|expiry|stage-cert|activate-cert|restore-cert)
         exit 0 ;;
     esac
     if [ "$op" = restore ]; then
-        if [ ! -f "$marker" ]; then matches "$old" marmot; exit 0; fi
+        if [ ! -f "$marker" ]; then
+            matches "$old" marmot
+            rm -f -- "candidate-$run"
+            if test marmot -ef "$backup"; then rm -- "$backup"; fi
+            exit 0
+        fi
         matches "$old" "$backup"
         matches "$old" marmot || matches "$target" marmot
+        if systemctl is-active --quiet marmot-fleet.service; then reserve_idle; fi
         systemctl stop marmot-fleet.service
         if [ -d "$saved" ]; then
             if [ -d "$state" ]; then mv -T "$state" "$state.failed-$run"; fi
@@ -116,18 +130,20 @@ inspect|replace|restore|expiry|stage-cert|activate-cert|restore-cert)
         fi
         systemctl start marmot-fleet.service
         healthy 20
+        rm -f -- "candidate-$run"
         rm -- "$marker"
         exit 0
     fi
     matches "$old" marmot
     test -d "$state" && test ! -L "$state" || exit 1
     systemctl is-active --quiet marmot-fleet.service
-    if [ "$op" = inspect ]; then exit 0; fi
+    if [ "$op" = inspect ]; then test -S "$state/.fleet-maintenance" || exit 76; exit 0; fi
     (set -C; cat >"candidate-$run")
     matches "$target" "candidate-$run"
     chmod 755 "candidate-$run"
     "./candidate-$run" check -config "$state/node.toml" >/dev/null
     ln marmot "$backup"
+    reserve_idle
     touch "$marker"
     systemctl stop marmot-fleet.service
     cp -a --reflink=auto "$state" "$saved.tmp"

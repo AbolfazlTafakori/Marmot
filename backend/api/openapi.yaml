@@ -1427,7 +1427,7 @@ components:
       type: object
       required: [stage]
       properties:
-        stage: { type: string, enum: [binary, preflight, identity, config, enroll, start, upgrade, verify, ready] }
+        stage: { type: string, enum: [binary, preflight, identity, config, enroll, start, upgrade, legacy, drain, verify, ready] }
         host: { type: string }
         unconfirmed: { type: array, items: { type: string } }
     FleetIdentity:

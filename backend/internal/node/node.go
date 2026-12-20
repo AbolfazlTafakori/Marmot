@@ -55,7 +55,9 @@ type Node struct {
 	log              *slog.Logger
 	events           *eventBus
 
-	lifecycle sync.Mutex // serialises Start, Reload and Stop
+	reserved  bool
+	admission sync.RWMutex // Held across incoming flows and outbound OPEN, exclusive for idle maintenance.
+	lifecycle sync.Mutex   // serialises Start, Reload and Stop
 
 	mu           sync.RWMutex // guards the fields below
 	cfg          *config.Config
@@ -286,9 +288,15 @@ func (n *Node) serveSession(s session.PeerSession) {
 			if err != nil {
 				return
 			}
+			if !n.admit() {
+				_, _ = st.Write([]byte{frame.ReplyUnreachable})
+				_ = st.Close()
+				continue
+			}
 			n.wg.Add(1)
 			go func() {
 				defer n.wg.Done()
+				defer n.admission.RUnlock()
 				if h.Path {
 					n.servePath(ctx, s, st, h)
 					return

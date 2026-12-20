@@ -49,7 +49,7 @@ case "$1" in
    nohup /opt/marmot-fleet/marmot run -config node.toml 9>&- </dev/null >/tmp/node.log 2>&1 &
    echo $! >/tmp/pid ;;
  is-active) kill -0 "$(cat /tmp/pid)" ;;
- disable|stop) if test -f /tmp/pid; then kill "$(cat /tmp/pid)" || true; fi ;;
+ disable|stop) if test -f /tmp/pid; then kill "$(cat /tmp/pid)" || true; rm /tmp/pid; fi ;;
  *) exit 1 ;;
 esac
 """
@@ -65,6 +65,12 @@ def request(path,body=None):
  with op.open(req,timeout=180) as resp:return json.load(resp)
 csrf=request('auth/login',{'username':'owner','password':open('/tmp/pass').read().strip()})['csrfToken']
 plan=request('fleet/bootstrap')
+if 'settled' in sys.argv:
+ for _ in range(110):
+  if not request('fleet/bootstrap')['pending']:break
+  time.sleep(1)
+ else: raise AssertionError('renewal still pending')
+ sys.exit(0)
 if 'upgrade' in sys.argv:
  for _ in range(80):
   nodes=request('fleet')['nodes']
@@ -73,6 +79,12 @@ if 'upgrade' in sys.argv:
   plan=request('fleet/bootstrap')
  assert plan['candidate']!=plan['installed']['lab']
 result=request('fleet/bootstrap',{'id':'lab','revision':plan['revision'],'upgrade':'upgrade' in sys.argv})
+if 'busy' in sys.argv:
+ assert result=={'stage':'drain','host':'primary'},result
+ final=request('fleet/bootstrap')
+ assert not final['pending'] and final['installed']==plan['installed']
+ print('verified busy rollback')
+ sys.exit(0)
 if 'broken' in sys.argv:
  assert result=={'stage':'upgrade','host':'backup'},result
  assert not request('fleet/bootstrap')['pending']
@@ -167,6 +179,17 @@ def main():
                   'test ! -e /opt/marmot-fleet; ls /opt/marmot-fleet.failed-*/attempt >/dev/null')
         shell(entry, 'rm /tmp/fail-start')
         print(shell(control, 'python3 /tmp/check.py ' + url).decode())
+        if 'renew' in sys.argv:
+            def fingerprint():
+                return shell(first,'sha256sum /opt/marmot-fleet/assets.tar').split()[0]
+            before=fingerprint()
+            for _ in range(120):
+                if fingerprint()!=before:break
+                time.sleep(1)
+            else:raise AssertionError('certificate rotation never ran')
+            shell(control,'python3 /tmp/check.py '+url+' settled')
+            assert fingerprint()!=before, 'renewal rolled back'
+            print('verified automatic certificate rotation')
         if 'upgrade' in sys.argv:
             if '--candidate' in sys.argv:
                 candidate = Path(sys.argv[sys.argv.index('--candidate') + 1]).resolve()
@@ -200,10 +223,51 @@ def main():
                 else:
                     raise AssertionError('rollback after controller crash failed')
                 print('verified previous binary after interrupted upgrade')
-            print('rolling upgrade',shell(control,'python3 /tmp/check.py '+url+' upgrade').decode())
+            if 'hold' in sys.argv:
+                # Keep the same TCP connection through the primary while a
+                # standby is replaced, then release it only after drain starts.
+                docker('exec','-d',first,'openssl','s_server','-accept','127.0.0.1:26000',
+                       '-nocert','-quiet','-rev','-psk','abcd','-tls1_2')
+                time.sleep(1)
+                docker('exec','-d',control,'sh','-ec',
+                       f'(while ! test -f /tmp/release; do echo marmot; sleep 0.2; done) | '
+                       f'openssl s_client -connect {ips[1]}:25000 -quiet -psk abcd -tls1_2 -no_ign_eof >/tmp/beats 2>/dev/null')
+                time.sleep(2)
+                def count():
+                    return int(shell(control,'grep -c tomram /tmp/beats || true'))
+                assert count()>0, 'initial connection failed'
+                if 'busy' in sys.argv:
+                    start = time.monotonic()
+                    before = count()
+                    print(shell(control, 'python3 /tmp/check.py ' + url + ' upgrade busy').decode())
+                    assert time.monotonic() - start >= 60
+                    for host in hosts[1:]:
+                        assert shell(host, 'sha256sum /opt/marmot-fleet/marmot').decode().split()[0] == digest
+                    shell(first, 'test -z "$(find /opt/marmot-fleet -name \'candidate-*\' -print -quit)"')
+                    beats = count()
+                    time.sleep(2)
+                    assert beats > before and count() > beats, 'busy rollback dropped connection'
+                docker('exec','-d',control,'sh','-ec',
+                       'python3 /tmp/check.py '+url+' upgrade >/tmp/outcome 2>&1')
+                for _ in range(135):
+                    if shell(first, 'pgrep -f "^./marmot drain " || true').strip():break
+                    time.sleep(1)
+                else:raise AssertionError('primary never reached drain')
+                initial=count()
+                time.sleep(4)
+                assert count()>initial+3, 'active stream interrupted'
+                assert shell(first,'sha256sum /opt/marmot-fleet/marmot').decode().split()[0]==digest
+                shell(control,'touch /tmp/release')
+                print('verified uninterrupted heartbeats during upgrade drain')
+                for _ in range(160):
+                    if b"'stage': 'ready'" in shell(control,'cat /tmp/outcome'):break
+                    time.sleep(1)
+                else:raise AssertionError(shell(control,'tail -n 3 /tmp/outcome'))
+            else:
+                print('rolling upgrade',shell(control,'python3 /tmp/check.py '+url+' upgrade').decode())
             for h in hosts[1:]:
                 assert shell(h,'sha256sum /opt/marmot-fleet/marmot').decode().split()[0]==inv['sha256']
-        for h in (first, spare):
+        for h in ((spare,) if "hold" in sys.argv else (first, spare)):
             docker('exec', '-d', h, 'openssl', 's_server', '-accept', '127.0.0.1:26000',
                    '-nocert', '-quiet', '-rev', '-psk', 'abcd', '-tls1_2')
         time.sleep(1)

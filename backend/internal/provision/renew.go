@@ -26,6 +26,7 @@ type CertificateRemote interface {
 	Restore(context.Context, Host, Operation) error
 }
 
+// Due checks the remote PEM files against the renewal window.
 func (s SSH) Due(ctx context.Context, h Host, op Operation) (bool, error) {
 	out, err := s.command(ctx, h, "expiry", op.Token, nil, op)
 	if err == nil && out != "due" && out != "valid" {
@@ -33,10 +34,14 @@ func (s SSH) Due(ctx context.Context, h Host, op Operation) (bool, error) {
 	}
 	return out == "due", err
 }
+
+// Stage validates and stores the complete replacement without restarting.
 func (s SSH) Stage(ctx context.Context, h Host, op Operation, b []byte) error {
 	_, err := s.command(ctx, h, "stage-cert", op.Token, b, op)
 	return err
 }
+
+// Activate switches a previously staged trust generation.
 func (s SSH) Activate(ctx context.Context, h Host, op Operation) error {
 	_, err := s.command(ctx, h, "activate-cert", op.Token, nil, op)
 	return err

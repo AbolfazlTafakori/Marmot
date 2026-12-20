@@ -11,6 +11,11 @@ const steps: Record<Schemas['BootstrapResult']['stage'], [string, string]> = {
   config: ['اعتبارسنجی تنظیمات', 'Configuration'],
   enroll: ['ثبت موقت سرورها', 'Enrollment'],
   start: ['راه‌اندازی سرویس', 'Service startup'],
+  legacy: ['هستهٔ فعلی از توقف امن پشتیبانی نمی‌کند', 'The running core lacks maintenance support'],
+  drain: [
+    'توقف امن تأیید نشد. نشست‌های فعال را بررسی کنید.',
+    'Could not reserve an idle node. Check active connections.',
+  ],
   upgrade: ['ارتقای سرویس', 'Service upgrade'],
   verify: ['تأیید گزارش امضاشده و مسیرها', 'Signed status and route verification'],
   ready: ['گروه نصب و اتصال ورودی‌ها تأیید شد', 'Group installed and entry tunnels verified'],
@@ -151,8 +156,8 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
                     <p>
                       {installed
                         ? fa
-                          ? 'اول پشتیبان‌ها، سپس خروجی اصلی و ورودی‌ها راه‌اندازی مجدد می‌شوند. احتمال قطع نشست وجود دارد. تا پایان عملیات صفحه را باز نگه دارید.'
-                          : 'Backups, primary and entries will restart in order. Connections may drop. Keep this page open.'
+                          ? 'ارتقا از پشتیبان‌ها شروع می‌شود. هر سرور تا ۶۰ ثانیه برای پایان جریان‌های فعال صبر می‌کند و در صورت ادامهٔ ترافیک، ارتقا متوقف می‌شود. اتصال جدید ممکن است هنگام شروع مجدد برقرار نشود. صفحه را باز نگه دارید.'
+                          : 'Backups restart first. Each host waits up to 60 seconds for active streams to finish. A busy host stops the upgrade. New connections may fail during restart. Keep this page open.'
                         : fa
                           ? 'روی همهٔ میزبان‌های بالا با SSH سرویس جدید نصب و فعال می‌شود. پورت ورودی روی همهٔ آدرس‌های IPv4 در دسترس خواهد بود. تا پایان تأیید، صفحه را باز نگه دارید.'
                           : 'SSH will install and enable a new service on all listed hosts. The entry port listens on all IPv4 interfaces. Keep this page open until verified.'}

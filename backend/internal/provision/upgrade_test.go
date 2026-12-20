@@ -17,9 +17,15 @@ type upgradeLab struct {
 }
 
 func (l *upgradeLab) Inspect(_ context.Context, h Host, _ Operation) error {
+	if l.fail == "legacy" {
+		return errLegacy
+	}
 	return l.step("inspect " + h.ID)
 }
 func (l *upgradeLab) Replace(_ context.Context, h Host, _ Operation, _ []byte) error {
+	if l.fail == "drain" {
+		return errDrain
+	}
 	return l.step("replace " + h.ID)
 }
 func (l *upgradeLab) Restore(_ context.Context, h Host, _ Operation) error {
@@ -37,7 +43,7 @@ func TestRollingUpgradeAndReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := Deployment{Plan: example(), Digest: strings.Repeat("a", 64), Attempt: strings.Repeat("X", 26)}
-	for fail, want := range map[string]string{"": "ready", "inspect de": "preflight", "begin": "preflight", "replace de": "upgrade", "health ir": "verify", "commit": "verify"} {
+	for fail, want := range map[string]string{"": "ready", "legacy": "legacy", "drain": "drain", "inspect de": "preflight", "begin": "preflight", "replace de": "upgrade", "health ir": "verify", "commit": "verify"} {
 		l := &upgradeLab{lab: &lab{t: t, fail: fail}}
 		got := v.Upgrade(t.Context(), d, l, l)
 		if got.Stage != want {

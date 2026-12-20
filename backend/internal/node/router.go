@@ -122,6 +122,10 @@ func (n *Node) openStream(ctx context.Context, allowed []core.NodeID, h frame.St
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	if !n.admit() {
+		return nil, ErrNoRoute
+	}
+	defer n.admission.RUnlock()
 	svcKeyName := fmt.Sprintf("port:%d:%d", h.Proto, h.TargetPort)
 	if h.TargetPort == 0 {
 		svcKeyName = fmt.Sprintf("exit:%d", h.Proto)

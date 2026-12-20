@@ -2640,7 +2640,7 @@ export interface components {
         };
         BootstrapResult: {
             /** @enum {string} */
-            stage: "binary" | "preflight" | "identity" | "config" | "enroll" | "start" | "upgrade" | "verify" | "ready";
+            stage: "binary" | "preflight" | "identity" | "config" | "enroll" | "start" | "upgrade" | "legacy" | "drain" | "verify" | "ready";
             host?: string;
             unconfirmed?: string[];
         };

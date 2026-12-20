@@ -78,6 +78,14 @@ func cmdRun(args []string) error {
 	if err := n.Start(); err != nil {
 		return err
 	}
+	if os.Getenv("MARMOT_FLEET_URL") != "" && cfg.API.DataDir == "." && cfg.API.Listen == "127.0.0.1:7443" {
+		closer, e := maintenanceSocket(".", n.HoldIfIdle)
+		if e != nil {
+			_ = n.Stop()
+			return e
+		}
+		defer func() { _ = closer.Close() }()
+	}
 	srv, err := api.New(api.Config{Native: links, FleetURL: os.Getenv("MARMOT_FLEET_URL"), Node: n, Store: st, ConfigPath: path, WebFS: webui.DistFS(), Logs: logs,
 		Logger: log.With("component", "api"), Version: version})
 	if err != nil {
