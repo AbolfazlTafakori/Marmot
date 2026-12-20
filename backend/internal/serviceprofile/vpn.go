@@ -3,16 +3,12 @@ package serviceprofile
 import (
 	"errors"
 	"net/netip"
-	"strings"
 
 	"marmot/internal/tun"
 )
 
 func (p Profile) validateVPN(name string, addr netip.AddrPort) error {
-	awg := strings.HasPrefix(name, "marmot-awg@")
-	if (awg && p.Mode != "awg") || (!awg && p.Mode != "openvpn-udp" && p.Mode != "openvpn-tcp") {
-		return errors.New("wrong VPN mode")
-	}
+	awg := Owner(name) == AWG
 	if p.ID != "" || p.Path != "" || p.ServerName != "" {
 		return errors.New("unexpected VPN fields")
 	}

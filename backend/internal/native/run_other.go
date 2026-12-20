@@ -3,8 +3,7 @@
 package native
 
 import (
-	"context"
 	"errors"
 )
 
-func run(context.Context, string, func()) error { return errors.New("native links require Linux") }
+func prepare(string) (runner, error) { return nil, errors.New("native links require Linux") }

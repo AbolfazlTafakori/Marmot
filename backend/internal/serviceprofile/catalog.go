@@ -1,0 +1,67 @@
+package serviceprofile
+
+import (
+	"regexp"
+	"strings"
+)
+
+// Family identifies the owner of the device or local forwarding socket.
+type Family string
+
+// Registered managed profile families.
+const (
+	Carrier  Family = "carrier"
+	Tunnel   Family = "tun"
+	Kernel   Family = "kernel"
+	Datagram Family = "shabdiz"
+	AWG      Family = "awg"
+	OpenVPN  Family = "openvpn"
+)
+
+// The profile validator, managed transport and engine launcher share this
+// catalog. Protocol-specific validation remains in the owning package.
+var families = []struct {
+	family Family
+	modes  []string
+}{
+	{Carrier, []string{"xhttp", "vision"}},
+	{Tunnel, []string{"tun", "direct-tls", "direct-masque"}},
+	{Kernel, []string{"gre", "ip6gre", "xgre", "fou-gre", "gue-ipip", "ipip", "sit"}},
+	{Datagram, []string{"shabdiz-udp", "shabdiz-tcp"}},
+	{AWG, []string{"awg"}},
+	{OpenVPN, []string{"openvpn-udp", "openvpn-tcp"}},
+}
+
+// Name limits systemd instances to fixed families and safe file names.
+var Name = func() *regexp.Regexp {
+	names := make([]string, 0, len(families))
+	for _, f := range families {
+		names = append(names, regexp.QuoteMeta(string(f.family)))
+	}
+	return regexp.MustCompile("^marmot-(" + strings.Join(names, "|") + ")@[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
+}()
+
+// Owner returns the family of a validated unit name, or the empty family.
+func Owner(name string) Family {
+	if !Name.MatchString(name) {
+		return ""
+	}
+	prefix, _, _ := strings.Cut(name, "@")
+	return Family(strings.TrimPrefix(prefix, "marmot-"))
+}
+
+// Protocol resolves a mode only in its declared family.
+func Protocol(name, mode string) Family {
+	owner := Owner(name)
+	for _, f := range families {
+		if f.family != owner {
+			continue
+		}
+		for _, m := range f.modes {
+			if m == mode {
+				return owner
+			}
+		}
+	}
+	return ""
+}

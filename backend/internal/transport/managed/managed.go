@@ -64,7 +64,8 @@ func (a adapter) resolve(opts map[string]any, addr netip.AddrPort, listen bool) 
 	if err := p.Validate(unit); err != nil {
 		return b, err
 	}
-	packet := strings.HasPrefix(unit, "marmot-shabdiz@")
+	family := serviceprofile.Owner(unit)
+	packet := family == serviceprofile.Datagram
 	if packet != (a.Kind() == transport.Datagram) || addr.Port() == 0 {
 		return b, errors.New("incompatible managed transport or port")
 	}
@@ -74,7 +75,7 @@ func (a adapter) resolve(opts map[string]any, addr netip.AddrPort, listen bool) 
 			return b, errors.New("managed Shabdiz forwards from server to client")
 		}
 		b.addr, err = netip.ParseAddrPort(p.Peer)
-	case strings.HasPrefix(unit, "marmot-carrier@"):
+	case family == serviceprofile.Carrier:
 		if listen != (p.Role == "server") {
 			return b, errors.New("carrier forwards from client to server")
 		}

@@ -21,12 +21,12 @@ func TestNativeLifecycle(t *testing.T) {
 		return nil
 	}
 	for _, names := range [][]string{{name, name}, {"untrusted"}, {name, "marmot-awg@b"}} {
-		if _, err := start(t.Context(), names, []string{name, "marmot-awg@b"}, r); err == nil || live.Load() != 0 {
+		if _, err := start(t.Context(), names, []string{name, "marmot-awg@b"}, func(string) (runner, error) { return r, nil }); err == nil || live.Load() != 0 {
 			t.Fatal("startup rollback failed")
 		}
 	}
 	ctx, cancel := context.WithCancel(t.Context())
-	g, err := start(ctx, []string{name}, []string{name}, r)
+	g, err := start(ctx, []string{name}, []string{name}, func(string) (runner, error) { return r, nil })
 	if err != nil {
 		t.Fatal(err)
 	}

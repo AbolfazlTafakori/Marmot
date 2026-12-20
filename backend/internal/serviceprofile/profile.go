@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/netip"
 	"os"
-	"regexp"
 	"strings"
 
 	"github.com/google/uuid"
@@ -41,9 +40,6 @@ type Profile struct {
 
 // Managed reports whether the endpoint owns its address independently of peer pools.
 func Managed(name string) bool { return name == "managed-tcp" || name == "managed-udp" }
-
-// Name limits systemd instances to fixed families and safe file names.
-var Name = regexp.MustCompile("^marmot-(carrier|tun|awg|openvpn|kernel|shabdiz)@[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
 
 // Directory is the single writable managed profile location.
 const Directory = "/var/lib/marmot/profiles"
@@ -83,10 +79,11 @@ func endpoint(s string) (netip.AddrPort, bool) {
 
 // Validate checks the role, mode and endpoint constraints before saving.
 func (p Profile) Validate(name string) error {
-	if !Name.MatchString(name) || (p.Role != "client" && p.Role != "server") {
+	family := Protocol(name, p.Mode)
+	if family == "" || (p.Role != "client" && p.Role != "server") {
 		return errors.New("invalid unit or role")
 	}
-	if strings.HasPrefix(name, "marmot-kernel@") {
+	if family == Kernel {
 		return p.validateKernel()
 	}
 	if p.GREKey != 0 || p.KernelPort != 0 {
@@ -96,15 +93,15 @@ func (p Profile) Validate(name string) error {
 	if !ok {
 		return errors.New("invalid listen address")
 	}
-	if strings.HasPrefix(name, "marmot-awg@") || strings.HasPrefix(name, "marmot-openvpn@") {
+	if family == AWG || family == OpenVPN {
 		return p.validateVPN(name, addr)
 	}
 	if p.Keepalive != 0 || p.TLSCrypt || p.PSK {
 		return errors.New("unexpected VPN options")
 	}
-	if strings.HasPrefix(name, "marmot-shabdiz@") {
+	if family == Datagram {
 		local, ok := endpoint(p.Peer)
-		if !ok || !local.Addr().IsLoopback() || p.Mode != "shabdiz-udp" && p.Mode != "shabdiz-tcp" || p.Local != "" || p.Device != "" || p.MTU != 0 || p.ID != "" || p.Path != "" || p.Source != "" || p.Near != "" || p.Far != "" || p.ServerName != "" {
+		if !ok || !local.Addr().IsLoopback() || p.Local != "" || p.Device != "" || p.MTU != 0 || p.ID != "" || p.Path != "" || p.Source != "" || p.Near != "" || p.Far != "" || p.ServerName != "" {
 			return errors.New("expected a loopback UDP service and Shabdiz UDP or TCP")
 		}
 		if p.Role == "client" && !addr.Addr().IsGlobalUnicast() || p.Role == "server" && p.Mode == "shabdiz-udp" && addr.Port() == local.Port() {
@@ -112,7 +109,7 @@ func (p Profile) Validate(name string) error {
 		}
 		return nil
 	}
-	if strings.HasPrefix(name, "marmot-tun@") {
+	if family == Tunnel {
 		if p.Source != "" || p.Path != "" || p.ID != "" || p.ServerName != "" {
 			return errors.New("unexpected carrier fields")
 		}

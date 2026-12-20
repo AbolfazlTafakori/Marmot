@@ -4,34 +4,46 @@ import (
 	"context"
 	"errors"
 	"net/netip"
-	"strings"
 
 	"marmot/internal/serviceprofile"
 	"marmot/internal/shabdiz"
 	"marmot/internal/tun"
 )
 
-func run(ctx context.Context, name string, ready func()) error {
+func prepare(name string) (runner, error) {
 	p, err := serviceprofile.Load(name)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if strings.HasPrefix(name, "marmot-kernel@") {
+	family := serviceprofile.Owner(name)
+	if family == serviceprofile.OpenVPN {
+		return nil, errors.New("OpenVPN requires the managed external unit")
+	}
+	if family == serviceprofile.Carrier && !embeddedCarrier {
+		return nil, errors.New("build with scripts/embedded_xray.py to enable XHTTP and Vision")
+	}
+	return func(ctx context.Context, _ string, ready func()) error { return runProfile(ctx, name, p, ready) }, nil
+}
+
+func runProfile(ctx context.Context, name string, p serviceprofile.Profile, ready func()) error {
+	switch serviceprofile.Owner(name) {
+	case serviceprofile.Kernel:
 		return tun.KernelReady(ctx, p.Mode, p.Device, netip.MustParseAddr(p.Source), netip.MustParseAddr(p.Addr), netip.MustParseAddr(p.Local), netip.MustParseAddr(p.Peer), p.MTU, p.KernelPort, p.GREKey, ready)
-	}
-	if strings.HasPrefix(name, "marmot-tun@") {
+	case serviceprofile.Tunnel:
 		dir := serviceprofile.Credentials(name)
 		return RunTunnel(ctx, p, dir+"cert.pem", dir+"key.pem", dir+"peer.pem", ready)
-	}
-	if strings.HasPrefix(name, "marmot-carrier@") {
+	case serviceprofile.Carrier:
 		return runCarrier(ctx, name, p, ready)
-	}
-	if strings.HasPrefix(name, "marmot-shabdiz@") {
+	case serviceprofile.Datagram:
 		return shabdiz.Run(ctx, name, p, ready)
-	}
-	if p.Mode != "awg" {
+	case serviceprofile.AWG:
+		return runAWG(ctx, name, p, ready)
+	default:
 		return errors.New("unsupported native link mode")
 	}
+}
+
+func runAWG(ctx context.Context, name string, p serviceprofile.Profile, ready func()) error {
 	d, err := OpenAWG(name, p)
 	if err != nil {
 		return err

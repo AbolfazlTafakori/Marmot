@@ -30,6 +30,8 @@ import (
 // Build through scripts/embedded_xray.py. Refuse an unpatched engine.
 const _ = proxy.MarmotFilterSynchronized
 
+const embeddedCarrier = true
+
 func runCarrier(ctx context.Context, name string, p serviceprofile.Profile, ready func()) error {
 	cfg, err := carrier.FromManaged(name, p)
 	if err != nil {

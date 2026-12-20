@@ -38,7 +38,7 @@ var groupName = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
 var tokenFormat = regexp.MustCompile("^[A-Za-z0-9_-]{43,128}$")
 
 func linkUnit(name string) bool {
-	return allowedUnit.MatchString(name) && !strings.HasPrefix(name, "marmot-carrier@")
+	return allowedUnit.MatchString(name) && serviceprofile.Owner(name) != serviceprofile.Carrier
 }
 
 func (u *unitRegistry) loadGroups() error {
