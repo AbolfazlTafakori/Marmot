@@ -144,13 +144,32 @@ func peerKeys(c *config.Config) (*session.PeerKeys, error) {
 
 // localCaps are the capabilities this node offers, dialing and accepting.
 // Offering CapMultipath selects session v2 with a peer that offers it too.
-func localCaps(c *config.Config) uint32 {
+func (n *Node) localCaps(c *config.Config) uint32 {
 	caps := crypto.CapUDP
 	if c.Relay.AllowTransit {
 		caps |= crypto.CapRelay
 	}
 	if c.Session.Version == 2 {
-		caps |= crypto.CapMultipath | crypto.CapDatagrams
+		caps |= crypto.CapMultipath
+		// A supervised MASQUE group carries user UDP inside HTTP/3 datagrams.
+		// Negotiate framed stream delivery for these flows so lost outer
+		// packets can be retransmitted. Both peers use the negotiated caps.
+		if !n.externalSteering || !masqueOnly(c) {
+			caps |= crypto.CapDatagrams
+		}
 	}
 	return caps
+}
+
+func masqueOnly(c *config.Config) bool {
+	found := false
+	for i := range c.Peers {
+		for _, e := range c.Peers[i].Endpoints {
+			if e.Transport != "masque" {
+				return false
+			}
+			found = true
+		}
+	}
+	return found
 }

@@ -166,7 +166,7 @@ func (n *Node) Start() error {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	acc, err := session.NewAcceptor(session.AcceptorConfig{
-		Local: n.identity, Peers: keys, Caps: localCaps(cfg),
+		Local: n.identity, Peers: keys, Caps: n.localCaps(cfg),
 		Conn:      connConfig(cfg, n.log.With("component", "session")),
 		OnSession: n.onInbound,
 		Authorize: buildTunnelAuthorizer(cfg),

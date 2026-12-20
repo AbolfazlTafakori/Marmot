@@ -118,7 +118,7 @@ func (n *Node) linkDeps(c *config.Config) linkDeps {
 	return linkDeps{
 		local:          n.identity,
 		localID:        core.NodeID(c.Node.ID),
-		caps:           localCaps(c),
+		caps:           n.localCaps(c),
 		conn:           connConfig(c, n.log),
 		standby:        c.Session.StandbyPaths,
 		rotateBytes:    uint64(c.Session.RotateBytes),
