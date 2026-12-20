@@ -158,6 +158,7 @@ func (w *worker) stop() {
 }
 
 type supervisor struct {
+	routes        *routeTable
 	draining      []*worker
 	book          ledger
 	base          string
@@ -185,8 +186,8 @@ func (s *supervisor) ramp(w *worker, share uint64) {
 	s.share = share
 }
 
-func (s *supervisor) Open(ctx context.Context, _ steering.Rule, h frame.StreamHeader) (session.Stream, error) {
-	b, err := h.MarshalBinary()
+func (s *supervisor) Open(ctx context.Context, r steering.Rule, h frame.StreamHeader) (session.Stream, error) {
+	b, err := s.routes.openPacket(r, h)
 	if err != nil {
 		return nil, err
 	}
@@ -203,7 +204,7 @@ func (s *supervisor) Open(ctx context.Context, _ steering.Rule, h frame.StreamHe
 	if until, ok := ctx.Deadline(); ok {
 		_ = c.SetDeadline(until)
 	}
-	if _, err = c.Write(append([]byte{'o'}, b...)); err == nil {
+	if _, err = c.Write(b); err == nil {
 		err = ack(c)
 	}
 	if err != nil {
@@ -215,7 +216,7 @@ func (s *supervisor) Open(ctx context.Context, _ steering.Rule, h frame.StreamHe
 }
 
 func (s *supervisor) launch(token, bin string, raw, assets []byte) (*worker, error) {
-	if slotOf(raw) < 0 {
+	if slotOf(raw) < 0 || !s.routes.compatible(raw) {
 		return nil, errUnavailable
 	}
 	dir, err := os.MkdirTemp(".", ".plane-")
@@ -386,7 +387,7 @@ func (s *supervisor) change(q request) bool {
 
 // Supervise keeps user sockets bound while two generations overlap.
 func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Context, func() node.Status)) error {
-	r, e := rule(cfg)
+	routes, e := compileRoutes(cfg)
 	if e != nil {
 		return e
 	}
@@ -394,7 +395,7 @@ func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Cont
 	if e != nil {
 		return e
 	}
-	s := &supervisor{base: filepath.Dir(exe), entry: r.Bind == "0.0.0.0"}
+	s := &supervisor{base: filepath.Dir(exe), entry: routes.entry, routes: routes}
 	token, e := os.ReadFile(filepath.Join(s.base, "current"))
 	if e != nil || !valid.Match(token) {
 		return errUnavailable
@@ -434,7 +435,7 @@ func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Cont
 		return e
 	}
 	defer func() { _ = st.Close() }()
-	if e := st.Update([]steering.Rule{r}); e != nil {
+	if e := st.Update(routes.rules); e != nil {
 		return e
 	}
 	s.book.ports = st.Ports

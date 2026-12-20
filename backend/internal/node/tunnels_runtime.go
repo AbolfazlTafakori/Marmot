@@ -660,31 +660,7 @@ func (n *Node) activeSteeringRulesLocked(c *config.Config) []steering.Rule {
 			if sv.Kind != "port" {
 				continue
 			}
-			class := core.ClassTunneled
-			if sv.Class == "vip" {
-				class = core.ClassVIP
-			}
-			protos := make([]core.Proto, 0, len(sv.Protocols))
-			for _, p := range sv.Protocols {
-				switch p {
-				case "udp":
-					protos = append(protos, core.ProtoUDP)
-				case "tcp":
-					protos = append(protos, core.ProtoTCP)
-				}
-			}
-			out = append(out, steering.Rule{
-				TunnelID:     tr.id,
-				Bind:         sv.Bind,
-				Port:         sv.Port,
-				Class:        class,
-				Protos:       protos,
-				TargetPort:   sv.TargetPort,
-				Peers:        slices.Clone(members),
-				QuotaBytes:   uint64(sv.Quota),
-				QuotaCounter: tr.serviceQuotas[sv.ID],
-				RateBps:      int64(sv.RateBps),
-			})
+			out = append(out, PortRule(tr.id, members, sv, tr.serviceQuotas[sv.ID]))
 		}
 	}
 	return out
@@ -849,4 +825,33 @@ func (n *Node) wrapScopedStream(st session.Stream, tunnelID, peer core.NodeID) s
 		wrapped = &shapedStream{Stream: wrapped, ctx: ctx, cancel: cancel, quota: tq, limiter: tl}
 	}
 	return wrapped
+}
+
+// PortRule translates a validated service using the same policy for local and supervised sockets.
+func PortRule(id core.NodeID, members []core.NodeID, sv *config.TunnelService, quota *core.QuotaCounter) steering.Rule {
+	class := core.ClassTunneled
+	if sv.Class == "vip" {
+		class = core.ClassVIP
+	}
+	protos := make([]core.Proto, 0, len(sv.Protocols))
+	for _, p := range sv.Protocols {
+		switch p {
+		case "udp":
+			protos = append(protos, core.ProtoUDP)
+		case "tcp":
+			protos = append(protos, core.ProtoTCP)
+		}
+	}
+	return steering.Rule{
+		TunnelID:     id,
+		Bind:         sv.Bind,
+		Port:         sv.Port,
+		Class:        class,
+		Protos:       protos,
+		TargetPort:   sv.TargetPort,
+		Peers:        slices.Clone(members),
+		QuotaBytes:   uint64(sv.Quota),
+		QuotaCounter: quota,
+		RateBps:      int64(sv.RateBps),
+	}
 }

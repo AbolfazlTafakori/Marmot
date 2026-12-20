@@ -71,7 +71,8 @@ func TestFlowPinning(t *testing.T) {
 		})
 		return &worker{dir: dir}
 	}
-	s := &supervisor{active: start(1)}
+	r := steering.Rule{TargetPort: 1234, Class: core.ClassTunneled, Protos: []core.Proto{core.ProtoTCP}}
+	s := &supervisor{active: start(1), routes: &routeTable{rules: []steering.Rule{r}, bySocket: map[socketKey]int{{proto: core.ProtoTCP}: 0}}}
 	open := func() io.ReadWriteCloser {
 		c, e := s.Open(ctx, steering.Rule{}, frame.StreamHeader{Proto: core.ProtoTCP, Class: core.ClassTunneled, TargetPort: 1234, Client: netip.MustParseAddrPort("192.0.2.1:2345")})
 		if e != nil {

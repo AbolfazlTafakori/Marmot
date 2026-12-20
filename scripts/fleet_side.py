@@ -11,7 +11,7 @@ assert (base / "guest-only").exists()
 side = sys.argv[1]
 catalog = (base / "user-modes").read_text().split()
 modes = sys.argv[2:] or catalog
-assert set(modes) <= set(catalog)
+assert set(modes) <= set(catalog) | {"multi"}
 root, state = base / "opt" / side, base / "state" / side
 failed = []
 for number, mode in enumerate(modes):
@@ -29,11 +29,14 @@ for number, mode in enumerate(modes):
         if folder.exists():
             shutil.rmtree(folder)
         folder.mkdir(mode=0o700)
-    fixture = base / "fixtures" / mode / side
+    fixture = base / "fixtures" / ("tcp+udp" if mode == "multi" else mode) / side
     os.link(base / "marmot", root / "marmot")
     (root / "current").write_text("A" * 26)
     for src in ("identity.key", "node.toml"):
         shutil.copy(fixture / src, state)
+    if mode == "multi":
+        import fleet_multi
+        fleet_multi.expand(state / "node.toml")
     units = ""
     if (fixture / "assets.tar").exists():
         shutil.copy(fixture / "assets.tar", state)

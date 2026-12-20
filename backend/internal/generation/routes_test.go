@@ -1,0 +1,75 @@
+package generation
+
+import (
+	"bytes"
+	"net/netip"
+	"testing"
+
+	"marmot/internal/config"
+	"marmot/internal/core"
+	"marmot/internal/frame"
+	"marmot/internal/node"
+)
+
+func TestMultiServiceDispatch(t *testing.T) {
+	svc := func(id string, port uint16, proto string) config.TunnelService {
+		return config.TunnelService{ID: id, Kind: "port", Bind: "127.0.0.1", Port: port, TargetPort: 9000, Protocols: []string{proto}, Quota: 900, RateBps: 800, Class: "vip"}
+	}
+	cfg := &config.Config{Tunnels: []config.Tunnel{
+		{ID: "blue", Members: []config.TunnelMember{{PeerID: "first", Role: "exit"}}, Services: []config.TunnelService{svc("web", 8000, "tcp"), svc("voice", 8000, "udp")}},
+		{ID: "green", Members: []config.TunnelMember{{PeerID: "second", Role: "exit"}}, Services: []config.TunnelService{svc("web", 8001, "tcp")}},
+	}}
+	a, e := compileRoutes(cfg)
+	if e != nil || len(a.rules) != 3 || !a.entry {
+		t.Fatal(e)
+	}
+	cfg.Tunnels[0], cfg.Tunnels[1] = cfg.Tunnels[1], cfg.Tunnels[0]
+	b, e := compileRoutes(cfg)
+	if e != nil {
+		t.Fatal(e)
+	}
+	for i := range a.rules {
+		r := a.rules[i]
+		h := frame.StreamHeader{Class: core.ClassVIP, Proto: r.Protos[0], TargetPort: 9000, Client: netip.MustParseAddrPort("192.0.2.1:2345")}
+		p, err := a.openPacket(r, h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _, err := b.readOpen(bytes.NewReader(p[1:]), p[0])
+		if err != nil || got.TunnelID != r.TunnelID || got.Peers[0] != r.Peers[0] || got.QuotaBytes != 900 || got.RateBps != 800 || got.Class != core.ClassVIP {
+			t.Fatal(got, err)
+		}
+		for _, bad := range [][]byte{{'o'}, {'O', 0}, {'O', 255, 255, 255, 255}} {
+			if _, _, err = b.readOpen(bytes.NewReader(bad[1:]), bad[0]); err == nil {
+				t.Fatal("invalid selector accepted")
+			}
+		}
+		h.TargetPort++
+		if _, err = a.openPacket(r, h); err == nil {
+			t.Fatal("target mismatch")
+		}
+	}
+	cfg.Tunnels[0].Services[0].Kind = "mixed"
+	if _, e = compileRoutes(cfg); e == nil {
+		t.Fatal("silently skipped service")
+	}
+}
+
+func TestAllEnabledTunnelsRequired(t *testing.T) {
+	ts := []node.TunnelStatus{{Enabled: true, ReadyMembers: 1, State: node.TunnelStateReady}, {Enabled: true, ReadyMembers: 1, State: node.TunnelStateDegraded}}
+	if tunnelsReady(ts) {
+		t.Fatal("partial readiness")
+	}
+	ts[1].State = node.TunnelStateReady
+	if !tunnelsReady(ts) {
+		t.Fatal("two tunnels")
+	}
+	ts[1].QuotaExceeded = true
+	if tunnelsReady(ts) {
+		t.Fatal("quota")
+	}
+	ts[1].Enabled = false
+	if !tunnelsReady(ts) || tunnelsReady(nil) {
+		t.Fatal("disabled handling")
+	}
+}

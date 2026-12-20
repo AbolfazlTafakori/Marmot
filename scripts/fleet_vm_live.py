@@ -47,8 +47,10 @@ def upgrade(slot):
         os.link("/qa/candidate", root / ("candidate-" + token))
         bundle = root / ("next-" + token)
         bundle.mkdir(mode=0o700)
-        archive = Path("/qa/fixtures") / mode / side / (str(slot) + ".tar")
+        archive = Path("/qa/fixtures") / ("tcp+udp" if mode == "multi" else mode) / side / (str(slot) + ".tar")
         subprocess.run(["tar", "-xf", archive, "-C", bundle], check=True)
+        if mode == "multi":
+            fleet_multi.expand(bundle / "node.toml")
         assert run(side, "stage", token).returncode == 0, (side, "stage", slot)
     for side in sides:
         for _ in range(24):
@@ -96,7 +98,13 @@ try:
     container = Path("/scripts/fleet_side.py").exists()
     load = Pressure(16 if container else 2)
     load.progress()
+    if mode == "multi":
+        import fleet_multi
+        fleet_multi.probe(pins)
     sent = upgrade(1)
+    if mode == "multi":
+        fleet_multi.probe(pins)
+        fleet_multi.check(snapshot(state["left"] / ".totals"))
     if mode == "tcp+udp":
         token = "A" * 26
         extended = inventory("left", token)[0] == b"v2"

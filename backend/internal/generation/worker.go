@@ -11,33 +11,15 @@ import (
 	"os"
 	"time"
 
-	"marmot/internal/config"
 	"marmot/internal/core"
 	"marmot/internal/frame"
 	"marmot/internal/node"
 	"marmot/internal/session"
-	"marmot/internal/steering"
 )
 
 const endpoint = ".plane"
 
 var errUnavailable = errors.New("generation unavailable")
-
-func rule(c *config.Config) (steering.Rule, error) {
-	if len(c.Tunnels) != 1 || len(c.Tunnels[0].Services) != 1 {
-		return steering.Rule{}, errUnavailable
-	}
-	t := c.Tunnels[0]
-	v := t.Services[0]
-	if v.Kind != "port" || v.Quota != 0 || v.RateBps != 0 || !t.IsEnabled() {
-		return steering.Rule{}, errUnavailable
-	}
-	r := steering.Rule{TunnelID: core.NodeID(t.ID), Bind: v.Bind, Port: v.Port, TargetPort: v.TargetPort, Class: core.ClassTunneled, Protos: []core.Proto{core.ProtoTCP, core.ProtoUDP}}
-	for _, p := range t.Members {
-		r.Peers = append(r.Peers, core.NodeID(p.PeerID))
-	}
-	return r, nil
-}
 
 func listen(path string) (net.Listener, error) {
 	if fi, e := os.Lstat(path); e == nil {
@@ -52,17 +34,21 @@ func listen(path string) (net.Listener, error) {
 }
 
 func ready(n *node.Node) bool {
-	st := n.LocalSnapshot()
-	if !st.Running || len(st.Peers) == 0 || len(st.Peers) != len(n.Config().Peers) {
-		return false
-	}
-	for _, p := range st.Peers {
-		if len(p.Sessions) == 0 {
+	return n.LocalSnapshot().Running && tunnelsReady(n.Tunnels())
+}
+
+func tunnelsReady(ts []node.TunnelStatus) bool {
+	active := false
+	for i := range ts {
+		if !ts[i].Enabled {
+			continue
+		}
+		active = true
+		if ts[i].State != node.TunnelStateReady || ts[i].ReadyMembers == 0 || ts[i].QuotaExceeded {
 			return false
 		}
 	}
-	ts := n.Tunnels()
-	return len(ts) == 1 && (len(n.Config().Peers[0].Endpoints) == 0 || ts[0].State == node.TunnelStateReady)
+	return active
 }
 
 func startPanel(ctx context.Context, run func(context.Context) error, done chan<- error) context.CancelFunc {
@@ -73,7 +59,7 @@ func startPanel(ctx context.Context, run func(context.Context) error, done chan<
 
 // Serve keeps the transport running when the panel and signed reporter move.
 func Serve(ctx context.Context, n *node.Node, run func(context.Context) error) error {
-	r, err := rule(n.Config())
+	routes, err := compileRoutes(n.Config())
 	if err != nil {
 		return err
 	}
@@ -114,8 +100,8 @@ func Serve(ctx context.Context, n *node.Node, run func(context.Context) error) e
 		}
 		ok := true
 		switch op[0] {
-		case 'o':
-			go forward(ctx, n, r, c)
+		case 'o', 'O':
+			go forward(ctx, n, routes, op[0], c)
 			continue
 		case 'a':
 			if cancel == nil {
@@ -150,10 +136,10 @@ func Serve(ctx context.Context, n *node.Node, run func(context.Context) error) e
 	}
 }
 
-func forward(parent context.Context, n *node.Node, r steering.Rule, c net.Conn) {
+func forward(parent context.Context, n *node.Node, routes *routeTable, op byte, c net.Conn) {
 	defer func() { _ = c.Close() }()
-	h, err := frame.ReadStreamHeader(c)
-	if err != nil || h.TargetPort != r.TargetPort || h.Path || !h.Dest.IsZero() || len(h.Route) != 0 {
+	r, h, err := routes.readOpen(c, op)
+	if err != nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
