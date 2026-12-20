@@ -85,6 +85,15 @@ type ListenerStatus struct {
 
 // Snapshot returns the current status.
 func (n *Node) Snapshot() Status {
+	st := n.LocalSnapshot()
+	if n.aggregate != nil && st.Running {
+		n.aggregate(&st)
+	}
+	return st
+}
+
+// LocalSnapshot excludes sibling workers, especially for readiness checks.
+func (n *Node) LocalSnapshot() Status {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
 	st := Status{NodeID: n.cfg.Node.ID, Role: n.cfg.Node.Role, Version: n.version, Running: n.running, Started: n.started}

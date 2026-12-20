@@ -11,6 +11,12 @@ import (
 	"marmot/internal/store"
 )
 
+// SampleFleet keeps a single baseline across worker switches.
+func SampleFleet(ctx context.Context, snapshot func() node.Status, st *store.Store, log *slog.Logger) {
+	t := trafficSampler{snapshot: snapshot, store: st, log: log, last: map[string][2]int64{}}
+	t.run(ctx)
+}
+
 // Traffic is sampled once per sampleStep and kept for retention.
 const (
 	sampleStep = time.Minute
@@ -30,14 +36,14 @@ var trafficRanges = map[string]struct{ span, step time.Duration }{
 // deltas in the store. Counters restart from zero when a port is rebound
 // or the process restarts; a counter that went down is taken as restarted.
 type trafficSampler struct {
-	node  *node.Node
-	store *store.Store
-	log   *slog.Logger
-	last  map[string][2]int64 // scope -> (in, out) at the previous sample
+	snapshot func() node.Status
+	store    *store.Store
+	log      *slog.Logger
+	last     map[string][2]int64 // scope -> (in, out) at the previous sample
 }
 
 func newTrafficSampler(n *node.Node, st *store.Store, log *slog.Logger) *trafficSampler {
-	return &trafficSampler{node: n, store: st, log: log, last: map[string][2]int64{}}
+	return &trafficSampler{snapshot: n.Snapshot, store: st, log: log, last: map[string][2]int64{}}
 }
 
 func (t *trafficSampler) run(ctx context.Context) {
@@ -81,7 +87,7 @@ func counters(st node.Status) map[string][2]int64 {
 }
 
 func (t *trafficSampler) sample(ctx context.Context, now time.Time) {
-	cur := counters(t.node.Snapshot())
+	cur := counters(t.snapshot())
 	var samples []store.TrafficSample
 	first := len(t.last) == 0
 	for scope, c := range cur {

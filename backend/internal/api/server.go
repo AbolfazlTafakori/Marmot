@@ -23,7 +23,8 @@ import (
 
 // Config holds what the API needs. Node, Store and ConfigPath are required.
 type Config struct {
-	Native interface {
+	ExternalTraffic bool
+	Native          interface {
 		Owns(string) bool
 		Action(context.Context, string, string) (string, error)
 	}
@@ -160,7 +161,9 @@ func (s *Server) serve(ctx context.Context, ln net.Listener) error {
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		s.traffic.run(ctx)
+		if !s.cfg.ExternalTraffic {
+			s.traffic.run(ctx)
+		}
 	}()
 	go func() {
 		defer wg.Done()

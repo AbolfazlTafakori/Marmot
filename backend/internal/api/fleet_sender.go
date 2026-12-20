@@ -75,12 +75,17 @@ func (s *Server) sendReport(ctx context.Context, client *http.Client) error {
 	// Older controllers require the original signed payload. Only include
 	// the distinct peer count when requested during group enrollment.
 	checkPeers := res.Header.Get("Marmot-Fleet-Check") == "peers"
+	if checkPeers {
+		for _, p := range s.cfg.Node.LocalSnapshot().Peers {
+			if len(p.Sessions) > 0 {
+				report.Connected++
+			}
+		}
+	}
 	for i := range st.Peers {
 		sessions := st.Peers[i].Sessions
 		report.Sessions += len(sessions)
-		if checkPeers && len(sessions) > 0 {
-			report.Connected++
-		}
+
 		for j := range sessions {
 			report.Streams += sessions[j].Streams
 		}

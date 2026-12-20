@@ -36,6 +36,7 @@ var (
 
 // Options are fixed for the life of a Node.
 type Options struct {
+	Aggregate        func(*Status)
 	ExternalSteering bool // A fleet supervisor owns the user-facing sockets.
 	QuotaStore       QuotaStore
 	Version          string
@@ -56,6 +57,7 @@ type Node struct {
 	log              *slog.Logger
 	events           *eventBus
 
+	aggregate        func(*Status)
 	externalSteering bool
 	reserved         bool
 	admission        sync.RWMutex // Held across incoming flows and outbound OPEN, exclusive for idle maintenance.
@@ -111,7 +113,7 @@ func New(cfg *config.Config, identity *crypto.Identity, opts Options) (*Node, er
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Node{externalSteering: opts.ExternalSteering, credit: quotaRegistry{store: opts.QuotaStore}, identity: identity, version: opts.Version, log: log, events: newEventBus(), cfg: cfg,
+	return &Node{aggregate: opts.Aggregate, externalSteering: opts.ExternalSteering, credit: quotaRegistry{store: opts.QuotaStore}, identity: identity, version: opts.Version, log: log, events: newEventBus(), cfg: cfg,
 		exitDestinations: opts.exitDestinations, picker: scheduler.New(),
 		svcHealth:    scheduler.NewServiceHealthTracker(scheduler.ServiceHealthConfig{}),
 		hysteresis:   map[routeScope]*scheduler.HysteresisSelector{},

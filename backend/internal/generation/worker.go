@@ -52,7 +52,7 @@ func listen(path string) (net.Listener, error) {
 }
 
 func ready(n *node.Node) bool {
-	st := n.Snapshot()
+	st := n.LocalSnapshot()
 	if !st.Running || len(st.Peers) == 0 || len(st.Peers) != len(n.Config().Peers) {
 		return false
 	}
@@ -77,6 +77,11 @@ func Serve(ctx context.Context, n *node.Node, run func(context.Context) error) e
 	if err != nil {
 		return err
 	}
+	closeStats, err := publish(".meter", n.LocalSnapshot)
+	if err != nil {
+		return err
+	}
+	defer closeStats()
 	l, err := listen(endpoint)
 	if err != nil {
 		return err

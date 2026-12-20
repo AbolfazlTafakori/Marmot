@@ -59,8 +59,9 @@ func cmdRun(args []string) error {
 	defer stop()
 
 	worker := os.Getenv("MARMOT_GENERATION") == "worker"
-	if os.Getenv("MARMOT_GENERATION") == "supervise" {
-		return generation.Supervise(ctx, cfg)
+	var aggregate func(*node.Status)
+	if worker && os.Getenv("MARMOT_METERS") == "1" {
+		aggregate = generation.Aggregate
 	}
 	dataDir := cfg.API.DataDir
 	if worker {
@@ -71,11 +72,14 @@ func cmdRun(args []string) error {
 		return err
 	}
 	defer func() { _ = st.Close() }()
+	if os.Getenv("MARMOT_GENERATION") == "supervise" {
+		return generation.Supervise(ctx, cfg, func(c context.Context, read func() node.Status) { api.SampleFleet(c, read, st, log) })
+	}
 	if n, err := st.CountAdmins(ctx); err == nil && n == 0 {
 		log.Warn("no panel administrators yet; create one with: marmot admin create -config " + path + " -username NAME")
 	}
 
-	n, err := node.New(cfg, id, node.Options{ExternalSteering: worker, Version: version, Logger: log, QuotaStore: st})
+	n, err := node.New(cfg, id, node.Options{Aggregate: aggregate, ExternalSteering: worker, Version: version, Logger: log, QuotaStore: st})
 	if err != nil {
 		return err
 	}
@@ -95,7 +99,7 @@ func cmdRun(args []string) error {
 		}
 		defer func() { _ = closer.Close() }()
 	}
-	srv, err := api.New(api.Config{Native: links, FleetURL: os.Getenv("MARMOT_FLEET_URL"), Node: n, Store: st, ConfigPath: path, WebFS: webui.DistFS(), Logs: logs,
+	srv, err := api.New(api.Config{ExternalTraffic: aggregate != nil, Native: links, FleetURL: os.Getenv("MARMOT_FLEET_URL"), Node: n, Store: st, ConfigPath: path, WebFS: webui.DistFS(), Logs: logs,
 		Logger: log.With("component", "api"), Version: version})
 	if err != nil {
 		_ = n.Stop()

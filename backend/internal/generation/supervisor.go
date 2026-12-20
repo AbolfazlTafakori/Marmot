@@ -16,6 +16,7 @@ import (
 
 	"marmot/internal/config"
 	"marmot/internal/frame"
+	"marmot/internal/node"
 	"marmot/internal/session"
 	"marmot/internal/steering"
 )
@@ -83,6 +84,7 @@ type worker struct {
 	token, dir string
 	cmd        *exec.Cmd
 	done       chan struct{}
+	book       *ledger
 }
 
 func (w *worker) command(op byte) bool {
@@ -102,6 +104,9 @@ func (w *worker) stop() {
 	if w == nil {
 		return
 	}
+	if w.book != nil {
+		w.book.fold(w.dir)
+	}
 	_ = w.cmd.Process.Signal(os.Interrupt)
 	select {
 	case <-w.done:
@@ -113,6 +118,7 @@ func (w *worker) stop() {
 }
 
 type supervisor struct {
+	book          ledger
 	base          string
 	mu            sync.RWMutex // a writer waits for the OPEN handshake, never the lifetime of a stream
 	active, other *worker
@@ -179,7 +185,7 @@ func (s *supervisor) launch(token, bin string, raw, assets []byte) (*worker, err
 	cmd := exec.Command(filepath.Join(s.base, bin), "run", "-config", "node.toml") //nolint:gosec // fixed binary or validated transaction token
 	cmd.Dir = dir
 	cmd.Stderr = os.Stderr
-	cmd.Env = append(os.Environ(), "MARMOT_GENERATION=worker")
+	cmd.Env = append(os.Environ(), "MARMOT_GENERATION=worker", "MARMOT_METERS=1")
 	if err = cmd.Start(); err != nil {
 		_ = os.RemoveAll(dir)
 		return nil, err
@@ -188,6 +194,8 @@ func (s *supervisor) launch(token, bin string, raw, assets []byte) (*worker, err
 	go func() { _ = cmd.Wait(); close(w.done) }()
 	for range 300 {
 		if w.command('s') {
+			w.book = &s.book
+			s.book.add(dir)
 			return w, nil
 		}
 		select {
@@ -286,7 +294,7 @@ func (s *supervisor) change(q request) bool {
 }
 
 // Supervise keeps user sockets bound while two generations overlap.
-func Supervise(ctx context.Context, cfg *config.Config) error {
+func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Context, func() node.Status)) error {
 	r, e := rule(cfg)
 	if e != nil {
 		return e
@@ -326,6 +334,16 @@ func Supervise(ctx context.Context, cfg *config.Config) error {
 	if e := st.Update([]steering.Rule{r}); e != nil {
 		return e
 	}
+	s.book.ports = st.Ports
+	closeStats, e := publish(".totals", s.book.snapshot)
+	if e != nil {
+		return e
+	}
+	defer closeStats()
+	parent, cancel := context.WithCancel(ctx)
+	sampled := make(chan struct{})
+	go func() { defer close(sampled); sample(parent, s.book.snapshot) }()
+	defer func() { cancel(); <-sampled }()
 	if !s.active.command('a') {
 		return errUnavailable
 	}
