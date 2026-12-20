@@ -11,9 +11,18 @@ import (
 // UsesCertificates covers the explicit fleet trust bundles. Transports with
 // ephemeral self-signed certificates manage those in their own listeners.
 func (p Plan) UsesCertificates() bool {
-	switch p.Mode {
-	case "https", "http2", "masque", "tun", "direct-tls", "direct-masque", "openvpn-tcp", "openvpn-udp", "vision", "xhttp":
-		return true
+	return p.certificateExit(Host{})
+}
+
+func (p Plan) certificateExit(h Host) bool {
+	for _, mode := range p.methods() {
+		if !h.allows(mode) {
+			continue
+		}
+		switch mode {
+		case "https", "http2", "masque", "tun", "direct-tls", "direct-masque", "openvpn-tcp", "openvpn-udp", "vision", "xhttp":
+			return true
+		}
 	}
 	return false
 }
@@ -64,6 +73,9 @@ func (d Deployment) RenewWithTraffic(ctx context.Context, r CertificateRemote, j
 	hosts := d.Order()
 	due := false
 	for _, h := range d.Plan.Exits {
+		if !d.Plan.certificateExit(h) {
+			continue
+		}
 		result.Host = h.ID
 		needed, err := r.Due(ctx, h, op)
 		if err != nil {

@@ -238,3 +238,20 @@ func TestHealthyPlannerAvoidsPoolCopies(t *testing.T) {
 		t.Fatalf("healthy route selection allocated %.1f times", n)
 	}
 }
+
+func TestProvenPairBeforeCrossingOccupiedNetworks(t *testing.T) {
+	a := Candidate{Local: netip.MustParseAddr("10.0.0.1"), Remote: netip.MustParseAddrPort("10.0.0.2:80"), Transport: "tcp"}
+	b := Candidate{Local: netip.MustParseAddr("10.1.0.1"), Remote: netip.MustParseAddrPort("10.1.0.2:81"), Transport: "udp"}
+	cross, fresh := a, a
+	cross.Remote = b.Remote
+	fresh.Transport = "tls"
+	p := NewPlanner([]Candidate{cross, fresh}, nil)
+	live := []Route{a.Route(), b.Route()}
+	if c, ok := p.NextDiverse(live, Direct); !ok || c.Transport != "tls" {
+		t.Fatal(c)
+	}
+	p.Failed(fresh)
+	if c, ok := p.NextDiverse(live, Direct); !ok || c.Remote != b.Remote {
+		t.Fatal(c)
+	}
+}

@@ -76,7 +76,7 @@ func (l *lab) Commit(context.Context, Plan) error   { return l.step("commit") }
 func (l *lab) Release()                             { l.released = true }
 
 func example() Plan {
-	return Plan{ID: "ha", Entries: []Host{{"ir", "192.0.2.1", 22}, {"ir2", "192.0.2.2", 22}}, Exits: []Host{{"de", "198.51.100.1", 22}, {"nl", "2001:db8::1", 22}}, ListenPort: 9000, TransportPort: 19000, TargetPort: 8443}
+	return Plan{ID: "ha", Entries: []Host{{ID: "ir", IP: "192.0.2.1", SSHPort: 22}, {ID: "ir2", IP: "192.0.2.2", SSHPort: 22}}, Exits: []Host{{ID: "de", IP: "198.51.100.1", SSHPort: 22}, {ID: "nl", IP: "2001:db8::1", SSHPort: 22}}, ListenPort: 9000, TransportPort: 19000, TargetPort: 8443}
 }
 
 func TestDeploymentStages(t *testing.T) {

@@ -1,3 +1,4 @@
+import { HostSummary } from './FleetHostPaths';
 import { DeploymentEditor } from './DeploymentEditor';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -83,12 +84,12 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
             </p>
           )}
           {data?.plans.map((p) => {
-            const width =
+            const width = data.widths?.[p.id] ?? (
               !p.mode || p.mode === 'tcp+udp'
                 ? 2
                 : data.managed?.includes(p.mode)
                   ? 2 * p.entries.length * p.exits.length
-                  : 1;
+                  : 1);
             const reserved = [
               7443, p.listenPort, p.targetPort,
               ...p.entries.map((h) => h.sshPort), ...p.exits.map((h) => h.sshPort),
@@ -111,7 +112,7 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
                   {fa ? 'ورودی‌ها' : 'Entries'} ·{' '}
                   {p.entries.map((h) => (
                     <bdi key={h.id}>
-                      {h.id} ({h.ip} · SSH {h.sshPort}){' '}
+                      <HostSummary host={h} fa={fa} />{' '}
                     </bdi>
                   ))}
                 </p>
@@ -119,12 +120,14 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
                   {fa ? 'خروجی‌ها به ترتیب اولویت' : 'Exits in priority order'} ·{' '}
                   {p.exits.map((h, i) => (
                     <bdi key={h.id}>
-                      {i + 1}. {h.id} ({h.ip} · SSH {h.sshPort}){' '}
+                      {i + 1}. <HostSummary host={h} fa={fa} />{' '}
                     </bdi>
                   ))}
                 </p>
                 <p dir="ltr">
-                  {!p.mode || p.mode === 'tcp+udp' ? (
+                  {p.extraModes?.length || width > 2 ? (
+                    <>{[p.mode ?? 'tcp+udp', ...(p.extraModes ?? [])].join(' + ')} · {p.transportPort}–{p.transportPort + width - 1}</>
+                  ) : !p.mode || p.mode === 'tcp+udp' ? (
                     <>
                       TCP {p.transportPort} + UDP {p.transportPort + 1}
                     </>
@@ -159,7 +162,7 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
                     </small>
                   )}
                 </p>
-                {p.mode && data.devices?.includes(p.mode) && (
+                {[p.mode ?? 'tcp+udp', ...(p.extraModes ?? [])].some((m) => data.devices?.includes(m)) && (
                   <p>
                     {fa
                       ? 'نیازمند مجوز مدیریت رابط شبکه روی مقصدها'

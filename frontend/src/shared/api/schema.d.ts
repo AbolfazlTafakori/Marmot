@@ -524,6 +524,9 @@ export interface paths {
                         "application/json": {
                             revision: string;
                             candidate?: string;
+                            widths?: {
+                                [key: string]: number;
+                            };
                             installed?: {
                                 [key: string]: string;
                             };
@@ -2628,6 +2631,9 @@ export interface components {
             id: string;
             ip: string;
             sshPort: number;
+            dataIPs?: string[];
+            modes?: string[];
+            lanes?: components["schemas"]["FleetLanes"];
         };
         FleetLanes: {
             active: number;
@@ -2640,6 +2646,7 @@ export interface components {
             entries: components["schemas"]["BootstrapHost"][];
             exits: components["schemas"]["BootstrapHost"][];
             mode?: string;
+            extraModes?: string[];
             /** @enum {string} */
             routing?: "standby" | "balanced" | "low_latency";
             lanes?: components["schemas"]["FleetLanes"];

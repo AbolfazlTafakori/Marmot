@@ -23,22 +23,16 @@ import (
 
 // Host is an approved endpoint. Exit ordering determines failover priority.
 type Host struct {
-	ID      string `json:"id"`
-	IP      string `json:"ip"`
-	SSHPort uint16 `json:"sshPort"`
+	DataIPs []string    `json:"dataIPs,omitempty"`
+	Modes   []string    `json:"modes,omitempty"`
+	Lanes   *LanePolicy `json:"lanes,omitempty"`
+	ID      string      `json:"id"`
+	IP      string      `json:"ip"`
+	SSHPort uint16      `json:"sshPort"`
 }
 
 // LanePolicy is shared by the draft, installation and upgrade journal.
-type LanePolicy struct {
-	Active   int  `json:"active"`
-	Warm     int  `json:"warm"`
-	Ready    int  `json:"ready"`
-	Adaptive bool `json:"adaptive"`
-}
-
-func (l LanePolicy) valid() bool {
-	return l.Ready >= 1 && l.Ready <= l.Active && l.Active <= 64 && l.Warm >= 0 && l.Warm <= 64-l.Active && (!l.Adaptive || l.Active >= 2)
-}
+type LanePolicy = config.LaneOverride
 
 func (p Plan) policy() (string, LanePolicy) {
 	routing := p.Routing
@@ -53,6 +47,7 @@ func (p Plan) policy() (string, LanePolicy) {
 
 // Plan contains only fields that are safe to show to the panel owner.
 type Plan struct {
+	ExtraModes    []string    `json:"extraModes,omitempty"`
 	Routing       string      `json:"routing,omitempty"`
 	Lanes         *LanePolicy `json:"lanes,omitempty"`
 	Mode          string      `json:"mode,omitempty"`
@@ -110,7 +105,8 @@ func Load(path, self string) (*Inventory, error) {
 		}
 	}
 	seen := map[string]bool{}
-	for _, p := range v.Plans {
+	for i := range v.Plans {
+		p := &v.Plans[i]
 		if seen[p.ID] {
 			return nil, errors.New("duplicate provisioning plan")
 		}
@@ -131,16 +127,23 @@ func (p Plan) validate(self string) error {
 		return errors.New("need a tunnel ID and 2 to 16 servers on two sides")
 	}
 	routing, lanes := p.policy()
-	if !slices.Contains([]string{"standby", "balanced", "low_latency"}, routing) || !lanes.valid() {
+	if !slices.Contains([]string{"standby", "balanced", "low_latency"}, routing) || !lanes.Valid() {
 		return errors.New("invalid routing or lane policy")
 	}
 	seen := map[string]bool{self: true}
 	ports := map[uint16]bool{7443: true}
-	if p.Mode != "" && !slices.Contains(Modes(), p.Mode) {
-		return errors.New("unknown transport mode")
+	if e := p.validatePaths(); e != nil {
+		return e
+	}
+	topology, e := p.topology()
+	if e != nil {
+		return e
+	}
+	if int(p.TransportPort)+topology.width > 65536 {
+		return errors.New("transport ports overflow")
 	}
 	list := []uint16{p.ListenPort, p.TargetPort}
-	for i := 0; i < p.width(); i++ {
+	for i := 0; i < topology.width; i++ {
 		list = append(list, p.TransportPort+uint16(i))
 	}
 	for _, port := range list {
@@ -155,9 +158,6 @@ func (p Plan) validate(self string) error {
 		if err != nil || idErr != nil || !ip.IsGlobalUnicast() || ip.Is4In6() || ip.Zone() != "" || ip.String() != h.IP || seen[h.ID] || seen[h.IP] || h.SSHPort == 0 || ports[h.SSHPort] {
 			return errors.New("invalid or duplicate host, address or SSH port")
 		}
-		if serviceprofile.FamilyFor(p.Mode) == serviceprofile.Kernel && ip.Is6() != (p.Mode == "ip6gre") {
-			return errors.New("ip6gre requires IPv6 hosts and other kernel modes require IPv4 hosts")
-		}
 		seen[h.ID], seen[h.IP] = true, true
 	}
 	return nil
@@ -165,8 +165,13 @@ func (p Plan) validate(self string) error {
 
 // RequiresDevice reports whether the selected method needs network administration.
 func (p Plan) RequiresDevice() bool {
-	f := serviceprofile.FamilyFor(p.Mode)
-	return f != "" && f != serviceprofile.Carrier && f != serviceprofile.Datagram
+	for _, method := range p.methods() {
+		f := serviceprofile.FamilyFor(method)
+		if f != "" && f != serviceprofile.Carrier && f != serviceprofile.Datagram {
+			return true
+		}
+	}
+	return false
 }
 
 func (p Plan) hosts() []Host { return append(append([]Host{}, p.Exits...), p.Entries...) }
@@ -216,16 +221,16 @@ probe_interval = "500ms"
 	for i, peer := range peers {
 		fmt.Fprintf(&b, "[[peers]]\nid = %q\npublic_key = %q\n", peer.ID, keys[peer.ID])
 		if !exit {
-			family := "ipv4_pool"
-			if netip.MustParseAddr(peer.IP).Is6() {
-				family = "ipv6_pool"
-			}
-			fmt.Fprintf(&b, "%s = [%q]\n", family, peer.IP)
+			pools(&b, h, peer)
 			for _, ep := range l.dial[peer.ID] {
 				fmt.Fprintf(&b, "[[peers.endpoints]]\ntransport = %q\nports = [%d]\n%s", ep.name, ep.port, ep.options)
 			}
 		}
 		fmt.Fprintf(&members, "[[tunnels.members]]\npeer_id = %q\nrole = %q\npriority = %d\n", peer.ID, role, i+1)
+		if h.Lanes != nil || peer.Lanes != nil {
+			l := p.pairLanes(h, peer)
+			fmt.Fprintf(&members, "lanes = { active = %d, warm = %d, ready = %d, adaptive = %t }\n", l.Active, l.Warm, l.Ready, l.Adaptive)
+		}
 	}
 	routing, lanes := p.policy()
 	fmt.Fprintf(&b, `[[tunnels]]

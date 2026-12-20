@@ -108,6 +108,7 @@ def main():
     mode = sys.argv[3] if len(sys.argv)>3 else "tcp+udp"
     network = 'marmot-install-' + uuid.uuid4().hex[:10]
     hosts = []
+    secondary = None
     docker('network', 'create', '--internal', network)
     try:
         for i in range(4):
@@ -151,6 +152,48 @@ def main():
         inv = dict(controller=url, binary='/tmp/base', sha256=digest, identity='/tmp/id',
                    knownHosts='/tmp/known', plans=[dict(id='lab', mode=mode, entries=nodes[:1], exits=nodes[1:],
                    transportPort=24000, listenPort=25000, targetPort=26000)])
+        if 'multipath' in sys.argv:
+            assert mode == 'tcp+udp'
+            docker('network', 'create', '--internal', network + '-data')
+            secondary = network + '-data'
+            for node, server in zip(nodes, hosts[1:]):
+                docker('network', 'connect', secondary, server)
+                networks = json.loads(docker('inspect', server))[0]['NetworkSettings']['Networks']
+                node['dataIPs'] = [node['ip'], networks[secondary]['IPAddress']]
+            inv['plans'][0].update(extraModes=['tls'], routing='standby',
+                                   lanes=dict(active=3, warm=1, ready=1, adaptive=True))
+            nodes[2].update(modes=['tcp', 'udp'], lanes=dict(active=2, warm=1, ready=1, adaptive=True))
+
+            def check_paths():
+                script = b"""import glob,json,socket,os
+with socket.socket(socket.AF_UNIX) as c:
+ meters = glob.glob('/var/lib/private/marmot-*/.plane-*/.meter')
+ c.connect(max(meters,key=os.path.getmtime))
+ with c.makefile() as f: st=json.load(f)
+ groups = {}
+ for p in st['Peers']:
+  sessions = p['Sessions'] or []
+  assert all(s['ID'].startswith('lab:') for s in sessions)
+  groups[p['ID']] = max(([x['Meta'] for x in s['Paths'] or []
+                          if not x['Draining'] and not x['Suspect']]
+                          for s in sessions),key=len,default=[])
+ print(json.dumps(groups))
+"""
+                for _ in range(25):
+                    paths = json.loads(shell(entry, 'python3 -', script))
+                    if all(len(paths.get(k, [])) >= count for k,count in [('primary',4),('backup',3)]):
+                        break
+                    time.sleep(1)
+                print('Observed paths', paths, flush=True)
+                for i, count in [(1,4),(2,3)]:
+                    group = paths[nodes[i]['id']]
+                    assert len(group) >= count
+                    assert {x['Transport'] for x in group} == ({'tcp','udp','tls'} if i == 1 else {'tcp','udp'})
+                    assert {x['Local'].rsplit(':',1)[0] for x in group} == set(nodes[0]['dataIPs'])
+                    assert {x['Remote'].rsplit(':',1)[0] for x in group} == set(nodes[i]['dataIPs'])
+                    if i == 2:
+                        assert all(x['Transport'] != 'tls' for x in group)
+                print('QA MULTIPATH PASS', flush=True)
         shell(control, 'cat >/tmp/plan', json.dumps(inv).encode())
         shell(control, 'umask 077; cat >/tmp/pass', secrets.token_urlsafe(24).encode()+b'\n')
         shell(control, 'cat >/tmp/check.py', client)
@@ -189,6 +232,8 @@ def main():
                   'test ! -e /opt/marmot-fleet; ls /opt/marmot-fleet.failed-*/attempt >/dev/null')
         shell(entry, 'rm /tmp/fail-start')
         print(shell(control, 'python3 /tmp/check.py ' + url).decode())
+        if secondary:
+            check_paths()
         live = 'live' in sys.argv
         if live:
             for host in (control, first, spare):
@@ -313,6 +358,8 @@ def main():
                 print('rolling upgrade',shell(control,'python3 /tmp/check.py '+url+' upgrade').decode())
             for h in hosts[1:]:
                 assert shell(h,'sha256sum /opt/marmot-fleet/marmot').decode().split()[0]==inv['sha256']
+            if secondary:
+                check_paths()
         if live and 'repeat' in sys.argv:
             def totals():
                 script = b"""import json,socket,glob
@@ -386,6 +433,8 @@ with socket.socket(socket.AF_UNIX) as c:
     finally:
         for h in reversed(hosts):
             docker('rm', '-f', '-v', h)
+        if secondary:
+            docker('network', 'rm', secondary)
         docker('network', 'rm', network)
 
 

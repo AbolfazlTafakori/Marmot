@@ -67,7 +67,7 @@ func (p *pendingFleet) Healthy(parent context.Context, h provision.Host, d provi
 	e.checking = true
 	f.mu.Unlock()
 	defer func() { f.mu.Lock(); e.checking = false; f.mu.Unlock() }()
-	entry := slices.Contains(d.Plan.Entries, h)
+	entry := slices.ContainsFunc(d.Plan.Entries, func(a provision.Host) bool { return a.ID == h.ID })
 	want := len(d.Plan.Entries)
 	if entry {
 		want = len(d.Plan.Exits)
@@ -172,8 +172,8 @@ func (s *Server) deployed(ctx context.Context, v *provision.Inventory) (map[stri
 		groups[id] = d
 		versions[id] = d.Digest
 		found := false
-		for i, p := range v.Plans {
-			if p.ID == id {
+		for i := range v.Plans {
+			if v.Plans[i].ID == id {
 				v.Plans[i] = d.Plan
 				found = true
 				break

@@ -255,10 +255,10 @@ func tunnelHotUpdatable(prev, next *config.Tunnel) bool {
 }
 
 func (tr *tunnelRuntime) applyHotUpdate(next config.Tunnel) {
-	p := next.Policy
-	if p.TargetActiveLanes != tr.cfg.Policy.TargetActiveLanes || p.WarmStandbyLanes != tr.cfg.Policy.WarmStandbyLanes || p.MaxTotalLanes != tr.cfg.Policy.MaxTotalLanes {
-		for _, l := range tr.links {
-			l.updateLanes(p.TargetActiveLanes, p.TargetActiveLanes+p.WarmStandbyLanes)
+	for id, l := range tr.links {
+		before, after := tr.cfg.PolicyFor(string(id)), next.PolicyFor(string(id))
+		if before.TargetActiveLanes != after.TargetActiveLanes || before.WarmStandbyLanes != after.WarmStandbyLanes || before.MaxTotalLanes != after.MaxTotalLanes {
+			l.updateLanes(after.TargetActiveLanes, after.TargetActiveLanes+after.WarmStandbyLanes)
 		}
 	}
 	tr.name = next.Name
@@ -454,18 +454,19 @@ func (n *Node) startTunnelRuntime(tr *tunnelRuntime, cfg *config.Config, peersBy
 		if m.Role == "exit" && len(tr.cfg.Members) > 1 {
 			deps.standbyFor = n.standbyFor
 		}
-		if tr.cfg.Policy.TargetActiveLanes > 0 {
-			deps.conn.TargetActiveLanes = tr.cfg.Policy.TargetActiveLanes
+		policy := m.EffectivePolicy(tr.cfg.Policy)
+		if policy.TargetActiveLanes > 0 {
+			deps.conn.TargetActiveLanes = policy.TargetActiveLanes
 		}
-		extraLanes := max(tr.cfg.Policy.TargetActiveLanes-1, 0) + tr.cfg.Policy.WarmStandbyLanes
-		if tr.cfg.Policy.MaxTotalLanes > 0 {
-			capExtra := max(tr.cfg.Policy.MaxTotalLanes-1, 0)
+		extraLanes := max(policy.TargetActiveLanes-1, 0) + policy.WarmStandbyLanes
+		if policy.MaxTotalLanes > 0 {
+			capExtra := max(policy.MaxTotalLanes-1, 0)
 			if extraLanes > capExtra {
 				extraLanes = capExtra
 			}
 			// Local tunnel MaxTotalLanes strictly caps global Session.StandbyPaths.
 			deps.standby = extraLanes
-		} else if tr.cfg.Policy.TargetActiveLanes > 0 || tr.cfg.Policy.WarmStandbyLanes > 0 {
+		} else if policy.TargetActiveLanes > 0 || policy.WarmStandbyLanes > 0 {
 			deps.standby = extraLanes
 		}
 		l := startLink(deps, p, pub, routes)
@@ -757,7 +758,7 @@ func (n *Node) Tunnels() []TunnelStatus {
 			meetsTarget := false
 			for _, s := range sessions {
 				st := s.Stats()
-				health := laneHealth(st, tr.cfg.Policy)
+				health := laneHealth(st, m.EffectivePolicy(tr.cfg.Policy))
 				ms.Ready = ms.Ready || health.ready
 				meetsTarget = meetsTarget || health.onTarget
 				activeLanes += health.active

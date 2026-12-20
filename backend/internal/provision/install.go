@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -151,7 +152,7 @@ func (v *Inventory) install(ctx context.Context, p Plan, r Remote, registry Enro
 		}
 	}()
 	result.Stage = "start"
-	if strings.HasPrefix(p.Mode, "openvpn-") {
+	if slices.ContainsFunc(p.methods(), func(m string) bool { return strings.HasPrefix(m, "openvpn-") }) {
 		nodes = append(append([]Host{}, p.Entries...), p.Exits...)
 	}
 	for _, h := range nodes {
@@ -172,9 +173,9 @@ func (v *Inventory) install(ctx context.Context, p Plan, r Remote, registry Enro
 // Find checks a reviewed plan against this running controller's immutable inventory.
 func (v *Inventory) Find(id, revision string) (Plan, error) {
 	if revision == v.Revision && strings.TrimSpace(id) == id {
-		for _, p := range v.Plans {
-			if p.ID == id {
-				return p, nil
+		for i := range v.Plans {
+			if v.Plans[i].ID == id {
+				return v.Plans[i], nil
 			}
 		}
 	}

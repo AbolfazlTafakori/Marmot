@@ -109,6 +109,37 @@ it('adds a backup and persists a draft without SSH', async () => {
   expect(post).not.toHaveBeenCalled();
 });
 
+it('edits data paths independently of SSH and saves per-server overrides', async () => {
+  vi.spyOn(api, 'GET').mockResolvedValue({
+    data: { revision: 'v', plans: [{ ...plan, extraModes: ['tls'] }], editable: ['link1'],
+      modes: ['tcp+udp', 'tcp', 'udp', 'tls', 'https'], widths: { link1: 3 } },
+    response: new Response(),
+  });
+  const put = vi.spyOn(api, 'PUT').mockResolvedValue({ response: new Response(null, {status: 204}), data: undefined });
+  renderWithProviders(<BootstrapPanel fa={false} />);
+  fireEvent.click(screen.getByText(/Install on fresh/));
+  expect(await screen.findByText('19003–19005')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /Edit link1/ }));
+  fireEvent.click(screen.getByLabelText('https'));
+  fireEvent.change(screen.getAllByLabelText(/Data IPs/)[0] as HTMLInputElement,
+    { target: { value: '192.0.2.3، 192.0.2.4' } });
+  fireEvent.click(screen.getAllByLabelText('Override server lanes')[1] as HTMLInputElement);
+  fireEvent.change(screen.getAllByLabelText('Active lanes')[1] as HTMLInputElement, { target: { value: '5' } });
+  fireEvent.click(screen.getAllByLabelText(/Adapt TCP lanes/)[1] as HTMLInputElement);
+  fireEvent.click(screen.getAllByLabelText('Restrict server transports')[0] as HTMLInputElement);
+  fireEvent.click(screen.getByLabelText('udp'));
+  expect(screen.getByText('Save without installing')).toBeDisabled();
+  fireEvent.click(screen.getByLabelText('udp'));
+  fireEvent.click(screen.getByText('Save without installing'));
+  await waitFor(() => {
+    expect(put).toHaveBeenCalledWith('/fleet/bootstrap', { body: { revision: 'v', delete: false, plan: {
+      ...plan, mode: 'tcp+udp', extraModes: ['tls', 'https'],
+      entries: [{...plan.entries[0], dataIPs: ['192.0.2.3','192.0.2.4'], modes: ['tcp','tls','https','udp']}],
+      exits: [{...plan.exits[0], lanes: {active:5, warm:0, ready:1, adaptive:true}}],
+    } } });
+  });
+});
+
 it('requires explicit upgrade confirmation for the reviewed digest', async () => {
   vi.spyOn(api, 'GET').mockResolvedValue({
     data: { revision: 'r2', plans: [plan], installed: { link1: 'old' }, candidate: 'new' },

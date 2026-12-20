@@ -86,8 +86,14 @@ func (n *Node) applyLinks(prev, next *config.Config) {
 	fresh := make(map[core.NodeID]*peerLink, len(next.Peers))
 	var stale []*peerLink
 	keys, _ := peerKeys(next) // validated by the caller
-	for i := range next.Peers {
-		p := next.Peers[i]
+	// Fleet workers only serve tunnel-scoped rules. A second unscoped
+	// link would double the dial budget and bypass member lane limits.
+	peers := next.Peers
+	if n.externalSteering && len(next.Tunnels) != 0 {
+		peers = nil
+	}
+	for i := range peers {
+		p := peers[i]
 		id := core.NodeID(p.ID)
 		if l := current[id]; l != nil && !depsChanged && reflect.DeepEqual(l.cfg, p) {
 			fresh[id] = l

@@ -170,8 +170,27 @@ func (p *Planner) choose(inUse []Route, kinds Kinds, minScore int) (Candidate, t
 			continue
 		}
 		score := diffAll + 1 // nothing in use: every candidate is as good
+		route := c.Route()
+		var local, remote, pair, method bool
 		for _, r := range inUse {
-			score = min(score, distance(c.Route(), r))
+			score = min(score, distance(route, r))
+			if route.Via != "" || r.Via != "" || !route.Local.IsValid() {
+				continue
+			}
+			l, a := route.Local == r.Local, route.Remote.Addr() == r.Remote.Addr()
+			local, remote = local || l, remote || a
+			pair = pair || (l && a)
+			method = method || route.Transport == r.Transport
+		}
+		// Once both addresses are represented, crossing two independent
+		// networks adds no new endpoint and may repeatedly time out. Prefer
+		// a fresh protocol over a proven pair. Keep crosses as fallbacks.
+		if local && remote {
+			if !pair {
+				score = min(score, diffPort)
+			} else if !method {
+				score = diffLocal
+			}
 		}
 		pref := 0
 		if p.pref != nil {

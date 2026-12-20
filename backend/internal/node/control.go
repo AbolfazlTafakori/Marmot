@@ -141,10 +141,7 @@ func (n *Node) controlTick(ctl *controller.Controller, now time.Time) {
 
 	for key, d := range out.Sessions {
 		r := byKey[key]
-		ceiling := 0
-		if r.owner != nil && r.owner.cfg.Policy.AdaptiveLanes {
-			ceiling = r.owner.cfg.Policy.TargetActiveLanes
-		}
+		ceiling := r.laneCeiling
 		if !r.tuneCurrent(session.Tuning{Now: now, LaneCeiling: ceiling, Ranks: d.Ranks, FECData: d.FECData, FECParity: d.FECParity}) {
 			continue
 		}

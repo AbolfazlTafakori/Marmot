@@ -227,6 +227,7 @@ paths:
                 properties:
                   revision: { type: string }
                   candidate: { type: string }
+                  widths: { type: object, additionalProperties: { type: integer } }
                   installed: { type: object, additionalProperties: { type: string } }
                   pending: { type: boolean }
                   modes: { type: array, items: { type: string } }
@@ -1408,6 +1409,9 @@ components:
         id: { type: string }
         ip: { type: string }
         sshPort: { type: integer }
+        dataIPs: { type: array, maxItems: 16, uniqueItems: true, items: { type: string } }
+        modes: { type: array, uniqueItems: true, items: { type: string } }
+        lanes: { $ref: '#/components/schemas/FleetLanes' }
     FleetLanes:
       type: object
       required: [active, warm, ready, adaptive]
@@ -1428,6 +1432,7 @@ components:
           type: array
           items: { $ref: '#/components/schemas/BootstrapHost' }
         mode: { type: string }
+        extraModes: { type: array, uniqueItems: true, items: { type: string } }
         routing: { type: string, enum: [standby, balanced, low_latency] }
         lanes: { $ref: '#/components/schemas/FleetLanes' }
         transportPort: { type: integer }

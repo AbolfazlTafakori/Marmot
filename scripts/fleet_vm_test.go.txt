@@ -25,7 +25,7 @@ func TestVMFixtures(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, mode := range Modes() {
-		p := Plan{ID: "test", Mode: mode, Entries: []Host{{"left", "192.0.2.1", 22}}, Exits: []Host{{"right", "192.0.2.2", 22}}, TransportPort: 24000, ListenPort: 25000, TargetPort: 26000}
+		p := Plan{ID: "test", Mode: mode, Entries: []Host{{ID: "left", IP: "192.0.2.1", SSHPort: 22}}, Exits: []Host{{ID: "right", IP: "192.0.2.2", SSHPort: 22}}, TransportPort: 24000, ListenPort: 25000, TargetPort: 26000}
 		if os.Getenv("LAB_LEFT") != "" && !p.RequiresDevice() {
 			p.Entries[0].IP = os.Getenv("LAB_LEFT")
 			p.Exits[0].IP = os.Getenv("LAB_RIGHT")

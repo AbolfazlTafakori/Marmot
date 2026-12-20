@@ -44,14 +44,15 @@ type TunnelPolicy struct {
 // TunnelMember binds a Peer (from [[peers]]) to a Tunnel with tunnel-local
 // role, scheduling weight, priority, and limits.
 type TunnelMember struct {
-	SourceIPs []string `toml:"source_ips,omitempty"`
-	PeerID    string   `toml:"peer_id,omitempty"`
-	Role      string   `toml:"role,omitempty"` // exit | entry | relay
-	Weight    int      `toml:"weight,omitempty"`
-	Priority  int      `toml:"priority,omitempty"`
-	Quota     ByteSize `toml:"quota,omitempty"`
-	RateBps   ByteSize `toml:"rate_bps,omitempty"`
-	Enabled   *bool    `toml:"enabled,omitempty"`
+	Lanes     *LaneOverride `toml:"lanes,omitempty"`
+	SourceIPs []string      `toml:"source_ips,omitempty"`
+	PeerID    string        `toml:"peer_id,omitempty"`
+	Role      string        `toml:"role,omitempty"` // exit | entry | relay
+	Weight    int           `toml:"weight,omitempty"`
+	Priority  int           `toml:"priority,omitempty"`
+	Quota     ByteSize      `toml:"quota,omitempty"`
+	RateBps   ByteSize      `toml:"rate_bps,omitempty"`
+	Enabled   *bool         `toml:"enabled,omitempty"`
 }
 
 // IsEnabled reports whether m is active (defaults to true when omitted).
@@ -300,6 +301,9 @@ func (c *Config) validateTunnels(is *issues, legacyUser map[uint16]bool) {
 			m := &t.Members[j]
 			mp := fmt.Sprintf("%s.members[%d]", tp, j)
 			validateSourceIPs(is, mp, m.SourceIPs)
+			if m.Lanes != nil && !m.Lanes.Valid() {
+				is.errf(mp+".lanes", "invalid member lane policy")
+			}
 			switch {
 			case m.PeerID == "":
 				is.errf(mp+".peer_id", "required")

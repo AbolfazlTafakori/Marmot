@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, call, type Schemas } from '@/shared/api/client';
 import { Button, ErrorMessage } from '@/shared/ui';
 
+import { FleetHostPaths } from './FleetHostPaths';
 import { FleetLanes } from './FleetLanes';
 import { defaultLanes, validLanes } from './lanePolicy';
 
@@ -78,6 +79,23 @@ export function DeploymentEditor({
   const label = (a: string, b: string) => (fa ? a : b);
   const style = 'block min-w-0 w-full rounded border border-zinc-400 bg-transparent p-2';
   const stale = revision !== base;
+  const primary = !draft.mode || draft.mode === 'tcp+udp' ? ['tcp','udp'] : [draft.mode];
+  const methods = [...primary, ...(draft.extraModes ?? [])];
+  const allows = (h: Plan['entries'][number], m: string) => !h.modes || h.modes.includes(m);
+  const incompatible = methods.some((m) =>
+    !draft.entries.some((h) => allows(h, m)) || !draft.exits.some((h) => allows(h, m))) ||
+    draft.entries.some((a) => draft.exits.some((b) =>
+      !methods.some((m) => allows(a, m) && allows(b, m))));
+  const invalidServer = incompatible || [...draft.entries, ...draft.exits].some((h) =>
+    (h.lanes && !validLanes(h.lanes)) || h.modes?.length === 0 || h.dataIPs?.includes(''));
+  const changeMethods = (mode: string, extra: string[]) => {
+    const next = mode === 'tcp+udp' ? ['tcp', 'udp'] : [mode];
+    const extraModes = extra.filter((m) => !next.includes(m));
+    const keep = (h: Plan['entries'][number]) => h.modes
+      ? { ...h, modes: h.modes.filter((m) => next.includes(m) || extraModes.includes(m)) } : h;
+    set({ ...draft, mode, extraModes: extraModes.length ? extraModes : undefined,
+      entries: draft.entries.map(keep), exits: draft.exits.map(keep) });
+  };
   return (
     <fieldset disabled={disabled || save.isPending} className="space-y-3 rounded border p-3">
       <ErrorMessage error={save.error} />
@@ -100,7 +118,7 @@ export function DeploymentEditor({
           dir="ltr"
           value={draft.mode ?? 'tcp+udp'}
           onChange={(e) => {
-            set({ ...draft, mode: e.target.value });
+            changeMethods(e.target.value, draft.extraModes ?? []);
           }}
         >
           {modes.map((m) => (
@@ -110,6 +128,20 @@ export function DeploymentEditor({
           ))}
         </select>
       </label>
+      <details>
+        <summary className="cursor-pointer">{label('روش‌های هم‌زمان', 'Additional transports')} · {methods.join(' + ')}</summary>
+        <div dir="ltr" className="mt-2 flex flex-wrap gap-3">
+          {modes.filter((m) => m !== 'tcp+udp' && !primary.includes(m)).map((m) => (
+            <label key={m}>
+              <input type="checkbox" checked={methods.includes(m)}
+                onChange={(e) => {
+                  const extra = draft.extraModes ?? [];
+                  changeMethods(draft.mode ?? 'tcp+udp', e.target.checked ? [...extra, m] : extra.filter((v) => v !== m));
+                }} /> {m}
+            </label>
+          ))}
+        </div>
+      </details>
       <label>
         {label('مسیریابی', 'Routing')}
         <select className={style} value={draft.routing ?? 'standby'}
@@ -178,6 +210,7 @@ export function DeploymentEditor({
                 >
                   {label('حذف سرور', 'Remove host')}
                 </button>
+                <FleetHostPaths fa={fa} host={h} group={draft} methods={methods} onChange={(v) => { update(i, v); }} />
               </div>
             ))}
             <button
@@ -215,6 +248,7 @@ export function DeploymentEditor({
           </label>
         ))}
       </div>
+      {invalidServer && <p role="alert">{label('فهرست IP، روش و لاین هر سرور را بررسی کنید.', 'Check each server’s data addresses, transports and lanes.')}</p>}
       {stale && (
         <p role="alert">
           {label('طرح‌ها تغییر کرده‌اند. ویرایش را دوباره باز کنید.', 'Plans changed. Reopen this editor.')}
@@ -222,7 +256,7 @@ export function DeploymentEditor({
       )}
       <div className="flex flex-wrap gap-3">
         <Button
-          disabled={stale || (!remove && !validLanes(draft.lanes ?? defaultLanes)) || (!existing && plans.some((p) => p.id === draft.id))}
+          disabled={stale || (!remove && (invalidServer || !validLanes(draft.lanes ?? defaultLanes))) || (!existing && plans.some((p) => p.id === draft.id))}
           onClick={() => {
             save.mutate(draft);
           }}

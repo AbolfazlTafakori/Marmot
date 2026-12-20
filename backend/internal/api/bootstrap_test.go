@@ -140,6 +140,7 @@ func TestBootstrapOwnerAndEnrollment(t *testing.T) {
 	owner := login("root")
 	var review struct {
 		Revision string
+		Widths   map[string]int
 		Plans    []provision.Plan
 	}
 	if code := owner.do(http.MethodGet, path, nil, &review); code != 200 || len(review.Plans) != 1 || review.Revision != "review" {
@@ -147,6 +148,8 @@ func TestBootstrapOwnerAndEnrollment(t *testing.T) {
 	}
 	draft := plan
 	draft.ID = "custom"
+	draft.ExtraModes = []string{"tls"}
+	draft.Entries = []provision.Host{{ID: "entry", IP: "192.0.2.1", SSHPort: 22, DataIPs: []string{"192.0.2.10", "192.0.2.11"}, Lanes: &provision.LanePolicy{Active: 3, Warm: 1, Ready: 1, Adaptive: true}}}
 	change := map[string]any{"revision": "review", "plan": draft}
 	if code := owner.do("PUT", path, change, nil); code != 204 {
 		t.Fatal(code)
@@ -156,6 +159,9 @@ func TestBootstrapOwnerAndEnrollment(t *testing.T) {
 	}
 	if code := owner.do("GET", path, nil, &review); code != 200 || len(review.Plans) != 2 || review.Revision == "review" {
 		t.Fatal(code, review)
+	}
+	if review.Widths[draft.ID] != 3 || review.Plans[1].Entries[0].Lanes == nil || len(review.Plans[1].Entries[0].DataIPs) != 2 {
+		t.Fatal("lost path settings")
 	}
 	change["revision"] = review.Revision
 	change["delete"] = true

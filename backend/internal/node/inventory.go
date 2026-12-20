@@ -10,12 +10,13 @@ import (
 // inventory, carrying explicit ownership metadata (tunnel scope, generation,
 // direction, and owning link for outbound sessions).
 type sessionRef struct {
-	s        session.PeerSession
-	link     *peerLink
-	tunnelID core.NodeID
-	owner    *tunnelRuntime
-	gen      uint64
-	outbound bool
+	s           session.PeerSession
+	link        *peerLink
+	tunnelID    core.NodeID
+	owner       *tunnelRuntime
+	gen         uint64
+	outbound    bool
+	laneCeiling int
 }
 
 type inventoryKey struct {
@@ -44,6 +45,10 @@ func (n *Node) liveSessionInventoryLocked() []sessionRef {
 				return
 			}
 			ref.owner, ref.gen = tr, tr.gen
+			policy := tr.cfg.PolicyFor(string(ref.s.Peer()))
+			if policy.AdaptiveLanes {
+				ref.laneCeiling = policy.TargetActiveLanes
+			}
 		}
 		k := inventoryKey{id: ref.s.ID(), outbound: ref.outbound}
 		if _, dup := seen[k]; dup {

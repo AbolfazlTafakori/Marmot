@@ -38,91 +38,92 @@ func Modes() []string {
 	return append(modes, serviceprofile.Modes()...)
 }
 
+// PortWidth includes private ports allocated to managed links.
+func (p Plan) PortWidth() int { return p.width() }
 func (p Plan) width() int {
-	if p.Mode == "" || p.Mode == "tcp+udp" {
-		return 2
-	}
-	if serviceprofile.FamilyFor(p.Mode) != "" {
-		return len(p.Entries) * len(p.Exits) * 2
-	}
-	return 1
+	t, _ := p.topology()
+	return t.width
 }
+func (p Plan) compile() (map[string]*layout, error) { return p.compileSlot(0) }
+func (p Plan) capacity() int                        { return (65536 - int(p.TransportPort)) / max(1, p.width()) }
 
-func (p Plan) compile() (map[string]*layout, error) {
-	return p.compileSlot(0)
-}
-func (p Plan) capacity() int {
-	return (65536 - int(p.TransportPort)) / max(1, p.width())
-}
 func (p Plan) compileSlot(slot int) (map[string]*layout, error) {
-	if slot != 0 {
-		if slot < 0 || slot >= p.capacity() {
-			return nil, errors.New("generation port range unavailable")
-		}
-		p.TransportPort += uint16(slot * p.width())
-		if err := p.Validate(""); err != nil {
-			return nil, err
-		}
+	if e := p.Validate(""); e != nil {
+		return nil, e
+	}
+	t, err := p.topology()
+	if err != nil {
+		return nil, err
+	}
+	if slot < 0 || slot >= (65536-int(p.TransportPort))/t.width {
+		return nil, errors.New("generation port range unavailable")
+	}
+	base := int(p.TransportPort) + slot*t.width
+	if slot > 0 && !p.available(slot) {
+		return nil, errors.New("reserved generation ports")
 	}
 	result := map[string]*layout{}
 	for _, h := range p.hosts() {
 		result[h.ID] = &layout{files: files{}, dial: map[string][]endpoint{}}
 	}
-	family := serviceprofile.FamilyFor(p.Mode)
-	if family == "" {
-		modes := []string{p.Mode}
-		if p.Mode == "" || p.Mode == "tcp+udp" {
-			modes = []string{"tcp", "udp"}
+	// All entries dialing the same listener must trust exactly the same root.
+	clients := map[string]map[int]endpoint{}
+	for i := range t.direct {
+		link := &t.direct[i]
+		out := link.out.ID
+		if clients[out] == nil {
+			clients[out] = map[int]endpoint{}
 		}
-		for _, out := range p.Exits {
-			for i, mode := range modes {
-				ep := endpoint{mode, int(p.TransportPort) + i, ""}
-				client := ep
-				if slices.Contains([]string{"https", "http2", "masque"}, mode) {
-					a, b, err := credentials(mode)
-					if err != nil {
-						return nil, err
-					}
-					result[out.ID].files["cert.pem"] = b["cert.pem"]
-					result[out.ID].files["key.pem"] = b["key.pem"]
-					ep.options = "options = { cert_file = \"fleet/cert.pem\", key_file = \"fleet/key.pem\" }\n"
-					client.options = fmt.Sprintf("options = { sni = \"marmot.internal\", ca_pem = %q }\n", a["ca.pem"])
+		client, exists := clients[out][link.offset]
+		if !exists {
+			ep := endpoint{link.mode, base + link.offset, ""}
+			client = ep
+			if slices.Contains([]string{"https", "http2", "masque"}, link.mode) {
+				a, b, e := credentials(link.mode)
+				if e != nil {
+					return nil, e
 				}
-				result[out.ID].listen = append(result[out.ID].listen, ep)
-				for _, in := range p.Entries {
-					l := result[in.ID]
-					l.dial[out.ID] = append(l.dial[out.ID], client)
+				prefix := ""
+				if len(p.ExtraModes) > 0 {
+					prefix = link.mode + "/"
 				}
+				for _, file := range []string{"cert.pem", "key.pem"} {
+					result[out].files[prefix+file] = b[file]
+				}
+				ep.options = fmt.Sprintf("options = { cert_file = %q, key_file = %q }\n", "fleet/"+prefix+"cert.pem", "fleet/"+prefix+"key.pem")
+				client.options = fmt.Sprintf("options = { sni = \"marmot.internal\", ca_pem = %q }\n", a["ca.pem"])
 			}
+			result[out].listen = append(result[out].listen, ep)
+			clients[out][link.offset] = client
 		}
-		return result, nil
+		l := result[link.in.ID]
+		l.dial[out] = append(l.dial[out], client)
 	}
-	for i, in := range p.Entries {
-		for j, out := range p.Exits {
-			idx := i*len(p.Exits) + j
-			if err := p.pair(result[in.ID], result[out.ID], family, in, out, idx, slot); err != nil {
-				return nil, err
-			}
+	for i := range t.managed {
+		link := &t.managed[i]
+		q := p
+		q.Mode = link.mode
+		outer := base + link.offset
+		f := serviceprofile.FamilyFor(q.Mode)
+		id := link.index
+		switch {
+		case f == serviceprofile.Kernel:
+			outer = int(p.TransportPort) + link.offset
+		case slot < 4:
+			id += slot * max(64, len(t.managed))
+		default:
+			id += 4*max(64, len(t.managed)) + (slot-4)*len(t.managed)
+		}
+		if e := q.pair(result[link.in.ID], result[link.out.ID], f, link, outer, base+link.offset+1, id); e != nil {
+			return nil, e
 		}
 	}
 	return result, nil
 }
 
-func (p Plan) pair(a, b *layout, f serviceprofile.Family, in, out Host, n, slot int) error {
-	outer := int(p.TransportPort) + 2*n
-	inner := outer + 1
-	name := fmt.Sprintf("marmot-%s@link%d", f, n)
-	if f == serviceprofile.Kernel {
-		// The supervisor owns this interface for its full lifetime.
-		outer -= slot * p.width()
-	} else {
-		// Preserve existing device and address assignments for slots 0..3.
-		if slot < 4 {
-			n += slot * 64
-		} else {
-			n += 256 + (slot-4)*len(p.Entries)*len(p.Exits)
-		}
-	}
+func (p Plan) pair(a, b *layout, f serviceprofile.Family, link *binding, outer, inner, n int) error {
+	in, out := link.in, link.out
+	name := fmt.Sprintf("marmot-%s@link%d", f, link.index)
 	socket := func(ip string, port int) string {
 		return netip.AddrPortFrom(netip.MustParseAddr(ip), uint16(port)).String()
 	}
@@ -199,11 +200,11 @@ func (p Plan) pair(a, b *layout, f serviceprofile.Family, in, out Host, n, slot 
 			l.files[name+"/"+file] = content
 		}
 		l.units = append(l.units, name)
-		l.admin = f != serviceprofile.Carrier && f != serviceprofile.Datagram
+		l.admin = l.admin || f != serviceprofile.Carrier && f != serviceprofile.Datagram
 	}
 	add(a, x, first)
 	add(b, y, second)
-	a.dial[out.ID] = []endpoint{{wire, inner, fmt.Sprintf("options = { profile = %q, target = %q }\n", name, target)}}
+	a.dial[out.ID] = append(a.dial[out.ID], endpoint{wire, inner, fmt.Sprintf("options = { profile = %q, target = %q }\n", name, target)})
 	b.listen = append(b.listen, endpoint{wire, inner, fmt.Sprintf("options = { profile = %q }\n", name)})
 	return nil
 }

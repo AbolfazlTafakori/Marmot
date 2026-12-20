@@ -109,6 +109,11 @@ func (s *Server) bootstrapPlans(w http.ResponseWriter, r *http.Request, a *authC
 		if v.Plans == nil {
 			v.Plans = []provision.Plan{}
 		}
+		widths := map[string]int{}
+		for i := range v.Plans {
+			plan := &v.Plans[i]
+			widths[plan.ID] = plan.PortWidth()
+		}
 		var modes, devices []string
 		for _, m := range provision.Modes() {
 			if (provision.Plan{Mode: m}).RequiresDevice() {
@@ -119,7 +124,7 @@ func (s *Server) bootstrapPlans(w http.ResponseWriter, r *http.Request, a *authC
 			}
 			modes = append(modes, m)
 		}
-		writeJSON(w, 200, map[string]any{"installed": versions, "candidate": v.Digest, "pending": len(pending) > 0, "plans": v.Plans, "revision": v.Revision, "editable": editable, "modes": modes, "devices": devices, "managed": serviceprofile.Modes()})
+		writeJSON(w, 200, map[string]any{"widths": widths, "installed": versions, "candidate": v.Digest, "pending": len(pending) > 0, "plans": v.Plans, "revision": v.Revision, "editable": editable, "modes": modes, "devices": devices, "managed": serviceprofile.Modes()})
 		return
 	}
 	if r.Method == http.MethodPut {

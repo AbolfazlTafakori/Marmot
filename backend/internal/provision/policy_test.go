@@ -50,7 +50,7 @@ func TestFleetPolicy(t *testing.T) {
 			}
 		}
 	}
-	for _, bad := range []LanePolicy{{}, {1, 0, 2, false}, {64, 1, 1, false}, {2, -1, 1, false}, {1, 1, 1, true}} {
+	for _, bad := range []LanePolicy{{}, {Active: 1, Ready: 2}, {Active: 64, Warm: 1, Ready: 1}, {Active: 2, Warm: -1, Ready: 1}, {Active: 1, Warm: 1, Ready: 1, Adaptive: true}} {
 		d.Plan.Lanes = &bad
 		if d.Plan.Validate("") == nil {
 			t.Fatal(bad)

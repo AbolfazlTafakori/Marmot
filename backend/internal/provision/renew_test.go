@@ -86,3 +86,10 @@ func TestCertificateRotation(t *testing.T) {
 		}
 	}
 }
+
+func TestMixedCertificateExit(t *testing.T) {
+	p := Plan{Mode: "tcp", ExtraModes: []string{"https"}}
+	if !p.UsesCertificates() || !p.certificateExit(Host{}) || p.certificateExit(Host{Modes: []string{"tcp"}}) {
+		t.Fatal("incorrect expiry targets")
+	}
+}
