@@ -27,6 +27,8 @@ it('reviews pinned hosts and submits only the revision and plan after confirmati
   fireEvent.click(screen.getByRole('button', { name: /Install on fresh servers/ }));
   expect(await screen.findByText(/192.0.2.1/)).toBeVisible();
   expect(screen.getByText('19002–19003')).toBeVisible();
+  expect(screen.getByText('19004–19005')).toBeVisible();
+  expect(screen.getByText('19006–19007')).toBeVisible();
   fireEvent.click(screen.getByText('Review installation'));
   fireEvent.click(screen.getByText('Cancel'));
   expect(post).not.toHaveBeenCalled();

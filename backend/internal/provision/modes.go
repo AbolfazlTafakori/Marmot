@@ -49,14 +49,14 @@ func (p Plan) width() int {
 }
 
 func (p Plan) compile() (map[string]*layout, error) {
-	return p.compileSlot(false)
+	return p.compileSlot(0)
 }
-func (p Plan) compileSlot(alt bool) (map[string]*layout, error) {
-	if alt {
-		if int(p.TransportPort)+2*p.width()-1 > 65535 {
-			return nil, errors.New("second generation port range overflows")
+func (p Plan) compileSlot(slot int) (map[string]*layout, error) {
+	if slot != 0 {
+		if slot < 0 || slot >= 4 || int(p.TransportPort)+(slot+1)*p.width()-1 > 65535 {
+			return nil, errors.New("generation port range unavailable")
 		}
-		p.TransportPort += uint16(p.width())
+		p.TransportPort += uint16(slot * p.width())
 		if err := p.Validate(""); err != nil {
 			return nil, err
 		}
@@ -97,7 +97,7 @@ func (p Plan) compileSlot(alt bool) (map[string]*layout, error) {
 	for i, in := range p.Entries {
 		for j, out := range p.Exits {
 			idx := i*len(p.Exits) + j
-			if err := p.pair(result[in.ID], result[out.ID], family, in, out, idx, alt); err != nil {
+			if err := p.pair(result[in.ID], result[out.ID], family, in, out, idx, slot); err != nil {
 				return nil, err
 			}
 		}
@@ -105,12 +105,15 @@ func (p Plan) compileSlot(alt bool) (map[string]*layout, error) {
 	return result, nil
 }
 
-func (p Plan) pair(a, b *layout, f serviceprofile.Family, in, out Host, n int, alt bool) error {
+func (p Plan) pair(a, b *layout, f serviceprofile.Family, in, out Host, n, slot int) error {
 	outer := int(p.TransportPort) + 2*n
 	inner := outer + 1
 	name := fmt.Sprintf("marmot-%s@link%d", f, n)
-	if alt {
-		n += 64
+	if f == serviceprofile.Kernel {
+		// The supervisor owns this interface for its full lifetime.
+		outer -= slot * p.width()
+	} else {
+		n += slot * 64
 	}
 	socket := func(ip string, port int) string {
 		return netip.AddrPortFrom(netip.MustParseAddr(ip), uint16(port)).String()

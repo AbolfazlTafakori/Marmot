@@ -76,7 +76,7 @@ func (d Deployment) RenewWithTraffic(ctx context.Context, r CertificateRemote, j
 	}
 	if g, ok := r.(generationRemote); ok {
 		result.Stage = "preflight"
-		live, err := generationSupport(ctx, g, op)
+		live, err := generationSupport(ctx, g, &op)
 		if err != nil {
 			return
 		}

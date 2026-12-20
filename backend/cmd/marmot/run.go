@@ -99,7 +99,7 @@ func cmdRun(args []string) error {
 		}
 		defer func() { _ = closer.Close() }()
 	}
-	srv, err := api.New(api.Config{ExternalTraffic: aggregate != nil, Native: links, FleetURL: os.Getenv("MARMOT_FLEET_URL"), Node: n, Store: st, ConfigPath: path, WebFS: webui.DistFS(), Logs: logs,
+	srv, err := api.New(api.Config{ExternalTraffic: aggregate != nil, Native: generation.Links{Group: links, Shared: os.Getenv("MARMOT_SHARED_KERNEL")}, FleetURL: os.Getenv("MARMOT_FLEET_URL"), Node: n, Store: st, ConfigPath: path, WebFS: webui.DistFS(), Logs: logs,
 		Logger: log.With("component", "api"), Version: version})
 	if err != nil {
 		_ = n.Stop()

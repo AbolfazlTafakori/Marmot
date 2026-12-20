@@ -3,6 +3,7 @@ package provision
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -134,6 +135,83 @@ func TestSecondGenerationLayouts(t *testing.T) {
 		}
 		if _, err := generationPayloads(d, true); err != nil {
 			t.Errorf("%s: %v", m, err)
+		}
+	}
+}
+
+func TestKernelInterfaceStableAcrossSlots(t *testing.T) {
+	p := genDeployment(t).Plan
+	p.Entries, p.Exits = p.Entries[:1], p.Exits[:1]
+	for _, m := range []string{"gre", "ip6gre", "xgre", "fou-gre", "gue-ipip", "ipip", "sit"} {
+		p.Mode = m
+		p.Entries[0].IP, p.Exits[0].IP = "192.0.2.1", "192.0.2.2"
+		if m == "ip6gre" {
+			p.Entries[0].IP, p.Exits[0].IP = "2001:db8::1", "2001:db8::2"
+		}
+		original, err := p.compileSlot(0)
+		if err != nil {
+			t.Fatal(m, err)
+		}
+		for slot := 1; slot < 4; slot++ {
+			next, err := p.compileSlot(slot)
+			if err != nil {
+				t.Fatal(m, slot, err)
+			}
+			for id, l := range original {
+				if len(l.files) == 0 || !reflect.DeepEqual(l.files, next[id].files) {
+					t.Fatal(m, slot, id, "interface changed")
+				}
+				if reflect.DeepEqual(l, next[id]) {
+					t.Fatal(m, slot, id, "worker endpoints overlap")
+				}
+			}
+		}
+	}
+}
+
+type slotProbe struct {
+	*genLab
+	masks  map[string]string
+	chosen int
+}
+
+func (p *slotProbe) step(ctx context.Context, h Host, op Operation, a string, raw []byte) (string, error) {
+	if a == "probe-gen" {
+		return p.masks[h.ID], nil
+	}
+	return p.genLab.step(ctx, h, op, a, raw)
+}
+func (p *slotProbe) Begin(ctx context.Context, op Operation) error {
+	p.chosen = op.Slot
+	return p.genLab.Begin(ctx, op)
+}
+func TestSlotUnionAndExhaustion(t *testing.T) {
+	d := genDeployment(t)
+	for _, tc := range []struct {
+		extra string
+		want  int
+		stage string
+	}{
+		{"live:1", 2, "ready"}, {"live:5", 3, "ready"}, {"live:13", -1, "drain"}, {"live:16", -1, "invalid"}, {"classic", -1, "invalid"},
+	} {
+		p := &slotProbe{genLab: &genLab{}, masks: map[string]string{"ir": "live:3", "ir2": "live:1", "nl": "live:1", "de": tc.extra}, chosen: -1}
+		op := Operation{Upgrade: true, Target: strings.Repeat("b", 64), Token: strings.Repeat("B", 26), Before: d}
+		live, err := generationSupport(t.Context(), p, &op)
+		if tc.stage == "invalid" {
+			if err == nil {
+				t.Fatal(tc)
+			}
+			continue
+		}
+		if err != nil || !live {
+			t.Fatal(tc, err)
+		}
+		got := switchGeneration(t.Context(), p, p, op, nil)
+		if got.Stage != tc.stage || p.chosen != tc.want {
+			t.Fatal(tc, got, p.chosen)
+		}
+		if tc.want < 0 && len(p.actions) > 0 {
+			t.Fatal("exhausted group mutated", p.actions)
 		}
 	}
 }

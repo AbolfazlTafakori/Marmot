@@ -1,15 +1,18 @@
 package generation
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -69,6 +72,14 @@ func Command(args []string) error {
 	if err := json.NewEncoder(c).Encode(req); err != nil {
 		return err
 	}
+	if req.Action == "slots" {
+		var mask [1]byte
+		if _, e := io.ReadFull(c, mask[:]); e != nil || mask[0] == 0 || mask[0] > 15 {
+			return errUnavailable
+		}
+		fmt.Printf("live:%d\n", mask[0])
+		return nil
+	}
 	return ack(c)
 }
 
@@ -81,6 +92,7 @@ func ack(c net.Conn) error {
 }
 
 type worker struct {
+	slot       uint8
 	token, dir string
 	cmd        *exec.Cmd
 	done       chan struct{}
@@ -100,6 +112,23 @@ func (w *worker) command(op byte) bool {
 	_, e = c.Write([]byte{op})
 	return e == nil && ack(c) == nil
 }
+
+// Don't reject a warm path on a single missed probe. Admission stays
+// on the old worker until the candidate reports ready again.
+func (w *worker) waitReady() bool {
+	until := time.Now().Add(5 * time.Second)
+	for time.Now().Before(until) {
+		if w.command('r') {
+			return true
+		}
+		select {
+		case <-w.done:
+			return false
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+	return false
+}
 func (w *worker) stop() {
 	if w == nil {
 		return
@@ -118,6 +147,7 @@ func (w *worker) stop() {
 }
 
 type supervisor struct {
+	draining      []*worker
 	book          ledger
 	base          string
 	mu            sync.RWMutex // a writer waits for the OPEN handshake, never the lifetime of a stream
@@ -185,12 +215,13 @@ func (s *supervisor) launch(token, bin string, raw, assets []byte) (*worker, err
 	cmd := exec.Command(filepath.Join(s.base, bin), "run", "-config", "node.toml") //nolint:gosec // fixed binary or validated transaction token
 	cmd.Dir = dir
 	cmd.Stderr = os.Stderr
-	cmd.Env = append(os.Environ(), "MARMOT_GENERATION=worker", "MARMOT_METERS=1")
+	shared, private := splitUnits(os.Getenv("MARMOT_NATIVE_UNITS"))
+	cmd.Env = append(os.Environ(), "MARMOT_GENERATION=worker", "MARMOT_METERS=1", "MARMOT_NATIVE_UNITS="+private, "MARMOT_SHARED_KERNEL="+shared)
 	if err = cmd.Start(); err != nil {
 		_ = os.RemoveAll(dir)
 		return nil, err
 	}
-	w := &worker{token: token, dir: dir, cmd: cmd, done: make(chan struct{})}
+	w := &worker{slot: slotOf(raw), token: token, dir: dir, cmd: cmd, done: make(chan struct{})}
 	go func() { _ = cmd.Wait(); close(w.done) }()
 	for range 300 {
 		if w.command('s') {
@@ -209,20 +240,53 @@ func (s *supervisor) launch(token, bin string, raw, assets []byte) (*worker, err
 	return nil, errUnavailable
 }
 
+func slotOf(raw []byte) uint8 {
+	const prefix = "# fleet-slot="
+	if bytes.HasPrefix(raw, []byte(prefix)) && len(raw) > len(prefix) {
+		if n := raw[len(prefix)] - '0'; n < 4 {
+			return n
+		}
+	}
+	return 0
+}
+
+func (s *supervisor) occupied() uint8 {
+	mask := uint8(1) << s.active.slot
+	if s.other != nil {
+		mask |= 1 << s.other.slot
+	}
+	for _, w := range s.draining {
+		mask |= 1 << w.slot
+	}
+	return mask
+}
+
+func reap(w *worker) bool {
+	select {
+	case <-w.done:
+	default:
+		if !w.command('i') {
+			return false
+		}
+	}
+	w.stop()
+	return true
+}
+
 func (s *supervisor) change(q request) bool {
 	if !valid.MatchString(q.Token) {
 		return false
 	}
 	switch q.Action {
 	case "stage":
-		if s.active.token == q.Token {
+		if s.active.token == q.Token || s.occupied()&(1<<slotOf(q.Config)) != 0 {
 			return false
 		}
 		if s.other != nil {
-			if !s.retired || !s.other.command('i') {
+			if !s.retired {
 				return false
 			}
-			s.other.stop()
+			s.draining = append(s.draining, s.other)
 			s.other = nil
 		}
 		w, e := s.launch(q.Token, "candidate-"+q.Token, q.Config, q.Assets)
@@ -248,7 +312,7 @@ func (s *supervisor) change(q request) bool {
 		if s.other == nil || s.other.token != q.Token {
 			return false
 		}
-		if q.Action == "switch" && !s.other.command('r') {
+		if q.Action == "switch" && !s.other.waitReady() {
 			return false
 		}
 		if q.Action == "switch" && s.entry {
@@ -257,7 +321,15 @@ func (s *supervisor) change(q request) bool {
 				s.ramp(s.other, share)
 				time.Sleep(time.Second)
 				if !s.other.command('r') {
-					return false
+					s.ramp(nil, 0)
+					if !s.other.waitReady() {
+						return false
+					}
+					s.ramp(s.other, share)
+					time.Sleep(time.Second)
+					if !s.other.command('r') {
+						return false
+					}
 				}
 			}
 		}
@@ -316,11 +388,23 @@ func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Cont
 	if e != nil && !errors.Is(e, os.ErrNotExist) {
 		return e
 	}
+	shared, _ := splitUnits(os.Getenv("MARMOT_NATIVE_UNITS"))
+	stopKernel, e := serveKernel(ctx, shared)
+	if e != nil {
+		return e
+	}
+	defer stopKernel()
 	s.active, e = s.launch(string(token), "marmot", raw, assets)
 	if e != nil {
 		return e
 	}
-	defer func() { s.other.stop(); s.active.stop() }()
+	defer func() {
+		for _, w := range s.draining {
+			w.stop()
+		}
+		s.other.stop()
+		s.active.stop()
+	}()
 	l, e := listen(control)
 	if e != nil {
 		return e
@@ -354,18 +438,13 @@ func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Cont
 			return errUnavailable
 		default:
 		}
-		if s.retired && s.other != nil && time.Since(last) > time.Second {
+		if time.Since(last) > time.Second {
 			last = time.Now()
-			select {
-			case <-s.other.done:
-				s.other.stop()
+			if s.retired && s.other != nil {
+				s.draining = append(s.draining, s.other)
 				s.other = nil
-			default:
-				if s.other.command('i') {
-					s.other.stop()
-					s.other = nil
-				}
 			}
+			s.draining = slices.DeleteFunc(s.draining, reap)
 		}
 		_ = l.(*net.UnixListener).SetDeadline(time.Now().Add(500 * time.Millisecond))
 		conn, err := l.Accept()
@@ -377,8 +456,12 @@ func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Cont
 		}
 		_ = conn.SetDeadline(time.Now().Add(75 * time.Second))
 		var q request
-		if json.NewDecoder(io.LimitReader(conn, 8<<20)).Decode(&q) == nil && s.change(q) {
-			_, _ = conn.Write([]byte{1})
+		if json.NewDecoder(io.LimitReader(conn, 8<<20)).Decode(&q) == nil {
+			if q.Action == "slots" && valid.MatchString(q.Token) {
+				_, _ = conn.Write([]byte{s.occupied()})
+			} else if s.change(q) {
+				_, _ = conn.Write([]byte{1})
+			}
 		}
 		_ = conn.Close()
 	}

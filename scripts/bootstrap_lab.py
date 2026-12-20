@@ -298,6 +298,31 @@ def main():
                 print('rolling upgrade',shell(control,'python3 /tmp/check.py '+url+' upgrade').decode())
             for h in hosts[1:]:
                 assert shell(h,'sha256sum /opt/marmot-fleet/marmot').decode().split()[0]==inv['sha256']
+        if live and 'repeat' in sys.argv:
+            def totals():
+                script = b"""import json,socket,glob
+with socket.socket(socket.AF_UNIX) as c:
+ c.connect(glob.glob('/var/lib/private/marmot-*/.totals')[0])
+ with c.makefile() as f: st=json.load(f)
+ assert st['Ports'][0]['ActiveTCP'] and st['Ports'][0]['ActiveUDP']
+ assert sum(s['Streams'] for p in st['Peers'] for s in p['Sessions'] or []) >= 2
+ print(sum(p['BytesSent'] for p in st['Peers']))
+"""
+                return int(shell(entry, 'python3 -',script))
+            sent=totals()
+            for expected in (2,1):
+                shell(control, 'printf y >>/tmp/candidate')
+                inv['sha256']=shell(control,'sha256sum /tmp/candidate').decode().split()[0]
+                shell(control,'cat >/tmp/plan; kill -KILL "$(cat /tmp/panel-pid)"',json.dumps(inv).encode())
+                docker('exec','-d',control,'sh','-ec','cd /tmp; echo $$ >/tmp/panel-pid; export MARMOT_BOOTSTRAP=/tmp/plan; exec ./marmot run -config config >/tmp/node.log 2>&1')
+                time.sleep(3)
+                print('repeated upgrade',shell(control,'python3 /tmp/check.py '+url+' upgrade').decode())
+                now=totals()
+                assert now>sent, (sent,now)
+                sent=now
+                for h in hosts[1:]:
+                    assert shell(h,'head -1 /opt/marmot-fleet/node.toml').strip()==f'# fleet-slot={expected}'.encode()
+                print('verified shared slot',expected,'and cumulative bytes',sent)
         if live:
             time.sleep(3)
             shell(control,'touch /tmp/release')

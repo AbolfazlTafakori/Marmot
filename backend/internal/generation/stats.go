@@ -49,8 +49,21 @@ func (l *ledger) snapshot() node.Status {
 	defer l.mu.Unlock()
 	var all node.Status
 	combine(&all, l.closed, false)
+	type result struct {
+		dir string
+		st  node.Status
+		ok  bool
+	}
+	readings := make(chan result, len(l.live))
 	for dir := range l.live {
-		combine(&all, l.read(dir), true)
+		go func() { st, ok := fetch(filepath.Join(dir, ".meter")); readings <- result{dir, st, ok} }()
+	}
+	for range len(l.live) {
+		r := <-readings
+		if r.ok {
+			l.live[r.dir] = r.st
+		}
+		combine(&all, l.live[r.dir], true)
 	}
 	if l.ports != nil {
 		all.Ports = l.ports()
@@ -110,9 +123,9 @@ func fetch(path string) (node.Status, bool) {
 		return st, false
 	}
 	defer func() { _ = c.Close() }()
-	timeout := 250 * time.Millisecond
+	timeout := 1500 * time.Millisecond
 	if path == "../.totals" {
-		timeout = 2 * time.Second
+		timeout = 3 * time.Second
 	}
 	_ = c.SetDeadline(time.Now().Add(timeout))
 	err := json.NewDecoder(io.LimitReader(c, 8<<20)).Decode(&st)
@@ -131,8 +144,9 @@ func publish(path string, read func() node.Status) (func(), error) {
 			if e != nil {
 				return
 			}
+			value := read()
 			_ = c.SetWriteDeadline(time.Now().Add(time.Second))
-			_ = json.NewEncoder(c).Encode(read())
+			_ = json.NewEncoder(c).Encode(value)
 			_ = c.Close()
 		}
 	}()

@@ -46,7 +46,8 @@ func (p *pendingFleet) Complete(ctx context.Context, op provision.Operation) err
 	}
 	p.deployment.Digest = op.Target
 	if op.Live {
-		p.deployment.Alternate = !op.Before.Alternate
+		p.deployment.Alternate = op.Slot == 1
+		p.deployment.Slot = op.Slot
 	}
 	return p.finish(ctx, nil)
 }

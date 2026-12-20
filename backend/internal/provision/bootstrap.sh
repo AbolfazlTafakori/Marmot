@@ -53,7 +53,7 @@ probe-gen|load-gen|warm-gen|check-gen|switch-gen|finish-gen|revert-gen|inspect|r
         systemctl is-active --quiet marmot-fleet.service
         if test -f current; then
             test -S "$state/.generation"
-            echo live
+            gen slots "$(cat current)" 2>/dev/null || echo live
         else
             echo classic
         fi
@@ -320,11 +320,11 @@ WantedBy=multi-user.target
 UNIT
     if [ -f assets.tar ]; then
         printf '%s\n' '[Service]' 'LoadCredential=assets.tar:/opt/marmot-fleet/assets.tar' >>service
-        if tar -tf assets.tar | grep -qx units; then
+        if tar -tf assets.tar | grep -x units >/dev/null; then
             units=$(tar -xOf assets.tar units)
             case "$units" in *[!a-zA-Z0-9@_\ -]*|'') exit 1 ;; esac
             printf '%s\n' 'Environment=MARMOT_FLEET_PROFILES=1' "Environment=\"MARMOT_MANAGED_UNITS=$units\"" "Environment=\"MARMOT_NATIVE_UNITS=$units\"" >>service
-            if tar -tf assets.tar | grep -qx admin; then
+            if tar -tf assets.tar | grep -x admin >/dev/null; then
                 printf '%s\n' 'AmbientCapabilities=CAP_NET_ADMIN' 'CapabilityBoundingSet=CAP_NET_ADMIN' 'DevicePolicy=closed' 'DeviceAllow=/dev/net/tun rw' >>service
             fi
             case "$units" in *marmot-openvpn*) test -x /usr/sbin/openvpn ;; esac

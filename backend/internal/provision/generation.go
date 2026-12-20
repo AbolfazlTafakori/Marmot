@@ -3,6 +3,9 @@ package provision
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -15,20 +18,26 @@ type generationRemote interface {
 func (s SSH) step(ctx context.Context, h Host, op Operation, action string, data []byte) (string, error) {
 	return s.command(ctx, h, action, op.Token, data, op)
 }
-func generationSupport(ctx context.Context, g generationRemote, op Operation) (bool, error) {
+func generationSupport(ctx context.Context, g generationRemote, op *Operation) (bool, error) {
 	live := 0
 	hosts := op.Before.Order()
 	for _, h := range hosts {
-		out, e := g.step(ctx, h, op, "probe-gen", nil)
+		out, e := g.step(ctx, h, *op, "probe-gen", nil)
 		if e != nil {
 			return false, e
 		}
 		switch out {
 		case "live":
 			live++
+			op.used |= 12
 		case "classic":
 		default:
-			return false, errors.New("invalid generation probe")
+			mask, e := strconv.ParseUint(strings.TrimPrefix(out, "live:"), 10, 4)
+			if e != nil || !strings.HasPrefix(out, "live:") || mask == 0 {
+				return false, errors.New("invalid generation probe")
+			}
+			op.used |= uint8(mask)
+			live++
 		}
 	}
 	if live != 0 && live != len(hosts) {
@@ -38,7 +47,13 @@ func generationSupport(ctx context.Context, g generationRemote, op Operation) (b
 }
 
 func generationPayloads(d Deployment, alt bool) (map[string][]byte, error) {
-	layouts, err := d.Plan.compileSlot(alt)
+	if alt {
+		return payloadsAt(d, 1)
+	}
+	return payloadsAt(d, 0)
+}
+func payloadsAt(d Deployment, slot int) (map[string][]byte, error) {
+	layouts, err := d.Plan.compileSlot(slot)
 	if err != nil {
 		return nil, err
 	}
@@ -48,6 +63,9 @@ func generationPayloads(d Deployment, alt bool) (map[string][]byte, error) {
 		raw, e := d.Plan.render(h, d.Keys, l)
 		if e != nil {
 			return nil, e
+		}
+		if slot != 0 {
+			raw = append([]byte(fmt.Sprintf("# fleet-slot=%d\n", slot)), raw...)
 		}
 		bundle := files{"node.toml": raw}
 		if len(l.files) > 0 {
@@ -72,8 +90,27 @@ func switchGeneration(ctx context.Context, g generationRemote, j Journal, op Ope
 	d := op.Before
 	nodes := d.Order()
 	result.Stage = "config"
-	payloads, e := generationPayloads(d, !d.Alternate)
-	if e != nil {
+	current := d.Slot
+	if d.Alternate {
+		current = 1
+	}
+	op.used |= 1 << current
+	var payloads map[string][]byte
+	var e error
+	for slot := 0; slot < 4; slot++ {
+		if op.used&(1<<slot) != 0 {
+			continue
+		}
+		payloads, e = payloadsAt(d, slot)
+		if e == nil {
+			op.Slot = slot
+			break
+		}
+	}
+	if payloads == nil {
+		if op.used == 15 {
+			result.Stage = "drain"
+		}
 		return
 	}
 	result.Stage = "preflight"

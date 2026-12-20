@@ -11,6 +11,7 @@ import (
 
 // Deployment pins a successful install independently of mutable panel drafts.
 type Deployment struct {
+	Slot      int  `json:",omitempty"`
 	Alternate bool `json:",omitempty"`
 	Plan      Plan
 	Attempt   string
@@ -21,6 +22,8 @@ type Deployment struct {
 // Operation is persisted before mutation. Upgrade rollback always uses
 // the previous committed digest, even after the controller binary changes.
 type Operation struct {
+	Slot    int `json:",omitempty"`
+	used    uint8
 	Live    bool `json:",omitempty"`
 	Before  Deployment
 	Token   string
@@ -37,7 +40,7 @@ var tokenPattern = regexp.MustCompile("^[A-Za-z0-9]{20,64}$")
 // Valid prevents corrupted journal data from reaching the SSH process.
 func (op Operation) Valid(self string) bool {
 	d := op.Before
-	if op.Live && !op.Upgrade && !op.Renew {
+	if d.Slot < 0 || d.Slot >= 4 || op.Slot < 0 || op.Slot >= 4 || op.Live && !op.Upgrade && !op.Renew {
 		return false
 	}
 	if d.Plan.Validate(self) != nil || !tokenPattern.MatchString(op.Token) || !tokenPattern.MatchString(d.Attempt) || !digest.MatchString(op.Target) || !digest.MatchString(d.Digest) {
@@ -87,7 +90,7 @@ func (v *Inventory) Upgrade(ctx context.Context, d Deployment, r Updater, j Jour
 		return
 	}
 	if g, ok := r.(generationRemote); ok {
-		live, e := generationSupport(ctx, g, op)
+		live, e := generationSupport(ctx, g, &op)
 		if e != nil {
 			return
 		}

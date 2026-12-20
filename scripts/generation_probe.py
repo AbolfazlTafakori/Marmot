@@ -40,18 +40,19 @@ if sys.argv[1] == "server":
             threading.Thread(target=echo, args=(conn,), daemon=True).start()
 else:
     target = (sys.argv[1], 25000)
+    timeout = int(os.getenv("PROBE_TIMEOUT","4"))
     if len(sys.argv) > 2:
         with socket.create_connection(target, timeout=4) as fresh:
             exchange(fresh)
         sys.exit(0)
-    with socket.create_connection(target, timeout=4) as held, socket.socket(type=socket.SOCK_DGRAM) as udp:
+    with socket.create_connection(target, timeout=timeout) as held, socket.socket(type=socket.SOCK_DGRAM) as udp:
         udp.connect(target)
-        udp.settimeout(4)
+        udp.settimeout(timeout)
         count = 0
         while not Path("/tmp/release").exists():
             exchange(held)
             exchange(udp)
-            with socket.create_connection(target, timeout=4) as fresh:
+            with socket.create_connection(target, timeout=timeout) as fresh:
                 exchange(fresh)
             count += 1
             if count == 1 or count % 10 == 0:
