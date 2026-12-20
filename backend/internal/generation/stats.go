@@ -3,6 +3,7 @@ package generation
 import (
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net"
 	"path/filepath"
 	"sync"
@@ -131,6 +132,20 @@ func fetch(path string) (node.Status, bool) {
 	err := json.NewDecoder(io.LimitReader(c, 8<<20)).Decode(&st)
 	return st, err == nil
 }
+
+// Encode before starting the socket write budget. With many generations,
+// assembling and encoding the inventory can outlast the old write deadline.
+func writeSnapshot(c net.Conn, value node.Status) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	if err = c.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
+		return err
+	}
+	_, err = c.Write(data)
+	return err
+}
 func publish(path string, read func() node.Status) (func(), error) {
 	l, e := listen(path)
 	if e != nil {
@@ -144,9 +159,9 @@ func publish(path string, read func() node.Status) (func(), error) {
 			if e != nil {
 				return
 			}
-			value := read()
-			_ = c.SetWriteDeadline(time.Now().Add(time.Second))
-			_ = json.NewEncoder(c).Encode(value)
+			if err := writeSnapshot(c, read()); err != nil {
+				slog.Warn("generation statistics delivery failed", "socket", filepath.Base(path), "err", err)
+			}
 			_ = c.Close()
 		}
 	}()

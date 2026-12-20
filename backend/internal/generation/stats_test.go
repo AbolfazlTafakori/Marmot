@@ -1,6 +1,8 @@
 package generation
 
 import (
+	"math"
+	"net"
 	"path/filepath"
 	"testing"
 
@@ -8,6 +10,15 @@ import (
 	"marmot/internal/node"
 	"marmot/internal/steering"
 )
+
+func TestSnapshotEncodingFailure(t *testing.T) {
+	server, client := net.Pipe()
+	defer func() { _ = server.Close(); _ = client.Close() }()
+	invalid := node.Status{Peers: []node.PeerStatus{{Sessions: []node.SessionStatus{{Paths: []node.PathStatus{{Score: math.NaN()}}}}}}}
+	if writeSnapshot(server, invalid) == nil {
+		t.Fatal("invalid snapshot reported as written")
+	}
+}
 
 func TestLedgerHandoff(t *testing.T) {
 	t.Chdir(t.TempDir())
