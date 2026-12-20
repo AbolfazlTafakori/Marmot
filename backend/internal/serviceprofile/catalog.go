@@ -65,3 +65,24 @@ func Protocol(name, mode string) Family {
 	}
 	return ""
 }
+
+// FamilyFor returns the registered owner of a protocol mode.
+func FamilyFor(mode string) Family {
+	for _, f := range families {
+		for _, m := range f.modes {
+			if m == mode {
+				return f.family
+			}
+		}
+	}
+	return ""
+}
+
+// Modes lists supported profile modes in registration order.
+func Modes() []string {
+	var names []string
+	for _, f := range families {
+		names = append(names, f.modes...)
+	}
+	return names
+}

@@ -1,0 +1,79 @@
+package provision
+
+import (
+	"fmt"
+	"testing"
+
+	"marmot/internal/config"
+	"marmot/internal/crypto"
+	"marmot/internal/serviceprofile"
+	_ "marmot/internal/transport/cover"
+	_ "marmot/internal/transport/grpc"
+	_ "marmot/internal/transport/https"
+	_ "marmot/internal/transport/kcp"
+	_ "marmot/internal/transport/managed"
+	_ "marmot/internal/transport/masque"
+	_ "marmot/internal/transport/quic"
+	_ "marmot/internal/transport/ws"
+)
+
+func TestEveryFleetMode(t *testing.T) {
+	if len(Modes()) != 30 {
+		t.Fatal(Modes())
+	}
+	for _, mode := range Modes() {
+		t.Run(mode, func(t *testing.T) {
+			p := example()
+			p.Mode = mode
+			p.Exits[1].IP = "198.51.100.2"
+			if mode == "ip6gre" {
+				for i := range p.Entries {
+					p.Entries[i].IP = fmt.Sprintf("2001:db8:1::%d", i+1)
+					p.Exits[i].IP = fmt.Sprintf("2001:db8:2::%d", i+1)
+				}
+			}
+			if err := p.Validate("controller"); err != nil {
+				t.Fatal(err)
+			}
+			layouts, err := p.compile()
+			if err != nil {
+				t.Fatal(err)
+			}
+			keys := map[string]string{}
+			for _, h := range p.hosts() {
+				id, e := crypto.GenerateIdentity()
+				if e != nil {
+					t.Fatal(e)
+				}
+				keys[h.ID] = config.FormatPublicKey(id.PublicKey())
+			}
+			for _, h := range p.hosts() {
+				l := layouts[h.ID]
+				_, err := p.render(h, keys, l)
+				if err != nil {
+					t.Fatal(h.ID, err)
+				}
+				if serviceprofile.FamilyFor(mode) != "" {
+					if len(l.units) != 2 || l.admin != p.RequiresDevice() {
+						t.Fatal(l.units)
+					}
+					if _, err = l.assets(); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+		})
+	}
+}
+func TestInvalidFleetMode(t *testing.T) {
+	p := example()
+	p.Mode = "managed-tcp"
+	if p.Validate("test") == nil {
+		t.Fatal("unbound managed adapter accepted")
+	}
+	p.Mode = "awg"
+	p.TransportPort = 65534
+	if p.Validate("test") == nil {
+		t.Fatal("port wrap")
+	}
+}

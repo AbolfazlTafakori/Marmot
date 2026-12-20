@@ -226,6 +226,9 @@ paths:
                 required: [revision, plans]
                 properties:
                   revision: { type: string }
+                  modes: { type: array, items: { type: string } }
+                  managed: { type: array, items: { type: string } }
+                  devices: { type: array, items: { type: string } }
                   editable: { type: array, items: { type: string } }
                   plans:
                     type: array
@@ -1412,6 +1415,7 @@ components:
         exits:
           type: array
           items: { $ref: '#/components/schemas/BootstrapHost' }
+        mode: { type: string }
         transportPort: { type: integer }
         listenPort: { type: integer }
         targetPort: { type: integer }

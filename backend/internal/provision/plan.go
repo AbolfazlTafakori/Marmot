@@ -13,7 +13,10 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
+
+	"marmot/internal/serviceprofile"
 
 	"marmot/internal/config"
 	"marmot/internal/core"
@@ -28,6 +31,7 @@ type Host struct {
 
 // Plan contains only fields that are safe to show to the panel owner.
 type Plan struct {
+	Mode          string `json:"mode,omitempty"`
 	ID            string `json:"id"`
 	Entries       []Host `json:"entries"`
 	Exits         []Host `json:"exits"`
@@ -38,13 +42,14 @@ type Plan struct {
 
 // Inventory is local administrator configuration. Never serialize it to a panel.
 type Inventory struct {
-	Controller string `json:"controller"`
-	Identity   string `json:"identity"`
-	KnownHosts string `json:"knownHosts"`
-	Binary     string `json:"binary"`
-	Digest     string `json:"sha256"`
-	Plans      []Plan `json:"plans"`
-	Revision   string `json:"-"`
+	Controller   string `json:"controller"`
+	Identity     string `json:"identity"`
+	KnownHosts   string `json:"knownHosts"`
+	AllowDevices bool   `json:"allowDevices,omitempty"`
+	Binary       string `json:"binary"`
+	Digest       string `json:"sha256"`
+	Plans        []Plan `json:"plans"`
+	Revision     string `json:"-"`
 }
 
 var cleanPath = regexp.MustCompile("^/[a-zA-Z0-9_./-]+$")
@@ -103,7 +108,14 @@ func (p Plan) validate(self string) error {
 	}
 	seen := map[string]bool{self: true}
 	ports := map[uint16]bool{7443: true}
-	for _, port := range []uint16{p.TransportPort, p.TransportPort + 1, p.ListenPort, p.TargetPort} {
+	if p.Mode != "" && !slices.Contains(Modes(), p.Mode) {
+		return errors.New("unknown transport mode")
+	}
+	list := []uint16{p.ListenPort, p.TargetPort}
+	for i := 0; i < p.width(); i++ {
+		list = append(list, p.TransportPort+uint16(i))
+	}
+	for _, port := range list {
 		if port < 1024 || ports[port] {
 			return errors.New("use distinct unprivileged ports excluding the panel")
 		}
@@ -120,10 +132,27 @@ func (p Plan) validate(self string) error {
 	return nil
 }
 
+// RequiresDevice reports whether the selected method needs network administration.
+func (p Plan) RequiresDevice() bool {
+	f := serviceprofile.FamilyFor(p.Mode)
+	return f != "" && f != serviceprofile.Carrier && f != serviceprofile.Datagram
+}
+
 func (p Plan) hosts() []Host { return append(append([]Host{}, p.Exits...), p.Entries...) }
 
 // Config builds one side with public keys only. The identity never leaves its host.
 func (p Plan) Config(h Host, keys map[string]string) ([]byte, error) {
+	layouts, err := p.compile()
+	if err != nil {
+		return nil, err
+	}
+	return p.render(h, keys, layouts[h.ID])
+}
+
+func (p Plan) render(h Host, keys map[string]string, l *layout) ([]byte, error) {
+	if l == nil {
+		return nil, errors.New("unknown host")
+	}
 	exit := false
 	for _, x := range p.Exits {
 		if x.ID == h.ID {
@@ -149,8 +178,8 @@ probe_interval = "500ms"
 	peers, role, bind := p.Exits, "exit", "0.0.0.0"
 	if exit {
 		peers, role, bind = p.Entries, "entry", "127.0.0.1"
-		for offset, t := range []string{"tcp", "udp"} {
-			fmt.Fprintf(&b, "[[transport_listen]]\ntransport = %q\nport = %d\n", t, int(p.TransportPort)+offset)
+		for _, ep := range l.listen {
+			fmt.Fprintf(&b, "[[transport_listen]]\ntransport = %q\nport = %d\n%s", ep.name, ep.port, ep.options)
 		}
 	}
 	for i, peer := range peers {
@@ -161,8 +190,8 @@ probe_interval = "500ms"
 				family = "ipv6_pool"
 			}
 			fmt.Fprintf(&b, "%s = [%q]\n", family, peer.IP)
-			for offset, t := range []string{"tcp", "udp"} {
-				fmt.Fprintf(&b, "[[peers.endpoints]]\ntransport = %q\nports = [%d]\n", t, int(p.TransportPort)+offset)
+			for _, ep := range l.dial[peer.ID] {
+				fmt.Fprintf(&b, "[[peers.endpoints]]\ntransport = %q\nports = [%d]\n%s", ep.name, ep.port, ep.options)
 			}
 		}
 		fmt.Fprintf(&members, "[[tunnels.members]]\npeer_id = %q\nrole = %q\npriority = %d\n", peer.ID, role, i+1)

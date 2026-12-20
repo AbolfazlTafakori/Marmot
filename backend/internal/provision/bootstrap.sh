@@ -46,6 +46,9 @@ esac
 test "$(cat "$dir/attempt")" = "$run"
 cd "$dir"
 case "$op" in
+assets)
+    cat >assets.tar
+    tar -tf assets.tar >/dev/null ;;
 configure)
     cat >node.toml
     ./marmot check -config node.toml >/dev/null
@@ -54,6 +57,10 @@ configure)
 #!/bin/sh
 set -eu
 umask 077
+if [ -f "$CREDENTIALS_DIRECTORY/assets.tar" ]; then
+    mkdir -p -m 700 fleet
+    tar --no-same-owner -xf "$CREDENTIALS_DIRECTORY/assets.tar" -C fleet
+fi
 if [ ! -f node.toml ]; then
     install -m 600 "$CREDENTIALS_DIRECTORY/node.toml" node.toml
 fi
@@ -93,6 +100,18 @@ LimitNOFILE=131072
 [Install]
 WantedBy=multi-user.target
 UNIT
+    if [ -f assets.tar ]; then
+        printf '%s\n' '[Service]' 'LoadCredential=assets.tar:/opt/marmot-fleet/assets.tar' >>service
+        if tar -tf assets.tar | grep -qx units; then
+            units=$(tar -xOf assets.tar units)
+            case "$units" in *[!a-zA-Z0-9@_\ -]*|'') exit 1 ;; esac
+            printf '%s\n' 'Environment=MARMOT_FLEET_PROFILES=1' "Environment=\"MARMOT_MANAGED_UNITS=$units\"" "Environment=\"MARMOT_NATIVE_UNITS=$units\"" >>service
+            if tar -tf assets.tar | grep -qx admin; then
+                printf '%s\n' 'AmbientCapabilities=CAP_NET_ADMIN' 'CapabilityBoundingSet=CAP_NET_ADMIN' 'DevicePolicy=closed' 'DeviceAllow=/dev/net/tun rw' >>service
+            fi
+            case "$units" in *marmot-openvpn*) test -x /usr/sbin/openvpn ;; esac
+        fi
+    fi
     chmod 644 service ;;
 start)
     # Exclusive publication on the systemd filesystem. Installations with

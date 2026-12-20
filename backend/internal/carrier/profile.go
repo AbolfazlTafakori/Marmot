@@ -165,6 +165,9 @@ func FromManaged(name string, p serviceprofile.Profile) (Profile, error) {
 		dir := serviceprofile.Credentials(name)
 		c.Local, c.CertFile, c.KeyFile = netip.MustParseAddrPort(p.Peer), dir+"cert.pem", dir+"key.pem"
 	} else {
+		if serviceprofile.Fleet() {
+			c.CAFile = serviceprofile.Credentials(name) + "ca.pem"
+		}
 		c.Remote = netip.MustParseAddrPort(p.Peer)
 		if p.Source != "" {
 			c.Source = netip.MustParseAddr(p.Source)

@@ -60,6 +60,12 @@ func (s SSH) Prepare(ctx context.Context, h Host, id string, b []byte) (string, 
 	return s.command(ctx, h, "prepare", id, b)
 }
 
+// Assets transfers a compiler-generated archive separately from node configuration.
+func (s SSH) Assets(ctx context.Context, h Host, id string, b []byte) error {
+	_, err := s.command(ctx, h, "assets", id, b)
+	return err
+}
+
 // Configure validates a configuration before publishing a unit.
 func (s SSH) Configure(ctx context.Context, h Host, id string, b []byte) error {
 	_, err := s.command(ctx, h, "configure", id, b)

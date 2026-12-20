@@ -52,7 +52,11 @@ func Load(name string) (Profile, error) {
 	if !Name.MatchString(name) {
 		return Profile{}, errors.New("invalid unit")
 	}
-	f, err := os.OpenInRoot(Directory, name+".json")
+	dir := Directory
+	if Fleet() {
+		dir = "fleet"
+	}
+	f, err := os.OpenInRoot(dir, name+".json")
 	if err != nil {
 		return Profile{}, err
 	}
@@ -192,8 +196,16 @@ func (p Profile) Validate(name string) error {
 	return nil
 }
 
+// Fleet enables only the fixed service-private profile directory.
+func Fleet() bool { return os.Getenv("MARMOT_FLEET_PROFILES") == "1" }
+
 // Credentials returns the administrator-provisioned certificate directory.
-func Credentials(name string) string { return fmt.Sprintf("/etc/marmot/credentials/%s/", name) }
+func Credentials(name string) string {
+	if Fleet() {
+		return "fleet/" + name + "/"
+	}
+	return fmt.Sprintf("/etc/marmot/credentials/%s/", name)
+}
 
 func (p Profile) validateKernel() error {
 	if p.ID != "" || p.Path != "" || p.ServerName != "" || p.Near != "" || p.Far != "" || p.TLSCrypt || p.PSK || p.Keepalive != 0 {

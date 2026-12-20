@@ -57,6 +57,7 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
             <DeploymentEditor
               fa={fa}
               revision={data.revision}
+              modes={data.modes ?? ['tcp+udp']}
               plans={data.plans.filter((p) => data.editable?.includes(p.id))}
               disabled={deploy.isPending || !!review}
             />
@@ -90,9 +91,27 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
                   ))}
                 </p>
                 <p dir="ltr">
-                  TCP {p.transportPort} + UDP {p.transportPort + 1} · 2 {fa ? 'لاین' : 'lanes'} ·{' '}
-                  {p.listenPort} → {p.targetPort}
+                  {!p.mode || p.mode === 'tcp+udp' ? (
+                    <>
+                      TCP {p.transportPort} + UDP {p.transportPort + 1}
+                    </>
+                  ) : (
+                    <>
+                      {p.mode === 'tun' ? 'TUN (Direct TLS)' : p.mode} · {p.transportPort}
+                      {data.managed?.includes(p.mode)
+                        ? '–' + String(p.transportPort + 2 * p.entries.length * p.exits.length - 1)
+                        : ''}
+                    </>
+                  )}{' '}
+                  · 2 {fa ? 'لاین' : 'lanes'} · {p.listenPort} → {p.targetPort}
                 </p>
+                {p.mode && data.devices?.includes(p.mode) && (
+                  <p>
+                    {fa
+                      ? 'نیازمند مجوز مدیریت رابط شبکه روی مقصدها'
+                      : 'Requires network administration on destination hosts'}
+                  </p>
+                )}
                 {!selected ? (
                   <Button
                     disabled={deploy.isPending}

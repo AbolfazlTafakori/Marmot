@@ -35,6 +35,11 @@ case "$1" in
    if test -f /tmp/fail-start; then exit 1; fi
    export CREDENTIALS_DIRECTORY=/opt/marmot-fleet
    export MARMOT_FLEET_URL=$(sed -n 's/^Environment=MARMOT_FLEET_URL=//p' "$unit")
+   if test -f /opt/marmot-fleet/assets.tar && tar -tf /opt/marmot-fleet/assets.tar | grep -qx units; then
+     export MARMOT_FLEET_PROFILES=1
+     export MARMOT_MANAGED_UNITS="$(tar -xOf /opt/marmot-fleet/assets.tar units)"
+     export MARMOT_NATIVE_UNITS="$MARMOT_MANAGED_UNITS"
+   fi
    export SSL_CERT_FILE=/tmp/ca.pem
    cd "$(mktemp -d)"
    /opt/marmot-fleet/init
@@ -70,7 +75,8 @@ assert len(nodes)==3 and all(n['state']=='fresh' for n in nodes)
 
 
 def main():
-    binary, image = sys.argv[1:]
+    binary, image = sys.argv[1:3]
+    mode = sys.argv[3] if len(sys.argv)>3 else "tcp+udp"
     network = 'marmot-install-' + uuid.uuid4().hex[:10]
     hosts = []
     docker('network', 'create', '--internal', network)
@@ -105,7 +111,7 @@ def main():
         nodes = [dict(id=name, ip=ip, sshPort=22)
                  for name, ip in zip(['entry', 'primary', 'backup'], ips[1:])]
         inv = dict(controller=url, binary='/tmp/marmot', sha256=digest, identity='/tmp/id',
-                   knownHosts='/tmp/known', plans=[dict(id='lab', entries=nodes[:1], exits=nodes[1:],
+                   knownHosts='/tmp/known', plans=[dict(id='lab', mode=mode, entries=nodes[:1], exits=nodes[1:],
                    transportPort=24000, listenPort=25000, targetPort=26000)])
         shell(control, 'cat >/tmp/plan', json.dumps(inv).encode())
         shell(control, 'umask 077; cat >/tmp/pass', secrets.token_urlsafe(24).encode()+b'\n')
@@ -132,7 +138,7 @@ def main():
                     "-quiet -psk abcd -tls1_2 -no_ign_eof 2>/dev/null || true")
         if b'tomram' not in probe():
             raise AssertionError('missing echo')
-        print('verified entry to exit traffic')
+        print(mode, 'verified entry to exit traffic')
         shell(first, 'kill -KILL "$(cat /tmp/pid)"')
         for _ in range(5):
             if b'tomram' in probe():

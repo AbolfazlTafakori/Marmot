@@ -127,6 +127,19 @@ func (a adapter) Listen(ctx context.Context, c transport.ListenConfig) (transpor
 	}
 	lc := net.ListenConfig{Control: bindDevice(b.device), KeepAlive: 15 * time.Second}
 	l, err := lc.Listen(ctx, "tcp", b.addr.String())
+	unit, _ := c.Options["profile"].(string)
+	if err != nil && serviceprofile.Fleet() && strings.HasPrefix(unit, "marmot-openvpn@") {
+		wait, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		for err != nil {
+			select {
+			case <-wait.Done():
+				return nil, err
+			case <-time.After(150 * time.Millisecond):
+			}
+			l, err = lc.Listen(ctx, "tcp", b.addr.String())
+		}
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -17,6 +17,7 @@ import (
 
 	"marmot/internal/config"
 	"marmot/internal/provision"
+	"marmot/internal/serviceprofile"
 )
 
 type bootstrapState struct {
@@ -93,7 +94,17 @@ func (s *Server) bootstrapPlans(w http.ResponseWriter, r *http.Request, a *authC
 		if v.Plans == nil {
 			v.Plans = []provision.Plan{}
 		}
-		writeJSON(w, 200, map[string]any{"plans": v.Plans, "revision": v.Revision, "editable": editable})
+		var modes, devices []string
+		for _, m := range provision.Modes() {
+			if (provision.Plan{Mode: m}).RequiresDevice() {
+				devices = append(devices, m)
+				if !v.AllowDevices {
+					continue
+				}
+			}
+			modes = append(modes, m)
+		}
+		writeJSON(w, 200, map[string]any{"plans": v.Plans, "revision": v.Revision, "editable": editable, "modes": modes, "devices": devices, "managed": serviceprofile.Modes()})
 		return
 	}
 	if r.Method == http.MethodPut {
@@ -114,6 +125,10 @@ func (s *Server) bootstrapPlans(w http.ResponseWriter, r *http.Request, a *authC
 		}
 		if err := req.Plan.Validate(self); err != nil {
 			writeError(w, 422, "invalid_plan", err.Error())
+			return
+		}
+		if !req.Delete && req.Plan.RequiresDevice() && !v.AllowDevices {
+			writeError(w, 403, "disabled", "device management disabled")
 			return
 		}
 		id := req.Plan.ID

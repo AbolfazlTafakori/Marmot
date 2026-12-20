@@ -16,11 +16,13 @@ const fresh = (): Plan => ({
 export function DeploymentEditor({
   fa,
   revision,
+  modes,
   plans,
   disabled,
 }: {
   fa: boolean;
   revision: string;
+  modes: string[];
   plans: Plan[];
   disabled: boolean;
 }) {
@@ -87,6 +89,23 @@ export function DeploymentEditor({
             set({ ...draft, id: e.target.value });
           }}
         />
+      </label>
+      <label>
+        {label('روش انتقال', 'Transport method')}
+        <select
+          className={style}
+          dir="ltr"
+          value={draft.mode ?? 'tcp+udp'}
+          onChange={(e) => {
+            set({ ...draft, mode: e.target.value });
+          }}
+        >
+          {modes.map((m) => (
+            <option key={m} value={m}>
+              {m === 'tun' ? 'TUN (Direct TLS)' : m}
+            </option>
+          ))}
+        </select>
       </label>
       {(['entries', 'exits'] as const).map((side) => {
         const rows = draft[side];

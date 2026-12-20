@@ -53,6 +53,14 @@ func (v *Inventory) Install(ctx context.Context, p Plan, r Remote, registry Enro
 	if err != nil || len(binary) == 0 || len(binary) > limit || fmt.Sprintf("%x", sha256.Sum256(binary)) != v.Digest {
 		return
 	}
+	result.Stage = "config"
+	if p.RequiresDevice() && !v.AllowDevices {
+		return
+	}
+	layouts, err := p.compile()
+	if err != nil {
+		return
+	}
 	nodes := p.hosts()
 	result.Stage = "preflight"
 	for _, h := range nodes {
@@ -96,7 +104,17 @@ func (v *Inventory) Install(ctx context.Context, p Plan, r Remote, registry Enro
 	result.Stage = "config"
 	for _, h := range nodes {
 		result.Host = h.ID
-		raw, err := p.Config(h, keys)
+		l := layouts[h.ID]
+		if len(l.files) > 0 {
+			sender, ok := r.(interface {
+				Assets(context.Context, Host, string, []byte) error
+			})
+			b, e := l.assets()
+			if !ok || e != nil || sender.Assets(ctx, h, attempt, b) != nil {
+				return
+			}
+		}
+		raw, err := p.render(h, keys, l)
 		if err != nil || r.Configure(ctx, h, attempt, raw) != nil {
 			return
 		}
@@ -112,6 +130,9 @@ func (v *Inventory) Install(ctx context.Context, p Plan, r Remote, registry Enro
 		}
 	}()
 	result.Stage = "start"
+	if strings.HasPrefix(p.Mode, "openvpn-") {
+		nodes = append(append([]Host{}, p.Entries...), p.Exits...)
+	}
 	for _, h := range nodes {
 		result.Host = h.ID
 		if r.Start(ctx, h, attempt) != nil {

@@ -523,6 +523,9 @@ export interface paths {
                     content: {
                         "application/json": {
                             revision: string;
+                            modes?: string[];
+                            managed?: string[];
+                            devices?: string[];
                             editable?: string[];
                             plans: components["schemas"]["BootstrapPlan"][];
                         };
@@ -2624,6 +2627,7 @@ export interface components {
             id: string;
             entries: components["schemas"]["BootstrapHost"][];
             exits: components["schemas"]["BootstrapHost"][];
+            mode?: string;
             transportPort: number;
             listenPort: number;
             targetPort: number;
