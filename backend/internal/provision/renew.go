@@ -50,6 +50,12 @@ func (s SSH) Activate(ctx context.Context, h Host, op Operation) error {
 // Renew rotates both ends together, preserving node identity and the deployed
 // binary. A single stale peer prevents committing the new generation.
 func (d Deployment) Renew(ctx context.Context, r CertificateRemote, j Journal) (result Result) {
+	return d.RenewWithTraffic(ctx, r, j, false)
+}
+
+// RenewWithTraffic still checks expiration while busy. Only a group whose
+// every member has the live supervisor may rotate a busy data plane.
+func (d Deployment) RenewWithTraffic(ctx context.Context, r CertificateRemote, j Journal, busy bool) (result Result) {
 	result.Stage = "expiry"
 	op := Operation{Before: d, Token: rand.Text(), Target: d.Digest, Renew: true}
 	if !op.Valid("") {
@@ -68,31 +74,23 @@ func (d Deployment) Renew(ctx context.Context, r CertificateRemote, j Journal) (
 	if !due {
 		return Result{Stage: "current"}
 	}
+	if g, ok := r.(generationRemote); ok {
+		result.Stage = "preflight"
+		live, err := generationSupport(ctx, g, op)
+		if err != nil {
+			return
+		}
+		if live {
+			return switchGeneration(ctx, g, j, op, nil)
+		}
+	}
+	if busy {
+		return Result{Stage: "drain"}
+	}
 	result.Stage = "config"
-	layouts, err := d.Plan.compile()
+	payloads, err := generationPayloads(d, false)
 	if err != nil {
 		return
-	}
-	payloads := map[string][]byte{}
-	for _, h := range hosts {
-		result.Host = h.ID
-		l := layouts[h.ID]
-		raw, err := d.Plan.render(h, d.Keys, l)
-		if err != nil {
-			return
-		}
-		bundle := files{"node.toml": raw}
-		if len(l.files) > 0 {
-			data, e := l.assets()
-			if e != nil {
-				return
-			}
-			bundle["assets.tar"] = data
-		}
-		payloads[h.ID], err = bundle.archive()
-		if err != nil {
-			return
-		}
 	}
 	result.Stage = "stage"
 	if j.Begin(ctx, op) != nil {

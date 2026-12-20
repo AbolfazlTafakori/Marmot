@@ -147,3 +147,31 @@ func TestFleetTransportLimits(t *testing.T) {
 		t.Fatal("canceled push succeeded")
 	}
 }
+
+func TestFleetChallengeChangesDuringSwitch(t *testing.T) {
+	f := newFixture(t)
+	for _, rejectBoth := range []bool{false, true} {
+		var gets, posts atomic.Int32
+		server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodGet {
+				ch := "aaaaaaaaaaaaaaaaaaaaaaaaaa"
+				if gets.Add(1) > 1 {
+					ch = "bbbbbbbbbbbbbbbbbbbbbbbbbb"
+				}
+				writeJSON(w, 200, ch)
+				return
+			}
+			if posts.Add(1) == 1 || rejectBoth {
+				w.WriteHeader(403)
+				return
+			}
+			w.WriteHeader(204)
+		}))
+		f.srv.fleet.url = server.URL
+		err := f.srv.pushReport(t.Context(), server.Client())
+		server.Close()
+		if (err != nil) != rejectBoth || gets.Load() != 2 || posts.Load() != 2 {
+			t.Fatal(err, gets.Load(), posts.Load())
+		}
+	}
+}

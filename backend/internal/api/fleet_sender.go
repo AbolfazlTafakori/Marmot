@@ -40,6 +40,18 @@ func (s *Server) reportLoop(ctx context.Context) {
 func (s *Server) pushReport(parent context.Context, client *http.Client) error {
 	ctx, cancel := context.WithTimeout(parent, 8*time.Second)
 	defer cancel()
+	// A handoff can rotate the challenge between GET and POST. Retry once
+	// with a fresh challenge and signature, within the original time budget.
+	err := s.sendReport(ctx, client)
+	if errors.Is(err, errReportRejected) {
+		return s.sendReport(ctx, client)
+	}
+	return err
+}
+
+var errReportRejected = errors.New("fleet report rejected")
+
+func (s *Server) sendReport(ctx context.Context, client *http.Client) error {
 	c := *client
 	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	base := s.fleet.url + "/api/v1/fleet/"
@@ -94,6 +106,9 @@ func (s *Server) pushReport(parent context.Context, client *http.Client) error {
 		return err
 	}
 	_ = ack.Body.Close()
+	if ack.StatusCode == http.StatusForbidden {
+		return errReportRejected
+	}
 	if ack.StatusCode != http.StatusNoContent {
 		return fmt.Errorf("fleet report status %d", ack.StatusCode)
 	}

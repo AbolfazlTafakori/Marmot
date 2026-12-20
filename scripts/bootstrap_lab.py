@@ -201,6 +201,12 @@ def main():
         if 'renew' in sys.argv:
             def fingerprint():
                 return shell(first,'sha256sum /opt/marmot-fleet/assets.tar').split()[0]
+            leaf = 'tar -xOf /opt/marmot-fleet/assets.tar cert.pem | openssl x509 -noout '
+            if 'normal-lifetime' in sys.argv:
+                previous = [shell(h, leaf + '-fingerprint -sha256') for h in (first, spare)]
+                for h in (first, spare):
+                    shell(h, 'if ' + leaf + '-checkend 2592000; then exit 1;fi')
+                shell(control, 'touch /tmp/normal-lifetime')
             before=fingerprint()
             for _ in range(120):
                 if fingerprint()!=before:break
@@ -208,6 +214,11 @@ def main():
             else:raise AssertionError('certificate rotation never ran')
             shell(control,'python3 /tmp/check.py '+url+' settled')
             assert fingerprint()!=before, 'renewal rolled back'
+            if 'normal-lifetime' in sys.argv:
+                for h, old in zip((first, spare), previous):
+                    assert shell(h, leaf + '-fingerprint -sha256') != old
+                    shell(h, leaf + '-checkend 2592000')
+                print('both renewed leaves outlive the 30 day window')
             print('verified automatic certificate rotation')
         if 'upgrade' in sys.argv:
             if '--candidate' in sys.argv:

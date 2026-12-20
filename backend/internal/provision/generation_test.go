@@ -76,3 +76,64 @@ func TestGenerationBarriers(t *testing.T) {
 		t.Fatal("second range overflow")
 	}
 }
+
+type rotationLab struct {
+	*genLab
+	due     bool
+	classic bool
+}
+
+func (l *rotationLab) step(ctx context.Context, h Host, op Operation, a string, raw []byte) (string, error) {
+	if l.classic {
+		return "classic", nil
+	}
+	return l.genLab.step(ctx, h, op, a, raw)
+}
+func (l *rotationLab) Due(context.Context, Host, Operation) (bool, error) { return l.due, nil }
+func (l *rotationLab) Stage(context.Context, Host, Operation, []byte) error {
+	return errors.New("busy classic node staged")
+}
+func (l *rotationLab) Activate(context.Context, Host, Operation) error {
+	return errors.New("busy classic node restarted")
+}
+
+func TestBusyRenewal(t *testing.T) {
+	d := genDeployment(t)
+	for _, mode := range Modes() {
+		d.Plan.Mode = mode
+		if !d.Plan.UsesCertificates() {
+			continue
+		}
+		for _, tc := range []struct {
+			expired, classic, alt bool
+			stage                 string
+		}{
+			{false, true, false, "current"}, {true, true, false, "drain"}, {true, false, false, "ready"}, {true, false, true, "ready"},
+		} {
+			d.Alternate = tc.alt
+			l := &rotationLab{&genLab{}, tc.expired, tc.classic}
+			result := d.RenewWithTraffic(t.Context(), l, l, true)
+			if result.Stage != tc.stage {
+				t.Fatal(mode, result, l.actions)
+			}
+		}
+	}
+}
+func TestSecondGenerationLayouts(t *testing.T) {
+	d := genDeployment(t)
+	d.Plan.Exits = d.Plan.Exits[:1]
+	d.Plan.Entries = d.Plan.Entries[:1]
+	for _, m := range Modes() {
+		d.Plan.Mode = m
+		if m == "ip6gre" {
+			d.Plan.Entries[0].IP = "2001:db8::1"
+			d.Plan.Exits[0].IP = "2001:db8::2"
+		} else {
+			d.Plan.Entries[0].IP = "192.0.2.1"
+			d.Plan.Exits[0].IP = "192.0.2.2"
+		}
+		if _, err := generationPayloads(d, true); err != nil {
+			t.Errorf("%s: %v", m, err)
+		}
+	}
+}

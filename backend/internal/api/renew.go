@@ -70,20 +70,21 @@ func (s *Server) renewOne(parent context.Context, d provision.Deployment) error 
 	}
 	f := s.fleet
 	f.mu.RLock()
-	idle := true
+	fresh, busy := true, false
 	for _, h := range d.Order() {
 		e := f.entries[h.ID]
-		if e == nil || config.FormatPublicKey(e.key) != d.Keys[h.ID] || e.report == nil || !e.report.Running || s.now().Sub(e.seen) > 2*reportPeriod || e.report.Streams != 0 {
-			idle = false
+		if e == nil || config.FormatPublicKey(e.key) != d.Keys[h.ID] || e.report == nil || !e.report.Running || s.now().Sub(e.seen) > 2*reportPeriod {
+			fresh = false
 			break
 		}
+		busy = busy || e.report.Streams != 0
 	}
 	f.mu.RUnlock()
-	if !idle {
-		return errors.New("waiting for idle, reporting nodes")
+	if !fresh {
+		return errors.New("waiting for fresh reporting nodes")
 	}
 	tracker := &pendingFleet{s: s}
-	result := d.Renew(ctx, remote, tracker)
+	result := d.RenewWithTraffic(ctx, remote, tracker, busy)
 	if result.Stage == "current" {
 		return nil
 	}
