@@ -2629,11 +2629,20 @@ export interface components {
             ip: string;
             sshPort: number;
         };
+        FleetLanes: {
+            active: number;
+            warm: number;
+            ready: number;
+            adaptive: boolean;
+        };
         BootstrapPlan: {
             id: string;
             entries: components["schemas"]["BootstrapHost"][];
             exits: components["schemas"]["BootstrapHost"][];
             mode?: string;
+            /** @enum {string} */
+            routing?: "standby" | "balanced" | "low_latency";
+            lanes?: components["schemas"]["FleetLanes"];
             transportPort: number;
             listenPort: number;
             targetPort: number;

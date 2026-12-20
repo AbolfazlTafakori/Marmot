@@ -136,7 +136,7 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
                         : ''}
                     </>
                   )}{' '}
-                  · 2 {fa ? 'لاین' : 'lanes'} · {p.listenPort} → {p.targetPort}
+                  · {p.routing ?? 'standby'} · {p.lanes?.active ?? 2} {fa ? 'لاین فعال' : 'active lanes'} + {p.lanes?.warm ?? 0} {fa ? 'پشتیبان' : 'warm'} · {fa ? 'حداقل سالم' : 'minimum healthy'} {p.lanes?.ready ?? 1} {p.lanes?.adaptive && (fa ? ' · خودکار' : ' · adaptive')} · {p.listenPort} → {p.targetPort}
                 </p>
                 <p>
                   {fa ? 'بازه‌های رزرو برای ارتقاهای پیاپی' : 'Reserve ranges for successive upgrades'}

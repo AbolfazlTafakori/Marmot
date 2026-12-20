@@ -28,15 +28,40 @@ type Host struct {
 	SSHPort uint16 `json:"sshPort"`
 }
 
+// LanePolicy is shared by the draft, installation and upgrade journal.
+type LanePolicy struct {
+	Active   int  `json:"active"`
+	Warm     int  `json:"warm"`
+	Ready    int  `json:"ready"`
+	Adaptive bool `json:"adaptive"`
+}
+
+func (l LanePolicy) valid() bool {
+	return l.Ready >= 1 && l.Ready <= l.Active && l.Active <= 64 && l.Warm >= 0 && l.Warm <= 64-l.Active && (!l.Adaptive || l.Active >= 2)
+}
+
+func (p Plan) policy() (string, LanePolicy) {
+	routing := p.Routing
+	if routing == "" {
+		routing = "standby"
+	}
+	if p.Lanes != nil {
+		return routing, *p.Lanes
+	}
+	return routing, LanePolicy{Active: 2, Ready: 1}
+}
+
 // Plan contains only fields that are safe to show to the panel owner.
 type Plan struct {
-	Mode          string `json:"mode,omitempty"`
-	ID            string `json:"id"`
-	Entries       []Host `json:"entries"`
-	Exits         []Host `json:"exits"`
-	TransportPort uint16 `json:"transportPort"`
-	ListenPort    uint16 `json:"listenPort"`
-	TargetPort    uint16 `json:"targetPort"`
+	Routing       string      `json:"routing,omitempty"`
+	Lanes         *LanePolicy `json:"lanes,omitempty"`
+	Mode          string      `json:"mode,omitempty"`
+	ID            string      `json:"id"`
+	Entries       []Host      `json:"entries"`
+	Exits         []Host      `json:"exits"`
+	TransportPort uint16      `json:"transportPort"`
+	ListenPort    uint16      `json:"listenPort"`
+	TargetPort    uint16      `json:"targetPort"`
 }
 
 // Inventory is local administrator configuration. Never serialize it to a panel.
@@ -104,6 +129,10 @@ func (p Plan) Validate(self string) error { return p.validate(self) }
 func (p Plan) validate(self string) error {
 	if _, err := core.ParseNodeID(p.ID); err != nil || len(p.Entries) == 0 || len(p.Exits) == 0 || len(p.Entries)+len(p.Exits) > 16 {
 		return errors.New("need a tunnel ID and 2 to 16 servers on two sides")
+	}
+	routing, lanes := p.policy()
+	if !slices.Contains([]string{"standby", "balanced", "low_latency"}, routing) || !lanes.valid() {
+		return errors.New("invalid routing or lane policy")
 	}
 	seen := map[string]bool{self: true}
 	ports := map[uint16]bool{7443: true}
@@ -198,13 +227,17 @@ probe_interval = "500ms"
 		}
 		fmt.Fprintf(&members, "[[tunnels.members]]\npeer_id = %q\nrole = %q\npriority = %d\n", peer.ID, role, i+1)
 	}
+	routing, lanes := p.policy()
 	fmt.Fprintf(&b, `[[tunnels]]
 id = %q
 mode = "relay"
 [tunnels.policy]
-routing = "standby"
-target_active_lanes = 2
-max_total_lanes = 2
+routing = %q
+min_ready_lanes = %d
+target_active_lanes = %d
+warm_standby_lanes = %d
+max_total_lanes = %d
+adaptive_lanes = %t
 %s[[tunnels.services]]
 id = "app"
 kind = "port"
@@ -212,7 +245,7 @@ bind = %q
 port = %d
 target_port = %d
 protocols = ["tcp","udp"]
-`, p.ID, members.String(), bind, p.ListenPort, p.TargetPort)
+`, p.ID, routing, lanes.Ready, lanes.Active, lanes.Warm, lanes.Active+lanes.Warm, lanes.Adaptive, members.String(), bind, p.ListenPort, p.TargetPort)
 	raw := []byte(b.String())
 	_, err := config.Parse(raw)
 	return raw, err

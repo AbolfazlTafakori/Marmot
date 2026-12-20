@@ -1408,6 +1408,14 @@ components:
         id: { type: string }
         ip: { type: string }
         sshPort: { type: integer }
+    FleetLanes:
+      type: object
+      required: [active, warm, ready, adaptive]
+      properties:
+        active: { type: integer, minimum: 1, maximum: 64 }
+        warm: { type: integer, minimum: 0, maximum: 63 }
+        ready: { type: integer, minimum: 1, maximum: 64 }
+        adaptive: { type: boolean }
     BootstrapPlan:
       type: object
       required: [id, entries, exits, transportPort, listenPort, targetPort]
@@ -1420,6 +1428,8 @@ components:
           type: array
           items: { $ref: '#/components/schemas/BootstrapHost' }
         mode: { type: string }
+        routing: { type: string, enum: [standby, balanced, low_latency] }
+        lanes: { $ref: '#/components/schemas/FleetLanes' }
         transportPort: { type: integer }
         listenPort: { type: integer }
         targetPort: { type: integer }

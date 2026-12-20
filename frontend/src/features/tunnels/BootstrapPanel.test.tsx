@@ -79,6 +79,12 @@ it('adds a backup and persists a draft without SSH', async () => {
       target: { value: '192.0.2.' + String(i + 1) },
     });
   }
+  fireEvent.change(screen.getByLabelText('Routing'), { target: { value: 'balanced' } });
+  fireEvent.change(screen.getByLabelText('Minimum healthy lanes'), { target: { value: '3' } });
+  expect(screen.getByText('Save without installing')).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Active lanes'), { target: { value: '4' } });
+  fireEvent.change(screen.getByLabelText('Warm standby lanes'), { target: { value: '1' } });
+  fireEvent.click(screen.getByLabelText(/Adapt TCP lanes/));
   fireEvent.click(screen.getByText('Save without installing'));
   await waitFor(() => {
     expect(put).toHaveBeenCalledWith('/fleet/bootstrap', {
@@ -89,6 +95,8 @@ it('adds a backup and persists a draft without SSH', async () => {
           ...plan,
           mode: 'https',
           id: 'group',
+          routing: 'balanced',
+          lanes: { active: 4, warm: 1, ready: 3, adaptive: true },
           entries: [{ id: 'host0', ip: '192.0.2.1', sshPort: 22 }],
           exits: [
             { id: 'host1', ip: '192.0.2.2', sshPort: 22 },

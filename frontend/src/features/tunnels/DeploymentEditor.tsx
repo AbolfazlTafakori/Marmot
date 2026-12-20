@@ -3,6 +3,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, call, type Schemas } from '@/shared/api/client';
 import { Button, ErrorMessage } from '@/shared/ui';
 
+import { FleetLanes } from './FleetLanes';
+import { defaultLanes, validLanes } from './lanePolicy';
+
 type Plan = Schemas['BootstrapPlan'];
 const host = () => ({ id: '', ip: '', sshPort: 22 });
 const fresh = (): Plan => ({
@@ -107,6 +110,16 @@ export function DeploymentEditor({
           ))}
         </select>
       </label>
+      <label>
+        {label('مسیریابی', 'Routing')}
+        <select className={style} value={draft.routing ?? 'standby'}
+          onChange={(e) => { set({ ...draft, routing: e.target.value as Plan['routing'] }); }}>
+          <option value="standby">{label('اولویت و پشتیبان', 'Failover by priority')}</option>
+          <option value="balanced">{label('توزیع متوازن', 'Balanced')}</option>
+          <option value="low_latency">{label('کمترین تأخیر', 'Lowest latency')}</option>
+        </select>
+      </label>
+      <FleetLanes fa={fa} policy={draft.lanes ?? defaultLanes} onChange={(lanes) => { set({ ...draft, lanes }); }} />
       {(['entries', 'exits'] as const).map((side) => {
         const rows = draft[side];
         const update = (i: number, row: (typeof rows)[number]) => {
@@ -209,7 +222,7 @@ export function DeploymentEditor({
       )}
       <div className="flex flex-wrap gap-3">
         <Button
-          disabled={stale || (!existing && plans.some((p) => p.id === draft.id))}
+          disabled={stale || (!remove && !validLanes(draft.lanes ?? defaultLanes)) || (!existing && plans.some((p) => p.id === draft.id))}
           onClick={() => {
             save.mutate(draft);
           }}
