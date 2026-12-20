@@ -130,7 +130,7 @@ func TestBootstrapOwnerAndEnrollment(t *testing.T) {
 		return c
 	}
 	reader := login("reader")
-	for _, verb := range []string{"GET", "POST"} {
+	for _, verb := range []string{"GET", "POST", "PUT"} {
 		if code := reader.do(verb, path, nil, nil); code != 403 {
 			t.Fatal(code)
 		}
@@ -142,6 +142,29 @@ func TestBootstrapOwnerAndEnrollment(t *testing.T) {
 	}
 	if code := owner.do(http.MethodGet, path, nil, &review); code != 200 || len(review.Plans) != 1 || review.Revision != "review" {
 		t.Fatal(code, review)
+	}
+	draft := plan
+	draft.ID = "custom"
+	change := map[string]any{"revision": "review", "plan": draft}
+	if code := owner.do("PUT", path, change, nil); code != 204 {
+		t.Fatal(code)
+	}
+	if code := owner.do("PUT", path, change, nil); code != 409 {
+		t.Fatal(code)
+	}
+	if code := owner.do("GET", path, nil, &review); code != 200 || len(review.Plans) != 2 || review.Revision == "review" {
+		t.Fatal(code, review)
+	}
+	change["revision"] = review.Revision
+	change["delete"] = true
+	if code := owner.do("PUT", path, change, nil); code != 204 {
+		t.Fatal(code)
+	}
+	change["revision"] = "review"
+	change["delete"] = false
+	change["plan"] = plan
+	if code := owner.do("PUT", path, change, nil); code != 409 {
+		t.Fatal(code)
 	}
 	body["revision"] = "stale"
 	if code := owner.do("POST", path, body, nil); code != 409 {

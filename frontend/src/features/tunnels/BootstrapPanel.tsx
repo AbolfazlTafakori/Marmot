@@ -1,3 +1,4 @@
+import { DeploymentEditor } from './DeploymentEditor';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, call, type Schemas } from '@/shared/api/client';
@@ -52,7 +53,15 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
         <div className="mt-3 space-y-3">
           <ErrorMessage error={plans.error ?? deploy.error} />
           {plans.isLoading && <Loading />}
-          {data?.plans.length === 0 && (
+          {data?.revision && (
+            <DeploymentEditor
+              fa={fa}
+              revision={data.revision}
+              plans={data.plans.filter((p) => data.editable?.includes(p.id))}
+              disabled={deploy.isPending || !!review}
+            />
+          )}
+          {data?.revision === '' && (
             <p>
               {fa
                 ? 'فهرست نصب MARMOT_BOOTSTRAP را روی کنترلر HTTPS تنظیم کنید.'
@@ -68,7 +77,7 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
                   {fa ? 'ورودی‌ها' : 'Entries'} ·{' '}
                   {p.entries.map((h) => (
                     <bdi key={h.id}>
-                      {h.id} ({h.ip}){' '}
+                      {h.id} ({h.ip} · SSH {h.sshPort}){' '}
                     </bdi>
                   ))}
                 </p>
@@ -76,7 +85,7 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
                   {fa ? 'خروجی‌ها به ترتیب اولویت' : 'Exits in priority order'} ·{' '}
                   {p.exits.map((h, i) => (
                     <bdi key={h.id}>
-                      {i + 1}. {h.id} ({h.ip}){' '}
+                      {i + 1}. {h.id} ({h.ip} · SSH {h.sshPort}){' '}
                     </bdi>
                   ))}
                 </p>

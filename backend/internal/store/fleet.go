@@ -60,3 +60,31 @@ func (s *Store) EnrollGroup(ctx context.Context, keys map[string]string) error {
 		return nil
 	})
 }
+
+// DeploymentPlans returns a stable ordering for optimistic revision checks.
+func (s *Store) DeploymentPlans(ctx context.Context) ([][]byte, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT body FROM deployment_plans ORDER BY id")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var result [][]byte
+	for rows.Next() {
+		var raw []byte
+		if err := rows.Scan(&raw); err != nil {
+			return nil, err
+		}
+		result = append(result, raw)
+	}
+	return result, rows.Err()
+}
+
+// SaveDeploymentPlan updates an owner draft. A nil body removes the draft.
+func (s *Store) SaveDeploymentPlan(ctx context.Context, id string, body []byte) error {
+	if body == nil {
+		_, err := s.db.ExecContext(ctx, "DELETE FROM deployment_plans WHERE id=?", id)
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, "INSERT INTO deployment_plans(id,body) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body", id, body)
+	return err
+}

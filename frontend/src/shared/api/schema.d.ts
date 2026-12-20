@@ -523,13 +523,54 @@ export interface paths {
                     content: {
                         "application/json": {
                             revision: string;
+                            editable?: string[];
                             plans: components["schemas"]["BootstrapPlan"][];
                         };
                     };
                 };
             };
         };
-        put?: never;
+        /** Create, replace or remove an owner-defined installation plan */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        revision: string;
+                        plan: components["schemas"]["BootstrapPlan"];
+                        delete?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Plan saved or removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Plan revision changed or reserved */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid plan */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         /** Install a reviewed group and confirm signed status reports (owner) */
         post: {
             parameters: {

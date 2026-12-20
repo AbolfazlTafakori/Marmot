@@ -226,9 +226,28 @@ paths:
                 required: [revision, plans]
                 properties:
                   revision: { type: string }
+                  editable: { type: array, items: { type: string } }
                   plans:
                     type: array
                     items: { $ref: '#/components/schemas/BootstrapPlan' }
+    put:
+      summary: Create, replace or remove an owner-defined installation plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision, plan]
+              properties:
+                revision: { type: string }
+                plan: { $ref: '#/components/schemas/BootstrapPlan' }
+                delete: { type: boolean }
+      responses:
+        '204': { description: Plan saved or removed }
+        '409': { description: Plan revision changed or reserved }
+        '422': { description: Invalid plan }
     post:
       summary: Install a reviewed group and confirm signed status reports (owner)
       requestBody:

@@ -52,3 +52,39 @@ it('shows rollback uncertainty instead of success', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('تأیید نشد');
   expect(screen.getByRole('alert')).toHaveTextContent('two');
 });
+
+it('adds a backup and persists a draft without SSH', async () => {
+  vi.spyOn(api, 'GET').mockResolvedValue({ data: { revision: 'r', plans: [] }, response: new Response() });
+  const put = vi
+    .spyOn(api, 'PUT')
+    .mockResolvedValue({ response: new Response(null, { status: 204 }), data: undefined });
+  const post = vi.spyOn(api, 'POST');
+  renderWithProviders(<BootstrapPanel fa={false} />);
+  fireEvent.click(screen.getByText(/Install on fresh/));
+  fireEvent.click(await screen.findByText('New group'));
+  fireEvent.click(screen.getByText('Add backup'));
+  fireEvent.change(screen.getByLabelText('Group ID'), { target: { value: 'group' } });
+  for (const [i, input] of screen.getAllByLabelText(/Node ID/).entries()) {
+    fireEvent.change(input, { target: { value: 'host' + String(i) } });
+    fireEvent.change(screen.getAllByLabelText(/^IP /)[i] as HTMLInputElement, { target: { value: '192.0.2.' + String(i + 1) } });
+  }
+  fireEvent.click(screen.getByText('Save without installing'));
+  await waitFor(() => {
+    expect(put).toHaveBeenCalledWith('/fleet/bootstrap', {
+      body: {
+        revision: 'r',
+        delete: false,
+        plan: {
+          ...plan,
+          id: 'group',
+          entries: [{ id: 'host0', ip: '192.0.2.1', sshPort: 22 }],
+          exits: [
+            { id: 'host1', ip: '192.0.2.2', sshPort: 22 },
+            { id: 'host2', ip: '192.0.2.3', sshPort: 22 },
+          ],
+        },
+      },
+    });
+  });
+  expect(post).not.toHaveBeenCalled();
+});

@@ -72,7 +72,7 @@ func Load(path, self string) (*Inventory, error) {
 		return nil, errors.New("invalid provisioning inventory")
 	}
 	u, err := url.Parse(v.Controller)
-	if err != nil || u.Hostname() == "" || !controller.MatchString(v.Controller) || !digest.MatchString(v.Digest) || len(v.Plans) == 0 || len(v.Plans) > 64 {
+	if err != nil || u.Hostname() == "" || !controller.MatchString(v.Controller) || !digest.MatchString(v.Digest) || len(v.Plans) > 64 {
 		return nil, errors.New("invalid provisioning controller, binary digest or plan count")
 	}
 	for _, p := range []string{v.Identity, v.KnownHosts, v.Binary} {
@@ -93,6 +93,9 @@ func Load(path, self string) (*Inventory, error) {
 	v.Revision = fmt.Sprintf("%x", sha256.Sum256(data))
 	return &v, nil
 }
+
+// Validate checks a submitted group against the same rules as local inventory.
+func (p Plan) Validate(self string) error { return p.validate(self) }
 
 func (p Plan) validate(self string) error {
 	if _, err := core.ParseNodeID(p.ID); err != nil || len(p.Entries) == 0 || len(p.Exits) == 0 || len(p.Entries)+len(p.Exits) > 16 {

@@ -3,12 +3,15 @@ package api
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"runtime"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -43,16 +46,95 @@ func (s *Server) bootstrapPlans(w http.ResponseWriter, r *http.Request, a *authC
 	w.Header().Set("Cache-Control", "no-store")
 	b := &s.bootstrap
 	v := b.inventory
-	if r.Method == http.MethodGet {
-		if v == nil || r.TLS == nil {
+	if v == nil || r.TLS == nil {
+		if r.Method == http.MethodGet {
 			writeJSON(w, 200, map[string]any{"plans": []provision.Plan{}, "revision": ""})
 			return
 		}
-		writeJSON(w, 200, map[string]any{"plans": v.Plans, "revision": v.Revision})
+
+		writeError(w, 403, "disabled", "HTTPS installation unavailable")
 		return
 	}
-	if v == nil || r.TLS == nil {
-		writeError(w, 403, "disabled", "HTTPS installation unavailable")
+	if r.Method != http.MethodGet {
+		if !b.busy.CompareAndSwap(false, true) {
+			writeError(w, 409, "busy", "another installation is active")
+			return
+		}
+		defer b.busy.Store(false)
+	}
+	self := s.cfg.Node.Config().Node.ID
+	plans, err := s.cfg.Store.DeploymentPlans(r.Context())
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	snapshot := *v
+	snapshot.Plans = slices.Clone(v.Plans)
+	editable := []string{}
+	for _, raw := range plans {
+		var p provision.Plan
+		if json.Unmarshal(raw, &p) != nil || p.Validate(self) != nil {
+			writeError(w, 409, "invalid_plan", "saved plan no longer valid")
+			return
+		}
+		if _, err := v.Find(p.ID, v.Revision); err == nil {
+			writeError(w, 409, "conflict", "duplicate local and panel plan")
+			return
+		}
+		snapshot.Plans = append(snapshot.Plans, p)
+		editable = append(editable, p.ID)
+	}
+	if len(plans) > 0 {
+		raw, _ := json.Marshal(plans)
+		snapshot.Revision = fmt.Sprintf("%x", sha256.Sum256(append([]byte(v.Revision), raw...)))
+	}
+	v = &snapshot
+	if r.Method == http.MethodGet {
+		if v.Plans == nil {
+			v.Plans = []provision.Plan{}
+		}
+		writeJSON(w, 200, map[string]any{"plans": v.Plans, "revision": v.Revision, "editable": editable})
+		return
+	}
+	if r.Method == http.MethodPut {
+		var req struct {
+			Revision string         `json:"revision"`
+			Plan     provision.Plan `json:"plan"`
+			Delete   bool           `json:"delete"`
+		}
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384))
+		dec.DisallowUnknownFields()
+		if dec.Decode(&req) != nil || dec.Decode(new(any)) != io.EOF {
+			writeError(w, 400, "bad_request", "invalid plan")
+			return
+		}
+		if req.Revision != v.Revision {
+			writeError(w, 409, "plan_changed", "review plans again")
+			return
+		}
+		if err := req.Plan.Validate(self); err != nil {
+			writeError(w, 422, "invalid_plan", err.Error())
+			return
+		}
+		id := req.Plan.ID
+		if !slices.Contains(editable, id) {
+			if _, err := v.Find(id, v.Revision); err == nil || req.Delete || len(v.Plans) >= 64 {
+				writeError(w, 409, "conflict", "reserved plan or capacity reached")
+				return
+			}
+		}
+		raw, _ := json.Marshal(req.Plan)
+		action := "fleet.plan.save"
+		if req.Delete {
+			raw = nil
+			action = "fleet.plan.delete"
+		}
+		if err := s.cfg.Store.SaveDeploymentPlan(r.Context(), id, raw); err != nil {
+			s.internal(w, err)
+			return
+		}
+		s.audit(r, a, action, id)
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	var request struct {
@@ -70,11 +152,6 @@ func (s *Server) bootstrapPlans(w http.ResponseWriter, r *http.Request, a *authC
 		writeError(w, 409, "plan_changed", "review the installation plan again")
 		return
 	}
-	if !b.busy.CompareAndSwap(false, true) {
-		writeError(w, 409, "busy", "another installation is active")
-		return
-	}
-	defer b.busy.Store(false)
 	for _, hosts := range [][]provision.Host{p.Entries, p.Exits} {
 		for _, h := range hosts {
 			s.fleet.mu.RLock()
