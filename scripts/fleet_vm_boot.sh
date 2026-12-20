@@ -10,6 +10,10 @@ chmod 1777 tmp var/tmp
 : >etc/machine-id
 cp /scripts/fleet_vm.sh qa/run
 cp /scripts/fleet_vm_probe.py qa/probe.py
+cp /scripts/generation_probe.py qa/flow.py
+cp /scripts/fleet_vm_live.py qa/live.py
+cp /build/candidate qa/candidate
+chmod 755 qa/candidate
 cp /project/internal/provision/bootstrap.sh qa/
 cp /build/marmot qa/
 chmod 755 qa/marmot
@@ -28,10 +32,10 @@ Type=oneshot
 StandardOutput=tty
 StandardError=tty
 TTYPath=/dev/ttyS0
-TimeoutStartSec=45min
+TimeoutStartSec=60min
 ExecStart=/bin/sh /qa/run
 UNIT
 cd /
-truncate -s 1500M /disk
+truncate -s 1800M /disk
 mkfs.ext4 -q -F -d /guest /disk
 exec qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 2 -m 1800 -display none -serial stdio -no-reboot -nic none -kernel /vmlinuz -initrd /initrd.img -drive file=/disk,if=virtio,format=raw -append 'root=/dev/vda rw noresume console=ttyS0 quiet systemd.unit=qa.service panic=1'

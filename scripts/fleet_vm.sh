@@ -28,13 +28,13 @@ for spec in left:1 right:2; do
     echo "$side" >"$dir/attempt"
     sed -e "s/marmot-fleet/marmot-$side/g" -e "s/@RUN@/$side/g" -e 's/@URL@/https:\/\/127.0.0.1:7444/g' -e 's/@OP@/configure/g' /qa/bootstrap.sh >"$dir/configure"
 done
-ip netns exec right python3 /qa/probe.py server &
+ip netns exec right python3 /qa/flow.py server &
 check_pair(){
     for side in right left; do
         dir=/opt/marmot-$side
         fixture=/qa/fixtures/$mode/$side
         cp "$fixture/identity.key" "$dir/"
-        rm -f "$dir/assets.tar" "/var/lib/private/marmot-$side/node.toml" "/var/lib/private/marmot-$side/identity.key"
+        rm -f "/var/lib/private/marmot-$side/assets.tar" "$dir/assets.tar" "/var/lib/private/marmot-$side/node.toml" "/var/lib/private/marmot-$side/identity.key"
         if test -f "$fixture/assets.tar"; then cp "$fixture/assets.tar" "$dir/"; fi
         sh "$dir/configure" <"$fixture/node.toml" || return 1
         printf %s ABCDEFGHIJKLMNOPQRSTUVWXYZ >"$dir/current"
@@ -50,6 +50,7 @@ check_pair(){
         ip netns exec left python3 /qa/probe.py client || return 1
         echo 'QA RESTART PASS'
     fi
+    ip netns exec left python3 /qa/live.py "$mode" || return 1
     return 0
 }
 while IFS= read -r mode <&3; do

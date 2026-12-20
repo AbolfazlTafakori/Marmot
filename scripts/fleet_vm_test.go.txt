@@ -3,6 +3,7 @@ package provision
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"marmot/internal/config"
@@ -11,8 +12,24 @@ import (
 
 // Loaded only through a Go overlay in the disposable VM builder.
 func TestVMFixtures(t *testing.T) {
+	if err := os.WriteFile("/out/modes", []byte(strings.Join(Modes(), " ")), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var userModes []string
+	for _, mode := range Modes() {
+		if !(Plan{Mode: mode}).RequiresDevice() {
+			userModes = append(userModes, mode)
+		}
+	}
+	if err := os.WriteFile("/out/user-modes", []byte(strings.Join(userModes, " ")), 0600); err != nil {
+		t.Fatal(err)
+	}
 	for _, mode := range Modes() {
 		p := Plan{ID: "test", Mode: mode, Entries: []Host{{"left", "192.0.2.1", 22}}, Exits: []Host{{"right", "192.0.2.2", 22}}, TransportPort: 24000, ListenPort: 25000, TargetPort: 26000}
+		if os.Getenv("LAB_LEFT") != "" && !p.RequiresDevice() {
+			p.Entries[0].IP = os.Getenv("LAB_LEFT")
+			p.Exits[0].IP = os.Getenv("LAB_RIGHT")
+		}
 		if mode == "ip6gre" {
 			p.Entries[0].IP = "2001:db8::1"
 			p.Exits[0].IP = "2001:db8::2"
@@ -38,6 +55,20 @@ func TestVMFixtures(t *testing.T) {
 				t.Fatal(e)
 			}
 			keys[h.ID] = config.FormatPublicKey(key.PublicKey())
+		}
+		for slot := 1; slot <= 3; slot++ {
+			if slot > 1 && mode != "tcp+udp" {
+				break
+			}
+			data, err := payloadsAt(Deployment{Plan: p, Keys: keys}, slot)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for id, payload := range data {
+				if err := os.WriteFile(filepath.Join(dir(id), string(rune('0'+slot))+".tar"), payload, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
 		}
 		for _, h := range p.hosts() {
 			l := ls[h.ID]
