@@ -11,15 +11,17 @@ import (
 
 // Deployment pins a successful install independently of mutable panel drafts.
 type Deployment struct {
-	Plan    Plan
-	Attempt string
-	Digest  string
-	Keys    map[string]string
+	Alternate bool `json:",omitempty"`
+	Plan      Plan
+	Attempt   string
+	Digest    string
+	Keys      map[string]string
 }
 
 // Operation is persisted before mutation. Upgrade rollback always uses
 // the previous committed digest, even after the controller binary changes.
 type Operation struct {
+	Live    bool `json:",omitempty"`
 	Before  Deployment
 	Token   string
 	Target  string
@@ -35,6 +37,9 @@ var tokenPattern = regexp.MustCompile("^[A-Za-z0-9]{20,64}$")
 // Valid prevents corrupted journal data from reaching the SSH process.
 func (op Operation) Valid(self string) bool {
 	d := op.Before
+	if op.Live && !op.Upgrade && !op.Renew {
+		return false
+	}
 	if d.Plan.Validate(self) != nil || !tokenPattern.MatchString(op.Token) || !tokenPattern.MatchString(d.Attempt) || !digest.MatchString(op.Target) || !digest.MatchString(d.Digest) {
 		return false
 	}
@@ -80,6 +85,15 @@ func (v *Inventory) Upgrade(ctx context.Context, d Deployment, r Updater, j Jour
 	result.Stage = "preflight"
 	if !op.Valid("") {
 		return
+	}
+	if g, ok := r.(generationRemote); ok {
+		live, e := generationSupport(ctx, g, op)
+		if e != nil {
+			return
+		}
+		if live {
+			return switchGeneration(ctx, g, j, op, binary)
+		}
 	}
 	nodes := d.Order()
 	for _, h := range nodes {

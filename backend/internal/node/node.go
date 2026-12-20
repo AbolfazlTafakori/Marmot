@@ -36,9 +36,10 @@ var (
 
 // Options are fixed for the life of a Node.
 type Options struct {
-	QuotaStore QuotaStore
-	Version    string
-	Logger     *slog.Logger
+	ExternalSteering bool // A fleet supervisor owns the user-facing sockets.
+	QuotaStore       QuotaStore
+	Version          string
+	Logger           *slog.Logger
 
 	// exitDestinations overrides the exit destination rule; only this
 	// package's tests set it, since every address on a test host is local.
@@ -55,9 +56,10 @@ type Node struct {
 	log              *slog.Logger
 	events           *eventBus
 
-	reserved  bool
-	admission sync.RWMutex // Held across incoming flows and outbound OPEN, exclusive for idle maintenance.
-	lifecycle sync.Mutex   // serialises Start, Reload and Stop
+	externalSteering bool
+	reserved         bool
+	admission        sync.RWMutex // Held across incoming flows and outbound OPEN, exclusive for idle maintenance.
+	lifecycle        sync.Mutex   // serialises Start, Reload and Stop
 
 	mu           sync.RWMutex // guards the fields below
 	cfg          *config.Config
@@ -109,7 +111,7 @@ func New(cfg *config.Config, identity *crypto.Identity, opts Options) (*Node, er
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Node{credit: quotaRegistry{store: opts.QuotaStore}, identity: identity, version: opts.Version, log: log, events: newEventBus(), cfg: cfg,
+	return &Node{externalSteering: opts.ExternalSteering, credit: quotaRegistry{store: opts.QuotaStore}, identity: identity, version: opts.Version, log: log, events: newEventBus(), cfg: cfg,
 		exitDestinations: opts.exitDestinations, picker: scheduler.New(),
 		svcHealth:    scheduler.NewServiceHealthTracker(scheduler.ServiceHealthConfig{}),
 		hysteresis:   map[routeScope]*scheduler.HysteresisSelector{},

@@ -37,6 +37,7 @@ check_pair(){
         rm -f "$dir/assets.tar" "/var/lib/private/marmot-$side/node.toml" "/var/lib/private/marmot-$side/identity.key"
         if test -f "$fixture/assets.tar"; then cp "$fixture/assets.tar" "$dir/"; fi
         sh "$dir/configure" <"$fixture/node.toml" || return 1
+        printf %s ABCDEFGHIJKLMNOPQRSTUVWXYZ >"$dir/current"
         sed "/^\[Service\]$/a NetworkNamespacePath=/run/netns/$side" "$dir/service" >"/etc/systemd/system/marmot-$side.service"
     done
     systemctl daemon-reload || return 1
@@ -44,7 +45,7 @@ check_pair(){
     ip netns exec left python3 /qa/probe.py client || return 1
     systemctl is-active --quiet marmot-left && systemctl is-active --quiet marmot-right || return 1
     if test "$mode" = tcp+udp; then
-        /qa/marmot drain /var/lib/private/marmot-left || return 1
+        test -S /var/lib/private/marmot-left/.generation || return 1
         systemctl restart marmot-left || return 1
         ip netns exec left python3 /qa/probe.py client || return 1
         echo 'QA RESTART PASS'

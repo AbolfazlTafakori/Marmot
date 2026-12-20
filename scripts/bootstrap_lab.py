@@ -34,6 +34,7 @@ case "$1" in
    unit=/etc/systemd/system/marmot-fleet.service
    systemd-analyze verify "$unit" >/tmp/verify 2>&1 || { cat /tmp/verify; exit 1; }
    if test -f /tmp/fail-start; then exit 1; fi
+   if grep -q MARMOT_GENERATION=supervise "$unit"; then export MARMOT_GENERATION=supervise; fi
    export CREDENTIALS_DIRECTORY=/opt/marmot-fleet
    export MARMOT_FLEET_URL=$(sed -n 's/^Environment=MARMOT_FLEET_URL=//p' "$unit")
    if test -f /opt/marmot-fleet/assets.tar && tar -tf /opt/marmot-fleet/assets.tar | grep -qx units; then
@@ -129,7 +130,11 @@ def main():
             shell(host, 'mkdir -p /run/systemd/system /run/sshd /root/.ssh; '
                   'chmod 700 /root/.ssh; cat >/root/.ssh/authorized_keys; chmod 600 /root/.ssh/authorized_keys', key)
             shell(host, 'cat >/tmp/ca.pem', ca)
-            shell(host, 'cat >/usr/bin/systemctl; chmod 755 /usr/bin/systemctl', manager)
+            shim = manager
+            if 'upgrade' in sys.argv and 'live' not in sys.argv:
+                # Model a legacy installation without the supervisor.
+                shim = shim.replace(b'export MARMOT_GENERATION=supervise', b'rm -f /opt/marmot-fleet/current')
+            shell(host, 'cat >/usr/bin/systemctl; chmod 755 /usr/bin/systemctl', shim)
             pub = shell(host, "ssh-keygen -q -t ed25519 -N '' -f /tmp/host; "
                         "/usr/sbin/sshd -h /tmp/host -o PasswordAuthentication=no -o PermitRootLogin=prohibit-password "
                         "-E /tmp/ssh.log; cat /tmp/host.pub")
@@ -179,6 +184,20 @@ def main():
                   'test ! -e /opt/marmot-fleet; ls /opt/marmot-fleet.failed-*/attempt >/dev/null')
         shell(entry, 'rm /tmp/fail-start')
         print(shell(control, 'python3 /tmp/check.py ' + url).decode())
+        live = 'live' in sys.argv
+        if live:
+            for host in (control, first, spare):
+                shell(host, 'cat >/tmp/probe.py', Path(__file__).with_name('generation_probe.py').read_bytes())
+            for host in (first, spare):
+                docker('exec','-d',host,'python3','/tmp/probe.py','server')
+            time.sleep(1)
+            docker('exec','-d',control,'sh','-ec','python3 /tmp/probe.py '+ips[1]+' >/tmp/flow 2>&1')
+            for _ in range(12):
+                time.sleep(1)
+                if shell(control,'tail -1 /tmp/flow').strip().isdigit():
+                    break
+            else:
+                raise AssertionError(shell(control,'cat /tmp/flow'))
         if 'renew' in sys.argv:
             def fingerprint():
                 return shell(first,'sha256sum /opt/marmot-fleet/assets.tar').split()[0]
@@ -201,8 +220,9 @@ def main():
             shell(control,'cat >/tmp/plan; kill -KILL "$(cat /tmp/panel-pid)"',json.dumps(inv).encode())
             docker('exec','-d',control,'sh','-ec','cd /tmp; echo $$ >/tmp/panel-pid; export MARMOT_BOOTSTRAP=/tmp/plan; exec ./marmot run -config config >/tmp/node.log 2>&1')
             time.sleep(2)
-            shell(spare,'touch /tmp/break-upgrade')
-            print(shell(control,'python3 /tmp/check.py '+url+' upgrade broken').decode())
+            if not live:
+                shell(spare,'touch /tmp/break-upgrade')
+                print(shell(control,'python3 /tmp/check.py '+url+' upgrade broken').decode())
             assert shell(spare,'sha256sum /opt/marmot-fleet/marmot').decode().split()[0]==digest
             if 'crash' in sys.argv:
                 docker('exec','-d',control,'sh','-ec','python3 /tmp/check.py '+url+' upgrade >/tmp/restart 2>&1')
@@ -267,6 +287,20 @@ def main():
                 print('rolling upgrade',shell(control,'python3 /tmp/check.py '+url+' upgrade').decode())
             for h in hosts[1:]:
                 assert shell(h,'sha256sum /opt/marmot-fleet/marmot').decode().split()[0]==inv['sha256']
+        if live:
+            time.sleep(3)
+            shell(control,'touch /tmp/release')
+            time.sleep(2)
+            result=shell(control,'tail -4 /tmp/flow')
+            print(result.decode())
+            assert b'PASS' in result, 'traffic interrupted'
+            shell(first, 'pkill -KILL -x marmot || true')
+            for _ in range(10):
+                if shell(control,'if python3 /tmp/probe.py '+ips[1]+' once 2>/dev/null; then echo ready;fi').strip():
+                    print('verified backup traffic')
+                    return
+                time.sleep(.3)
+            raise AssertionError('missing backup echo')
         for h in ((spare,) if "hold" in sys.argv else (first, spare)):
             docker('exec', '-d', h, 'openssl', 's_server', '-accept', '127.0.0.1:26000',
                    '-nocert', '-quiet', '-rev', '-psk', 'abcd', '-tls1_2')
@@ -286,7 +320,7 @@ def main():
             raise AssertionError('missing backup echo')
     except Exception:
         for h in hosts:
-            print(shell(h, 'tail -n 5 /tmp/node.log /tmp/verify /tmp/ssh.log 2>/dev/null || true').decode(errors='replace'))
+            print(shell(h, 'tail -n 10 /tmp/flow /tmp/node.log /tmp/verify /tmp/ssh.log 2>/dev/null || true').decode(errors='replace'))
         raise
     finally:
         for h in reversed(hosts):

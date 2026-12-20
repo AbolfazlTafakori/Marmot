@@ -45,6 +45,9 @@ func (p *pendingFleet) Complete(ctx context.Context, op provision.Operation) err
 		return errors.New("operation changed")
 	}
 	p.deployment.Digest = op.Target
+	if op.Live {
+		p.deployment.Alternate = !op.Before.Alternate
+	}
 	return p.finish(ctx, nil)
 }
 

@@ -28,7 +28,7 @@ healthy() {
     return 1
 }
 case "$op" in
-inspect|replace|restore|expiry|stage-cert|activate-cert|restore-cert)
+probe-gen|load-gen|warm-gen|check-gen|switch-gen|finish-gen|revert-gen|inspect|replace|restore|expiry|stage-cert|activate-cert|restore-cert)
     install_id='@INSTALL@'
     old='@OLD@'
     target='@TARGET@'
@@ -45,6 +45,88 @@ inspect|replace|restore|expiry|stage-cert|activate-cert|restore-cert)
         # drain must never fall through to a forced service restart.
         ./marmot drain "$state" >/dev/null || exit 75
     }
+    next="next-$run"
+    gen() { ./marmot generation "$state" "$1" "$2"; }
+    case "$op" in
+    probe-gen)
+        matches "$old" marmot
+        systemctl is-active --quiet marmot-fleet.service
+        if test -f current; then
+            test -S "$state/.generation"
+            echo live
+        else
+            echo classic
+        fi
+        exit 0 ;;
+    load-gen)
+        matches "$old" marmot
+        gen finish "$(cat current)"
+        mkdir -m 700 "$next"
+        ln current "$next/previous"
+        ln marmot "$next/binary"
+        ln node.toml "$next/config"
+        if test -f assets.tar; then ln assets.tar "$next/assets"; fi
+        if test "$old" = "$target"; then
+            ln marmot "candidate-$run"
+        else
+            (set -C; cat >"candidate-$run")
+        fi
+        matches "$target" "candidate-$run"
+        chmod 755 "candidate-$run"
+        "./candidate-$run" generation supported
+        exit 0 ;;
+    warm-gen)
+        matches "$target" "candidate-$run"
+        tar --no-same-owner -xf - -C "$next"
+        "./candidate-$run" check -config "$next/node.toml" >/dev/null
+        gen stage "$run" || exit 75
+        exit 0 ;;
+    check-gen)
+        for _ in $(seq 1 24); do
+            if gen check "$run" 2>/dev/null; then exit 0; fi
+            sleep 1
+        done
+        exit 1 ;;
+    switch-gen)
+        matches "$old" marmot
+        matches "$target" "candidate-$run"
+        test current -ef "$next/previous"
+        touch "$next/switch"
+        if ! test marmot -ef "candidate-$run"; then mv -Tf "candidate-$run" marmot; fi
+        mv -Tf "$next/node.toml" node.toml
+        if test -f "$next/assets.tar"; then mv -Tf "$next/assets.tar" assets.tar; fi
+        printf '%s' "$run" >"$next/id"
+        chmod 644 "$next/id"
+        mv -Tf "$next/id" current
+        gen switch "$run"
+        healthy 20
+        exit 0 ;;
+    finish-gen)
+        test "$(cat current)" = "$run"
+        gen finish "$run"
+        rm -f -- "candidate-$run"
+        exit 0 ;;
+    revert-gen)
+        if test -f "$next/switch"; then
+            matches "$old" "$next/binary"
+            for pair in binary:marmot config:node.toml assets:assets.tar previous:current; do
+                source="$next/${pair%:*}"
+                dest="${pair#*:}"
+                if test -f "$source" && ! test "$source" -ef "$dest"; then
+                    rm -f -- "$next/revert"
+                    ln "$source" "$next/revert"
+                    mv -Tf "$next/revert" "$dest"
+                fi
+            done
+            gen recover "$(cat current)"
+            healthy 20
+            rm -- "$next/switch"
+        fi
+        matches "$old" marmot
+        gen discard "$run"
+        rm -f -- "candidate-$run" "$next/node.toml" "$next/assets.tar"
+        exit 0 ;;
+    esac
     renewal="cert-$run"
     case "$op" in
     expiry)
@@ -194,7 +276,10 @@ if [ -f "$CREDENTIALS_DIRECTORY/assets.tar" ]; then
     mkdir -p -m 700 fleet
     tar --no-same-owner -xf "$CREDENTIALS_DIRECTORY/assets.tar" -C fleet
 fi
-if [ ! -f node.toml ]; then
+if [ "${MARMOT_GENERATION:-}" = supervise ]; then
+    install -m 600 "$CREDENTIALS_DIRECTORY/node.toml" node.toml
+    if test -f "$CREDENTIALS_DIRECTORY/assets.tar"; then install -m 600 "$CREDENTIALS_DIRECTORY/assets.tar" assets.tar; fi
+elif [ ! -f node.toml ]; then
     install -m 600 "$CREDENTIALS_DIRECTORY/node.toml" node.toml
 fi
 if [ ! -f identity.key ]; then
@@ -244,6 +329,11 @@ UNIT
             fi
             case "$units" in *marmot-openvpn*) test -x /usr/sbin/openvpn ;; esac
         fi
+    fi
+    if ./marmot generation supported 2>/dev/null; then
+        printf '%s' "$run" >current
+        chmod 644 current
+        printf '%s\n' '[Service]' 'Environment=MARMOT_GENERATION=supervise' >>service
     fi
     chmod 644 service ;;
 start)

@@ -83,6 +83,18 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
             </p>
           )}
           {data?.plans.map((p) => {
+            const width =
+              !p.mode || p.mode === 'tcp+udp'
+                ? 2
+                : data.managed?.includes(p.mode)
+                  ? 2 * p.entries.length * p.exits.length
+                  : 1;
+            const start = p.transportPort + width;
+            const end = start + width - 1;
+            const conflict =
+              end > 65535 ||
+              [7443, p.listenPort, p.targetPort, ...p.entries.map((h) => h.sshPort), ...p.exits.map((h) => h.sshPort)]
+                .some((port) => port >= start && port <= end);
             const installed = data.installed?.[p.id];
             const current = installed && installed === data.candidate;
             const selected = review?.id === p.id && review.revision === data.revision;
@@ -120,6 +132,18 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
                   )}{' '}
                   · 2 {fa ? 'لاین' : 'lanes'} · {p.listenPort} → {p.targetPort}
                 </p>
+                <p>
+                  {conflict ? (
+                    <strong>
+                      {fa ? 'بازهٔ دوم پورت‌ها قابل استفاده نیست' : 'Second transport range unavailable'}
+                    </strong>
+                  ) : (
+                    <>
+                      {fa ? 'بازهٔ دوم انتقال بین سرورها' : 'Second transport range between hosts'} ·{' '}
+                      <bdi>{width === 1 ? start : `${start}–${end}`}</bdi>
+                    </>
+                  )}
+                </p>
                 {p.mode && data.devices?.includes(p.mode) && (
                   <p>
                     {fa
@@ -156,8 +180,8 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
                     <p>
                       {installed
                         ? fa
-                          ? 'ارتقا از پشتیبان‌ها شروع می‌شود. هر سرور تا ۶۰ ثانیه برای پایان جریان‌های فعال صبر می‌کند و در صورت ادامهٔ ترافیک، ارتقا متوقف می‌شود. اتصال جدید ممکن است هنگام شروع مجدد برقرار نشود. صفحه را باز نگه دارید.'
-                          : 'Backups restart first. Each host waits up to 60 seconds for active streams to finish. A busy host stops the upgrade. New connections may fail during restart. Keep this page open.'
+                          ? 'در نصب‌های دو نسلی، اتصال جدید پس از تأیید مسیرها به نسل بعد می‌رود. بازهٔ دوم پورت انتقال باید بین سرورها باز باشد. نصب‌های قدیمی تا ۶۰ ثانیه برای پایان جریان‌ها منتظر می‌مانند. صفحه را باز نگه دارید.'
+                          : 'Dual-generation nodes require the second transport port range. New flows switch after path checks. Older nodes wait up to 60 seconds for active streams to finish. Keep this page open.'
                         : fa
                           ? 'روی همهٔ میزبان‌های بالا با SSH سرویس جدید نصب و فعال می‌شود. پورت ورودی روی همهٔ آدرس‌های IPv4 در دسترس خواهد بود. تا پایان تأیید، صفحه را باز نگه دارید.'
                           : 'SSH will install and enable a new service on all listed hosts. The entry port listens on all IPv4 interfaces. Keep this page open until verified.'}

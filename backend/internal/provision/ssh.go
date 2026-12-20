@@ -79,6 +79,10 @@ func (s SSH) Replace(ctx context.Context, h Host, op Operation, raw []byte) erro
 
 // Restore reverts only an interrupted switch with the matching token.
 func (s SSH) Restore(ctx context.Context, h Host, op Operation) error {
+	if op.Live {
+		_, err := s.command(ctx, h, "revert-gen", op.Token, nil, op)
+		return err
+	}
 	stage := "restore"
 	if op.Renew {
 		stage = "restore-cert"

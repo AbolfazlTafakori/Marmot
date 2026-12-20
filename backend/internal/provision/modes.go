@@ -49,6 +49,18 @@ func (p Plan) width() int {
 }
 
 func (p Plan) compile() (map[string]*layout, error) {
+	return p.compileSlot(false)
+}
+func (p Plan) compileSlot(alt bool) (map[string]*layout, error) {
+	if alt {
+		if int(p.TransportPort)+2*p.width()-1 > 65535 {
+			return nil, errors.New("second generation port range overflows")
+		}
+		p.TransportPort += uint16(p.width())
+		if err := p.Validate(""); err != nil {
+			return nil, err
+		}
+	}
 	result := map[string]*layout{}
 	for _, h := range p.hosts() {
 		result[h.ID] = &layout{files: files{}, dial: map[string][]endpoint{}}
@@ -85,7 +97,7 @@ func (p Plan) compile() (map[string]*layout, error) {
 	for i, in := range p.Entries {
 		for j, out := range p.Exits {
 			idx := i*len(p.Exits) + j
-			if err := p.pair(result[in.ID], result[out.ID], family, in, out, idx); err != nil {
+			if err := p.pair(result[in.ID], result[out.ID], family, in, out, idx, alt); err != nil {
 				return nil, err
 			}
 		}
@@ -93,10 +105,13 @@ func (p Plan) compile() (map[string]*layout, error) {
 	return result, nil
 }
 
-func (p Plan) pair(a, b *layout, f serviceprofile.Family, in, out Host, n int) error {
+func (p Plan) pair(a, b *layout, f serviceprofile.Family, in, out Host, n int, alt bool) error {
 	outer := int(p.TransportPort) + 2*n
 	inner := outer + 1
 	name := fmt.Sprintf("marmot-%s@link%d", f, n)
+	if alt {
+		n += 64
+	}
 	socket := func(ip string, port int) string {
 		return netip.AddrPortFrom(netip.MustParseAddr(ip), uint16(port)).String()
 	}

@@ -641,6 +641,9 @@ func (n *Node) runtimeAuthorizer() func(peer, tunnelID core.NodeID) bool {
 // activeSteeringRulesLocked combines legacy [steering] rules with rules from
 // all currently enabled v2 [[tunnels]]. Caller holds n.mu.
 func (n *Node) activeSteeringRulesLocked(c *config.Config) []steering.Rule {
+	if n.externalSteering {
+		return nil
+	}
 	out := steeringRules(c)
 	for _, tr := range n.tunnels {
 		if !tr.enabled {

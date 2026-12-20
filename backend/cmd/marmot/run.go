@@ -16,6 +16,7 @@ import (
 	"marmot/internal/api"
 	"marmot/internal/config"
 	"marmot/internal/crypto"
+	"marmot/internal/generation"
 	"marmot/internal/native"
 	"marmot/internal/node"
 	"marmot/internal/store"
@@ -57,7 +58,15 @@ func cmdRun(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	st, err := store.Open(ctx, cfg.API.DataDir)
+	worker := os.Getenv("MARMOT_GENERATION") == "worker"
+	if os.Getenv("MARMOT_GENERATION") == "supervise" {
+		return generation.Supervise(ctx, cfg)
+	}
+	dataDir := cfg.API.DataDir
+	if worker {
+		dataDir = ".."
+	}
+	st, err := store.Open(ctx, dataDir)
 	if err != nil {
 		return err
 	}
@@ -66,7 +75,7 @@ func cmdRun(args []string) error {
 		log.Warn("no panel administrators yet; create one with: marmot admin create -config " + path + " -username NAME")
 	}
 
-	n, err := node.New(cfg, id, node.Options{Version: version, Logger: log, QuotaStore: st})
+	n, err := node.New(cfg, id, node.Options{ExternalSteering: worker, Version: version, Logger: log, QuotaStore: st})
 	if err != nil {
 		return err
 	}
@@ -78,7 +87,7 @@ func cmdRun(args []string) error {
 	if err := n.Start(); err != nil {
 		return err
 	}
-	if os.Getenv("MARMOT_FLEET_URL") != "" && cfg.API.DataDir == "." && cfg.API.Listen == "127.0.0.1:7443" {
+	if !worker && os.Getenv("MARMOT_FLEET_URL") != "" && cfg.API.DataDir == "." && cfg.API.Listen == "127.0.0.1:7443" {
 		closer, e := maintenanceSocket(".", n.HoldIfIdle)
 		if e != nil {
 			_ = n.Stop()
@@ -93,6 +102,10 @@ func cmdRun(args []string) error {
 		return err
 	}
 
+	if worker {
+		defer func() { _ = n.Stop() }()
+		return generation.Serve(ctx, n, srv.Run)
+	}
 	var wg sync.WaitGroup
 	errc := make(chan error, 2)
 	wg.Add(1)

@@ -9,6 +9,7 @@ import (
 
 	"marmot/internal/config"
 	"marmot/internal/crypto"
+	"marmot/internal/generation"
 
 	_ "marmot/internal/transport/cover"
 	_ "marmot/internal/transport/grpc"
@@ -75,6 +76,8 @@ func dispatch(args []string, out io.Writer) error {
 		return cmdLink(rest, out)
 	case "setup":
 		return cmdSetup(rest, os.Stdin, out)
+	case "generation":
+		return generation.Command(rest)
 	case "drain":
 		return cmdDrain(rest)
 	case "health":
