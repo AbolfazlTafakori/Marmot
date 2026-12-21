@@ -58,6 +58,41 @@ func startPanel(ctx context.Context, run func(context.Context) error, done chan<
 	return cancel
 }
 
+type workerCommand struct {
+	op   byte
+	conn net.Conn
+}
+
+// The supervisor serializes control RPCs, but a panel shutdown can take
+// seconds. Keep accepting data while the command owner waits for shutdown.
+func dispatchWorker(ctx context.Context, l net.Listener, commands chan<- workerCommand, open func(byte, net.Conn)) {
+	defer close(commands)
+	for {
+		c, err := l.Accept()
+		if err != nil {
+			return
+		}
+		_ = c.SetDeadline(time.Now().Add(10 * time.Second))
+		var op [1]byte
+		stop := context.AfterFunc(ctx, func() { _ = c.Close() })
+		_, err = io.ReadFull(c, op[:])
+		if !stop() || err != nil {
+			_ = c.Close()
+			continue
+		}
+		if op[0] == 'o' || op[0] == 'O' {
+			go open(op[0], c)
+			continue
+		}
+		select {
+		case commands <- workerCommand{op[0], c}:
+		case <-ctx.Done():
+			_ = c.Close()
+			return
+		}
+	}
+}
+
 // Serve keeps the transport running when the panel and signed reporter move.
 func Serve(ctx context.Context, n *node.Node, run func(context.Context) error) error {
 	routes, err := compileRoutes(n.Config())
@@ -73,9 +108,19 @@ func Serve(ctx context.Context, n *node.Node, run func(context.Context) error) e
 	if err != nil {
 		return err
 	}
-	defer func() { _ = l.Close() }()
-	stop := context.AfterFunc(ctx, func() { _ = l.Close() })
-	defer stop()
+	dispatchCtx, stopDispatch := context.WithCancel(ctx)
+	stop := context.AfterFunc(dispatchCtx, func() { _ = l.Close() })
+	commands := make(chan workerCommand)
+	go dispatchWorker(dispatchCtx, l, commands, func(op byte, c net.Conn) { forward(ctx, n, routes, op, c) })
+	defer func() {
+		stopDispatch()
+		if stop() {
+			_ = l.Close()
+		}
+		for cmd := range commands {
+			_ = cmd.conn.Close()
+		}
+	}()
 	var cancel context.CancelFunc
 	done := make(chan error, 1)
 	pause := func() {
@@ -88,22 +133,10 @@ func Serve(ctx context.Context, n *node.Node, run func(context.Context) error) e
 		}
 	}
 	defer pause()
-	for {
-		c, e := l.Accept()
-		if e != nil {
-			return ctx.Err()
-		}
-		_ = c.SetDeadline(time.Now().Add(10 * time.Second))
-		var op [1]byte
-		if _, e = io.ReadFull(c, op[:]); e != nil {
-			_ = c.Close()
-			continue
-		}
+	for cmd := range commands {
+		c := cmd.conn
 		ok := true
-		switch op[0] {
-		case 'o', 'O':
-			go forward(ctx, n, routes, op[0], c)
-			continue
+		switch cmd.op {
 		case 'a':
 			if cancel == nil {
 				cancel = startPanel(ctx, run, done)
@@ -135,6 +168,7 @@ func Serve(ctx context.Context, n *node.Node, run func(context.Context) error) e
 		}
 		_ = c.Close()
 	}
+	return ctx.Err()
 }
 
 var traceOpens = os.Getenv("MARMOT_TRACE_OPENS") == "1"

@@ -119,6 +119,7 @@ func ack(c net.Conn) error {
 }
 
 type worker struct {
+	opening    atomic.Int64 // selected under supervisor.mu, released after OPEN acknowledgement
 	routes     *routeTable
 	slot       int
 	token, dir string
@@ -187,7 +188,7 @@ type supervisor struct {
 	book          ledger
 	paused        bool
 	base          string
-	mu            sync.RWMutex // a writer waits for the OPEN handshake, never the lifetime of a stream
+	mu            sync.RWMutex // protects selection and route cutover, not worker I/O
 	active, other *worker
 	retired       bool
 	entry         bool
@@ -213,8 +214,8 @@ func (s *supervisor) ramp(w *worker, share uint64) {
 
 func (s *supervisor) Open(ctx context.Context, r steering.Rule, h frame.StreamHeader) (session.Stream, error) {
 	s.mu.RLock()
-	defer s.mu.RUnlock()
 	if s.paused {
+		defer s.mu.RUnlock()
 		if s.relay != nil {
 			packet, err := s.routes.openPacket(r, h)
 			if err != nil {
@@ -224,12 +225,20 @@ func (s *supervisor) Open(ctx context.Context, r steering.Rule, h frame.StreamHe
 		}
 		return nil, errUnavailable
 	}
+	// Pin only this worker while waiting for the remote reply. Holding
+	// the admission read lock here stalls every later reader once a ramp
+	// or cutover writer queues behind one slow OPEN.
 	w := s.pick()
+	if w != nil {
+		w.opening.Add(1)
+	}
+	s.mu.RUnlock()
 	if w == nil {
 		return nil, errUnavailable
 	}
-	// Steering may have read its rule immediately before the cutover.
-	// Resolve the destination under the same lock as the worker selection.
+	defer w.opening.Add(-1)
+	// The selected worker owns an immutable route table. Resolve even
+	// a pre-cutover listener rule against that same generation.
 	if w.routes == nil {
 		return nil, errUnavailable
 	}
@@ -362,6 +371,9 @@ func (s *supervisor) occupied() *big.Int {
 }
 
 func reap(w *worker) bool {
+	if w.opening.Load() != 0 {
+		return false
+	}
 	select {
 	case <-w.done:
 	default:
@@ -401,10 +413,14 @@ func (s *supervisor) change(q request) bool {
 	case "idle":
 		// Reap retired generations only when their streams are already gone.
 		// Never grant a reservation during an uncommitted switch.
+		if !s.mu.TryLock() {
+			return false
+		}
+		defer s.mu.Unlock()
+		if s.active == nil || s.active.opening.Load() != 0 {
+			return false
+		}
 		if r := s.relay; r != nil {
-			// Wait for any OPEN started just before grace expired.
-			s.mu.Lock()
-			defer s.mu.Unlock()
 			if r.listener != nil || r.accepting(time.Now()) || r.active.Load() != 0 {
 				return false
 			}
