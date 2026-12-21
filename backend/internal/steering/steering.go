@@ -158,24 +158,44 @@ func (s *Steering) Update(rules []Rule) error {
 func (s *Steering) Extend(rules []Rule, commit func()) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	seen := make(map[portKey]bool, len(rules))
+	return s.transitionLocked(rules, false, commit)
+}
+
+// Cutover installs compatible target changes and closes admission on
+// retired listeners. Existing TCP streams and UDP flows keep their worker.
+func (s *Steering) Cutover(rules []Rule, commit func()) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.transitionLocked(rules, true, commit)
+}
+
+func (s *Steering) transitionLocked(rules []Rule, cutover bool, commit func()) error {
+	want := make(map[portKey]Rule, len(rules))
 	added := make([]Rule, 0)
 	for _, r := range rules {
 		k := r.key()
-		if k.protoSet == 0 || seen[k] {
-			return errors.New("steering: invalid or duplicate extension")
+		if _, ok := want[k]; ok || k.protoSet == 0 {
+			return errors.New("steering: invalid or duplicate rule")
 		}
-		seen[k] = true
+		want[k] = r
 		if current := s.ports[k]; current != nil {
-			if !reflect.DeepEqual(current.rule(), r) {
-				return errors.New("steering: changed existing rule")
+			prev := current.rule()
+			if cutover {
+				prev.TargetPort = r.TargetPort
+			}
+			if current.sealed || !reflect.DeepEqual(prev, r) {
+				return errors.New("steering: socket ownership conflict")
 			}
 		} else {
 			added = append(added, r)
 		}
 	}
-	if len(rules)-len(added) != len(s.ports) {
-		return errors.New("steering: missing existing rule")
+	if !cutover {
+		for k, p := range s.ports {
+			if _, ok := want[k]; !ok && !p.retired.Load() {
+				return errors.New("steering: missing existing rule")
+			}
+		}
 	}
 	staged := make([]*port, 0, len(added))
 	for _, r := range added {
@@ -189,11 +209,49 @@ func (s *Steering) Extend(rules []Rule, commit func()) error {
 		staged = append(staged, p)
 	}
 	commit()
+	for k, p := range s.ports {
+		r, keep := want[k]
+		if keep {
+			if p.rule().TargetPort != r.TargetPort {
+				p.setRule(r)
+			}
+			p.retired.Store(false)
+		} else {
+			p.retired.Store(true)
+		}
+	}
 	for _, p := range staged {
 		s.ports[p.rule().key()] = p
 		p.start()
 	}
 	return nil
+}
+
+// ReapRetired releases committed listeners without closing accepted
+// connections. UDP sockets stay open for replies until their last flow ends.
+// Before the journal decision a rollback can still reactivate the same port.
+func (s *Steering) ReapRetired(finalize bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for k, p := range s.ports {
+		if !p.retired.Load() {
+			continue
+		}
+		if finalize && !p.sealed {
+			p.sealed = true
+			if p.tcp != nil {
+				_ = p.tcp.Close()
+			}
+		}
+		if !p.sealed {
+			continue
+		}
+		tcp, udp := p.active()
+		if tcp == 0 && udp == 0 {
+			p.close()
+			delete(s.ports, k)
+		}
+	}
 }
 
 func protoNames(ps []core.Proto) []string {

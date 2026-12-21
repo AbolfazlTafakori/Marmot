@@ -50,7 +50,7 @@ func Command(args []string) error {
 		req.Action = "slots"
 		req.Extended = true
 	}
-	if req.Action == "stage" || req.Action == "recover" {
+	if req.Action == "stage" || req.Action == "reshape" || req.Action == "recover" {
 		dir := "next-" + req.Token
 		binary := "candidate-" + req.Token
 		if req.Action == "recover" {
@@ -195,6 +195,16 @@ func (s *supervisor) Open(ctx context.Context, r steering.Rule, h frame.StreamHe
 	if w == nil {
 		return nil, errUnavailable
 	}
+	// Steering may have read its rule immediately before the cutover.
+	// Resolve the destination under the same lock as the worker selection.
+	if w.routes == nil {
+		return nil, errUnavailable
+	}
+	i, ok := w.routes.bySocket[socketKey{r.TunnelID, r.Bind, r.Port, h.Proto}]
+	if !ok || h.TargetPort != r.TargetPort {
+		return nil, errUnavailable
+	}
+	h.TargetPort = w.routes.rules[i].TargetPort
 	b, err := w.routes.openPacket(r, h)
 	if err != nil {
 		return nil, err
@@ -217,13 +227,13 @@ func (s *supervisor) Open(ctx context.Context, r steering.Rule, h frame.StreamHe
 	return c, nil
 }
 
-func (s *supervisor) launch(token, bin string, raw, assets []byte, recovering bool) (*worker, error) {
+func (s *supervisor) launch(token, bin string, raw, assets []byte, reshape bool) (*worker, error) {
 	loaded, err := config.Parse(raw)
 	if err != nil || slotOf(raw) < 0 {
 		return nil, errUnavailable
 	}
 	routes, err := compileRoutes(loaded.Config)
-	if err != nil || (!recovering && !routes.contains(s.routes)) || (recovering && !s.routes.contains(routes)) {
+	if err != nil || (!reshape && !routes.contains(s.routes)) || (reshape && !routes.transition(s.routes)) {
 		return nil, errUnavailable
 	}
 	dir, err := os.MkdirTemp(".", ".plane-")
@@ -312,7 +322,7 @@ func (s *supervisor) change(q request) bool {
 		}
 		s.draining = slices.DeleteFunc(s.draining, reap)
 		return len(s.draining) == 0 && s.active.command('i')
-	case "stage":
+	case "stage", "reshape":
 		slot := slotOf(q.Config)
 		if slot < 0 || s.active.token == q.Token || s.occupied().Bit(slot) != 0 {
 			return false
@@ -324,7 +334,7 @@ func (s *supervisor) change(q request) bool {
 			s.draining = append(s.draining, s.other)
 			s.other = nil
 		}
-		w, e := s.launch(q.Token, "candidate-"+q.Token, q.Config, q.Assets, false)
+		w, e := s.launch(q.Token, "candidate-"+q.Token, q.Config, q.Assets, q.Action == "reshape")
 		if e != nil {
 			return false
 		}
@@ -350,7 +360,7 @@ func (s *supervisor) change(q request) bool {
 		if q.Action == "switch" && !s.other.waitReady() {
 			return false
 		}
-		if q.Action == "switch" && s.entry {
+		if q.Action == "switch" && s.entry && s.other.routes.contains(s.routes) {
 			defer s.ramp(nil, 0)
 			for _, share := range []uint64{1, 5} {
 				s.ramp(s.other, share)
@@ -383,25 +393,17 @@ func (s *supervisor) change(q request) bool {
 			s.share = 0
 			s.mu.Unlock()
 		}
-		if s.listeners != nil && len(s.routes.rules) < len(s.other.routes.rules) {
-			if err := s.listeners.Extend(s.other.routes.rules, commit); err != nil {
-				s.other.command('p')
-				s.active.command('a')
-				return false
-			}
-		} else {
-			// Only rollback may remove listeners. Never hold the admission
-			// lock while closing ports: in-flight Open calls must be able to finish.
-			if s.listeners != nil && len(s.routes.rules) > len(s.other.routes.rules) {
-				if err := s.listeners.Update(s.other.routes.rules); err != nil {
-					s.other.command('p')
-					s.active.command('a')
-					return false
-				}
-			}
+		if s.listeners == nil {
 			commit()
+		} else if err := s.listeners.Cutover(s.other.routes.rules, commit); err != nil {
+			s.other.command('p')
+			s.active.command('a')
+			return false
 		}
 		s.retired = q.Action == "recover"
+		if s.retired && s.listeners != nil {
+			s.listeners.ReapRetired(true)
+		}
 		return true
 	case "discard":
 		if s.active.token == q.Token {
@@ -414,6 +416,9 @@ func (s *supervisor) change(q request) bool {
 	case "finish":
 		if s.active.token != q.Token {
 			return false
+		}
+		if s.listeners != nil {
+			s.listeners.ReapRetired(true)
 		}
 		s.retired = true
 		return true
@@ -498,6 +503,7 @@ func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Cont
 		}
 		if time.Since(last) > time.Second {
 			last = time.Now()
+			st.ReapRetired(false)
 			if s.retired && s.other != nil {
 				s.draining = append(s.draining, s.other)
 				s.other = nil

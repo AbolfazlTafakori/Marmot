@@ -23,19 +23,33 @@ type FleetTunnel struct {
 	Services []FleetService `json:"services"`
 }
 
-// TunnelCount includes the original primary tunnel.
-func (p Plan) TunnelCount() int { return 1 + len(p.Tunnels) }
+// TunnelCount counts only routes that will be installed.
+func (p Plan) TunnelCount() int {
+	if p.OmitPrimary {
+		return len(p.Tunnels)
+	}
+	return 1 + len(p.Tunnels)
+}
 func (p Plan) allTunnels() []FleetTunnel {
+	if p.OmitPrimary {
+		return p.Tunnels
+	}
 	app := FleetService{ID: "app", ListenPort: p.ListenPort, TargetPort: p.TargetPort}
 	return append([]FleetTunnel{{ID: p.ID, Services: append([]FleetService{app}, p.Services...)}}, p.Tunnels...)
 }
 
 func (p Plan) validateServices(ports map[uint16]bool) error {
+	if p.OmitPrimary && (len(p.Services) > 0 || len(p.Tunnels) == 0) {
+		return errors.New("need a remaining tunnel and no primary services")
+	}
 	if p.TunnelCount() > 32 {
 		return errors.New("maximum 32 tunnels per group")
 	}
 	ids := map[string]bool{}
-	targets := map[uint16]bool{p.TargetPort: true}
+	targets := map[uint16]bool{}
+	if p.OmitPrimary {
+		ids[p.ID] = true
+	}
 	count := 0
 	for _, t := range p.allTunnels() {
 		if _, err := core.ParseNodeID(t.ID); err != nil || ids[t.ID] || len(t.Services) == 0 {
@@ -55,9 +69,7 @@ func (p Plan) validateServices(ports map[uint16]bool) error {
 				return errors.New("invalid service ID or protocol")
 			}
 			seen[sv.ID] = true
-			if count == 1 {
-				continue
-			}
+
 			a, b := sv.ListenPort, sv.TargetPort
 			if a < 1024 || b < 1024 || ports[a] || a == b || ports[b] && !targets[b] {
 				return errors.New("invalid or conflicting service ports")

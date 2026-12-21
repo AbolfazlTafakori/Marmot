@@ -81,3 +81,30 @@ func TestReconfigureStartsListenersFirst(t *testing.T) {
 		t.Fatal(result)
 	}
 }
+
+func TestOmitPrimaryRetainsExplicitTunnel(t *testing.T) {
+	d := genDeployment(t)
+	p := d.Plan
+	p.OmitPrimary = true
+	if p.Validate("") == nil {
+		t.Fatal("removed last tunnel")
+	}
+	p.Tunnels = []FleetTunnel{{ID: "green", Services: []FleetService{{ID: "web", ListenPort: 25001, TargetPort: 26001}}}}
+	if e := p.Validate(""); e != nil || p.TunnelCount() != 1 {
+		t.Fatal(e)
+	}
+	for _, h := range d.Order() {
+		raw, e := p.Config(h, d.Keys)
+		if e != nil {
+			t.Fatal(e)
+		}
+		c, e := config.Parse(raw)
+		if e != nil || len(c.Config.Tunnels) != 1 || c.Config.Tunnels[0].ID != "green" {
+			t.Fatal(e)
+		}
+	}
+	p.Tunnels[0].Services[0].ListenPort = p.TransportPort
+	if p.Validate("") == nil {
+		t.Fatal("transport conflict")
+	}
+}

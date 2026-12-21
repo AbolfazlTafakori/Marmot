@@ -80,7 +80,7 @@ func TestFlowPinning(t *testing.T) {
 	}
 	s := &supervisor{active: start(1)}
 	open := func() io.ReadWriteCloser {
-		c, e := s.Open(ctx, steering.Rule{}, frame.StreamHeader{Proto: core.ProtoTCP, Class: core.ClassTunneled, TargetPort: 1234, Client: netip.MustParseAddrPort("192.0.2.1:2345")})
+		c, e := s.Open(ctx, r, frame.StreamHeader{Proto: core.ProtoTCP, Class: core.ClassTunneled, TargetPort: 1234, Client: netip.MustParseAddrPort("192.0.2.1:2345")})
 		if e != nil {
 			t.Fatal(e)
 		}

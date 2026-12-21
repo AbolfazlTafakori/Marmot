@@ -1449,6 +1449,7 @@ components:
       type: object
       required: [id, entries, exits, transportPort, listenPort, targetPort]
       properties:
+        omitPrimary: { type: boolean, description: Exclude the implicit group tunnel while retaining at least one explicit tunnel }
         services: { type: array, items: { $ref: '#/components/schemas/FleetService' } }
         tunnels: { type: array, maxItems: 31, items: { $ref: '#/components/schemas/FleetTunnel' } }
         id: { type: string }

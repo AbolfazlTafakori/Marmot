@@ -253,3 +253,60 @@ func TestExtendTransaction(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestCutoverDrainRollbackAndRelease(t *testing.T) {
+	o := &echoOpener{}
+	s := newSteering(t, o)
+	r := Rule{Bind: "127.0.0.1", Port: freePort(t), Class: core.ClassTunneled, Protos: []core.Proto{core.ProtoTCP}, TargetPort: 1234}
+	if err := s.Update([]Rule{r}); err != nil {
+		t.Fatal(err)
+	}
+	held := dialEcho(t, r.Port, "first")
+	defer held.Close()
+	commits := 0
+	apply := func(rules ...Rule) {
+		t.Helper()
+		count := commits
+		if err := s.Cutover(rules, func() { commits++ }); err != nil || commits != count+1 {
+			t.Fatal("commit failed", err)
+		}
+	}
+	next := r
+	next.TargetPort++
+	apply(next)
+	fresh := dialEcho(t, r.Port, "second")
+	if o.last().TargetPort != next.TargetPort {
+		t.Fatal("stale target")
+	}
+	_ = fresh.Close()
+	apply()
+	s.ReapRetired(false)
+	apply(r)
+	restored := dialEcho(t, r.Port, "again")
+	if o.last().TargetPort != r.TargetPort {
+		t.Fatal("rollback lost original target")
+	}
+	_ = restored.Close()
+	apply()
+	s.ReapRetired(true)
+	if conn, err := net.DialTimeout("tcp", held.RemoteAddr().String(), time.Second); err == nil {
+		_ = conn.Close()
+		t.Fatal("removed listener still bound")
+	}
+	if _, err := held.Write([]byte("still here")); err != nil {
+		t.Fatal(err)
+	}
+	got := make([]byte, 10)
+	if _, err := io.ReadFull(held, got); err != nil || string(got) != "still here" {
+		t.Fatal(err, string(got))
+	}
+	_ = held.Close()
+	deadline := time.Now().Add(2 * time.Second)
+	for len(s.Ports()) > 0 && time.Now().Before(deadline) {
+		s.ReapRetired(false)
+		time.Sleep(time.Millisecond)
+	}
+	if len(s.Ports()) != 0 {
+		t.Fatal("retired port leaked")
+	}
+}

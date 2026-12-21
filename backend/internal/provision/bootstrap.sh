@@ -125,7 +125,7 @@ detach|reattach|probe-gen|load-gen|warm-gen|check-gen|switch-gen|finish-gen|reve
         matches "$target" "candidate-$run"
         tar --no-same-owner -xf - -C "$next"
         "./candidate-$run" check -config "$next/node.toml" >/dev/null
-        gen stage "$run" || exit 75
+        gen @ACTION@ "$run" || exit 75
         exit 0 ;;
     check-gen)
         for _ in $(seq 1 24); do

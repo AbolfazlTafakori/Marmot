@@ -14,6 +14,8 @@ import (
 
 // port is one bound user-facing port (TCP and/or UDP).
 type port struct {
+	retired atomic.Bool
+	sealed  bool // guarded by Steering.mu
 	s       *Steering
 	r       atomic.Pointer[Rule]
 	quota   *core.QuotaCounter
@@ -118,6 +120,10 @@ func (p *port) acceptLoop() {
 				return
 			}
 			p.s.log.Warn("accept failed", "port", p.rule().Port, "err", err)
+			continue
+		}
+		if p.retired.Load() {
+			_ = c.Close()
 			continue
 		}
 		if !p.track(c) {

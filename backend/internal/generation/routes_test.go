@@ -108,3 +108,30 @@ func TestExtensionPreservesServiceOwnership(t *testing.T) {
 		}
 	}
 }
+
+func TestTransitionProtectsExistingRoutes(t *testing.T) {
+	build := func(target uint16, second bool) *routeTable {
+		ts := []config.Tunnel{{ID: "green", Members: []config.TunnelMember{{PeerID: "first", Role: "exit"}}, Services: []config.TunnelService{{ID: "web", Kind: "port", Bind: "127.0.0.1", Port: 9000, TargetPort: target, Protocols: []string{"tcp"}}}}}
+		if second {
+			ts = append(ts, config.Tunnel{ID: "blue", Members: ts[0].Members, Services: []config.TunnelService{{ID: "app", Kind: "port", Bind: "127.0.0.1", Port: 9001, TargetPort: 8080, Protocols: []string{"tcp"}}}})
+		}
+		table, err := compileRoutes(&config.Config{Tunnels: ts})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return table
+	}
+	old, next := build(1234, true), build(5678, false)
+	if next.contains(old) || !next.transition(old) || !old.transition(next) {
+		t.Fatal("cutover or rollback rejected")
+	}
+	next.rules[0].QuotaBytes = 100
+	if next.transition(old) {
+		t.Fatal("changed limit accepted")
+	}
+	next = build(5678, false)
+	next.keys[0].service = "other"
+	if next.transition(old) {
+		t.Fatal("renamed service accepted")
+	}
+}

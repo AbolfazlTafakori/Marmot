@@ -297,9 +297,14 @@ func TestLivePlanUnderTraffic(t *testing.T) {
 		t.Fatal(r, a)
 	}
 	next.TargetPort++
+	if r, a := run(next, "", false); r.Stage != "ready" || !d.Plan.requiresCutover(next) {
+		t.Fatal(r, a)
+	}
+	next.Mode = "tls"
 	if r, a := run(next, "", false); r.Stage != "drain" || a != "" {
 		t.Fatal(r, a)
 	}
+	next.Mode = d.Plan.Mode
 	next.TargetPort--
 	d.Slot = 1
 	next.Tunnels[0].Services[0].ListenPort = d.Plan.TransportPort + uint16(d.Plan.width())

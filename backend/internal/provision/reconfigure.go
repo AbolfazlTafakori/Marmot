@@ -55,7 +55,7 @@ func (p Plan) MembershipChanged(next Plan) bool {
 }
 
 // liveExtension keeps the deployment's transport port layout, credentials
-// and worker topology stable. Changing existing sockets requires maintenance.
+// and worker topology stable. Existing sockets retain their service identity.
 func (p Plan) liveExtension(next Plan) bool {
 	if p.TransportPort != next.TransportPort || p.Mode != next.Mode || !slices.Equal(p.ExtraModes, next.ExtraModes) {
 		return false
@@ -72,14 +72,17 @@ func (p Plan) liveExtension(next Plan) bool {
 			}
 		}
 	}
-	all := next.allTunnels()
+	// A retained port cannot be reassigned to another service or protocol.
+	type owner struct{ tunnel, id, protocol string }
+	existing := map[uint16]owner{}
 	for _, t := range p.allTunnels() {
-		i := slices.IndexFunc(all, func(n FleetTunnel) bool { return n.ID == t.ID })
-		if i < 0 {
-			return false
+		for _, svc := range t.Services {
+			existing[svc.ListenPort] = owner{t.ID, svc.ID, svc.Protocol}
 		}
-		for _, s := range t.Services {
-			if !slices.Contains(all[i].Services, s) {
+	}
+	for _, t := range next.allTunnels() {
+		for _, svc := range t.Services {
+			if old, ok := existing[svc.ListenPort]; ok && old != (owner{t.ID, svc.ID, svc.Protocol}) {
 				return false
 			}
 		}
@@ -87,7 +90,25 @@ func (p Plan) liveExtension(next Plan) bool {
 	return true
 }
 
-// Reconfigure prefers a live generation for additive and policy-only edits.
+// requiresCutover separates changes that must never receive canary traffic
+// from additions and policy edits that can safely share a gradual ramp.
+func (p Plan) requiresCutover(next Plan) bool {
+	all := next.allTunnels()
+	for _, t := range p.allTunnels() {
+		i := slices.IndexFunc(all, func(n FleetTunnel) bool { return n.ID == t.ID })
+		if i < 0 {
+			return true
+		}
+		for _, svc := range t.Services {
+			if !slices.Contains(all[i].Services, svc) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Reconfigure prefers a live generation for compatible edits.
 func (d Deployment) Reconfigure(ctx context.Context, next Plan, r CertificateRemote, j Journal) Result {
 	return d.ReconfigureWithTraffic(ctx, next, r, j, "")
 }

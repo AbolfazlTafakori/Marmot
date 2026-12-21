@@ -62,7 +62,10 @@ func (u *udpPort) readLoop() {
 		f := u.flow(from)
 		if f == nil {
 			lease.Release()
-			return
+			if u.p.ctx.Err() != nil {
+				return
+			}
+			continue
 		}
 		if u.p.waitRate(u.p.ctx, n) != nil {
 			lease.Release()
@@ -82,14 +85,14 @@ func (u *udpPort) readLoop() {
 }
 
 // flow returns the flow for client, starting one if needed. It returns nil
-// once the port is closing.
+// when admission is closed.
 func (u *udpPort) flow(client netip.AddrPort) *udpFlow {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if f := u.flows[client]; f != nil {
 		return f
 	}
-	if u.p.ctx.Err() != nil {
+	if u.p.ctx.Err() != nil || u.p.retired.Load() {
 		return nil
 	}
 	f := &udpFlow{u: u, client: client, queue: make(chan *[]byte, flowQueue), done: make(chan struct{})}

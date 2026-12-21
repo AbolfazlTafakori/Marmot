@@ -37,7 +37,11 @@ func (s SSH) command(ctx context.Context, h Host, stage, attempt string, input [
 		if !op.Valid("") || (!op.Upgrade && !op.Renew && op.Next == nil) || op.Token != attempt {
 			return "", errors.New("invalid operation")
 		}
-		script = strings.NewReplacer("@WINDOW@", strconv.Itoa(int(renewalWindow.Seconds())), "@INSTALL@", op.Before.installID(h.ID), "@OLD@", op.Before.Digest, "@TARGET@", op.Target).Replace(script)
+		action := "stage"
+		if op.Next != nil && op.Before.Plan.requiresCutover(*op.Next) {
+			action = "reshape"
+		}
+		script = strings.NewReplacer("@ACTION@", action, "@WINDOW@", strconv.Itoa(int(renewalWindow.Seconds())), "@INSTALL@", op.Before.installID(h.ID), "@OLD@", op.Before.Digest, "@TARGET@", op.Target).Replace(script)
 	}
 	cmd := exec.CommandContext(ctx, "/usr/bin/ssh", //nolint:gosec // Validated inventory, pinned trusted host and fixed operations.
 		"-F", "/dev/null", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",

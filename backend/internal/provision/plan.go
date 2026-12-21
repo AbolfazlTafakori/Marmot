@@ -47,6 +47,7 @@ func (p Plan) policy() (string, LanePolicy) {
 
 // Plan contains only fields that are safe to show to the panel owner.
 type Plan struct {
+	OmitPrimary   bool           `json:"omitPrimary,omitempty"`
 	Services      []FleetService `json:"services,omitempty"`
 	Tunnels       []FleetTunnel  `json:"tunnels,omitempty"`
 	ExtraModes    []string       `json:"extraModes,omitempty"`
@@ -144,7 +145,7 @@ func (p Plan) validate(self string) error {
 	if int(p.TransportPort)+topology.width > 65536 {
 		return errors.New("transport ports overflow")
 	}
-	list := []uint16{p.ListenPort, p.TargetPort}
+	var list []uint16
 	for i := 0; i < topology.width; i++ {
 		list = append(list, p.TransportPort+uint16(i))
 	}

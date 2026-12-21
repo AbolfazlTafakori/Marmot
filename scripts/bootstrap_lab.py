@@ -75,6 +75,14 @@ def request(path,body=None):
  with op.open(req,timeout=180) as resp:return json.load(resp)
 csrf=request('auth/login',{'username':'owner','password':open('/tmp/pass').read().strip()})['csrfToken']
 plan=request('fleet/bootstrap')
+if 'cutover' in sys.argv:
+ draft=plan['plans'][0]
+ draft['tunnels']=draft['tunnels'][:1]
+ draft['tunnels'][0]['services'][0]['targetPort']=26001
+ result=request('fleet/bootstrap',dict(id='lab',revision=plan['revision'],reconfigure=draft))
+ print('cutover',result,flush=True)
+ assert result['stage']=='ready' and request('fleet/bootstrap')['plans'][0]==draft
+ sys.exit(0)
 if 'membership' in sys.argv:
  original = plan['plans'][0]
  def replace(snapshot, draft):
@@ -199,6 +207,10 @@ def main():
         inv = dict(controller=url, binary='/tmp/base', sha256=digest, identity='/tmp/id',
                    knownHosts='/tmp/known', plans=[dict(id='lab', mode=mode, entries=nodes[:1], exits=nodes[1:],
                    transportPort=24000, listenPort=25000, targetPort=26000)])
+        if 'cutover' in sys.argv:
+            inv['plans'][0]['tunnels'] = [
+                dict(id=name, services=[dict(id='app', listenPort=port, targetPort=26000)])
+                for name, port in [('blue',25001),('red',25002)]]
         if 'multipath' in sys.argv:
             assert mode == 'tcp+udp'
             docker('network', 'create', '--internal', network + '-data')
@@ -228,6 +240,8 @@ with socket.socket(socket.AF_UNIX) as c:
  print(json.dumps(groups))
 """
                 names = ['lab', 'blue'] if 'reconfigure' in sys.argv or extended else ['lab']
+                if 'cutover' in sys.argv:
+                    names = ['lab', 'blue'] if extended else ['lab', 'blue', 'red']
                 for name in names:
                     probe = script.replace(b'EXPECTED', repr(names).encode()).replace(b'PREFIX', repr(name + ':').encode())
                     for _ in range(25):
@@ -318,6 +332,30 @@ with socket.socket(socket.AF_UNIX) as c:
                         break
                 else:
                     raise AssertionError(shell(entry, 'cat /tmp/load'))
+            if 'cutover' in sys.argv:
+                for host in (control, first, spare):
+                    shell(host, 'cat >/tmp/cut.py', Path(__file__).with_name('cutover_probe.py').read_bytes())
+                for host in (first,spare):
+                    docker('exec','-d',host,'python3','/tmp/cut.py','server')
+                docker('exec','-d',control,'sh','-ec',f'python3 /tmp/cut.py {ips[1]} hold >/tmp/held 2>&1')
+                for _ in range(20):
+                    time.sleep(.5)
+                    if b'HELD' in shell(control,'cat /tmp/held'):
+                        break
+                else:
+                    raise AssertionError(shell(control,'cat /tmp/held'))
+                before = [shell(h,'cat /tmp/pid') for h in hosts[1:]]
+                print(shell(control,'python3 /tmp/check.py '+url+' cutover').decode())
+                assert before == [shell(h,'cat /tmp/pid') for h in hosts[1:]]
+                print(shell(control,f'python3 /tmp/cut.py {ips[1]} verify').decode())
+                shell(control,'touch /tmp/cutover-done')
+                for _ in range(20):
+                    time.sleep(.5)
+                    if b'PRESERVED' in shell(control,'cat /tmp/held'):
+                        break
+                else:
+                    raise AssertionError(shell(control,'cat /tmp/held'))
+                print(shell(control,'cat /tmp/held').decode())
             if 'liveplan' in sys.argv:
                 before = [shell(h,'cat /tmp/pid') for h in hosts[1:]]
                 if 'conflict' in sys.argv:
@@ -443,7 +481,9 @@ with socket.socket(socket.AF_UNIX) as c:
             for h in hosts[1:]:
                 assert shell(h,'sha256sum /opt/marmot-fleet/marmot').decode().split()[0]==inv['sha256']
             if secondary:
-                check_paths('liveplan' in sys.argv)
+                check_paths('liveplan' in sys.argv or 'cutover' in sys.argv)
+            if 'cutover' in sys.argv:
+                print(shell(control,f'python3 /tmp/cut.py {ips[1]} verify').decode())
             if 'liveplan' in sys.argv:
                 for port in (25001, 25002):
                     shell(control, f'PROBE_PORT={port} python3 /tmp/probe.py {ips[1]} fresh')

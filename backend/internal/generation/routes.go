@@ -119,6 +119,36 @@ func (t *routeTable) contains(old *routeTable) bool {
 	return true
 }
 
+// transition permits removal and target edits only on the explicit
+// configuration path. Retained sockets keep identity and accounting.
+func (t *routeTable) transition(old *routeTable) bool {
+	if t.entry != old.entry {
+		return false
+	}
+	prior := make(map[serviceKey]steering.Rule, len(old.keys))
+	for i, k := range old.keys {
+		prior[k] = old.rules[i]
+	}
+	for i, k := range t.keys {
+		if roles, ok := old.roles[k.tunnel]; ok && !reflect.DeepEqual(roles, t.roles[k.tunnel]) {
+			return false
+		}
+		r := t.rules[i]
+		if prev, ok := prior[k]; ok {
+			prev.TargetPort = r.TargetPort
+			if !reflect.DeepEqual(prev, r) {
+				return false
+			}
+		}
+		for _, proto := range r.Protos {
+			if idx, ok := old.bySocket[socketKey{k.tunnel, r.Bind, r.Port, proto}]; ok && old.keys[idx] != k {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func accepts(r steering.Rule, h frame.StreamHeader) bool {
 	return !h.Path && h.Dest.IsZero() && len(h.Route) == 0 && h.TargetPort == r.TargetPort && h.Class == r.Class && slices.Contains(r.Protos, h.Proto)
 }

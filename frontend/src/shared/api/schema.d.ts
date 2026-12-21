@@ -2670,6 +2670,8 @@ export interface components {
             services: components["schemas"]["FleetService"][];
         };
         BootstrapPlan: {
+            /** @description Exclude the implicit group tunnel while retaining at least one explicit tunnel */
+            omitPrimary?: boolean;
             services?: components["schemas"]["FleetService"][];
             tunnels?: components["schemas"]["FleetTunnel"][];
             id: string;
