@@ -191,6 +191,7 @@ func (f *Forwarder) refuse(st session.Stream, code byte) {
 
 func (f *Forwarder) serveTCP(ctx context.Context, p *Policy, st session.Stream, h frame.StreamHeader, target string) {
 	d := net.Dialer{Timeout: p.dialTimeout()}
+	tuneTargetDialer(&d)
 	c, err := d.DialContext(ctx, "tcp", target)
 	if err != nil {
 		f.log.Debug("target dial failed", "target", target, "err", err)
