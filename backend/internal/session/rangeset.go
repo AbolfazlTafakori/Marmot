@@ -18,6 +18,15 @@ func (r *rangeSet) add(lo, hi uint64) {
 	if lo >= hi {
 		return
 	}
+	// The ordered delivery case is either the next contiguous span
+	// or an append. Avoid search and slice replacement under the session lock.
+	if n := len(r.s); n == 0 || r.s[n-1].hi < lo {
+		r.s = append(r.s, span{lo, hi})
+		return
+	} else if last := &r.s[n-1]; lo >= last.lo {
+		last.hi = max(last.hi, hi)
+		return
+	}
 	// First span that ends at or after lo (could merge with it).
 	i, _ := slices.BinarySearchFunc(r.s, lo, func(s span, v uint64) int {
 		if s.hi < v {
@@ -105,6 +114,16 @@ func (r *rangeSet) trimBelow(v uint64) {
 	i := 0
 	for i < len(r.s) && r.s[i].hi <= v {
 		i++
+	}
+	// Retain a small backing array for steady in-order ACK/read cycles.
+	// Do not pin a large sparse reassembly history after a gap closes.
+	if i == len(r.s) {
+		if cap(r.s) > 16 {
+			r.s = nil
+		} else {
+			r.s = r.s[:0]
+		}
+		return
 	}
 	r.s = r.s[i:]
 	if len(r.s) > 0 && r.s[0].lo < v {

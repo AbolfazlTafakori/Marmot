@@ -11,7 +11,9 @@ type recvBuf struct {
 	max   int
 }
 
-const recvBufInitial = 16 << 10
+// Small streams dominate at high concurrency. Large or reordered
+// payloads still grow directly to the required extent.
+const recvBufInitial = 2 << 10
 
 // write stores data at absolute offset off; readOff is the reader's
 // offset. The caller has dropped any part below readOff and checked that
@@ -69,7 +71,7 @@ func (r *recvBuf) ensure(need int) {
 		size = min(size, max(r.max, need))
 	}
 	nb := make([]byte, size)
-	if n := len(r.buf); n > 0 {
+	if n := len(r.buf); n > 0 && !r.have.empty() {
 		c := copy(nb, r.buf[r.start:])
 		copy(nb[c:], r.buf[:r.start])
 	}
