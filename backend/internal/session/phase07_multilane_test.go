@@ -59,14 +59,22 @@ func (s *stallConn) ResumeReads() {
 	s.mu.Unlock()
 }
 
-func (s *stallConn) Read(b []byte) (int, error) {
+func (s *stallConn) waitUntilResumed() {
 	s.mu.Lock()
 	paused, ch := s.paused, s.resume
 	s.mu.Unlock()
 	if paused {
 		<-ch
 	}
-	return s.Conn.Read(b)
+}
+
+func (s *stallConn) Read(b []byte) (int, error) {
+	s.waitUntilResumed()
+	n, err := s.Conn.Read(b)
+	// Pause can race a read that is already inside the kernel. Hold that
+	// result too, even if it includes an entire batch of ACKs.
+	s.waitUntilResumed()
+	return n, err
 }
 
 func newPhase07V2(t *testing.T, lanes, targetActiveLanes int) (*MPSession, *MPSession, []*stallConn) {
@@ -135,11 +143,12 @@ func TestPhase07HonestAckedOffStopsWhenAcksStall(t *testing.T) {
 	if _, err := stA.Write(bytes.Repeat([]byte("A"), 64<<10)); err != nil {
 		t.Fatalf("initial write: %v", err)
 	}
-	waitFor(t, func() bool { return sessA.Stats().AckedOff >= 64<<10 })
+	waitFor(t, func() bool { stats := sessA.Stats(); return stats.SentOff >= 64<<10 && stats.AckedOff == stats.SentOff })
 	before := sessA.Stats()
 
 	// Pause incoming ACKs on lane 0, then write 128 KiB locally.
 	sc0.PauseReads()
+	frozen := sessA.Stats().AckedOff
 	if _, err := stA.Write(bytes.Repeat([]byte("B"), 128<<10)); err != nil {
 		t.Fatalf("write while acks stalled: %v", err)
 	}
@@ -147,6 +156,9 @@ func TestPhase07HonestAckedOffStopsWhenAcksStall(t *testing.T) {
 	during := sessA.Stats()
 	if during.SentOff <= before.SentOff {
 		t.Fatalf("SentOff should grow on local write: before=%d during=%d", before.SentOff, during.SentOff)
+	}
+	if during.AckedOff != frozen {
+		t.Fatalf("ACKs advanced while paused: %d -> %d", frozen, during.AckedOff)
 	}
 	if during.AckedOff >= during.SentOff {
 		t.Fatalf("AckedOff must NOT grow to SentOff while ACKs are stalled: sent=%d acked=%d", during.SentOff, during.AckedOff)

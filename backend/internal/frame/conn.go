@@ -1,7 +1,9 @@
 package frame
 
 import (
+	"bufio"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"math/rand/v2"
@@ -23,8 +25,8 @@ type Conn struct {
 	wire       []byte // scratch length+ciphertext, guarded by wmu
 	splashLeft int    // remaining initial records to pad (guarded by wmu)
 
-	recvBuf []byte  // reader-owned
-	recvHdr [2]byte // reader-owned
+	records  *bufio.Reader // read only by ReadRecord
+	consumed int           // bytes borrowed until the next ReadRecord
 
 	closeOnce sync.Once
 	closeErr  error
@@ -37,7 +39,7 @@ func NewConn(rw io.ReadWriteCloser, keys crypto.CipherPair) *Conn {
 		keys:    keys,
 		plain:   make([]byte, 0, MaxPlaintext),
 		wire:    make([]byte, 0, 2+MaxPlaintext+tagSize),
-		recvBuf: make([]byte, MaxPlaintext+tagSize),
+		records: bufio.NewReaderSize(rw, 2+MaxPlaintext+tagSize),
 	}
 }
 
@@ -142,17 +144,36 @@ func (c *Conn) WriteRaw(b []byte) error {
 
 // ReadRecord reads and decrypts the next record.
 func (c *Conn) ReadRecord() (Type, []byte, error) {
-	if _, err := io.ReadFull(c.rw, c.recvHdr[:]); err != nil {
+	// Keep one bounded buffer per lane. Peek does not wait to fill the
+	// buffer: a single short record is sufficient. A read can also satisfy
+	// multiple records from the same HTTP/2 DATA frame or TCP write.
+	if c.consumed != 0 {
+		if _, err := c.records.Discard(c.consumed); err != nil {
+			return 0, nil, err
+		}
+		c.consumed = 0
+	}
+	header, err := c.records.Peek(2)
+	if err != nil {
+		if errors.Is(err, io.EOF) && len(header) > 0 {
+			err = io.ErrUnexpectedEOF
+		}
 		return 0, nil, err
 	}
-	n := int(binary.BigEndian.Uint16(c.recvHdr[:]))
-	if n < headerSize+tagSize || n > len(c.recvBuf) {
+	n := int(binary.BigEndian.Uint16(header))
+	if n < headerSize+tagSize || n > MaxPlaintext+tagSize {
 		return 0, nil, ErrTooLarge
 	}
-	ct := c.recvBuf[:n]
-	if _, err := io.ReadFull(c.rw, ct); err != nil {
+	packet, err := c.records.Peek(n + 2)
+	if err != nil {
+		if errors.Is(err, io.EOF) && len(packet) > 2 {
+			err = io.ErrUnexpectedEOF
+		}
 		return 0, nil, err
 	}
+	c.consumed = len(packet)
+	// In-place decoding must never alias the next buffered record.
+	ct := packet[2:len(packet):len(packet)]
 	pt, err := c.keys.Recv.Decrypt(ct[:0], nil, ct)
 	if err != nil {
 		return 0, nil, fmt.Errorf("decrypt record: %w", err)
