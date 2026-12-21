@@ -218,10 +218,18 @@ func (roll generationRollout) run(ctx context.Context, g generationRemote, j Jou
 			}
 		}
 	}
+	redirect, err := op.prepareHandoff(ctx, g)
+	if err != nil {
+		return
+	}
 	for _, h := range roll.retired {
 		*touched = append(*touched, h)
 		result.Host = h.ID
-		if _, e = g.step(ctx, h, op, "pause-gen", nil); e != nil {
+		var data []byte
+		if op.Before.Plan.entry(h.ID) {
+			data = redirect
+		}
+		if _, e = g.step(ctx, h, op, "pause-gen", data); e != nil {
 			return
 		}
 	}

@@ -42,7 +42,7 @@ healthy() {
     return 1
 }
 case "$op" in
-pause-gen|resume-gen|probe-members|detach|reattach|probe-gen|load-gen|warm-gen|check-gen|switch-gen|finish-gen|revert-gen|inspect|replace|restore|expiry|stage-cert|activate-cert|restore-cert)
+receive-gen|end-handoff|pause-gen|resume-gen|probe-members|detach|reattach|probe-gen|load-gen|warm-gen|check-gen|switch-gen|finish-gen|revert-gen|inspect|replace|restore|expiry|stage-cert|activate-cert|restore-cert)
     install_id='@INSTALL@'
     old='@OLD@'
     target='@TARGET@'
@@ -92,7 +92,14 @@ pause-gen|resume-gen|probe-members|detach|reattach|probe-gen|load-gen|warm-gen|c
     next="next-$run"
     gen() { ./marmot generation "$state" "$1" "$2"; }
     case "$op" in
+    receive-gen)
+        gen receive "$run"
+        exit 0 ;;
+    end-handoff)
+        gen end-handoff "$run"
+        exit 0 ;;
     probe-members)
+        if test '@HANDOFF@' = yes; then gen supports-handoff "$(cat current)" || exit 76; fi
         if test '@LAYOUT@' = dynamic; then gen supports-layout "$(cat current)" || exit 76; fi
         gen supports-members "$(cat current)" || exit 76
         exit 0 ;;
@@ -100,13 +107,18 @@ pause-gen|resume-gen|probe-members|detach|reattach|probe-gen|load-gen|warm-gen|c
         gen finish "$(cat current)"
         (set -C; printf '%s' "$run" >"retiring-$run")
         ln "retiring-$run" retiring
-        gen pause-members "$(cat current)"
+        if test '@REDIRECT@' = yes; then
+            gen redirect "$run"
+        else
+            gen pause-members "$(cat current)"
+        fi
         exit 0 ;;
     resume-gen)
         if test -f retiring; then
             test "$(cat retiring)" = "$run"
             rm -- retiring
         fi
+        if test '@HANDOFF@' = yes; then gen end-handoff "$run"; fi
         gen resume-members "$(cat current)"
         rm -f -- "retiring-$run"
         exit 0 ;;
@@ -115,9 +127,13 @@ pause-gen|resume-gen|probe-members|detach|reattach|probe-gen|load-gen|warm-gen|c
         matches "$old" marmot
         test ! -e "$archive"
         test ! -e "$unit.d"
-        if ! test -f "detach-$run" || systemctl is-active --quiet marmot-fleet.service; then reserve_idle; fi
+        if ! test -f "detach-$run" || systemctl is-active --quiet marmot-fleet.service; then
+            if test '@REDIRECT@' = yes; then gen commit-handoff "$run"; fi
+            reserve_idle
+        fi
         touch "detach-$run"
         systemctl disable --now marmot-fleet.service
+        if test '@REDIRECT@' = yes; then rm -f -- "$state/.entry-handoff"; fi
         rm -- "$unit"
         systemctl daemon-reload
         mv -T "$dir" "$archive"
@@ -182,6 +198,7 @@ pause-gen|resume-gen|probe-members|detach|reattach|probe-gen|load-gen|warm-gen|c
         rm -f -- "candidate-$run"
         exit 0 ;;
     revert-gen)
+        if test '@HANDOFF@' = yes; then gen end-handoff "$run"; fi
         if test -f "$next/switch"; then
             matches "$old" "$next/binary"
             for pair in binary:marmot config:node.toml assets:assets.tar previous:current; do

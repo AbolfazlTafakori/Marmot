@@ -49,7 +49,7 @@ else:
         udp.connect(target)
         udp.settimeout(timeout)
         count = 0
-        while not Path("/tmp/release").exists():
+        while not Path(os.getenv("RELEASE", "/tmp/release")).exists():
             exchange(held)
             exchange(udp)
             with socket.create_connection((os.getenv("FRESH_HOST", target[0]), target[1]), timeout=timeout) as fresh:

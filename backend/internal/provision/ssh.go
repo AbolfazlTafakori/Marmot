@@ -51,7 +51,19 @@ func (s SSH) command(ctx context.Context, h Host, stage, attempt string, input [
 				layout = "dynamic"
 			}
 		}
-		script = strings.NewReplacer("@LAYOUT@", layout, "@ACTION@", action, "@WINDOW@", strconv.Itoa(int(renewalWindow.Seconds())), "@INSTALL@", op.Before.installID(h.ID), "@OLD@", op.Before.Digest, "@TARGET@", op.Target).Replace(script)
+		install := op.Before.installID(h.ID)
+		if !op.Before.Plan.has(h.ID) {
+			install = op.Token
+		}
+		handoff := "no"
+		if op.removesEntry() {
+			handoff = "yes"
+		}
+		redirect := "no"
+		if stage == "pause-gen" && len(input) > 0 || stage == "detach" && op.Live && op.Before.Plan.entry(h.ID) && op.removesEntry() {
+			redirect = "yes"
+		}
+		script = strings.NewReplacer("@HANDOFF@", handoff, "@REDIRECT@", redirect, "@LAYOUT@", layout, "@ACTION@", action, "@WINDOW@", strconv.Itoa(int(renewalWindow.Seconds())), "@INSTALL@", install, "@OLD@", op.Before.Digest, "@TARGET@", op.Target).Replace(script)
 	}
 	cmd := exec.CommandContext(ctx, "/usr/bin/ssh", //nolint:gosec // Validated inventory, pinned trusted host and fixed operations.
 		"-F", "/dev/null", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",

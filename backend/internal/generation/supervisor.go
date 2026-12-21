@@ -48,6 +48,13 @@ func Command(args []string) error {
 		return errUnavailable
 	}
 	req := request{Action: args[1], Token: args[2]}
+	if req.Action == "receive" || req.Action == "redirect" {
+		data, err := io.ReadAll(io.LimitReader(os.Stdin, 32769))
+		if err != nil || len(data) > 32768 {
+			return errUnavailable
+		}
+		req.Config = data
+	}
 	if req.Action == "inventory" {
 		req.Action = "slots"
 		req.Extended = true
@@ -93,7 +100,14 @@ func Command(args []string) error {
 		fmt.Printf("live:%d\n", mask[0])
 		return nil
 	}
-	return ack(c)
+	if err := ack(c); err != nil {
+		return err
+	}
+	if req.Action == "receive" {
+		_, err = io.Copy(os.Stdout, io.LimitReader(c, 6))
+		return err
+	}
+	return nil
 }
 
 func ack(c net.Conn) error {
@@ -165,6 +179,7 @@ func (w *worker) stop() {
 }
 
 type supervisor struct {
+	relay         *relay
 	kernel        kernelPool
 	listeners     *steering.Steering
 	routes        *routeTable
@@ -200,6 +215,13 @@ func (s *supervisor) Open(ctx context.Context, r steering.Rule, h frame.StreamHe
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if s.paused {
+		if s.relay != nil {
+			packet, err := s.routes.openPacket(r, h)
+			if err != nil {
+				return nil, err
+			}
+			return s.relay.open(ctx, packet)
+		}
 		return nil, errUnavailable
 	}
 	w := s.pick()
@@ -356,7 +378,17 @@ func (s *supervisor) change(q request) bool {
 		return false
 	}
 	switch q.Action {
-	case "supports-members", "supports-layout":
+	case "receive", "redirect":
+		return s.handoff(q)
+	case "end-handoff":
+		return s.stopRelay(q.Token)
+	case "commit-handoff":
+		if s.relay == nil || s.relay.spec.Token != q.Token || s.relay.listener != nil {
+			return false
+		}
+		s.relay.committed = true
+		return true
+	case "supports-members", "supports-layout", "supports-handoff":
 		return true
 	case "pause-members", "resume-members":
 		s.mu.Lock()
@@ -369,12 +401,23 @@ func (s *supervisor) change(q request) bool {
 	case "idle":
 		// Reap retired generations only when their streams are already gone.
 		// Never grant a reservation during an uncommitted switch.
+		if r := s.relay; r != nil {
+			// Wait for any OPEN started just before grace expired.
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if r.listener != nil || r.accepting(time.Now()) || r.active.Load() != 0 {
+				return false
+			}
+		}
 		if s.other != nil || s.candidate != nil {
 			return false
 		}
 		s.draining = slices.DeleteFunc(s.draining, reap)
 		return len(s.draining) == 0 && s.active.command('i')
 	case "stage", "reshape", "members":
+		if s.relay != nil && (s.paused || q.Action != "stage") {
+			return false
+		}
 		slot := slotOf(q.Config)
 		if slot < 0 || s.active.token == q.Token || s.occupied().Bit(slot) != 0 {
 			return false
@@ -558,6 +601,10 @@ func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Cont
 	if !s.active.command('a') {
 		return errUnavailable
 	}
+	if e := s.restoreRelay(); e != nil {
+		return e
+	}
+	defer func() { s.relay.close() }()
 	var last time.Time
 	for ctx.Err() == nil {
 		select {
@@ -573,6 +620,7 @@ func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Cont
 				s.other = nil
 			}
 			s.draining = slices.DeleteFunc(s.draining, reap)
+			s.checkDrain()
 		}
 		_ = l.(*net.UnixListener).SetDeadline(time.Now().Add(500 * time.Millisecond))
 		conn, err := l.Accept()
@@ -598,6 +646,9 @@ func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Cont
 				}
 			} else if s.change(q) {
 				_, _ = conn.Write([]byte{1})
+				if q.Action == "receive" {
+					_, _ = fmt.Fprintln(conn, s.relay.listener.Addr().(*net.TCPAddr).Port)
+				}
 			}
 		}
 		_ = conn.Close()

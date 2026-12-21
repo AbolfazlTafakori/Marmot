@@ -366,7 +366,10 @@ with socket.socket(socket.AF_UNIX) as c:
                 print('entry remove',shell(control,command+'entryremove '+ips[4]).decode())
                 assert before == [shell(h,'cat /tmp/pid') for h in hosts[1:4]]
                 shell(fourth,'test -f /opt/marmot-fleet/retiring')
-                shell(control,'! python3 /tmp/probe.py '+ips[4]+' fresh 2>/dev/null')
+                # New connections on the retired address must cross the authenticated hop.
+                shell(control,'python3 /tmp/probe.py '+ips[4]+' fresh')
+                docker('exec','-d',control,'sh','-ec',
+                       'RELEASE=/tmp/release-redirect FRESH_HOST='+ips[1]+' python3 /tmp/probe.py '+ips[4]+' >/tmp/redirect 2>&1')
                 # Recovery must resume retirement, never restore this member.
                 shell(control,'kill -KILL "$(cat /tmp/panel-pid)"')
                 docker('exec','-d',control,'sh','-ec',
@@ -591,6 +594,19 @@ with socket.socket(socket.AF_UNIX) as c:
                     print('retiring entry',result.decode())
                     assert b'PASS' in result
                     retired = (hosts[4],)
+                    shell(control,'python3 /tmp/probe.py '+ips[4]+' fresh')
+                    for _ in range(70):
+                        if shell(control,'if python3 /tmp/probe.py '+ips[4]+' fresh 2>/dev/null; then echo ready;fi').strip()!=b'ready':
+                            break
+                        time.sleep(2)
+                    else:
+                        raise AssertionError('redirect grace never ended')
+                    shell(retired[0],'test -f /opt/marmot-fleet/retiring')
+                    shell(control,'touch /tmp/release-redirect')
+                    time.sleep(2)
+                    result = shell(control,'tail -4 /tmp/redirect')
+                    print('redirected TCP and UDP after grace',result.decode())
+                    assert b'PASS' in result
                 for _ in range(90):
                     if all(shell(h,'test ! -e /opt/marmot-fleet && ls /opt/marmot-fleet.detached-*/attempt || true').strip() for h in retired):
                         print('retired after drain', len(retired))

@@ -15,6 +15,7 @@ import (
 	"marmot/internal/frame"
 	"marmot/internal/node"
 	"marmot/internal/session"
+	"marmot/internal/steering"
 )
 
 const endpoint = ".plane"
@@ -136,7 +137,7 @@ func Serve(ctx context.Context, n *node.Node, run func(context.Context) error) e
 	}
 }
 
-func forward(parent context.Context, n *node.Node, routes *routeTable, op byte, c net.Conn) {
+func forward(parent context.Context, n steering.Opener, routes *routeTable, op byte, c net.Conn) {
 	defer func() { _ = c.Close() }()
 	r, h, err := routes.readOpen(c, op)
 	if err != nil {

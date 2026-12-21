@@ -74,7 +74,7 @@ func credentials(mode string) (files, files, error) {
 			a["token"] = enc(randBytes())
 			b["token"] = a["token"]
 		}
-	case "tun", "direct-tls", "direct-masque", "openvpn-tcp", "openvpn-udp", "xhttp", "vision", "https", "http2", "masque":
+	case "handoff", "tun", "direct-tls", "direct-masque", "openvpn-tcp", "openvpn-udp", "xhttp", "vision", "https", "http2", "masque":
 		ca, root, err := issue(nil, "marmot")
 		if err != nil {
 			return nil, nil, err

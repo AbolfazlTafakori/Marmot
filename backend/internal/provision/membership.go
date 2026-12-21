@@ -266,6 +266,18 @@ func (op Operation) Retire(ctx context.Context, self string, r MemberRemote) (bo
 			}
 		}
 	}
+	if done && op.removesEntry() {
+		g, ok := r.(generationRemote)
+		if !ok {
+			return false, errors.New("handoff cleanup unavailable")
+		}
+		for _, h := range op.Next.Entries {
+			if _, err := g.step(ctx, h, op, "end-handoff", nil); err != nil {
+				done = false
+				failures = errors.Join(failures, err)
+			}
+		}
+	}
 	return done, failures
 }
 
