@@ -248,9 +248,9 @@ func (s *MPSession) applyFrameLocked(p *mpPath, f *frame.Frame, now time.Time) e
 	case frame.FrameMaxData:
 		if f.Max > s.sendMax {
 			s.sendMax = f.Max
-			for _, st := range s.streams {
-				s.queueSendLocked(st)
-			}
+			// The session window only pauses dequeue. Eligible streams
+			// remain queued, including the partially sent head. Stream
+			// credit changes independently enqueue via MAX_STREAM_DATA.
 			s.wakeWriters()
 		}
 	}
@@ -272,7 +272,7 @@ func (s *MPSession) streamForLocked(id uint32) (*mpStream, error) {
 		}
 		return nil, nil
 	}
-	if s.peerClosed.contains(uint64(id)) || s.closed {
+	if s.peerClosed.contains(uint64(id)>>1) || s.closed {
 		return nil, nil
 	}
 	st := newMPStream(s, id, false)
@@ -294,7 +294,7 @@ func (s *MPSession) streamForLocked(id uint32) (*mpStream, error) {
 func (s *MPSession) refuseLocked(st *mpStream) {
 	s.resetSendLocked(st, 0)
 	s.closeRecvLocked(st)
-	st.closedAt = time.Now()
+	s.lingerLocked(st)
 }
 
 // onStreamLocked handles a STREAM frame.

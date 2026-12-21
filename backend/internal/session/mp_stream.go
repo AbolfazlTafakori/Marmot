@@ -68,8 +68,9 @@ type mpStream struct {
 
 	dg dgState // datagrams of a UDP flow (ADR-0019)
 
-	closedAt time.Time
-	freed    bool
+	closedAt               time.Time
+	lingerPrev, lingerNext *mpStream
+	freed                  bool
 }
 
 func newMPStream(s *MPSession, id uint32, local bool) *mpStream {
@@ -77,7 +78,7 @@ func newMPStream(s *MPSession, id uint32, local bool) *mpStream {
 		s: s, id: id, local: local,
 		readable: make(chan struct{}, 1), writable: make(chan struct{}, 1),
 		rdl: newDeadline(), wdl: newDeadline(),
-		sbuf:    newRing(4<<10, streamWindow),
+		sbuf:    newRing(2<<10, streamWindow),
 		sendMax: streamWindow, recvMax: streamWindow,
 		rbuf: recvBuf{max: streamWindow},
 	}
@@ -202,7 +203,7 @@ func (st *mpStream) Close() error {
 		s.queueSendLocked(st)
 	}
 	s.closeRecvLocked(st)
-	st.closedAt = time.Now()
+	s.lingerLocked(st)
 	s.maybeFreeLocked(st)
 	s.mu.Unlock()
 	signal(st.readable)
@@ -217,7 +218,7 @@ func (st *mpStream) reset(code uint64) {
 	s.mu.Lock()
 	s.resetSendLocked(st, code)
 	s.closeRecvLocked(st)
-	st.closedAt = time.Now()
+	s.lingerLocked(st)
 	s.maybeFreeLocked(st)
 	s.mu.Unlock()
 	signal(st.readable)

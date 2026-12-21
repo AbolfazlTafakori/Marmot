@@ -293,11 +293,13 @@ func (s *MPSession) freeLocked(st *mpStream) {
 	if st.freed {
 		return
 	}
+	s.unlinkLingerLocked(st)
 	st.freed = true
 	delete(s.streams, st.id)
 	if !st.local {
 		s.peerOpen--
-		s.peerClosed.add(uint64(st.id), uint64(st.id)+1)
+		ordinal := uint64(st.id) >> 1
+		s.peerClosed.add(ordinal, ordinal+1)
 	}
 	signal(st.readable)
 	signal(st.writable)

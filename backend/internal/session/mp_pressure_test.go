@@ -191,3 +191,61 @@ func TestQUICDatagramFlightUnderPressure(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionCreditPreservesQueuedStreams(t *testing.T) {
+	s := &MPSession{sendMax: 3}
+	paths := []*mpPath{}
+	s.wakeList.Store(&paths)
+	for i := range 3 {
+		st := newMPStream(s, uint32(2*i+1), true)
+		st.vip = i == 1
+		if i == 0 {
+			st.openEnd = 4
+		}
+		st.writeOff = uint64(st.sbuf.Write([]byte("payload")))
+		s.queueSendLocked(st)
+	}
+	p := &mpPath{}
+	for credit := uint64(3); credit <= 21; credit += 3 {
+		if err := s.applyFrameLocked(p, &frame.Frame{Type: frame.FrameMaxData, Max: credit}, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		s.appendNewLocked(p, nil, nil, 1024, time.Now())
+		if s.sentNew != credit {
+			t.Fatalf("credit %d sent %d", credit, s.sentNew)
+		}
+	}
+}
+
+func TestLingerUnlinkAndPeerHistory(t *testing.T) {
+	s := &MPSession{streams: make(map[uint32]*mpStream), role: Initiator}
+	makePeer := func(id uint32) *mpStream {
+		st := &mpStream{id: id}
+		s.streams[id] = st
+		s.peerOpen++
+		s.lingerLocked(st)
+		return st
+	}
+	a, b, c := makePeer(2), makePeer(4), makePeer(6)
+	s.lingerLocked(a)
+	s.freeLocked(b)
+	if a.lingerNext != c || c.lingerPrev != a {
+		t.Fatal("broken middle unlink")
+	}
+	s.sweepStreamsLocked(c.closedAt.Add(streamLinger + time.Second))
+	if s.lingerHead != nil || s.lingerTail != nil || s.peerOpen != 0 || len(s.streams) != 0 {
+		t.Fatal("retained expired streams")
+	}
+	for i := uint32(8); i <= 40000; i += 2 {
+		s.freeLocked(makePeer(i))
+	}
+	if len(s.peerClosed.spans()) != 1 {
+		t.Fatal("history fragmented")
+	}
+	if st, err := s.streamForLocked(40000); err != nil || st != nil {
+		t.Fatal("closed stream reopened")
+	}
+	if s.peerClosed.contains(20001) {
+		t.Fatal("collapsed unseen id")
+	}
+}

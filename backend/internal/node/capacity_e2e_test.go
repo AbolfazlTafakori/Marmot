@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -18,7 +19,7 @@ import (
 // the exit forwarder. The two independent backends stamp every response.
 func TestEndToEndCapacity(t *testing.T) {
 	if os.Getenv("MARMOT_E2E_CAPACITY") != "1" {
-		t.Skip("requires isolated Linux runner with 50k+ descriptors")
+		t.Skip("requires isolated Linux runner with 100k+ descriptors")
 	}
 	var live [2]atomic.Int64
 	listen := func(i int) uint16 {
@@ -37,10 +38,10 @@ func TestEndToEndCapacity(t *testing.T) {
 				go func() {
 					defer live[i].Add(-1)
 					defer c.Close()
-					var buf [17]byte
-					buf[16] = byte(i)
+					var buf [1025]byte
+					buf[1024] = byte(i)
 					for {
-						if _, e := io.ReadFull(c, buf[:16]); e != nil {
+						if _, e := io.ReadFull(c, buf[:1024]); e != nil {
 							return
 						}
 						if _, e := c.Write(buf[:]); e != nil {
@@ -54,6 +55,13 @@ func TestEndToEndCapacity(t *testing.T) {
 	}
 	_, _, a, b := startDualLab(t, listen(0), listen(1))
 	addr := [2]string{fmt.Sprintf("127.0.0.1:%d", a), fmt.Sprintf("127.0.0.1:%d", b)}
+	single := os.Getenv("MARMOT_E2E_SINGLE") == "1"
+	backend := func(j int) int {
+		if single {
+			return 0
+		}
+		return j % 2
+	}
 	var clients []net.Conn
 	defer func() {
 		for _, c := range clients {
@@ -62,17 +70,20 @@ func TestEndToEndCapacity(t *testing.T) {
 			}
 		}
 	}()
-	for _, size := range []int{100, 1000, 10000} {
+	for _, size := range []int{100, 1000, 10000, 20000} {
 		clients = append(clients, make([]net.Conn, size-len(clients))...)
 		for round := 0; round < 4; round++ {
 			start := time.Now()
 			var wg sync.WaitGroup
 			var failures atomic.Int64
+			times := make([]time.Duration, size)
 			check := func(j int) error {
+				begin := time.Now()
+				defer func() { times[j] = time.Since(begin) }()
 				c := clients[j]
 				if c == nil {
 					var e error
-					c, e = net.DialTimeout("tcp4", addr[j%2], 5*time.Second)
+					c, e = net.DialTimeout("tcp4", addr[backend(j)], 5*time.Second)
 					if e != nil {
 						return e
 					}
@@ -81,11 +92,11 @@ func TestEndToEndCapacity(t *testing.T) {
 				if e := c.SetDeadline(time.Now().Add(20 * time.Second)); e != nil {
 					return e
 				}
-				var sent, got [17]byte
+				var sent, got [1025]byte
 				binary.BigEndian.PutUint64(sent[:], uint64(j))
 				binary.BigEndian.PutUint64(sent[8:], uint64(size*10+round))
-				sent[16] = byte(j % 2)
-				if _, e := c.Write(sent[:16]); e != nil {
+				sent[1024] = byte(backend(j))
+				if _, e := c.Write(sent[:1024]); e != nil {
 					return e
 				}
 				if _, e := io.ReadFull(c, got[:]); e != nil {
@@ -115,13 +126,17 @@ func TestEndToEndCapacity(t *testing.T) {
 			}
 			close(gate)
 			wg.Wait()
-			if round == 0 {
-				time.Sleep(2 * time.Second)
-			}
+			elapsed := time.Since(start)
+			slices.Sort(times)
+			t.Logf("clients=%d round=%d p50=%v p95=%v p99=%v max=%v", size, round, times[size/2-1], times[size*95/100-1], times[size*99/100-1], times[size-1])
 			var m runtime.MemStats
 			runtime.ReadMemStats(&m)
-			t.Logf("clients=%d round=%d backendA=%d backendB=%d failures=%d elapsed=%v heapMiB=%d goroutines=%d", size, round, live[0].Load(), live[1].Load(), failures.Load(), time.Since(start), m.HeapAlloc>>20, runtime.NumGoroutine())
-			if failures.Load() != 0 || live[0].Load() != int64(size/2) || live[1].Load() != int64(size/2) {
+			t.Logf("clients=%d round=%d backendA=%d backendB=%d failures=%d elapsed=%v heapMiB=%d goroutines=%d", size, round, live[0].Load(), live[1].Load(), failures.Load(), elapsed, m.HeapAlloc>>20, runtime.NumGoroutine())
+			wantB := int64(size / 2)
+			if single {
+				wantB = 0
+			}
+			if failures.Load() != 0 || live[0].Load() != int64(size)-wantB || live[1].Load() != wantB {
 				t.Fatal("capacity gate failed")
 			}
 		}

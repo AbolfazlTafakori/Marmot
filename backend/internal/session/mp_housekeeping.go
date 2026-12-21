@@ -107,9 +107,40 @@ func (s *MPSession) stalledLocked(p *mpPath, now time.Time) bool {
 // sweepStreamsLocked frees streams closed locally long ago whose peer
 // never ended its direction; a well-behaved peer always does.
 func (s *MPSession) sweepStreamsLocked(now time.Time) {
-	for _, st := range s.streams {
-		if !st.closedAt.IsZero() && now.Sub(st.closedAt) > streamLinger {
-			s.freeLocked(st)
-		}
+	for s.lingerHead != nil && now.Sub(s.lingerHead.closedAt) > streamLinger {
+		s.freeLocked(s.lingerHead)
 	}
+}
+
+// Close and reset run under the session lock. A fixed grace period makes
+// insertion order expiry order. Repeated closes cannot prolong a lease.
+func (s *MPSession) lingerLocked(st *mpStream) {
+	if st.freed || !st.closedAt.IsZero() {
+		return
+	}
+	st.closedAt = time.Now()
+	st.lingerPrev = s.lingerTail
+	if s.lingerTail == nil {
+		s.lingerHead = st
+	} else {
+		s.lingerTail.lingerNext = st
+	}
+	s.lingerTail = st
+}
+
+func (s *MPSession) unlinkLingerLocked(st *mpStream) {
+	if st.closedAt.IsZero() {
+		return
+	}
+	if prev := st.lingerPrev; prev != nil {
+		prev.lingerNext = st.lingerNext
+	} else {
+		s.lingerHead = st.lingerNext
+	}
+	if next := st.lingerNext; next != nil {
+		next.lingerPrev = st.lingerPrev
+	} else {
+		s.lingerTail = st.lingerPrev
+	}
+	st.lingerPrev, st.lingerNext = nil, nil
 }

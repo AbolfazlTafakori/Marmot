@@ -20,7 +20,7 @@ import (
 // v2 limits.
 const (
 	acceptBacklog  = 1024
-	maxPeerStreams = 16384
+	maxPeerStreams = 32768
 	drainTimeout   = 2 * time.Second
 	streamLinger   = 30 * time.Second
 )
@@ -45,16 +45,17 @@ type MPSession struct {
 	log      *slog.Logger
 	started  time.Time
 
-	mu         sync.Mutex
-	paths      map[uint64]*mpPath
-	order      []*mpPath
-	ranks      map[uint64]int
-	wakeList   atomic.Pointer[[]*mpPath]
-	streams    map[uint32]*mpStream
-	nextID     uint32
-	peerClosed rangeSet // ids of peer streams that were opened and freed
-	peerOpen   int
-	acceptQ    chan *mpStream
+	mu                     sync.Mutex
+	paths                  map[uint64]*mpPath
+	order                  []*mpPath
+	ranks                  map[uint64]int
+	wakeList               atomic.Pointer[[]*mpPath]
+	streams                map[uint32]*mpStream
+	nextID                 uint32
+	peerClosed             rangeSet  // peer stream ordinals (id >> 1), without the role parity bit
+	lingerHead, lingerTail *mpStream // oldest first, protected by mu
+	peerOpen               int
+	acceptQ                chan *mpStream
 
 	sendQ, vipQ, openQ       []*mpStream // streams with bytes never sent
 	retxQ                    []*mpStream // streams with lost bytes
