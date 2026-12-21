@@ -39,7 +39,7 @@ func (n *Node) standbyFor(primary *session.MPSession) *session.MPSession {
 			continue
 		}
 		alt, ok := tr.links[pid].session().(*session.MPSession)
-		if ok && alt != nil && live(alt) && alt.Stats().Ready {
+		if ok && alt != nil && live(alt) && meetsMinimum(alt.Stats(), tr.memberMinimum[pid]) {
 			best, priority = alt, m.Priority
 		}
 	}

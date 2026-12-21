@@ -101,6 +101,7 @@ type tunnelRuntime struct {
 	memberLimiters   map[core.NodeID]*core.RateLimiter
 	memberWeights    map[core.NodeID]int
 	memberPriorities map[core.NodeID]int
+	memberMinimum    map[core.NodeID]int
 	allowedMembers   map[core.NodeID]bool
 
 	links    map[core.NodeID]*peerLink
@@ -131,6 +132,7 @@ func newTunnelRuntime(t config.Tunnel, prev *tunnelRuntime) *tunnelRuntime {
 	mQuotas := make(map[core.NodeID]*core.QuotaCounter, len(t.Members))
 	mLimiters := make(map[core.NodeID]*core.RateLimiter, len(t.Members))
 	mWeights := make(map[core.NodeID]int, len(t.Members))
+	minimum := make(map[core.NodeID]int, len(t.Members))
 	mPriorities := make(map[core.NodeID]int, len(t.Members))
 	allowed := make(map[core.NodeID]bool, len(t.Members))
 
@@ -150,6 +152,7 @@ func newTunnelRuntime(t config.Tunnel, prev *tunnelRuntime) *tunnelRuntime {
 		allowed[pid] = true
 		mWeights[pid] = m.Weight
 		mPriorities[pid] = m.Priority
+		minimum[pid] = m.EffectivePolicy(t.Policy).MinReadyLanes
 		if m.RateBps > 0 {
 			if prev != nil && prev.memberLimiters[pid] != nil {
 				prev.memberLimiters[pid].SetRate(int64(m.RateBps))
@@ -178,6 +181,7 @@ func newTunnelRuntime(t config.Tunnel, prev *tunnelRuntime) *tunnelRuntime {
 		memberLimiters:   mLimiters,
 		memberWeights:    mWeights,
 		memberPriorities: mPriorities,
+		memberMinimum:    minimum,
 		allowedMembers:   allowed,
 		links:            map[core.NodeID]*peerLink{},
 	}
@@ -284,6 +288,7 @@ func (tr *tunnelRuntime) applyHotUpdate(next config.Tunnel) {
 	}
 	// Route selection retains these snapshots after releasing n.mu.
 	// Publish new maps instead of mutating the previous generation.
+	tr.memberMinimum = make(map[core.NodeID]int, len(next.Members))
 	tr.memberWeights = make(map[core.NodeID]int, len(next.Members))
 	tr.memberPriorities = make(map[core.NodeID]int, len(next.Members))
 	for i := range next.Members {
@@ -295,6 +300,7 @@ func (tr *tunnelRuntime) applyHotUpdate(next config.Tunnel) {
 		tr.memberWeights[pid] = m.Weight
 
 		tr.memberPriorities[pid] = m.Priority
+		tr.memberMinimum[pid] = m.EffectivePolicy(next.Policy).MinReadyLanes
 		if m.Quota > 0 {
 			if q := tr.memberQuotas[pid]; q != nil {
 				q.SetLimit(uint64(m.Quota))
@@ -671,11 +677,33 @@ func (n *Node) activeSteeringRulesLocked(c *config.Config) []steering.Rule {
 	return out
 }
 
+// ReadyForTraffic allows a degraded backup, but requires at least one
+// admissible member per enabled tunnel. A controller without tunnels is valid.
+func (n *Node) ReadyForTraffic() bool {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	if !n.running {
+		return false
+	}
+	ts := n.tunnelsLocked()
+	for i := range ts {
+		t := &ts[i]
+		if t.Enabled && (t.ReadyMembers == 0 || t.State == TunnelStateError || t.QuotaExceeded) {
+			return false
+		}
+	}
+	return true
+}
+
 // Tunnels returns a sorted snapshot of all configured v2 Tunnels and their real
 // backend runtime states.
 func (n *Node) Tunnels() []TunnelStatus {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
+	return n.tunnelsLocked()
+}
+
+func (n *Node) tunnelsLocked() []TunnelStatus {
 	if len(n.tunnels) == 0 {
 		return nil
 	}
@@ -750,7 +778,16 @@ func (n *Node) Tunnels() []TunnelStatus {
 					ms.Paths = append(ms.Paths, TunnelPathStatus{LaneDecision: st.LaneDecision, Session: sessionKey(s), Version: s.Version(), Path: p})
 				}
 			}
-			if !meetsTarget {
+			if q := tr.memberQuotas[pid]; q != nil && q.Exceeded() {
+				ms.Ready = false
+			}
+			if pol := n.policies[pid]; pol != nil && pol.quota.Exceeded() {
+				ms.Ready = false
+			}
+			if ts.QuotaExceeded {
+				ms.Ready = false
+			}
+			if !ms.Ready || !meetsTarget {
 				belowTarget = true
 			}
 			if ms.Ready {
@@ -765,7 +802,7 @@ func (n *Node) Tunnels() []TunnelStatus {
 		if tr.enabled && ts.State != TunnelStateError {
 
 			switch {
-			case readyMembers == 0:
+			case activeLanes == 0:
 				ts.State = TunnelStateStarting
 			case belowTarget:
 				ts.State = TunnelStateDegraded

@@ -60,7 +60,7 @@ func applyMemberships(c *config.Config, id string, req membershipRequest, live [
 		}
 		ready[t.ID] = map[string]node.TunnelMemberStatus{}
 		for _, m := range t.Members {
-			if m.Enabled && m.Ready && m.Lanes >= max(1, t.Policy.MinReadyLanes) && m.PeerID != id {
+			if m.Enabled && m.Ready && m.Lanes > 0 && m.PeerID != id {
 				ready[t.ID][m.PeerID] = m
 			}
 		}

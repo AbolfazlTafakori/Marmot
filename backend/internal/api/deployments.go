@@ -79,7 +79,7 @@ func (p *pendingFleet) Healthy(parent context.Context, h provision.Host, d provi
 	for {
 		f.mu.RLock()
 		r := e.report
-		ready := f.entries[h.ID] == e && e.nonce != nonce && r != nil && r.Running && r.Connected == want && r.Tunnels == 1 && (!entry || r.Ready == 1)
+		ready := f.entries[h.ID] == e && e.nonce != nonce && r != nil && r.Running && r.Connected == want && r.Tunnels == 1 && r.Ready == 1
 		f.mu.RUnlock()
 		if ready {
 			return nil

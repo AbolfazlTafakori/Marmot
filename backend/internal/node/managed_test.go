@@ -50,6 +50,38 @@ func TestManagedLaneHealth(t *testing.T) {
 	}
 }
 
+func TestStandbyDemandAndAdmission(t *testing.T) {
+	paths := []session.PathInfo{{Active: true}, {Suspect: true}}
+	st := session.ConnStats{Ready: true, Paths: paths}
+	if meetsMinimum(st, 2) || !meetsMinimum(st, 1) {
+		t.Fatal("minimum counts suspect")
+	}
+	if a, b := standbyDemand(paths, 2, true); !a || !b {
+		t.Fatal("suspect not rotated")
+	}
+	if a, _ := standbyDemand(append(paths, session.PathInfo{}), 2, true); a {
+		t.Fatal("unbounded replacement")
+	}
+	if a, _ := standbyDemand(paths, 2, false); a {
+		t.Fatal("legacy overfill")
+	}
+	paths[1] = session.PathInfo{Draining: true}
+	if a, b := standbyDemand(paths, 2, true); !a || b {
+		t.Fatal("draining slot retired twice")
+	}
+	policy := config.TunnelPolicy{MinReadyLanes: 1, TargetActiveLanes: 1, WarmStandbyLanes: 1}
+	if laneHealth(st, policy).onTarget {
+		t.Fatal("missing reserve")
+	}
+	paths[1] = session.PathInfo{}
+	if !laneHealth(st, policy).onTarget || !meetsMinimum(st, 2) {
+		t.Fatal("healthy reserve ignored")
+	}
+	if a, _ := standbyDemand(paths, 2, true); a {
+		t.Fatal("overfill")
+	}
+}
+
 func TestMemberUsageSurvivesDisable(t *testing.T) {
 	cfg := config.Tunnel{ID: "test", Members: []config.TunnelMember{{PeerID: "edge", Quota: 100}}}
 	tr := newTunnelRuntime(cfg, nil)

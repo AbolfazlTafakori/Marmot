@@ -108,7 +108,11 @@ func (n *Node) LocalSnapshot() Status {
 	// Serialize folding with sampling so a retiring session cannot appear twice.
 	n.totalsMu.Lock()
 	for _, ref := range n.liveSessionInventoryLocked() {
-		byPeer[ref.s.Peer()] = append(byPeer[ref.s.Peer()], sessionStatus(ref.s, ref.outbound, scores))
+		minimum := 0
+		if ref.owner != nil {
+			minimum = ref.owner.memberMinimum[ref.s.Peer()]
+		}
+		byPeer[ref.s.Peer()] = append(byPeer[ref.s.Peer()], sessionStatus(ref.s, ref.outbound, scores, minimum))
 	}
 	closed := make(map[core.NodeID]byteTotals, len(n.closed))
 	for k, v := range n.closed {
@@ -185,7 +189,7 @@ func live(s session.PeerSession) bool {
 	}
 }
 
-func sessionStatus(s session.PeerSession, outbound bool, scores map[string]map[uint64]controller.PathScore) SessionStatus {
+func sessionStatus(s session.PeerSession, outbound bool, scores map[string]map[uint64]controller.PathScore, minimum int) SessionStatus {
 	cs := s.Stats()
 	key := sessionKey(s)
 	paths := make([]PathStatus, 0, len(cs.Paths))
@@ -203,7 +207,7 @@ func sessionStatus(s session.PeerSession, outbound bool, scores map[string]map[u
 		Outbound:  outbound,
 		Version:   s.Version(),
 		Started:   s.Started(),
-		Ready:     cs.Ready,
+		Ready:     meetsMinimum(cs, minimum),
 		Streams:   s.NumStreams(),
 		BytesSent: cs.SentOff + cs.DatagramBytesSent,
 		BytesRecv: cs.RecvOff + cs.DatagramBytesRecv,

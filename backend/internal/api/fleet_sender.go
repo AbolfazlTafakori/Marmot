@@ -77,7 +77,7 @@ func (s *Server) sendReport(ctx context.Context, client *http.Client) error {
 	checkPeers := res.Header.Get("Marmot-Fleet-Check") == "peers"
 	if checkPeers {
 		for _, p := range s.cfg.Node.LocalSnapshot().Peers {
-			if len(p.Sessions) > 0 {
+			if !p.QuotaExceeded && (p.State == node.PeerUp || p.State == node.PeerRelayed) {
 				report.Connected++
 			}
 		}

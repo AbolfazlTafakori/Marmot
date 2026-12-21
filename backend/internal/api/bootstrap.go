@@ -255,17 +255,9 @@ func (p *pendingFleet) Commit(parent context.Context, plan provision.Plan) error
 		ready := true
 		for id, key := range p.keys {
 			e := f.entries[id]
-			if e == nil || !e.provisional || config.FormatPublicKey(e.key) != key || e.report == nil || !e.report.Running || e.report.Connected != expected[id] || e.report.Sessions < 1 || e.report.Tunnels != 1 || p.s.now().Sub(e.seen) > 2*reportPeriod {
+			if e == nil || !e.provisional || config.FormatPublicKey(e.key) != key || e.report == nil || !e.report.Running || e.report.Connected != expected[id] || e.report.Sessions < 1 || e.report.Tunnels != 1 || e.report.Ready != 1 || p.s.now().Sub(e.seen) > 2*reportPeriod {
 				ready = false
 				break
-			}
-		}
-		if ready {
-			for _, h := range plan.Entries {
-				if f.entries[h.ID].report.Ready != 1 {
-					ready = false
-					break
-				}
 			}
 		}
 		if ready {

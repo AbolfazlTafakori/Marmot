@@ -124,6 +124,6 @@ allow_ambiguous_retry = true
 	}
 	waitPhase06(t, 5*time.Second, func() bool {
 		tuns := nEntry.Tunnels()
-		return len(tuns) == 1 && tuns[0].State == TunnelStateDegraded
+		return len(tuns) == 1 && tuns[0].State == TunnelStateDegraded && tuns[0].ReadyMembers == 0 && !nEntry.ReadyForTraffic()
 	})
 }

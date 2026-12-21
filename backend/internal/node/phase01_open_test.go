@@ -582,7 +582,7 @@ func TestPhase01ReadinessAndMultiSessionWeight(t *testing.T) {
 	// Peer with 2 ready sessions (outbound + inbound) vs peer with 1 ready session, equal weights.
 	sA1 := &fakePeerSession{peer: "peer-a", role: session.Initiator, stats: readyDirectStats(10 * time.Millisecond), done: done}
 	sA2 := &fakePeerSession{peer: "peer-a", role: session.Responder, stats: readyDirectStats(15 * time.Millisecond), done: done}
-	ranked, cand, ok, _ := rankPeerSessions([]session.PeerSession{sA2, sA1}, core.ProtoTCP)
+	ranked, cand, ok, _ := rankPeerSessions([]session.PeerSession{sA2, sA1}, core.ProtoTCP, 1)
 	if !ok || len(ranked) != 2 || ranked[0].sess != sA1 || ranked[1].sess != sA2 {
 		t.Fatalf("rankPeerSessions expected [outbound, inbound], got ok=%v len=%d", ok, len(ranked))
 	}

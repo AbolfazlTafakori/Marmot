@@ -78,20 +78,50 @@ func (l *peerLink) reconcileLanes(s session.PeerSession) {
 	}
 }
 
+// At capacity, allow one temporary v2 replacement for a suspect or
+// draining lane. Rotation waits for a fresh ACK before retiring a victim.
+// Counting every pending socket against the extra slot bounds retries.
+func standbyDemand(paths []session.PathInfo, total int, scoped bool) (join, rotate bool) {
+	if total < 1 || len(paths) > total {
+		return false, false
+	}
+	if len(paths) < total {
+		return true, false
+	}
+	if scoped {
+		for i := range paths {
+			if paths[i].Draining {
+				return true, false
+			}
+		}
+		for i := range paths {
+			if paths[i].Suspect {
+				return true, true
+			}
+		}
+	}
+	return false, false
+}
+
 // fillStandby joins paths until the session has 1 + standby of them,
 // each as different as possible from those already up.
 func (l *peerLink) fillStandby(ctx context.Context, s session.PeerSession) {
 	for ctx.Err() == nil {
 		st := s.Stats()
-		if _, total := l.laneLimits(); len(st.Paths) >= total {
+		_, total := l.laneLimits()
+		join, rotate := standbyDemand(st.Paths, total, s.Version() == 2 && l.deps.tunnelID != "")
+		if !join {
 			return
 		}
 		c, _, ok := l.next(routes(st))
 		if !ok {
 			return
 		}
-		if err := l.join(ctx, s, c, false); err != nil {
+		if err := l.join(ctx, s, c, rotate); err != nil {
 			l.fail(c, "standby join failed", err)
+		}
+		if rotate {
+			return
 		}
 	}
 }

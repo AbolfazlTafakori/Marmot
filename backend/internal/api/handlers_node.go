@@ -17,9 +17,9 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleReadyz(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	if !s.cfg.Node.Snapshot().Running {
+	if !s.cfg.Node.ReadyForTraffic() {
 		w.WriteHeader(http.StatusServiceUnavailable)
-		_, _ = w.Write([]byte("node not running\n"))
+		_, _ = w.Write([]byte("node not ready\n"))
 		return
 	}
 	_, _ = w.Write([]byte("ready\n"))

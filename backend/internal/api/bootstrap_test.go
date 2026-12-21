@@ -94,6 +94,16 @@ func TestMultipleLanesCannotMaskMissingPeer(t *testing.T) {
 	}
 	f.mu.Lock()
 	f.entries["in"].report.Connected = 2
+	exit := plan.Exits[0].ID
+	f.entries[exit].report.Ready = 0
+	f.mu.Unlock()
+	degraded, stop := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer stop()
+	if err := p.Commit(degraded, plan); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("unready exit accepted: %v", err)
+	}
+	f.mu.Lock()
+	f.entries[exit].report.Ready = 1
 	f.mu.Unlock()
 	if err := p.Commit(t.Context(), plan); err != nil {
 		t.Fatal(err)

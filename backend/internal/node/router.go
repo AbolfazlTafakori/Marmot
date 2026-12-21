@@ -325,6 +325,7 @@ func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, 
 	}
 	var (
 		linksMap   map[core.NodeID]*peerLink
+		minimum    map[core.NodeID]int
 		weights    map[core.NodeID]int
 		priorities map[core.NodeID]int
 		policy     = scheduler.PolicyBalanced
@@ -337,6 +338,7 @@ func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, 
 			return nil, false
 		}
 		linksMap = tr.links
+		minimum = tr.memberMinimum
 		weights = tr.memberWeights
 		priorities = tr.memberPriorities
 		switch tr.cfg.Policy.Routing {
@@ -396,7 +398,7 @@ func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, 
 	cands := make([]scheduler.Candidate, 0, len(byPeer))
 	var probing bool
 	for id, ss := range byPeer {
-		ranked, bestCand, ok, suspect := rankPeerSessions(ss, proto)
+		ranked, bestCand, ok, suspect := rankPeerSessions(ss, proto, minimum[id])
 		probing = probing || suspect
 		if !ok {
 			continue
@@ -481,7 +483,7 @@ func (n *Node) hysteresisSelect(scope routeScope, cands []scheduler.Candidate) c
 // and orders them: direct ready before relayed ready, outbound before inbound,
 // lower RTT, then newest Started(). Unready sessions are excluded from new
 // stream selection (they keep their resume_timeout window for existing streams).
-func rankPeerSessions(ss []session.PeerSession, proto core.Proto) ([]routedSession, scheduler.Candidate, bool, bool) {
+func rankPeerSessions(ss []session.PeerSession, proto core.Proto, minimum int) ([]routedSession, scheduler.Candidate, bool, bool) {
 	type scored struct {
 		sess    session.PeerSession
 		cand    scheduler.Candidate
@@ -498,7 +500,7 @@ func rankPeerSessions(ss []session.PeerSession, proto core.Proto) ([]routedSessi
 		}
 		st := s.Stats()
 		p, ok := activePath(st)
-		if !ok || !st.Ready {
+		if !ok || !meetsMinimum(st, minimum) {
 			for i := range st.Paths {
 				if st.Paths[i].Suspect && !st.Paths[i].Draining {
 					probing = true
