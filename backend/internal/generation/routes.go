@@ -149,6 +149,27 @@ func (t *routeTable) transition(old *routeTable) bool {
 	return true
 }
 
+// members permits only a peer-set change on the same services.
+func (t *routeTable) members(old *routeTable) bool {
+	if t.entry != old.entry || !slices.Equal(t.keys, old.keys) {
+		return false
+	}
+	for id, roles := range old.roles {
+		for peer, role := range roles {
+			if next, ok := t.roles[id][peer]; ok && next != role {
+				return false
+			}
+		}
+	}
+	for i, r := range old.rules {
+		r.Peers = t.rules[i].Peers
+		if !reflect.DeepEqual(r, t.rules[i]) {
+			return false
+		}
+	}
+	return true
+}
+
 func accepts(r steering.Rule, h frame.StreamHeader) bool {
 	return !h.Path && h.Dest.IsZero() && len(h.Route) == 0 && h.TargetPort == r.TargetPort && h.Class == r.Class && slices.Contains(r.Protos, h.Proto)
 }

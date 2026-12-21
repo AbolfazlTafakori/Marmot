@@ -58,7 +58,11 @@ func TestMembershipCommitAtomic(t *testing.T) {
 		t.Fatal("setup")
 	}
 	for _, pair := range [][2]string{{"wrong", "kc"}, {"kb", "ka"}, {"kb", "kc"}} {
-		err := s.FinishMembership(ctx, "group", "x", []byte("next"), map[string]string{"c": pair[1]}, map[string]string{"b": pair[0]})
+		err := s.CommitMembership(ctx, "group", "x", []byte("next"), map[string]string{"c": pair[1]}, map[string]string{"b": pair[0]}, []byte("retire"))
+		jobs, readErr := s.Retirements(ctx)
+		if readErr != nil || err != nil && len(jobs) != 0 || err == nil && string(jobs["x"]) != "retire" {
+			t.Fatal(readErr, err, jobs)
+		}
 		keys, e := s.FleetKeys(ctx)
 		pending, pErr := s.PendingDeployment(ctx)
 		if e != nil || pErr != nil || len(keys) != 2 || keys["a"] != "ka" {

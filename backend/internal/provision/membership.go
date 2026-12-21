@@ -67,10 +67,18 @@ func (d Deployment) WithMembers(next Plan, token string, added map[string]string
 
 // ChangeMembers journals all mutations, including fresh installations, before
 // touching the first host. A detached host keeps its original state on disk.
-func (v *Inventory) ChangeMembers(ctx context.Context, d Deployment, next Plan, r MemberRemote, j interface {
+func (v *Inventory) ChangeMembers(ctx context.Context, d Deployment, next Plan, r MemberRemote, j membershipJournal) Result {
+	return v.ChangeMembersWithTraffic(ctx, d, next, r, j, "")
+}
+
+type membershipJournal interface {
 	Journal
 	Enrollment
-}) (result Result) {
+}
+
+// ChangeMembersWithTraffic prefers parallel generations even when the last report was idle.
+// A positive stream count rules out a restart on unsupported installations.
+func (v *Inventory) ChangeMembersWithTraffic(ctx context.Context, d Deployment, next Plan, r MemberRemote, j membershipJournal, busy string) (result Result) {
 	op := Operation{Before: d, Token: rand.Text(), Target: d.Digest, Next: &next}
 	result.Stage = "config"
 	if !op.Valid("") || !d.Plan.MembershipChanged(next) || next.RequiresDevice() && !v.AllowDevices {
@@ -105,6 +113,41 @@ func (v *Inventory) ChangeMembers(ctx context.Context, d Deployment, next Plan, 
 		if r.Check(ctx, h) != nil {
 			return
 		}
+	}
+	g, supported := r.(generationRemote)
+	if supported && d.Plan.liveMembers(next) {
+		live, err := generationSupport(ctx, g, &op)
+		if err != nil {
+			return
+		}
+		if live {
+			for _, h := range d.Order() {
+				if _, err = g.step(ctx, h, op, "probe-members", nil); errors.Is(err, errLegacy) {
+					live = false
+					break
+				} else if err != nil {
+					return
+				}
+			}
+		}
+		if live {
+			current := d.Slot
+			if d.Alternate {
+				current = 1
+			}
+			for i := 0; i < op.limit; i++ {
+				if i != current && op.used.Bit(i) == 0 && next.available(i) {
+					op.Live, op.Slot = true, i
+					break
+				}
+			}
+			if !op.Live {
+				return Result{Stage: "drain"}
+			}
+		}
+	}
+	if !op.Live && busy != "" {
+		return Result{Stage: "drain", Host: busy}
 	}
 	if j.Begin(ctx, op) != nil {
 		return
@@ -150,9 +193,33 @@ func (v *Inventory) ChangeMembers(ctx context.Context, d Deployment, next Plan, 
 		return
 	}
 	result.Stage = "config"
-	data, err := payloadsAt(updated, 0)
+	data, err := payloadsAt(updated, op.Slot)
 	if err != nil {
 		return
+	}
+	if op.Live {
+		updated.Slot, updated.Alternate = op.Slot, op.Slot == 1
+		var retained []Host
+		for _, h := range updated.Order() {
+			if d.Plan.has(h.ID) {
+				retained = append(retained, h)
+				continue
+			}
+			result.Host = h.ID
+			if r.Bundle(ctx, h, op.Token, data[h.ID]) != nil {
+				return
+			}
+		}
+		roll := generationRollout{op: op, deployment: updated, retained: retained, retired: retired, payloads: data}
+		roll.startFresh = func() Result {
+			for _, h := range updated.Order() {
+				if !d.Plan.has(h.ID) && r.Start(ctx, h, op.Token) != nil {
+					return Result{Stage: "start", Host: h.ID}
+				}
+			}
+			return Result{Stage: "ready"}
+		}
+		return roll.run(ctx, g, j, &touched)
 	}
 	result.Stage = "stage"
 	for _, h := range updated.Order() {
@@ -175,6 +242,27 @@ func (v *Inventory) ChangeMembers(ctx context.Context, d Deployment, next Plan, 
 		}
 	}
 	return updated.activateAndVerify(ctx, membershipRemote{r}, j, op)
+}
+
+// Retire is forward-only. A committed removal must never invoke Restore.
+func (op Operation) Retire(ctx context.Context, self string, r MemberRemote) (bool, error) {
+	if !op.Live || op.Next == nil || !op.Valid(self) || !op.Before.Plan.MembershipChanged(*op.Next) {
+		return false, errors.New("invalid retirement")
+	}
+	done := true
+	var failures error
+	for _, h := range op.Before.Order() {
+		if op.Next.has(h.ID) {
+			continue
+		}
+		if err := r.Detach(ctx, h, op); err != nil {
+			done = false
+			if !errors.Is(err, errDrain) {
+				failures = errors.Join(failures, err)
+			}
+		}
+	}
+	return done, failures
 }
 
 func containsKey(keys map[string]string, key string) bool {

@@ -50,7 +50,7 @@ func Command(args []string) error {
 		req.Action = "slots"
 		req.Extended = true
 	}
-	if req.Action == "stage" || req.Action == "reshape" || req.Action == "recover" {
+	if req.Action == "stage" || req.Action == "members" || req.Action == "reshape" || req.Action == "recover" {
 		dir := "next-" + req.Token
 		binary := "candidate-" + req.Token
 		if req.Action == "recover" {
@@ -163,6 +163,7 @@ type supervisor struct {
 	routes        *routeTable
 	draining      []*worker
 	book          ledger
+	paused        bool
 	base          string
 	mu            sync.RWMutex // a writer waits for the OPEN handshake, never the lifetime of a stream
 	active, other *worker
@@ -191,6 +192,9 @@ func (s *supervisor) ramp(w *worker, share uint64) {
 func (s *supervisor) Open(ctx context.Context, r steering.Rule, h frame.StreamHeader) (session.Stream, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	if s.paused {
+		return nil, errUnavailable
+	}
 	w := s.pick()
 	if w == nil {
 		return nil, errUnavailable
@@ -227,13 +231,27 @@ func (s *supervisor) Open(ctx context.Context, r steering.Rule, h frame.StreamHe
 	return c, nil
 }
 
-func (s *supervisor) launch(token, bin string, raw, assets []byte, reshape bool) (*worker, error) {
+func (s *supervisor) launch(token, bin string, raw, assets []byte, action string) (*worker, error) {
 	loaded, err := config.Parse(raw)
 	if err != nil || slotOf(raw) < 0 {
 		return nil, errUnavailable
 	}
 	routes, err := compileRoutes(loaded.Config)
-	if err != nil || (!reshape && !routes.contains(s.routes)) || (reshape && !routes.transition(s.routes)) {
+	if err != nil {
+		return nil, err
+	}
+	compatible := false
+	switch action {
+	case "members":
+		compatible = routes.members(s.routes)
+	case "recover":
+		compatible = routes.transition(s.routes) || routes.members(s.routes)
+	case "reshape":
+		compatible = routes.transition(s.routes)
+	default:
+		compatible = routes.contains(s.routes)
+	}
+	if !compatible {
 		return nil, errUnavailable
 	}
 	dir, err := os.MkdirTemp(".", ".plane-")
@@ -314,6 +332,16 @@ func (s *supervisor) change(q request) bool {
 		return false
 	}
 	switch q.Action {
+	case "supports-members":
+		return true
+	case "pause-members", "resume-members":
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.active.token != q.Token {
+			return false
+		}
+		s.paused = q.Action == "pause-members"
+		return true
 	case "idle":
 		// Reap retired generations only when their streams are already gone.
 		// Never grant a reservation during an uncommitted switch.
@@ -322,7 +350,7 @@ func (s *supervisor) change(q request) bool {
 		}
 		s.draining = slices.DeleteFunc(s.draining, reap)
 		return len(s.draining) == 0 && s.active.command('i')
-	case "stage", "reshape":
+	case "stage", "reshape", "members":
 		slot := slotOf(q.Config)
 		if slot < 0 || s.active.token == q.Token || s.occupied().Bit(slot) != 0 {
 			return false
@@ -334,7 +362,7 @@ func (s *supervisor) change(q request) bool {
 			s.draining = append(s.draining, s.other)
 			s.other = nil
 		}
-		w, e := s.launch(q.Token, "candidate-"+q.Token, q.Config, q.Assets, q.Action == "reshape")
+		w, e := s.launch(q.Token, "candidate-"+q.Token, q.Config, q.Assets, q.Action)
 		if e != nil {
 			return false
 		}
@@ -348,7 +376,7 @@ func (s *supervisor) change(q request) bool {
 			return s.active.command('a')
 		}
 		if q.Action == "recover" && s.other == nil {
-			w, e := s.launch(q.Token, "marmot", q.Config, q.Assets, true)
+			w, e := s.launch(q.Token, "marmot", q.Config, q.Assets, q.Action)
 			if e != nil {
 				return false
 			}
@@ -395,10 +423,16 @@ func (s *supervisor) change(q request) bool {
 		}
 		if s.listeners == nil {
 			commit()
-		} else if err := s.listeners.Cutover(s.other.routes.rules, commit); err != nil {
-			s.other.command('p')
-			s.active.command('a')
-			return false
+		} else {
+			apply := s.listeners.Cutover
+			if s.other.routes.members(s.routes) && !s.other.routes.contains(s.routes) {
+				apply = s.listeners.SwitchPeers
+			}
+			if err := apply(s.other.routes.rules, commit); err != nil {
+				s.other.command('p')
+				s.active.command('a')
+				return false
+			}
 		}
 		s.retired = q.Action == "recover"
 		if s.retired && s.listeners != nil {
@@ -437,6 +471,11 @@ func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Cont
 		return e
 	}
 	s := &supervisor{base: filepath.Dir(exe), entry: routes.entry, routes: routes}
+	if _, err := os.Stat(filepath.Join(s.base, "retiring")); err == nil {
+		s.paused = true
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
 	s.book.countFile = ".worker-count"
 	token, e := os.ReadFile(filepath.Join(s.base, "current"))
 	if e != nil || !valid.Match(token) {
@@ -456,7 +495,7 @@ func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Cont
 		return e
 	}
 	defer stopKernel()
-	s.active, e = s.launch(string(token), "marmot", raw, assets, false)
+	s.active, e = s.launch(string(token), "marmot", raw, assets, "stage")
 	if e != nil {
 		return e
 	}

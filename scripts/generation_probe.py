@@ -52,7 +52,7 @@ else:
         while not Path("/tmp/release").exists():
             exchange(held)
             exchange(udp)
-            with socket.create_connection(target, timeout=timeout) as fresh:
+            with socket.create_connection((os.getenv("FRESH_HOST", target[0]), target[1]), timeout=timeout) as fresh:
                 exchange(fresh)
             count += 1
             if count == 1 or count % 10 == 0:

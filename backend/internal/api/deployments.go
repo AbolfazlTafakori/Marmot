@@ -65,6 +65,7 @@ func (p *pendingFleet) finishMembers(ctx context.Context, op provision.Operation
 	if err != nil {
 		return err
 	}
+	d.Slot, d.Alternate = op.Slot, op.Slot == 1
 	raw, err := json.Marshal(d)
 	if err != nil {
 		return err
@@ -88,7 +89,14 @@ func (p *pendingFleet) finishMembers(ctx context.Context, op provision.Operation
 			return errors.New("new identity changed")
 		}
 	}
-	if err := p.s.cfg.Store.FinishMembership(ctx, d.Plan.ID, p.token, raw, p.keys, removed); err != nil {
+	var cleanup []byte
+	if op.Live && len(removed) > 0 {
+		cleanup, err = json.Marshal(op)
+		if err != nil {
+			return err
+		}
+	}
+	if err := p.s.cfg.Store.CommitMembership(ctx, d.Plan.ID, p.token, raw, p.keys, removed, cleanup); err != nil {
 		return err
 	}
 	for id := range removed {
@@ -194,11 +202,7 @@ func (s *Server) runDeployment(w http.ResponseWriter, r *http.Request, a *authCt
 				writeError(w, 409, "unsupported", "membership management unavailable")
 				return
 			}
-			if busy != "" {
-				result = provision.Result{Stage: "drain", Host: busy}
-			} else {
-				result = v.ChangeMembers(ctx, d, *next, memberRemote, tracker)
-			}
+			result = v.ChangeMembersWithTraffic(ctx, d, *next, memberRemote, tracker, busy)
 		case next != nil:
 			result = d.ReconfigureWithTraffic(ctx, *next, configRemote, tracker, busy)
 		default:
@@ -231,6 +235,9 @@ func (s *Server) runDeployment(w http.ResponseWriter, r *http.Request, a *authCt
 		if err := s.cfg.Store.AbortDeployment(ctx, tracker.token); err != nil {
 			s.log.Error("cannot clear deployment journal", "err", err)
 		}
+	}
+	if result.Stage == "ready" && next != nil && d.Plan.MembershipChanged(*next) {
+		s.retireMembers(r.Context())
 	}
 	s.audit(r, a, action+result.Stage, p.ID+" "+result.Host)
 	for _, id := range result.Unconfirmed {
@@ -279,6 +286,9 @@ func (s *Server) recoverDeployment(ctx context.Context) error {
 	}
 	defer b.busy.Store(false)
 	data, err := s.cfg.Store.PendingDeployment(ctx)
+	if err == nil && len(data) == 0 {
+		s.retireMembers(ctx)
+	}
 	if err != nil || len(data) == 0 {
 		return err
 	}
@@ -299,6 +309,33 @@ func (s *Server) recoverDeployment(ctx context.Context) error {
 	return s.cfg.Store.AddAudit(ctx, store.AuditEntry{Admin: "system", Action: "fleet.recovered", Target: op.Before.Plan.ID})
 }
 
+func (s *Server) retireMembers(parent context.Context) {
+	r, ok := s.bootstrap.remote.(provision.MemberRemote)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(parent, 30*time.Second)
+	defer cancel()
+	jobs, err := s.cfg.Store.Retirements(ctx)
+	if err != nil {
+		s.log.Warn("cannot read retirements", "err", err)
+		return
+	}
+	for token, raw := range jobs {
+		var op provision.Operation
+		if json.Unmarshal(raw, &op) != nil || op.Token != token {
+			s.log.Warn("invalid retirement journal")
+			continue
+		}
+		done, err := op.Retire(ctx, s.cfg.Node.Config().Node.ID, r)
+		if done && err == nil {
+			err = s.cfg.Store.FinishRetirement(ctx, token)
+		}
+		if err != nil {
+			s.log.Warn("retirement pending", "group", op.Before.Plan.ID, "err", err)
+		}
+	}
+}
 func (s *Server) recoveryLoop(ctx context.Context) {
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()

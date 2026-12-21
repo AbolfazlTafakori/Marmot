@@ -122,6 +122,15 @@ func TestTransitionProtectsExistingRoutes(t *testing.T) {
 		return table
 	}
 	old, next := build(1234, true), build(5678, false)
+	changed := build(1234, true)
+	changed.roles["green"]["added"] = "exit"
+	if !changed.members(old) || changed.contains(old) || next.members(old) {
+		t.Fatal("invalid membership boundary")
+	}
+	changed.roles["green"]["first"] = "entry"
+	if changed.members(old) {
+		t.Fatal("peer role reversal accepted")
+	}
 	if next.contains(old) || !next.transition(old) || !old.transition(next) {
 		t.Fatal("cutover or rollback rejected")
 	}

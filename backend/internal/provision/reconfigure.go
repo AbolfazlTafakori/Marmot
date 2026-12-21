@@ -54,8 +54,29 @@ func (p Plan) MembershipChanged(next Plan) bool {
 	return false
 }
 
-// liveExtension keeps the deployment's transport port layout, credentials
-// and worker topology stable. Existing sockets retain their service identity.
+// liveMembers compares the persisted form so omitted optional slices survive recovery.
+func (p Plan) liveMembers(next Plan) bool {
+	if !p.MembershipChanged(next) || p.width() != next.width() {
+		return false
+	}
+	for _, old := range p.hosts() {
+		for _, h := range next.hosts() {
+			if old.ID == h.ID {
+				a, _ := json.Marshal(old)
+				b, _ := json.Marshal(h)
+				if !bytes.Equal(a, b) {
+					return false
+				}
+			}
+		}
+	}
+	p.Entries, p.Exits = next.Entries, next.Exits
+	a, _ := json.Marshal(p)
+	b, _ := json.Marshal(next)
+	return bytes.Equal(a, b)
+}
+
+// liveExtension requires the same worker topology and transport port layout.
 func (p Plan) liveExtension(next Plan) bool {
 	if p.TransportPort != next.TransportPort || p.Mode != next.Mode || !slices.Equal(p.ExtraModes, next.ExtraModes) {
 		return false

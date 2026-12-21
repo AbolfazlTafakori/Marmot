@@ -171,32 +171,63 @@ func switchGeneration(ctx context.Context, g generationRemote, j Journal, op Ope
 			result.Unconfirmed = undo(context.Background(), touched, func(c context.Context, h Host) error { return g.Restore(c, h, op) })
 		}
 	}()
+	roll := generationRollout{op: op, deployment: d, retained: nodes, binary: binary, payloads: payloads}
+	return roll.run(ctx, g, j, &touched)
+}
+
+// generationRollout shares the verification and commit barriers across upgrades,
+// service changes and membership changes. Only retained hosts have two workers.
+type generationRollout struct {
+	op                Operation
+	deployment        Deployment
+	retained, retired []Host
+	binary            []byte
+	payloads          map[string][]byte
+	startFresh        func() Result
+}
+
+func (roll generationRollout) run(ctx context.Context, g generationRemote, j Journal, touched *[]Host) (result Result) {
+	op, d := roll.op, roll.deployment
+	var e error
 	result.Stage = "upgrade"
-	for _, h := range nodes {
+	for _, h := range roll.retained {
 		result.Host = h.ID
-		touched = append(touched, h)
-		if _, e = g.step(ctx, h, op, "load-gen", binary); e != nil {
+		*touched = append(*touched, h)
+		if _, e = g.step(ctx, h, op, "load-gen", roll.binary); e != nil {
 			return
 		}
-		if _, e = g.step(ctx, h, op, "warm-gen", payloads[h.ID]); e != nil {
+		if _, e = g.step(ctx, h, op, "warm-gen", roll.payloads[h.ID]); e != nil {
 			if errors.Is(e, errDrain) {
 				result.Stage = "drain"
 			}
 			return
 		}
 	}
+	if roll.startFresh != nil {
+		if status := roll.startFresh(); status.Stage != "ready" {
+			return status
+		}
+	}
 	for _, action := range []string{"check-gen", "switch-gen"} {
 		result.Stage = "verify"
-		for _, h := range nodes {
+		for _, h := range roll.retained {
 			result.Host = h.ID
 			if _, e = g.step(ctx, h, op, action, nil); e != nil {
 				return
 			}
 		}
 	}
-	failed := make(chan string, len(nodes))
+	for _, h := range roll.retired {
+		*touched = append(*touched, h)
+		result.Host = h.ID
+		if _, e = g.step(ctx, h, op, "pause-gen", nil); e != nil {
+			return
+		}
+	}
+	all := d.Order()
+	failed := make(chan string, len(all))
 	var wg sync.WaitGroup
-	for _, h := range nodes {
+	for _, h := range all {
 		wg.Go(func() {
 			if j.Healthy(ctx, h, d) != nil {
 				failed <- h.ID
@@ -217,7 +248,7 @@ func switchGeneration(ctx context.Context, g generationRemote, j Journal, op Ope
 	// A lost cleanup acknowledgement is retried before the next staging.
 	finish, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	for _, h := range nodes {
+	for _, h := range roll.retained {
 		wg.Go(func() { _, _ = g.step(finish, h, op, "finish-gen", nil) })
 	}
 	wg.Wait()

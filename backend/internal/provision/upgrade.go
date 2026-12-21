@@ -61,7 +61,7 @@ func (op Operation) Valid(self string) bool {
 			return false
 		}
 		if op.Live {
-			return d.Plan.liveExtension(*op.Next)
+			return d.Plan.liveExtension(*op.Next) || d.Plan.liveMembers(*op.Next)
 		}
 		return op.Slot == 0
 	case op.Renew:

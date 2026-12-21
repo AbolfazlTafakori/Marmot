@@ -50,6 +50,7 @@ var migrations = []string{
 	`CREATE TABLE deployment_plans (id TEXT PRIMARY KEY, body BLOB NOT NULL);`,
 	`CREATE TABLE deployments (id TEXT PRIMARY KEY,body BLOB NOT NULL);
  CREATE TABLE deployment_pending (slot INTEGER PRIMARY KEY CHECK(slot=1),token TEXT NOT NULL UNIQUE,body BLOB NOT NULL);`,
+	`CREATE TABLE deployment_retirements(token TEXT PRIMARY KEY,body BLOB NOT NULL);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

@@ -273,6 +273,18 @@ func TestCutoverDrainRollbackAndRelease(t *testing.T) {
 	}
 	next := r
 	next.TargetPort++
+	peers := r
+	peers.Peers = append(peers.Peers, "new")
+	reject := func() { t.Fatal("unexpected commit") }
+	if s.SwitchPeers([]Rule{next}, reject) == nil || s.Cutover([]Rule{peers}, reject) == nil || s.SwitchPeers(nil, reject) == nil {
+		t.Fatal("admitted incompatible update")
+	}
+	if err := s.SwitchPeers([]Rule{peers}, func() { commits++ }); err != nil || commits != 1 {
+		t.Fatal(err)
+	}
+	if err := s.SwitchPeers([]Rule{r}, func() { commits++ }); err != nil || commits != 2 {
+		t.Fatal(err)
+	}
 	apply(next)
 	fresh := dialEcho(t, r.Port, "second")
 	if o.last().TargetPort != next.TargetPort {

@@ -158,7 +158,7 @@ func (s *Steering) Update(rules []Rule) error {
 func (s *Steering) Extend(rules []Rule, commit func()) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.transitionLocked(rules, false, commit)
+	return s.transitionLocked(rules, false, false, commit)
 }
 
 // Cutover installs compatible target changes and closes admission on
@@ -166,10 +166,17 @@ func (s *Steering) Extend(rules []Rule, commit func()) error {
 func (s *Steering) Cutover(rules []Rule, commit func()) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.transitionLocked(rules, true, commit)
+	return s.transitionLocked(rules, true, false, commit)
 }
 
-func (s *Steering) transitionLocked(rules []Rule, cutover bool, commit func()) error {
+// SwitchPeers updates only the admitted peers. Existing UDP flows keep their stream.
+func (s *Steering) SwitchPeers(rules []Rule, commit func()) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.transitionLocked(rules, false, true, commit)
+}
+
+func (s *Steering) transitionLocked(rules []Rule, cutover, members bool, commit func()) error {
 	want := make(map[portKey]Rule, len(rules))
 	added := make([]Rule, 0)
 	for _, r := range rules {
@@ -180,6 +187,9 @@ func (s *Steering) transitionLocked(rules []Rule, cutover bool, commit func()) e
 		want[k] = r
 		if current := s.ports[k]; current != nil {
 			prev := current.rule()
+			if members {
+				prev.Peers = r.Peers
+			}
 			if cutover {
 				prev.TargetPort = r.TargetPort
 			}
@@ -187,6 +197,9 @@ func (s *Steering) transitionLocked(rules []Rule, cutover bool, commit func()) e
 				return errors.New("steering: socket ownership conflict")
 			}
 		} else {
+			if members {
+				return errors.New("steering: unknown member socket")
+			}
 			added = append(added, r)
 		}
 	}
@@ -212,7 +225,7 @@ func (s *Steering) transitionLocked(rules []Rule, cutover bool, commit func()) e
 	for k, p := range s.ports {
 		r, keep := want[k]
 		if keep {
-			if p.rule().TargetPort != r.TargetPort {
+			if old := p.rule(); old.TargetPort != r.TargetPort || !slices.Equal(old.Peers, r.Peers) {
 				p.setRule(r)
 			}
 			p.retired.Store(false)

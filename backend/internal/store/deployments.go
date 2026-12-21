@@ -8,7 +8,21 @@ import (
 
 // Deployments returns committed group snapshots, independent of editable plans.
 func (s *Store) Deployments(ctx context.Context) (map[string][]byte, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id,body FROM deployments ORDER BY id")
+	return s.deploymentRows(ctx, "SELECT id,body FROM deployments ORDER BY id")
+}
+
+// Retirements lists committed removals still awaiting a safe remote shutdown.
+func (s *Store) Retirements(ctx context.Context) (map[string][]byte, error) {
+	return s.deploymentRows(ctx, "SELECT token,body FROM deployment_retirements")
+}
+
+// FinishRetirement acknowledges all archived hosts for one operation.
+func (s *Store) FinishRetirement(ctx context.Context, token string) error {
+	_, err := s.db.ExecContext(ctx, "DELETE FROM deployment_retirements WHERE token=?", token)
+	return err
+}
+func (s *Store) deploymentRows(ctx context.Context, query string) (map[string][]byte, error) {
+	rows, err := s.db.QueryContext(ctx, query)
 	if err != nil {
 		return nil, err
 	}
@@ -57,6 +71,11 @@ func (s *Store) FinishDeployment(ctx context.Context, id, token string, body []b
 // FinishMembership revokes pinned identities in the same transaction that
 // admits new members and commits the replacement snapshot.
 func (s *Store) FinishMembership(ctx context.Context, id, token string, body []byte, keys, removed map[string]string) error {
+	return s.CommitMembership(ctx, id, token, body, keys, removed, nil)
+}
+
+// CommitMembership persists the optional drain job atomically with the new identities.
+func (s *Store) CommitMembership(ctx context.Context, id, token string, body []byte, keys, removed map[string]string, cleanup []byte) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, "DELETE FROM deployment_pending WHERE token=?", token)
 		if err != nil {
@@ -68,6 +87,11 @@ func (s *Store) FinishMembership(ctx context.Context, id, token string, body []b
 		}
 		if n != 1 {
 			return ErrNotFound
+		}
+		if len(cleanup) > 0 {
+			if _, err = tx.ExecContext(ctx, "INSERT INTO deployment_retirements(token,body) VALUES(?,?)", token, cleanup); err != nil {
+				return err
+			}
 		}
 		for node, key := range removed {
 			r, e := tx.ExecContext(ctx, "DELETE FROM fleet_nodes WHERE id=? AND public_key=?", node, key)

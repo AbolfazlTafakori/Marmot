@@ -42,11 +42,16 @@ healthy() {
     return 1
 }
 case "$op" in
-detach|reattach|probe-gen|load-gen|warm-gen|check-gen|switch-gen|finish-gen|revert-gen|inspect|replace|restore|expiry|stage-cert|activate-cert|restore-cert)
+pause-gen|resume-gen|probe-members|detach|reattach|probe-gen|load-gen|warm-gen|check-gen|switch-gen|finish-gen|revert-gen|inspect|replace|restore|expiry|stage-cert|activate-cert|restore-cert)
     install_id='@INSTALL@'
     old='@OLD@'
     target='@TARGET@'
     archive="$dir.detached-$run"
+    if test "$op" = detach && test -d "$archive"; then
+        test "$(cat "$archive/attempt")" = "$install_id"
+        test -f "$archive/detach-$run"
+        exit 0
+    fi
     if test "$op" = reattach && test -d "$archive"; then
         test ! -e "$dir"
         test "$(cat "$archive/attempt")" = "$install_id"
@@ -61,6 +66,11 @@ detach|reattach|probe-gen|load-gen|warm-gen|check-gen|switch-gen|finish-gen|reve
         systemctl enable --now marmot-fleet.service
         healthy 20
         rm -- "detach-$run"
+        exit 0
+    fi
+    if test "$op" = detach && test -f "$dir/detach-$run" && ! test -e "$unit"; then
+        systemctl daemon-reload
+        mv -T "$dir" "$archive"
         exit 0
     fi
     test "$unit" -ef "$unit.$install_id"
@@ -82,11 +92,29 @@ detach|reattach|probe-gen|load-gen|warm-gen|check-gen|switch-gen|finish-gen|reve
     next="next-$run"
     gen() { ./marmot generation "$state" "$1" "$2"; }
     case "$op" in
+    probe-members)
+        gen supports-members "$(cat current)" || exit 76
+        exit 0 ;;
+    pause-gen)
+        gen finish "$(cat current)"
+        (set -C; printf '%s' "$run" >"retiring-$run")
+        ln "retiring-$run" retiring
+        gen pause-members "$(cat current)"
+        exit 0 ;;
+    resume-gen)
+        if test -f retiring; then
+            test "$(cat retiring)" = "$run"
+            rm -- retiring
+        fi
+        gen resume-members "$(cat current)"
+        rm -f -- "retiring-$run"
+        exit 0 ;;
     detach)
+        if test '@ACTION@' = members; then test "$(cat retiring)" = "$run"; fi
         matches "$old" marmot
         test ! -e "$archive"
         test ! -e "$unit.d"
-        reserve_idle
+        if ! test -f "detach-$run" || systemctl is-active --quiet marmot-fleet.service; then reserve_idle; fi
         touch "detach-$run"
         systemctl disable --now marmot-fleet.service
         rm -- "$unit"

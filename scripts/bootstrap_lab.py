@@ -83,7 +83,7 @@ if 'cutover' in sys.argv:
  print('cutover',result,flush=True)
  assert result['stage']=='ready' and request('fleet/bootstrap')['plans'][0]==draft
  sys.exit(0)
-if 'membership' in sys.argv:
+if 'membership' in sys.argv or 'livemembers' in sys.argv:
  original = plan['plans'][0]
  def replace(snapshot, draft):
   result=request('fleet/bootstrap',dict(id='lab',revision=snapshot['revision'],reconfigure=draft))
@@ -95,6 +95,24 @@ if 'membership' in sys.argv:
  def keys():
   return {n['id']:n['publicKey'] for n in request('fleet')['nodes']}
  before=keys()
+ if 'livemembers' in sys.argv:
+  fresh=dict(id='fourth',ip=sys.argv[-1],sshPort=22)
+  if 'entryadd' in sys.argv:
+   replace(plan,dict(original,entries=original['entries']+[fresh]))
+   assert before.items()<=keys().items()
+   sys.exit(0)
+  if 'entryremove' in sys.argv:
+   replace(plan,dict(original,entries=original['entries'][:1]))
+   assert keys()=={i:k for i,k in before.items() if i!='fourth'}
+   sys.exit(0)
+  expanded=replace(plan,dict(original,exits=original['exits']+[fresh]))
+  added=keys()
+  assert added.keys()==before.keys()|{'fourth'} and before.items()<=added.items()
+  print('live add verified',flush=True)
+  replace(expanded,dict(original,exits=[fresh]))
+  assert keys()=={i:added[i] for i in ('entry','fourth')}
+  print('live removal verified',flush=True)
+  sys.exit(0)
  reduced=replace(plan,dict(original,exits=original['exits'][:1]))
  assert keys()=={i:k for i,k in before.items() if i!='backup'}
  replace(reduced,original)
@@ -166,12 +184,12 @@ def main():
     secondary = None
     docker('network', 'create', '--internal', network)
     try:
-        for i in range(4):
+        for i in range(5 if 'livemembers' in sys.argv else 4):
             host = network + str(i)
             docker('run', '-d', '--name', host, '--pull=never', '--network', network,
                    '--entrypoint', '/bin/sleep', image if i else 'golang:1.27', '900')
             hosts.append(host)
-        control, entry, first, spare = hosts
+        control, entry, first, spare = hosts[:4]
         ips = [docker('inspect', '-f', '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}',
                       h).decode().strip() for h in hosts]
         url = 'https://' + ips[0] + ':7443'
@@ -292,7 +310,7 @@ with socket.socket(socket.AF_UNIX) as c:
             print('verified automatic rollback after controller process kill')
         shell(entry, 'touch /tmp/fail-start')
         print('injected start failure', shell(control, 'python3 /tmp/check.py ' + url + ' fail').decode())
-        for host in hosts[1:]:
+        for host in hosts[1:4]:
             shell(host, 'test ! -e /etc/systemd/system/marmot-fleet.service; '
                   'test ! -e /opt/marmot-fleet; ls /opt/marmot-fleet.failed-*/attempt >/dev/null')
         shell(entry, 'rm /tmp/fail-start')
@@ -332,6 +350,37 @@ with socket.socket(socket.AF_UNIX) as c:
                         break
                 else:
                     raise AssertionError(shell(entry, 'cat /tmp/load'))
+            if 'liveentry' in sys.argv:
+                fourth = hosts[4]
+                command = 'python3 /tmp/check.py '+url+' livemembers '
+                before = [shell(h,'cat /tmp/pid') for h in hosts[1:4]]
+                print('entry add',shell(control,command+'entryadd '+ips[4]).decode())
+                docker('exec','-d',control,'sh','-ec',
+                       'FRESH_HOST='+ips[1]+' python3 /tmp/probe.py '+ips[4]+' >/tmp/entry-flow 2>&1')
+                for _ in range(15):
+                    time.sleep(1)
+                    if shell(control,'tail -1 /tmp/entry-flow').strip().isdigit():
+                        break
+                else:
+                    raise AssertionError(shell(control,'cat /tmp/entry-flow'))
+                print('entry remove',shell(control,command+'entryremove '+ips[4]).decode())
+                assert before == [shell(h,'cat /tmp/pid') for h in hosts[1:4]]
+                shell(fourth,'test -f /opt/marmot-fleet/retiring')
+                shell(control,'! python3 /tmp/probe.py '+ips[4]+' fresh 2>/dev/null')
+                # Recovery must resume retirement, never restore this member.
+                shell(control,'kill -KILL "$(cat /tmp/panel-pid)"')
+                docker('exec','-d',control,'sh','-ec',
+                       'cd /tmp; export MARMOT_BOOTSTRAP=/tmp/plan; exec ./marmot run -config config >/tmp/restart.log 2>&1')
+                time.sleep(3)
+            elif 'livemembers' in sys.argv:
+                fourth = hosts[4]
+                shell(fourth, 'cat >/tmp/probe.py', Path(__file__).with_name('generation_probe.py').read_bytes())
+                docker('exec','-d',fourth,'python3','/tmp/probe.py','server')
+                before = [shell(h,'cat /tmp/pid') for h in hosts[1:4]]
+                print(shell(control,'python3 /tmp/check.py '+url+' livemembers '+ips[4]).decode())
+                assert shell(entry,'cat /tmp/pid') == before[0]
+                assert any(shell(h,'cat /tmp/pid 2>/dev/null || true')==pid for h,pid in zip(hosts[2:4],before[1:]))
+                shell(control, 'python3 /tmp/probe.py '+ips[1]+' fresh')
             if 'cutover' in sys.argv:
                 for host in (control, first, spare):
                     shell(host, 'cat >/tmp/cut.py', Path(__file__).with_name('cutover_probe.py').read_bytes())
@@ -535,6 +584,20 @@ with socket.socket(socket.AF_UNIX) as c:
                     losses = [(line.split()[1], int(line.split()[-1])) for line in stats
                               if line.split()[-1].isdigit() and int(line.split()[-1])]
                     print('UDP socket drops', host, losses)
+            if 'livemembers' in sys.argv:
+                retired = (first,spare)
+                if 'liveentry' in sys.argv:
+                    result = shell(control,'tail -4 /tmp/entry-flow')
+                    print('retiring entry',result.decode())
+                    assert b'PASS' in result
+                    retired = (hosts[4],)
+                for _ in range(90):
+                    if all(shell(h,'test ! -e /opt/marmot-fleet && ls /opt/marmot-fleet.detached-*/attempt || true').strip() for h in retired):
+                        print('retired after drain', len(retired))
+                        shell(control,'python3 /tmp/probe.py '+ips[1]+' fresh')
+                        return
+                    time.sleep(2)
+                raise AssertionError('retirement pending')
             shell(first, 'pkill -KILL -x marmot || true')
             for _ in range(10):
                 if shell(control,'if python3 /tmp/probe.py '+ips[1]+' once 2>/dev/null; then echo ready;fi').strip():

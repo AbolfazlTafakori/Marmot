@@ -41,6 +41,9 @@ func (s SSH) command(ctx context.Context, h Host, stage, attempt string, input [
 		if op.Next != nil && op.Before.Plan.requiresCutover(*op.Next) {
 			action = "reshape"
 		}
+		if op.Live && op.Next != nil && op.Before.Plan.MembershipChanged(*op.Next) {
+			action = "members"
+		}
 		script = strings.NewReplacer("@ACTION@", action, "@WINDOW@", strconv.Itoa(int(renewalWindow.Seconds())), "@INSTALL@", op.Before.installID(h.ID), "@OLD@", op.Before.Digest, "@TARGET@", op.Target).Replace(script)
 	}
 	cmd := exec.CommandContext(ctx, "/usr/bin/ssh", //nolint:gosec // Validated inventory, pinned trusted host and fixed operations.
@@ -83,6 +86,10 @@ func (s SSH) Replace(ctx context.Context, h Host, op Operation, raw []byte) erro
 
 // Restore reverts only an interrupted switch with the matching token.
 func (s SSH) Restore(ctx context.Context, h Host, op Operation) error {
+	if op.Live && op.Next != nil && !op.Next.has(h.ID) {
+		_, err := s.step(ctx, h, op, "resume-gen", nil)
+		return err
+	}
 	if op.Live {
 		_, err := s.command(ctx, h, "revert-gen", op.Token, nil, op)
 		return err
