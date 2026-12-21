@@ -1,4 +1,5 @@
 """Bounded load for the private fleet lab. Never connects outside loopback."""
+from collections import Counter
 import os
 import socket
 import threading
@@ -25,6 +26,8 @@ class Pressure:
         self.stop = threading.Event()
         self.pool = ThreadPoolExecutor(max_workers=clients)
         self.rounds = [0] * clients
+        # One writer per histogram. Merge only after all clients stop.
+        self.fresh_ms = [Counter() for _ in range(clients)]
         self.jobs = [self.pool.submit(self.client, i) for i in range(clients)]
 
     def client(self, i):
@@ -39,10 +42,12 @@ class Pressure:
                     exchange(held, 8192)
                     phase = "held-udp"
                     exchange(udp, 512)
+                    opened = time.monotonic()
                     phase = "new-connect"
                     with socket.create_connection(self.target, 12) as fresh:
                         phase = "new-echo"
                         exchange(fresh, 1024)
+                        self.fresh_ms[i][round((time.monotonic() - opened) * 1000)] += 1
                 except (OSError, ValueError) as exc:
                     print("QA FLOW FAILURE", phase, i, self.rounds[i],
                           round((time.monotonic() - start) * 1000), type(exc).__name__,
@@ -68,6 +73,17 @@ class Pressure:
     def finish(self, report=True):
         self.stop.set()
         self.pool.shutdown()
+        samples = Counter()
+        for hist in self.fresh_ms:
+            samples.update(hist)
+        if samples:
+            total = sum(samples.values())
+            covered = 0
+            for ms in sorted(samples):
+                covered += samples[ms]
+                if covered * 100 >= 95 * total:
+                    print("QA NEW TCP MS", total, "p95", ms, "max", max(samples), flush=True)
+                    break
         if not report:
             return
         worst = max(job.result() for job in self.jobs)

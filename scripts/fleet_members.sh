@@ -55,7 +55,7 @@ while IFS= read -r mode <&3; do
     echo "QA START $mode"
     if check_pair; then echo "QA PASS $mode"; else
         echo "QA FAIL $mode"
-        journalctl -u marmot-left --no-pager -o cat -g 'fleet open' -n 20
+        journalctl -u marmot-left --no-pager -o cat -g 'fleet open' -n 20 || true
         journalctl -u marmot-left -u marmot-right -u marmot-extra -n 35 --no-pager -o cat
     fi
     systemctl stop marmot-left marmot-right marmot-extra || true
