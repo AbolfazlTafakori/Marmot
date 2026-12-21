@@ -133,11 +133,18 @@ func (n *Node) openStream(ctx context.Context, allowed []core.NodeID, h frame.St
 	// Only wait for an existing, allowed session probing a suspect path.
 	// No OPEN has been sent yet. Recheck all policies on each fresh snapshot.
 	candidates, probing := n.routeSessionsScoped(opts.tunnelID, allowed, h.Proto, h.Class, svcKeyName)
-	for delay := 5 * time.Millisecond; probing && delay <= 80*time.Millisecond; delay *= 2 {
+	// Do not renew the budget on each snapshot. A healthy alternative
+	// skips the wait entirely, even if other sessions are probing.
+	until := time.Now().Add(probing)
+	for delay := 5 * time.Millisecond; probing > 0; delay = min(160*time.Millisecond, delay*2) {
+		left := time.Until(until)
+		if left <= 0 {
+			break
+		}
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-time.After(delay):
+		case <-time.After(min(delay, left)):
 		}
 		candidates, probing = n.routeSessionsScoped(opts.tunnelID, allowed, h.Proto, h.Class, svcKeyName)
 	}
@@ -317,11 +324,11 @@ func (n *Node) routeSessions(allowed []core.NodeID, proto core.Proto, class core
 	return routes
 }
 
-func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, proto core.Proto, class core.Class, svcName string) ([]routedSession, bool) {
+func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, proto core.Proto, class core.Class, svcName string) ([]routedSession, time.Duration) {
 	n.mu.RLock()
 	if !n.running {
 		n.mu.RUnlock()
-		return nil, false
+		return nil, 0
 	}
 	var (
 		linksMap   map[core.NodeID]*peerLink
@@ -335,7 +342,7 @@ func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, 
 		tr = n.tunnels[tunnelID]
 		if tr == nil || !tr.enabled {
 			n.mu.RUnlock()
-			return nil, false
+			return nil, 0
 		}
 		linksMap = tr.links
 		minimum = tr.memberMinimum
@@ -396,10 +403,10 @@ func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, 
 	}
 	groups := make([]peerGroup, 0, len(byPeer))
 	cands := make([]scheduler.Candidate, 0, len(byPeer))
-	var probing bool
+	var probing time.Duration
 	for id, ss := range byPeer {
 		ranked, bestCand, ok, suspect := rankPeerSessions(ss, proto, minimum[id])
-		probing = probing || suspect
+		probing = max(probing, suspect)
 		if !ok {
 			continue
 		}
@@ -456,7 +463,10 @@ func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, 
 			out = append(out, groups[i].sessions[1:]...)
 		}
 	}
-	return out, probing && len(cands) == 0
+	if len(cands) != 0 {
+		return out, 0
+	}
+	return out, probing
 }
 
 type routeScope struct {
@@ -479,11 +489,21 @@ func (n *Node) hysteresisSelect(scope routeScope, cands []scheduler.Candidate) c
 	return sel.Select(cands)
 }
 
+func probeRecoveryBudget(p session.PathInfo) time.Duration {
+	const normal = 155 * time.Millisecond
+	if p.Meta.Transport != "managed-tcp" {
+		return normal
+	}
+	// Include one measured round trip through the outer carrier and
+	// its jitter. A cold managed link may still be awaiting its first ACK.
+	return min(2*time.Second, max(500*time.Millisecond, p.RTT+4*p.RTTVar))
+}
+
 // rankPeerSessions filters to live, ready, proto-capable sessions for a peer
 // and orders them: direct ready before relayed ready, outbound before inbound,
 // lower RTT, then newest Started(). Unready sessions are excluded from new
 // stream selection (they keep their resume_timeout window for existing streams).
-func rankPeerSessions(ss []session.PeerSession, proto core.Proto, minimum int) ([]routedSession, scheduler.Candidate, bool, bool) {
+func rankPeerSessions(ss []session.PeerSession, proto core.Proto, minimum int) ([]routedSession, scheduler.Candidate, bool, time.Duration) {
 	type scored struct {
 		sess    session.PeerSession
 		cand    scheduler.Candidate
@@ -492,7 +512,7 @@ func rankPeerSessions(ss []session.PeerSession, proto core.Proto, minimum int) (
 		out     bool
 		started time.Time
 	}
-	var probing bool
+	var probing time.Duration
 	var ready []scored
 	for _, s := range ss {
 		if !live(s) || (proto == core.ProtoUDP && s.Caps()&crypto.CapUDP == 0) {
@@ -503,8 +523,7 @@ func rankPeerSessions(ss []session.PeerSession, proto core.Proto, minimum int) (
 		if !ok || !meetsMinimum(st, minimum) {
 			for i := range st.Paths {
 				if st.Paths[i].Suspect && !st.Paths[i].Draining {
-					probing = true
-					break
+					probing = max(probing, probeRecoveryBudget(st.Paths[i]))
 				}
 			}
 			continue
@@ -570,5 +589,5 @@ func rankPeerSessions(ss []session.PeerSession, proto core.Proto, minimum int) (
 	for i := range ready {
 		ranked[i] = routedSession{sess: ready[i].sess, rtt: ready[i].rtt}
 	}
-	return ranked, ready[0].cand, true, false
+	return ranked, ready[0].cand, true, 0
 }

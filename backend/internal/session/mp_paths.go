@@ -43,7 +43,7 @@ func (s *MPSession) attachPath(conn transport.Conn, keys crypto.CipherPair, meta
 	}
 	// Avoid blocking ACKs behind a full initial window on an unmeasured TCP path.
 	if !datagram {
-		p.cwnd = minCwnd
+		p.cwnd = p.windowFloor()
 	}
 	p.needProbe = true // measure RTT at once
 	p.rotatePending, p.rotateFloor = floor > 0, floor
@@ -54,6 +54,7 @@ func (s *MPSession) attachPath(conn transport.Conn, keys crypto.CipherPair, meta
 		s.resumeTimer = nil
 	}
 	s.reorderLocked()
+	s.recoverFallbackLocked(p)
 	s.wg.Add(2)
 	s.mu.Unlock()
 

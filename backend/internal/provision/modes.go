@@ -160,7 +160,13 @@ func (p Plan) pair(a, b *layout, f serviceprofile.Family, link *binding, outer, 
 		if p.Mode == "tun" {
 			x.Mode, y.Mode = "direct-tls", "direct-tls"
 		}
-		if p.Mode == "direct-masque" {
+		if x.Mode == "direct-tls" {
+			// This private point-to-point link carries managed TCP only.
+			// TLS frames a byte stream, so the outer TCP stack segments
+			// to its own MSS. Avoid a TUN syscall and a TLS record per
+			// Ethernet-sized fragment on both sides of the link.
+			x.MTU, y.MTU = 9000, 9000
+		} else if p.Mode == "direct-masque" {
 			x.MTU, y.MTU = 1100, 1100
 		}
 	case serviceprofile.AWG:

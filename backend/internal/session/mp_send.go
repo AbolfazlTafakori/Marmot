@@ -224,10 +224,19 @@ func (s *MPSession) onTimersLocked(p *mpPath, now time.Time) {
 			go cb(info)
 		}
 	}
-	// Whatever is in flight here may be gone: send it again elsewhere now
-	// rather than after the path is declared dead (ADR-0013 §5).
-	s.requeueOutstandingLocked(p)
+	s.rescueOnProbeLocked(p)
 	s.wakeWriters()
+}
+
+// An ordered carrier already retransmits a stalled write. Replaying a whole
+// window into that same queue delays the probe and the ACKs behind it.
+// Keep ownership on the original path until another lane can carry it.
+func (s *MPSession) rescueOnProbeLocked(p *mpPath) {
+	if !p.datagram && !s.otherHealthyLocked(p) {
+		p.fallbackPending = true
+		return
+	}
+	s.requeueOutstandingLocked(p)
 }
 
 // Only replay recoverable frames. framesLostLocked excludes DATAGRAMs.
@@ -311,7 +320,14 @@ func (s *MPSession) buildLocked(p *mpPath, now time.Time, dst []byte) (frame.Typ
 		frames, fr = s.appendDupLocked(p, frames, fr, limit, now)
 		if s.eligibleNewLocked(p) {
 			frames, fr = s.appendDatagramsLocked(frames, fr, limit)
-			frames, fr = s.appendNewLocked(p, frames, fr, limit, now)
+			if !p.datagram && p.meta.Transport == "managed-tcp" {
+				// Bound new stream data only. Control records, repairs and
+				// indivisible datagrams still have the full record budget.
+				limit = min(limit, max(4096, p.cwnd-p.inflight))
+			}
+			if len(frames) < limit {
+				frames, fr = s.appendNewLocked(p, frames, fr, limit, now)
+			}
 		}
 	}
 	eliciting := len(fr) > 0

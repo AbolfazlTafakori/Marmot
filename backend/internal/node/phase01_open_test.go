@@ -595,6 +595,7 @@ type probingSession struct {
 	*fakePeerSession
 	snapshots atomic.Int32
 	recoverAt int32
+	managed   bool
 }
 
 func (s *probingSession) Stats() session.ConnStats {
@@ -603,11 +604,15 @@ func (s *probingSession) Stats() session.ConnStats {
 	}
 	st := unreadyDirectStats()
 	st.Paths[0].Suspect = true
+	if s.managed {
+		st.Paths[0].Meta.Transport = "managed-tcp"
+		st.Paths[0].RTT = 600 * time.Millisecond
+	}
 	return st
 }
 
 func TestWaitBeforeOpenOnly(t *testing.T) {
-	for _, mode := range []string{"recover", "deadline", "permanent", "excluded"} {
+	for _, mode := range []string{"recover", "managed", "deadline", "permanent", "excluded"} {
 		t.Run(mode, func(t *testing.T) {
 			var opens atomic.Int32
 			s := &probingSession{fakePeerSession: &fakePeerSession{peer: "p", role: session.Initiator, done: make(chan struct{}), openFunc: func(context.Context, frame.StreamHeader) (session.Stream, error) {
@@ -617,13 +622,14 @@ func TestWaitBeforeOpenOnly(t *testing.T) {
 			n := newRoutingTestNode(map[core.NodeID]*peerLink{"p": linkWithSession(s)}, map[core.NodeID]int{"p": 1}, 7)
 			timeout := time.Second
 			peers := []core.NodeID{"p"}
-			if mode == "recover" {
+			switch mode {
+			case "recover":
 				s.recoverAt = 3
-			}
-			if mode == "deadline" {
+			case "managed":
+				s.managed, s.recoverAt = true, 7
+			case "deadline":
 				timeout = time.Millisecond
-			}
-			if mode == "excluded" {
+			case "excluded":
 				peers = []core.NodeID{"other"}
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), timeout)
@@ -632,7 +638,7 @@ func TestWaitBeforeOpenOnly(t *testing.T) {
 			if st != nil {
 				defer st.Close()
 			}
-			if mode == "recover" {
+			if mode == "recover" || mode == "managed" {
 				if err != nil || opens.Load() != 1 || st == nil {
 					t.Fatalf("recovery: opens=%d err=%v", opens.Load(), err)
 				}

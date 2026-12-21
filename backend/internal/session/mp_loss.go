@@ -54,6 +54,11 @@ func (s *MPSession) onAckLocked(p *mpPath, f *frame.Frame, now time.Time) error 
 	p.ptoCount = 0
 	p.lastPTO = time.Time{}
 	p.lastProgress = now
+	// A healthy lane may have been window-limited at another lane's PTO.
+	// Its first ACK that frees space is also a recovery opportunity.
+	if !p.suspect && p.healthy() && p.hasRoom() {
+		s.recoverFallbackLocked(p)
+	}
 	if p.suspect {
 		p.suspect = false
 		p.fallbackPending = false

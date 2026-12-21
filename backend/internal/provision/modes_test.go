@@ -1,6 +1,7 @@
 package provision
 
 import (
+	"encoding/json"
 	"fmt"
 	"testing"
 
@@ -49,6 +50,21 @@ func TestEveryFleetMode(t *testing.T) {
 			}
 			for _, h := range p.hosts() {
 				l := layouts[h.ID]
+				if serviceprofile.FamilyFor(mode) == serviceprofile.Tunnel {
+					want := 9000
+					if mode == "direct-masque" {
+						want = 1100
+					}
+					for _, unit := range l.units {
+						var profile serviceprofile.Profile
+						if err := json.Unmarshal(l.files[unit+".json"], &profile); err != nil {
+							t.Fatal(err)
+						}
+						if profile.MTU != want {
+							t.Fatalf("%s %s: MTU %d, want %d", h.ID, unit, profile.MTU, want)
+						}
+					}
+				}
 				_, err := p.render(h, keys, l)
 				if err != nil {
 					t.Fatal(h.ID, err)

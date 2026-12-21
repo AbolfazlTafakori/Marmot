@@ -90,7 +90,7 @@ receive-gen|end-handoff|pause-gen|resume-gen|probe-members|detach|reattach|probe
         fi
     }
     next="next-$run"
-    gen() { ./marmot generation "$state" "$1" "$2"; }
+    gen() { GOMAXPROCS=1 nice -n 10 ./marmot generation "$state" "$1" "$2"; }
     case "$op" in
     receive-gen)
         gen receive "$run"
@@ -404,7 +404,8 @@ if [ ! -f identity.key ]; then
     install -m 600 "$CREDENTIALS_DIRECTORY/identity.key" identity.key
 fi
 if [ ! -e .initialized ]; then
-    /opt/marmot-fleet/marmot admin create -config node.toml -username owner -must-change <"$CREDENTIALS_DIRECTORY/initial.password"
+    # Keep one-time credential setup behind active data-plane work.
+    nice -n 10 /opt/marmot-fleet/marmot admin create -config node.toml -username owner -must-change <"$CREDENTIALS_DIRECTORY/initial.password"
     touch .initialized
 fi
 INIT

@@ -127,7 +127,7 @@ func newMPSession(cfg ConnConfig, role Role, id crypto.SessionID, peer core.Node
 	s.fecEnc.SetParams(cfg.FECData, cfg.FECParity)
 	s.wakeList.Store(&[]*mpPath{})
 	s.wg.Add(1)
-	go s.housekeeping()
+	go s.housekeeping(watchdogInterval(cfg))
 	return s
 }
 

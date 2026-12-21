@@ -4,17 +4,21 @@ import (
 	"time"
 )
 
-// timerTick is how often housekeeping runs the loss and probe timers of
-// every path. A path's writer runs them too, but it may sit in a write
-// that a blackholed TCP path never completes.
+// Writers arm exact loss and probe deadlines. Housekeeping is a safety
+// net for blocked writes. Avoid waking every idle generation 100 times
+// per second when its probe and silence budgets are much longer.
 const timerTick = 10 * time.Millisecond
+
+func watchdogInterval(cfg ConnConfig) time.Duration {
+	return max(timerTick, min(cfg.ProbeInterval/8, cfg.DeadAfter/32, 50*time.Millisecond))
+}
 
 // housekeeping runs path timers, drops paths that stopped making
 // progress, samples loss, re-ranks paths and frees streams whose peer went
 // quiet. It does no I/O, so a path whose writes hang is still noticed.
-func (s *MPSession) housekeeping() {
+func (s *MPSession) housekeeping(interval time.Duration) {
 	defer s.wg.Done()
-	t := time.NewTicker(timerTick)
+	t := time.NewTicker(interval)
 	defer t.Stop()
 	lastSample := time.Now()
 	lastScan := lastSample
@@ -64,9 +68,6 @@ func (s *MPSession) watchdogExpiredLocked(p *mpPath, now time.Time, gap time.Dur
 	// A single reader can also be starved during rotation. Probe every
 	// stalled path once, with extra time only after delayed local scans.
 	grace := max(2*timerTick, s.cfg.ProbeInterval)
-	if gap >= max(3*timerTick, s.cfg.DeadAfter/4) {
-		grace *= 2
-	}
 	// A busy ordered stream can have a probe behind an entire window of
 	// data and ACKs. Allow it to drain once, without delaying retransmits
 	// or changing the probe deadline used to route around a failed path.
@@ -78,6 +79,15 @@ func (s *MPSession) watchdogExpiredLocked(p *mpPath, now time.Time, gap time.Dur
 		if !p.anyAcked || p.elicitCount > 1 || p.pto() > s.cfg.DeadAfter/2 {
 			grace = max(grace, min(2*s.cfg.DeadAfter, max(s.cfg.DeadAfter, 2*p.pto()), time.Second))
 		}
+		// If all ordered paths stall together, a delayed scheduler or a
+		// measured long round trip is weak evidence of a dead peer. Keep
+		// the last carrier for one bounded probe without delaying routing.
+		if !s.otherHealthyLocked(p) && p.anyAcked && p.elicitCount > 0 {
+			grace = max(grace, min(s.cfg.DeadAfter, max(2*gap, p.pto())))
+		}
+	}
+	if gap >= max(3*timerTick, s.cfg.DeadAfter/4) {
+		grace = max(grace, min(2*s.cfg.ProbeInterval, 250*time.Millisecond))
 	}
 	p.watchdogRetry = now.Add(grace)
 	p.needProbe = true
