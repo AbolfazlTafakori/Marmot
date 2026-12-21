@@ -29,7 +29,7 @@ const (
 var errDuplicatePath = errors.New("session: duplicate path id")
 
 // MPSession is session v2: a multipath packet session with its own stream
-// layer (ADR-0013, spec §11). Every healthy path carries packets; lost
+// layer (ADR-0013, spec Â§11). Every healthy path carries packets; lost
 // frames are resent on another path; datagram paths add FEC.
 type MPSession struct {
 	trial    laneTrial
@@ -56,7 +56,7 @@ type MPSession struct {
 	peerOpen   int
 	acceptQ    chan *mpStream
 
-	sendQ, vipQ              []*mpStream // streams with bytes never sent
+	sendQ, vipQ, openQ       []*mpStream // streams with bytes never sent
 	retxQ                    []*mpStream // streams with lost bytes
 	ctrlQ                    []ctrlItem
 	dupQ                     []dupItem
@@ -357,6 +357,7 @@ func (s *MPSession) OpenStream(ctx context.Context, h frame.StreamHeader) (Strea
 	}
 	st := newMPStream(s, s.nextID, true)
 	st.vip = h.Class == core.ClassVIP
+	st.openEnd = uint64(len(hdr))
 	s.nextID += 2
 	s.streams[st.id] = st
 	s.mu.Unlock()
@@ -389,10 +390,11 @@ func (s *MPSession) AcceptStream(ctx context.Context) (Stream, frame.StreamHeade
 	_ = st.SetReadDeadline(time.Time{})
 	if err != nil {
 		st.reset(0)
-		return nil, h, fmt.Errorf("read stream header: %w", err)
+		return nil, h, fmt.Errorf("%w: %w", errStreamHeader, err)
 	}
 	s.mu.Lock()
 	st.vip = h.Class == core.ClassVIP
+	st.openEnd = 1 // first byte is the reply code
 	s.mu.Unlock()
 	return st, h, nil
 }

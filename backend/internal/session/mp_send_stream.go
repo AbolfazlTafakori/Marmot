@@ -68,15 +68,20 @@ func (s *MPSession) appendStreamRetx(st *mpStream, b []byte, fr []sentFrame, lim
 	return b, fr
 }
 
-// appendNewLocked appends bytes never sent: VIP streams get bounded priority
-// (capped at 75% of packet room when bulk streams are also waiting) so both
-// latency-sensitive VIP and Bulk streams make continuous forward progress.
+// appendNewLocked schedules OPEN prefixes before VIP and bulk payload.
+// VIP gets up to 75% of the remaining room when bulk streams are queued.
 func (s *MPSession) appendNewLocked(p *mpPath, b []byte, fr []sentFrame, limit int, now time.Time) ([]byte, []sentFrame) {
-	queues := [...]*[]*mpStream{&s.vipQ, &s.sendQ}
+	queues := [...]*[]*mpStream{&s.openQ, &s.vipQ, &s.sendQ}
 	for qi, qp := range queues {
 		q := *qp
 		qLimit := limit
-		if qi == 0 && len(s.sendQ) > 0 {
+		opening := qi == 0
+		if opening && (len(s.sendQ) > 0 || len(s.vipQ) > 0) {
+			// A burst of OPENs can consume at most a quarter of the
+			// available record when established streams are queued.
+			qLimit = min(limit, len(b)+max(minStreamFrame, (limit-len(b))/4))
+		}
+		if qi == 1 && len(s.sendQ) > 0 {
 			// Reserve at least 25% of packet room for Bulk streams so VIP
 			// bursts cannot starve Bulk traffic (Section 4.4 / 5.3).
 			availRoom := limit - len(b)
@@ -93,6 +98,9 @@ func (s *MPSession) appendNewLocked(p *mpPath, b []byte, fr []sentFrame, limit i
 				continue
 			}
 			avail := min(st.writeOff, st.sendMax) - st.sentOff
+			if opening {
+				avail = min(avail, st.openEnd-st.sentOff)
+			}
 			n := int(min(avail, s.sendMax-s.sentNew))
 			finOnly := st.finWanted && !st.finSent && st.sentOff == st.writeOff
 			if n == 0 && !finOnly {
@@ -132,7 +140,11 @@ func (s *MPSession) appendNewLocked(p *mpPath, b []byte, fr []sentFrame, limit i
 			q[0] = nil
 			q = q[1:]
 			st.queued = false
-			if st.canSendNew() { // to the back: round-robin
+			if opening && st.sentOff >= st.openEnd {
+				// Payload may have arrived before the writer ran. Move it
+				// behind established traffic without changing stream class.
+				s.queueSendLocked(st)
+			} else if st.canSendNew() { // to the back: round-robin
 				st.queued = true
 				q = append(q, st)
 			}

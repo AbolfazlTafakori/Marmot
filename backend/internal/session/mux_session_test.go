@@ -300,3 +300,53 @@ func testAwaitReply(t *testing.T, version int) {
 		t.Fatalf("data after reply %q %v", got, err)
 	}
 }
+
+func TestAcceptNextAfterTruncatedHeader(t *testing.T) {
+	forEachVersion(t, func(t *testing.T, version int) {
+		ts := startServer(t, map[core.NodeID]ed25519.PublicKey{"a": idA.PublicKey()}, version)
+		a, err := ts.dial(t, idA, "a")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer a.Close()
+		b := ts.next(t)
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		var bad Stream
+		switch v := a.(type) {
+		case *MuxSession:
+			bad, err = v.mux.OpenStream()
+			if err != nil {
+				t.Fatal(err)
+			}
+		case *MPSession:
+			v.mu.Lock()
+			st := newMPStream(v, v.nextID, true)
+			v.nextID += 2
+			v.streams[st.id] = st
+			v.mu.Unlock()
+			bad = st
+		default:
+			t.Fatal("unknown session")
+		}
+		if _, err = bad.Write([]byte{1}); err != nil {
+			t.Fatal(err)
+		}
+		if err = bad.Close(); err != nil {
+			t.Fatal(err)
+		}
+		good, err := a.OpenStream(ctx, testHeader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer good.Close()
+		accepted, h, err := AcceptNextStream(ctx, b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer accepted.Close()
+		if h.TargetPort != testHeader.TargetPort {
+			t.Fatal(h)
+		}
+	})
+}

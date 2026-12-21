@@ -306,7 +306,7 @@ func (n *Node) serveSession(s session.PeerSession) {
 		defer n.wg.Done()
 		defer n.foldSession(s)
 		for {
-			st, h, err := s.AcceptStream(ctx)
+			st, h, err := session.AcceptNextStream(ctx, s)
 			if err != nil {
 				return
 			}

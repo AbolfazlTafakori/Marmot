@@ -12,7 +12,7 @@ type ctrlItem struct {
 }
 
 // dupItem is a range of a VIP stream sent on origin that another path
-// should send again (ADR-0013 §7).
+// should send again (ADR-0013 Â§7).
 type dupItem struct {
 	reserved []byte // bounded snapshot for a ready secondary writer
 	sid      uint32
@@ -42,9 +42,12 @@ func (s *MPSession) queueSendLocked(st *mpStream) {
 		return
 	}
 	st.queued = true
-	if st.vip {
+	switch {
+	case st.vip:
 		s.vipQ = append(s.vipQ, st)
-	} else {
+	case st.sentOff < st.openEnd && st.sentOff < st.writeOff:
+		s.openQ = append(s.openQ, st)
+	default:
 		s.sendQ = append(s.sendQ, st)
 	}
 }

@@ -13,7 +13,7 @@ import (
 // Datagrams of UDP flows (ADR-0019): when both sides keep CapDatagrams, a
 // flow's payloads travel in DATAGRAM frames that are never resent. A
 // payload too large for one packet goes on the stream, framed as in spec
-// §6.1, so the receiver reads from both.
+// Â§6.1, so the receiver reads from both.
 
 const (
 	maxDgQueue    = 256     // datagrams waiting to be sent, per session
@@ -68,10 +68,20 @@ type dgItem struct {
 
 // dgState is a v2 stream's datagram side.
 type dgState struct {
+	initOnce sync.Once
 	in       chan []byte
 	pumpOnce sync.Once
 	pumpErr  error
 	pumpDone chan struct{}
+}
+
+// A TCP stream never needs a 256-entry datagram queue. The receive
+// path can deliver a datagram before the first application read.
+func (d *dgState) init() {
+	d.initOnce.Do(func() {
+		d.in = make(chan []byte, dgRecvQueue)
+		d.pumpDone = make(chan struct{})
+	})
 }
 
 func (s *MPSession) datagramsOK() bool { return s.caps&crypto.CapDatagrams != 0 }
@@ -123,6 +133,7 @@ func (st *mpStream) readDatagram(buf []byte) (int, error) {
 	if !s.datagramsOK() {
 		return frame.ReadDatagram(st, buf)
 	}
+	st.dg.init()
 	st.dg.pumpOnce.Do(func() { go st.pumpStreamDatagrams() })
 	select {
 	case d := <-st.dg.in:
@@ -170,6 +181,7 @@ func (s *MPSession) onDatagramLocked(f *frame.Frame) {
 	if st == nil || st.readClosed || st.resetIn {
 		return
 	}
+	st.dg.init()
 	select {
 	case st.dg.in <- append([]byte(nil), f.Data...):
 		s.dgRecv++

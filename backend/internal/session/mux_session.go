@@ -17,6 +17,27 @@ import (
 	"marmot/internal/transport"
 )
 
+var errStreamHeader = errors.New("read stream header")
+
+// AcceptNextStream skips failed headers only after the offending stream
+// has been closed or reset. A cancelled OPEN must not terminate the sole
+// accept loop on an otherwise live peer session.
+func AcceptNextStream(ctx context.Context, s PeerSession) (Stream, frame.StreamHeader, error) {
+	for {
+		select {
+		case <-ctx.Done():
+			return nil, frame.StreamHeader{}, ctx.Err()
+		case <-s.Done():
+			return nil, frame.StreamHeader{}, io.EOF
+		default:
+		}
+		st, h, err := s.AcceptStream(ctx)
+		if !errors.Is(err, errStreamHeader) {
+			return st, h, err
+		}
+	}
+}
+
 // headerTimeout bounds how long an accepted stream may take to send its
 // header.
 const headerTimeout = 10 * time.Second
@@ -181,7 +202,7 @@ func (s *MuxSession) AcceptStream(ctx context.Context) (Stream, frame.StreamHead
 	_ = st.SetReadDeadline(time.Time{})
 	if err != nil {
 		_ = st.Close()
-		return nil, h, fmt.Errorf("read stream header: %w", err)
+		return nil, h, fmt.Errorf("%w: %w", errStreamHeader, err)
 	}
 	return st, h, nil
 }

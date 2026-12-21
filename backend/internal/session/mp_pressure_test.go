@@ -89,3 +89,43 @@ func TestManagedOrderedWindowAdaptsToQueue(t *testing.T) {
 		t.Fatal("direct path changed")
 	}
 }
+
+func TestOpenQueueBoundedAndPayloadDemoted(t *testing.T) {
+	s := &MPSession{sendMax: 1 << 20}
+	enqueue := func(id uint32, size, prefix int) *mpStream {
+		st := &mpStream{id: id, sbuf: newRing(4096, 4096), sendMax: 4096, writeOff: uint64(size), openEnd: uint64(prefix)}
+		st.sbuf.Write(make([]byte, size))
+		s.queueSendLocked(st)
+		return st
+	}
+	bulk := enqueue(1, 2048, 0)
+	reply := enqueue(2, 1024, 1)
+	for id := uint32(3); id <= 34; id++ {
+		enqueue(id, 64, 64)
+	}
+	path := &mpPath{}
+	b, fr := s.appendNewLocked(path, nil, nil, 1024, time.Now())
+	if len(b) > 1024 || len(fr) < 2 || fr[0].sid != reply.id || reply.sentOff != 1 || bulk.sentOff < 740 || len(s.openQ) == 0 {
+		t.Fatalf("reply=%d bulk=%d remaining=%d frames=%v", reply.sentOff, bulk.sentOff, len(s.openQ), fr)
+	}
+	for i := 0; i < 32 && (len(s.openQ) > 0 || len(s.sendQ) > 0); i++ {
+		s.appendNewLocked(path, nil, nil, 1024, time.Now())
+	}
+	if len(s.openQ)+len(s.sendQ) != 0 || s.sentNew != 2048+1024+32*64 || reply.queued || bulk.queued || len(s.dupQ) != 0 {
+		t.Fatalf("sent=%d remaining=%d", s.sentNew, len(s.openQ)+len(s.sendQ))
+	}
+}
+
+func TestDatagramQueueAllocatedOnFirstArrival(t *testing.T) {
+	s := &MPSession{streams: make(map[uint32]*mpStream)}
+	st := newMPStream(s, 1, true)
+	s.streams[1] = st
+	if st.dg.in != nil || st.dg.pumpDone != nil {
+		t.Fatal("allocated UDP state for an idle stream")
+	}
+	s.onDatagramLocked(&frame.Frame{StreamID: 1, Data: []byte("early")})
+	st.dg.init()
+	if len(st.dg.in) != 1 || string(<-st.dg.in) != "early" || cap(st.dg.in) != dgRecvQueue || st.dg.pumpDone == nil {
+		t.Fatal("first datagram lost or queue replaced")
+	}
+}
