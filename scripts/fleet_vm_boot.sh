@@ -9,6 +9,13 @@ chmod 1777 tmp var/tmp
 : >etc/fstab
 : >etc/machine-id
 cp /scripts/fleet_vm.sh qa/run
+if test "${MEMBERS:-0}" = 1; then
+    cp /scripts/fleet_members.sh qa/run
+    cp /scripts/fleet_members.py qa/members.py
+    clients=${MARMOT_MEMBER_CLIENTS:-16}
+    case "$clients" in *[!0-9]*) exit 2 ;; esac
+    echo "$clients" >qa/clients
+fi
 cp /scripts/fleet_vm_probe.py qa/probe.py
 cp /scripts/generation_probe.py qa/flow.py
 cp /scripts/fleet_vm_live.py qa/live.py

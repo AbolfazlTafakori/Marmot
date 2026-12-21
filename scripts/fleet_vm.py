@@ -25,7 +25,8 @@ def revision(ref):
 
 
 def build_fixtures(name, base, env=()):
-    docker(*base, *env, "-v", str(root / "backend") + ":/backend:ro", "-w", "/backend",
+    docker(*base, *env, "-e", "MEMBERS=" + os.getenv("MARMOT_MEMBERS", "0"),
+           "-v", str(root / "backend") + ":/backend:ro", "-w", "/backend",
            "-v", "marmot-gomod:/go/pkg/mod", "-v", "marmot-gobuild-cache:/root/.cache/go-build",
            "-v", name + ":/out", "-e", "BASE_REF=" + os.getenv("MARMOT_BASE_REF", ""), "-e", "CGO_ENABLED=0", "-e", "GOTOOLCHAIN=local",
            "-e", "GOPROXY=off", "-e", "CANDIDATE=" + revision("HEAD"), "golang:1.27", "sh", "-ec",
@@ -55,6 +56,10 @@ python3 -B /scripts/embedded_xray.py build -ldflags "-X main.version=$CANDIDATE"
 
 
 def main():
+    members = os.getenv("MARMOT_MEMBERS") == "1"
+    clients = int(os.getenv("MARMOT_MEMBER_CLIENTS", "16"))
+    if members and not 1 <= clients <= 64:
+        raise SystemExit("choose between 1 and 64 clients")
     name = "marmot-vm-" + uuid.uuid4().hex[:12]
     base = ["run", "--pull=never", "--rm", "--network", "none",
             "-v", str(root / "scripts") + ":/scripts:ro"]
@@ -72,14 +77,16 @@ def main():
             guest = name + "-" + str(index)
             batch = modes[index::parallel]
             try:
-                run = docker(*base, "--name", guest, "--memory=3500m", "--cpus=3",
+                run = docker(*base, "--name", guest, "-e", f"MARMOT_MEMBER_CLIENTS={clients}",
+                             "-e", f"MEMBERS={int(members)}", "--memory=3500m", "--cpus=3",
                              "-v", str(root / "backend") + ":/project:ro", "-v", name + ":/build:ro",
                              "-w", "/", "marmot-vm", "sh", "/scripts/fleet_vm_boot.sh",
                              *batch, capture=True, timeout=3700)
                 print(run.stdout, flush=True)
                 lines = run.stdout.splitlines()
                 return ("QA-DONE" in lines and
-                        ("tcp+udp" not in batch or {"QA RESTART PASS", "QA REPEAT PASS"} <= set(lines)) and
+                        (members or "tcp+udp" not in batch or {"QA RESTART PASS", "QA REPEAT PASS"} <= set(lines)) and
+                        not any(line.startswith("QA FAIL") for line in lines) and
                         all("QA PASS " + mode in lines for mode in batch))
             finally:
                 subprocess.run(["docker", "rm", "-f", guest], stderr=subprocess.DEVNULL, check=False)
