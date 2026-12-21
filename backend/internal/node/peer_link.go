@@ -43,7 +43,7 @@ type linkDeps struct {
 	dialRelay          func(ctx context.Context, via, target core.NodeID) (transport.Conn, error)
 	standbyFor         func(*session.MPSession) *session.MPSession
 	reportDial         func(c mesh.Candidate, ok bool) // for the controller
-	reconnectSem       chan struct{}                   // global cap on concurrent reconnects
+	reconnectBudget    *dialBudget                     // global cap on concurrent reconnects
 	log                *slog.Logger
 }
 
@@ -176,17 +176,11 @@ func (l *peerLink) run(ctx context.Context) {
 		return // awaiting pairing public key or inbound-only peer: it dials us
 	}
 	for ctx.Err() == nil {
-		if l.deps.reconnectSem != nil {
-			select {
-			case l.deps.reconnectSem <- struct{}{}:
-			case <-ctx.Done():
-				return
-			}
+		if !l.deps.reconnectBudget.acquire(ctx) {
+			return
 		}
 		s, wait := l.establish(ctx)
-		if l.deps.reconnectSem != nil {
-			<-l.deps.reconnectSem
-		}
+		l.deps.reconnectBudget.release()
 		if s == nil {
 			if !l.sleep(ctx, min(max(wait, minRedialDelay), maxRedialDelay)) {
 				return

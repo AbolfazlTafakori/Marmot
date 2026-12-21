@@ -8,6 +8,7 @@ import (
 
 	"marmot/internal/config"
 	"marmot/internal/node"
+	"marmot/internal/telemetry"
 )
 
 func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
@@ -43,14 +44,17 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, a *authCtx
 func statusView(st node.Status, now time.Time) nodeStatusView {
 	hm := sampleHostMetrics()
 	v := nodeStatusView{
-		NodeID:      st.NodeID,
-		Role:        st.Role,
-		Version:     st.Version,
-		Parallelism: runtime.GOMAXPROCS(0),
-		CPUPct:      hm.CPUPct,
-		MemPct:      hm.MemPct,
-		KernelBBR:   hm.KernelBBR,
-		Peers:       []peerHealthView{},
+		NodeID:         st.NodeID,
+		Role:           st.Role,
+		Version:        st.Version,
+		Parallelism:    runtime.GOMAXPROCS(0),
+		MemoryLimit:    telemetry.MemoryLimit(),
+		MemoryPressure: telemetry.MemoryPressure(),
+		DialCapacity:   node.DialCapacity(),
+		CPUPct:         hm.CPUPct,
+		MemPct:         hm.MemPct,
+		KernelBBR:      hm.KernelBBR,
+		Peers:          []peerHealthView{},
 	}
 	if st.Running {
 		v.UptimeSec = int64(now.Sub(st.Started).Seconds())

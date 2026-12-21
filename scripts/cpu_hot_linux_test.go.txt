@@ -7,21 +7,29 @@ import (
 	"time"
 
 	"marmot/internal/node"
+	"marmot/internal/telemetry"
 )
 
 func TestLiveCPUSizing(t *testing.T) {
 	// testing pins GOMAXPROCS for -cpu. Restore the unpinned daemon policy.
 	runtime.SetDefaultGOMAXPROCS()
+	go telemetry.WatchMemory(t.Context())
 	for _, want := range []int{2, 4, 2} {
 		deadline := time.Now().Add(60 * time.Second)
 		for {
-			got := statusView(node.Status{}, time.Now()).Parallelism
-			if got == want {
+			st := statusView(node.Status{}, time.Now())
+			got := st.Parallelism
+			limit := int64(1024 << 20)
+			if want == 4 {
+				limit = 1536 << 20
+			}
+			if got == want && st.MemoryLimit == limit/10*8 && st.DialCapacity == 8*want {
+				fmt.Printf("memory=%d dialCapacity=%d\n", st.MemoryLimit, st.DialCapacity)
 				fmt.Printf("procs=%d\n", got)
 				break
 			}
 			if time.Now().After(deadline) {
-				t.Fatalf("got %d, want %d", got, want)
+				t.Fatalf("got CPU %d, memory %d, dials %d, want %d CPUs and budget from %d", got, st.MemoryLimit, st.DialCapacity, want, limit)
 			}
 			time.Sleep(250 * time.Millisecond)
 		}

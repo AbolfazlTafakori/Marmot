@@ -119,19 +119,13 @@ func (l *peerLink) checkFailure(info session.PathInfo) {
 			continue
 		}
 		// A fleet-wide outage must not create an unbounded dial burst.
-		if sem := l.deps.reconnectSem; sem != nil {
-			select {
-			case sem <- struct{}{}:
-			default:
-				return
-			}
+		if !l.deps.reconnectBudget.try() {
+			return
 		}
 		ctx, cancel := context.WithTimeout(l.ctx, grace)
 		conn, err := tcp.DialTCP(ctx, c.Remote, failed.Local)
 		cancel()
-		if sem := l.deps.reconnectSem; sem != nil {
-			<-sem
-		}
+		l.deps.reconnectBudget.release()
 		if err == nil {
 			_ = conn.Close()
 			return

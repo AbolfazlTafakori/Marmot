@@ -2464,6 +2464,10 @@ export interface components {
             streams: number;
             bytesIn: number;
             bytesOut: number;
+            /** @description Per-process Go soft limit in bytes or zero if unlimited */
+            memoryLimit?: number;
+            memoryPressure?: boolean;
+            dialCapacity?: number;
             /** @description Effective concurrent Go execution slots under current CPU limits */
             parallelism?: number;
             cpuPct?: number;

@@ -48,7 +48,7 @@ func cmdRun(args []string) error {
 		log.Warn("config warning", "path", w.Path, "detail", w.Message)
 	}
 	if limit := telemetry.ApplyMemoryLimit(); limit > 0 {
-		log.Info("memory limit from cgroup", "bytes", limit)
+		log.Info("automatic Go memory budget", "bytes", limit)
 	}
 
 	id, err := crypto.LoadIdentity(cfg.Node.IdentityKeyFile)
@@ -57,6 +57,7 @@ func cmdRun(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	go telemetry.WatchMemory(ctx)
 
 	worker := os.Getenv("MARMOT_GENERATION") == "worker"
 	var aggregate func(*node.Status)

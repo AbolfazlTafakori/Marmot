@@ -140,10 +140,10 @@ func (n *Node) linkDeps(c *config.Config) linkDeps {
 			}
 			return false
 		},
-		dialRelay:    n.dialRelay,
-		reportDial:   n.dials.add,
-		reconnectSem: n.reconnectSem,
-		log:          n.log.With("component", "link"),
+		dialRelay:       n.dialRelay,
+		reportDial:      n.dials.add,
+		reconnectBudget: n.reconnectBudget,
+		log:             n.log.With("component", "link"),
 	}
 }
 

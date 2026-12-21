@@ -139,7 +139,8 @@ export function Layout() {
               {s?.parallelism && (
                 <span
                   dir="ltr"
-                  title={locale === 'fa' ? 'ظرفیت پردازش هم‌زمان هسته' : 'Go scheduler parallelism'}
+                  title={(locale === 'fa' ? 'ظرفیت پردازش هم‌زمان هسته' : 'Go scheduler parallelism') +
+                    (s.dialCapacity ? (locale === 'fa' ? ' · اتصال مجدد هم‌زمان ' : ' · Concurrent reconnects ') + String(s.dialCapacity) : '')}
                 >
                   ×{s.parallelism}
                 </span>
@@ -154,7 +155,11 @@ export function Layout() {
             </div>
             <div className="flex items-center gap-1.5">
               <HardDriveIcon className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
-              <LtrMetric className="w-8 text-end">{memPct}%</LtrMetric>
+              <span className={s?.memoryPressure ? 'text-amber-600' : undefined}
+                title={s?.memoryLimit ? (locale === 'fa' ? 'سقف نرم حافظهٔ پردازش ' : 'Process soft memory limit ') +
+                  String(Math.round(s.memoryLimit / 1048576)) + ' MiB' : undefined}>
+                <LtrMetric className="w-8 text-end">{memPct}%</LtrMetric>
+              </span>
               <div className="h-1.5 w-12 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
                 <div
                   className="h-full bg-blue-500 transition-all duration-500"

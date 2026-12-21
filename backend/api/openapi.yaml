@@ -1166,6 +1166,9 @@ components:
         streams: { type: integer }
         bytesIn: { type: integer }
         bytesOut: { type: integer }
+        memoryLimit: { type: integer, minimum: 0, description: Per-process Go soft limit in bytes or zero if unlimited }
+        memoryPressure: { type: boolean }
+        dialCapacity: { type: integer, minimum: 1 }
         parallelism: { type: integer, minimum: 1, description: Effective concurrent Go execution slots under current CPU limits }
         cpuPct: { type: number }
         memPct: { type: number }

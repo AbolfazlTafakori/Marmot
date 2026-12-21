@@ -5,7 +5,9 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"time"
 
@@ -16,10 +18,11 @@ import (
 // Counters move exactly once from a worker to closed. A failed scrape
 // retains its last reading so the traffic sampler never sees a false reset.
 type ledger struct {
-	mu     sync.Mutex
-	live   map[string]node.Status
-	closed node.Status
-	ports  func() []steering.PortStatus
+	countFile string
+	mu        sync.Mutex
+	live      map[string]node.Status
+	closed    node.Status
+	ports     func() []steering.PortStatus
 }
 
 func (l *ledger) add(dir string) {
@@ -29,6 +32,7 @@ func (l *ledger) add(dir string) {
 		l.live = map[string]node.Status{}
 	}
 	l.live[dir] = node.Status{}
+	l.publishCount()
 }
 func (l *ledger) read(dir string) node.Status {
 	if st, ok := fetch(filepath.Join(dir, ".meter")); ok {
@@ -44,6 +48,29 @@ func (l *ledger) fold(dir string) {
 	}
 	combine(&l.closed, l.read(dir), false)
 	delete(l.live, dir)
+	l.publishCount()
+}
+
+// Publish only on membership changes. Atomic rename keeps workers from
+// reading a partially written count during a live switch.
+func (l *ledger) publishCount() {
+	if l.countFile == "" {
+		return
+	}
+	tmp, e := os.CreateTemp(filepath.Dir(l.countFile), ".count-*")
+	if e == nil {
+		defer func() { _ = os.Remove(tmp.Name()) }()
+		_, e = tmp.WriteString(strconv.Itoa(len(l.live)))
+		if err := tmp.Close(); e == nil {
+			e = err
+		}
+		if e == nil {
+			e = os.Rename(tmp.Name(), l.countFile)
+		}
+	}
+	if e != nil {
+		slog.Warn("cannot publish generation count", "error", e)
+	}
 }
 func (l *ledger) snapshot() node.Status {
 	l.mu.Lock()

@@ -83,6 +83,7 @@ func (n *Node) controlLoop(ctx context.Context) {
 			return
 		case <-t.C:
 		}
+		n.reconnectBudget.resize(DialCapacity())
 		n.controlTick(ctl, time.Now())
 	}
 }

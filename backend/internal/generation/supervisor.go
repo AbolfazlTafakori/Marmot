@@ -404,6 +404,7 @@ func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Cont
 		return e
 	}
 	s := &supervisor{base: filepath.Dir(exe), entry: routes.entry, routes: routes}
+	s.book.countFile = ".worker-count"
 	token, e := os.ReadFile(filepath.Join(s.base, "current"))
 	if e != nil || !valid.Match(token) {
 		return errUnavailable

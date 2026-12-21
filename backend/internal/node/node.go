@@ -63,26 +63,26 @@ type Node struct {
 	admission        sync.RWMutex // Held across incoming flows and outbound OPEN, exclusive for idle maintenance.
 	lifecycle        sync.Mutex   // serialises Start, Reload and Stop
 
-	mu           sync.RWMutex // guards the fields below
-	cfg          *config.Config
-	running      bool
-	started      time.Time
-	links        map[core.NodeID]*peerLink
-	tunnels      map[core.NodeID]*tunnelRuntime
-	weights      map[core.NodeID]int
-	policies     map[core.NodeID]*peerPolicy
-	listeners    map[string]*interListener
-	acceptor     *session.Acceptor
-	forwarder    *forwarder.Forwarder
-	steering     *steering.Steering
-	socks        *socks5.Server  // exit-mode inbound; nil when disabled
-	splitDNS     *splitDNSServer // anti-leak split-DNS UDP listener; nil when disabled
-	split        splitRouting    // active exit split-routing rules
-	picker       *scheduler.Picker
-	svcHealth    *scheduler.ServiceHealthTracker
-	hystMu       sync.Mutex
-	hysteresis   map[routeScope]*scheduler.HysteresisSelector
-	reconnectSem chan struct{}
+	mu              sync.RWMutex // guards the fields below
+	cfg             *config.Config
+	running         bool
+	started         time.Time
+	links           map[core.NodeID]*peerLink
+	tunnels         map[core.NodeID]*tunnelRuntime
+	weights         map[core.NodeID]int
+	policies        map[core.NodeID]*peerPolicy
+	listeners       map[string]*interListener
+	acceptor        *session.Acceptor
+	forwarder       *forwarder.Forwarder
+	steering        *steering.Steering
+	socks           *socks5.Server  // exit-mode inbound; nil when disabled
+	splitDNS        *splitDNSServer // anti-leak split-DNS UDP listener; nil when disabled
+	split           splitRouting    // active exit split-routing rules
+	picker          *scheduler.Picker
+	svcHealth       *scheduler.ServiceHealthTracker
+	hystMu          sync.Mutex
+	hysteresis      map[routeScope]*scheduler.HysteresisSelector
+	reconnectBudget *dialBudget
 
 	ctx    context.Context // cancelled by Stop; parent of stream serving
 	cancel context.CancelFunc
@@ -115,10 +115,10 @@ func New(cfg *config.Config, identity *crypto.Identity, opts Options) (*Node, er
 	}
 	return &Node{aggregate: opts.Aggregate, externalSteering: opts.ExternalSteering, credit: quotaRegistry{store: opts.QuotaStore}, identity: identity, version: opts.Version, log: log, events: newEventBus(), cfg: cfg,
 		exitDestinations: opts.exitDestinations, picker: scheduler.New(),
-		svcHealth:    scheduler.NewServiceHealthTracker(scheduler.ServiceHealthConfig{}),
-		hysteresis:   map[routeScope]*scheduler.HysteresisSelector{},
-		reconnectSem: make(chan struct{}, 64),
-		closed:       map[core.NodeID]byteTotals{}}, nil
+		svcHealth:       scheduler.NewServiceHealthTracker(scheduler.ServiceHealthConfig{}),
+		hysteresis:      map[routeScope]*scheduler.HysteresisSelector{},
+		reconnectBudget: &dialBudget{limit: DialCapacity()},
+		closed:          map[core.NodeID]byteTotals{}}, nil
 }
 
 // PublicKey returns this node's identity key.
