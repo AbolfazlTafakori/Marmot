@@ -297,6 +297,14 @@ func (s *supervisor) change(q request) bool {
 		return false
 	}
 	switch q.Action {
+	case "idle":
+		// Reap retired generations only when their streams are already gone.
+		// Never grant a reservation during an uncommitted switch.
+		if s.other != nil || s.candidate != nil {
+			return false
+		}
+		s.draining = slices.DeleteFunc(s.draining, reap)
+		return len(s.draining) == 0 && s.active.command('i')
 	case "stage":
 		slot := slotOf(q.Config)
 		if slot < 0 || s.active.token == q.Token || s.occupied().Bit(slot) != 0 {

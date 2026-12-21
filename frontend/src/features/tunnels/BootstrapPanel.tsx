@@ -1,4 +1,5 @@
 import { HostSummary } from './FleetHostPaths';
+import { extraServices } from './fleetRoutes';
 import { DeploymentEditor } from './DeploymentEditor';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -6,6 +7,8 @@ import { api, call, type Schemas } from '@/shared/api/client';
 import { Button, ErrorMessage, Loading } from '@/shared/ui';
 
 const steps: Record<Schemas['BootstrapResult']['stage'], [string, string]> = {
+  stage: ['آماده‌سازی تنظیمات','Stage configuration'],
+  activate: ['فعال‌سازی تنظیمات','Activate configuration'],
   binary: ['بررسی فایل هسته', 'Binary verification'],
   preflight: ['بررسی میزبان‌ها', 'Host checks'],
   identity: ['ساخت هویت', 'Identity creation'],
@@ -72,7 +75,8 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
               fa={fa}
               revision={data.revision}
               modes={data.modes ?? ['tcp+udp']}
-              plans={data.plans.filter((p) => data.editable?.includes(p.id))}
+              installed={data.installed}
+              plans={data.plans.filter((p) => data.editable?.includes(p.id) || data.installed?.[p.id])}
               disabled={deploy.isPending || !!review}
             />
           )}
@@ -91,7 +95,7 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
                   ? 2 * p.entries.length * p.exits.length
                   : 1);
             const reserved = [
-              7443, p.listenPort, p.targetPort,
+              7443, p.listenPort, p.targetPort, ...extraServices(p).flatMap(s => [s.listenPort,s.targetPort]),
               ...p.entries.map((h) => h.sshPort), ...p.exits.map((h) => h.sshPort),
             ];
             const capacity = Math.floor((65536 - p.transportPort) / width);
@@ -141,6 +145,8 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
                   )}{' '}
                   · {p.routing ?? 'standby'} · {p.lanes?.active ?? 2} {fa ? 'لاین فعال' : 'active lanes'} + {p.lanes?.warm ?? 0} {fa ? 'پشتیبان' : 'warm'} · {fa ? 'حداقل سالم' : 'minimum healthy'} {p.lanes?.ready ?? 1} {p.lanes?.adaptive && (fa ? ' · خودکار' : ' · adaptive')} · {p.listenPort} → {p.targetPort}
                 </p>
+                {[{id:p.id,services:p.services??[],routing:p.routing,lanes:p.lanes},...(p.tunnels??[])].map(t=>t.services.map(s=>
+                  <p key={t.id+'/'+s.id} dir="ltr">{t.id} / {s.id} · {s.protocol??'tcp+udp'} · {s.listenPort} → {s.targetPort} · {t.routing??p.routing??'standby'} · {(t.lanes??p.lanes)?.active??2} + {(t.lanes??p.lanes)?.warm??0}</p>))}
                 <p>
                   {fa ? 'بازه‌های رزرو برای ارتقاهای پیاپی' : 'Reserve ranges for successive upgrades'}
                   {capacity < 2 && <strong>{fa ? ' بدون ظرفیت ارتقای زنده' : ' No live upgrade capacity'}</strong>}

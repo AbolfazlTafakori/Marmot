@@ -47,16 +47,18 @@ func (p Plan) policy() (string, LanePolicy) {
 
 // Plan contains only fields that are safe to show to the panel owner.
 type Plan struct {
-	ExtraModes    []string    `json:"extraModes,omitempty"`
-	Routing       string      `json:"routing,omitempty"`
-	Lanes         *LanePolicy `json:"lanes,omitempty"`
-	Mode          string      `json:"mode,omitempty"`
-	ID            string      `json:"id"`
-	Entries       []Host      `json:"entries"`
-	Exits         []Host      `json:"exits"`
-	TransportPort uint16      `json:"transportPort"`
-	ListenPort    uint16      `json:"listenPort"`
-	TargetPort    uint16      `json:"targetPort"`
+	Services      []FleetService `json:"services,omitempty"`
+	Tunnels       []FleetTunnel  `json:"tunnels,omitempty"`
+	ExtraModes    []string       `json:"extraModes,omitempty"`
+	Routing       string         `json:"routing,omitempty"`
+	Lanes         *LanePolicy    `json:"lanes,omitempty"`
+	Mode          string         `json:"mode,omitempty"`
+	ID            string         `json:"id"`
+	Entries       []Host         `json:"entries"`
+	Exits         []Host         `json:"exits"`
+	TransportPort uint16         `json:"transportPort"`
+	ListenPort    uint16         `json:"listenPort"`
+	TargetPort    uint16         `json:"targetPort"`
 }
 
 // Inventory is local administrator configuration. Never serialize it to a panel.
@@ -152,6 +154,9 @@ func (p Plan) validate(self string) error {
 		}
 		ports[port] = true
 	}
+	if err := p.validateServices(ports); err != nil {
+		return err
+	}
 	for _, h := range p.hosts() {
 		ip, err := netip.ParseAddr(h.IP)
 		_, idErr := core.ParseNodeID(h.ID)
@@ -232,8 +237,16 @@ probe_interval = "500ms"
 			fmt.Fprintf(&members, "lanes = { active = %d, warm = %d, ready = %d, adaptive = %t }\n", l.Active, l.Warm, l.Ready, l.Adaptive)
 		}
 	}
-	routing, lanes := p.policy()
-	fmt.Fprintf(&b, `[[tunnels]]
+	for _, t := range p.allTunnels() {
+		q := p
+		if t.Routing != "" {
+			q.Routing = t.Routing
+		}
+		if t.Lanes != nil {
+			q.Lanes = t.Lanes
+		}
+		routing, lanes := q.policy()
+		fmt.Fprintf(&b, `[[tunnels]]
 id = %q
 mode = "relay"
 [tunnels.policy]
@@ -243,14 +256,22 @@ target_active_lanes = %d
 warm_standby_lanes = %d
 max_total_lanes = %d
 adaptive_lanes = %t
-%s[[tunnels.services]]
-id = "app"
+%s`, t.ID, routing, lanes.Ready, lanes.Active, lanes.Warm, lanes.Active+lanes.Warm, lanes.Adaptive, members.String())
+		for _, sv := range t.Services {
+			proto := `"tcp","udp"`
+			if sv.Protocol == "tcp" || sv.Protocol == "udp" {
+				proto = fmt.Sprintf("%q", sv.Protocol)
+			}
+			fmt.Fprintf(&b, `[[tunnels.services]]
+id = %q
 kind = "port"
 bind = %q
 port = %d
 target_port = %d
-protocols = ["tcp","udp"]
-`, p.ID, routing, lanes.Ready, lanes.Active, lanes.Warm, lanes.Active+lanes.Warm, lanes.Adaptive, members.String(), bind, p.ListenPort, p.TargetPort)
+protocols = [%s]
+`, sv.ID, bind, sv.ListenPort, sv.TargetPort, proto)
+		}
+	}
 	raw := []byte(b.String())
 	_, err := config.Parse(raw)
 	return raw, err

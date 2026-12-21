@@ -34,7 +34,7 @@ func (s SSH) command(ctx context.Context, h Host, stage, attempt string, input [
 	script := strings.NewReplacer("@OP@", stage, "@RUN@", attempt, "@SHA@", v.Digest, "@URL@", v.Controller).Replace(remoteScript)
 	if len(updates) > 0 {
 		op := updates[0]
-		if !op.Valid("") || (!op.Upgrade && !op.Renew) || op.Token != attempt {
+		if !op.Valid("") || (!op.Upgrade && !op.Renew && op.Next == nil) || op.Token != attempt {
 			return "", errors.New("invalid operation")
 		}
 		script = strings.NewReplacer("@WINDOW@", strconv.Itoa(int(renewalWindow.Seconds())), "@INSTALL@", op.Before.Attempt, "@OLD@", op.Before.Digest, "@TARGET@", op.Target).Replace(script)
@@ -84,7 +84,7 @@ func (s SSH) Restore(ctx context.Context, h Host, op Operation) error {
 		return err
 	}
 	stage := "restore"
-	if op.Renew {
+	if op.Renew || op.Next != nil {
 		stage = "restore-cert"
 	}
 	_, err := s.command(ctx, h, stage, op.Token, nil, op)

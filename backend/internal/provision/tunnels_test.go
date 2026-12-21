@@ -1,0 +1,51 @@
+package provision
+
+import (
+	"slices"
+	"testing"
+
+	"marmot/internal/config"
+)
+
+func TestMultiGroup(t *testing.T) {
+	d := genDeployment(t)
+	p := d.Plan
+	p.Services = []FleetService{{ID: "dns", ListenPort: 32001, TargetPort: 32002, Protocol: "udp"}}
+	p.Tunnels = []FleetTunnel{{ID: "blue", Routing: "balanced", Lanes: &LanePolicy{Active: 3, Warm: 1, Ready: 2}, Services: []FleetService{{ID: "app", ListenPort: 32003, TargetPort: 32002, Protocol: "tcp"}}}}
+	if e := p.Validate(""); e != nil {
+		t.Fatal(e)
+	}
+	for _, h := range d.Order() {
+		raw, e := p.Config(h, d.Keys)
+		if e != nil {
+			t.Fatal(e)
+		}
+		c, e := config.Parse(raw)
+		if e != nil || len(c.Config.Tunnels) != 2 || len(c.Config.Tunnels[0].Services) != 2 || !slices.Equal(c.Config.Tunnels[1].Services[0].Protocols, []string{"tcp"}) || c.Config.Tunnels[1].Policy.Routing != "balanced" {
+			t.Fatal(e, string(raw))
+		}
+	}
+	for _, fail := range []string{"", "begin", "stage", "activate", "verify", "commit"} {
+		lab := &certLab{fail: fail}
+		r := d.Reconfigure(t.Context(), p, lab, lab)
+		if (fail == "") != (r.Stage == "ready") || fail != "" && fail != "begin" && lab.undone.Load() == 0 {
+			t.Fatal(fail, r)
+		}
+	}
+	for _, port := range []uint16{0, 7443, p.ListenPort, p.TransportPort, p.TargetPort, 32003, 32002} {
+		p.Services[0].ListenPort = port
+		if p.Validate("") == nil {
+			t.Fatal(port)
+		}
+	}
+	p.Services[0].ListenPort = 32001
+	p.Entries = slices.Clone(p.Entries)
+	p.Entries[0].SSHPort++
+	if d.Plan.CanReplace(p, "") {
+		t.Fatal("SSH authority changed")
+	}
+	p.Tunnels[0].ID = p.ID
+	if p.Validate("") == nil {
+		t.Fatal("duplicate tunnel")
+	}
+}

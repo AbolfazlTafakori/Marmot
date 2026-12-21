@@ -50,7 +50,16 @@ case "$1" in
    nohup /opt/marmot-fleet/marmot run -config node.toml 9>&- </dev/null >/tmp/node.log 2>&1 &
    echo $! >/tmp/pid ;;
  is-active) kill -0 "$(cat /tmp/pid)" ;;
- disable|stop) if test -f /tmp/pid; then kill "$(cat /tmp/pid)" || true; rm /tmp/pid; fi ;;
+ disable|stop) if test -f /tmp/pid; then
+   pid=$(cat /tmp/pid)
+   kill "$pid" || true
+   for i in $(seq 1 200); do
+     test -e "/proc/$pid/status" && ! grep -q '^State:.*Z' "/proc/$pid/status" || break
+     sleep 0.05
+   done
+   test ! -e "/proc/$pid/status" || grep -q '^State:.*Z' "/proc/$pid/status"
+   rm /tmp/pid
+ fi ;;
  *) exit 1 ;;
 esac
 """
@@ -66,6 +75,19 @@ def request(path,body=None):
  with op.open(req,timeout=180) as resp:return json.load(resp)
 csrf=request('auth/login',{'username':'owner','password':open('/tmp/pass').read().strip()})['csrfToken']
 plan=request('fleet/bootstrap')
+if 'reconfigure' in sys.argv:
+ new=dict(plan['plans'][0],services=[dict(id='second',listenPort=25001,targetPort=26000,protocol='tcp')],
+          tunnels=[dict(id='blue',routing='balanced',services=[dict(id='app',listenPort=25002,targetPort=26000,protocol='tcp')])])
+ body=dict(id='lab',revision=plan['revision'],reconfigure=new)
+ result=request('fleet/bootstrap',body)
+ print(result,flush=True)
+ assert result['stage']=='ready',result
+ after=request('fleet/bootstrap')
+ assert after['revision']!=plan['revision'] and after['plans'][0]==new
+ try: request('fleet/bootstrap',body)
+ except urllib.error.HTTPError as e: assert e.code==409
+ else: raise AssertionError('stale plan accepted')
+ sys.exit(0)
 if 'settled' in sys.argv:
  for _ in range(110):
   if not request('fleet/bootstrap')['pending']:break
@@ -173,26 +195,30 @@ with socket.socket(socket.AF_UNIX) as c:
  groups = {}
  for p in st['Peers']:
   sessions = p['Sessions'] or []
-  assert all(s['ID'].startswith('lab:') for s in sessions)
+  assert all(s['ID'].split(':')[0] in EXPECTED for s in sessions)
+  sessions = [s for s in sessions if s['ID'].startswith(PREFIX)]
   groups[p['ID']] = max(([x['Meta'] for x in s['Paths'] or []
                           if not x['Draining'] and not x['Suspect']]
                           for s in sessions),key=len,default=[])
  print(json.dumps(groups))
 """
-                for _ in range(25):
-                    paths = json.loads(shell(entry, 'python3 -', script))
-                    if all(len(paths.get(k, [])) >= count for k,count in [('primary',4),('backup',3)]):
-                        break
-                    time.sleep(1)
-                print('Observed paths', paths, flush=True)
-                for i, count in [(1,4),(2,3)]:
-                    group = paths[nodes[i]['id']]
-                    assert len(group) >= count
-                    assert {x['Transport'] for x in group} == ({'tcp','udp','tls'} if i == 1 else {'tcp','udp'})
-                    assert {x['Local'].rsplit(':',1)[0] for x in group} == set(nodes[0]['dataIPs'])
-                    assert {x['Remote'].rsplit(':',1)[0] for x in group} == set(nodes[i]['dataIPs'])
-                    if i == 2:
-                        assert all(x['Transport'] != 'tls' for x in group)
+                names = ['lab', 'blue'] if 'reconfigure' in sys.argv else ['lab']
+                for name in names:
+                    probe = script.replace(b'EXPECTED', repr(names).encode()).replace(b'PREFIX', repr(name + ':').encode())
+                    for _ in range(25):
+                        paths = json.loads(shell(entry, 'python3 -', probe))
+                        if all(len(paths.get(k, [])) >= count for k,count in [('primary',4),('backup',3)]):
+                            break
+                        time.sleep(1)
+                    print('Observed paths', paths, flush=True)
+                    for i, count in [(1,4),(2,3)]:
+                        group = paths[nodes[i]['id']]
+                        assert len(group) >= count
+                        assert {x['Transport'] for x in group} == ({'tcp','udp','tls'} if i == 1 else {'tcp','udp'})
+                        assert {x['Local'].rsplit(':',1)[0] for x in group} == set(nodes[0]['dataIPs'])
+                        assert {x['Remote'].rsplit(':',1)[0] for x in group} == set(nodes[i]['dataIPs'])
+                        if i == 2:
+                            assert all(x['Transport'] != 'tls' for x in group)
                 print('QA MULTIPATH PASS', flush=True)
         shell(control, 'cat >/tmp/plan', json.dumps(inv).encode())
         shell(control, 'umask 077; cat >/tmp/pass', secrets.token_urlsafe(24).encode()+b'\n')
@@ -232,6 +258,8 @@ with socket.socket(socket.AF_UNIX) as c:
                   'test ! -e /opt/marmot-fleet; ls /opt/marmot-fleet.failed-*/attempt >/dev/null')
         shell(entry, 'rm /tmp/fail-start')
         print(shell(control, 'python3 /tmp/check.py ' + url).decode())
+        if 'reconfigure' in sys.argv:
+            print(shell(control,'python3 /tmp/check.py '+url+' reconfigure').decode())
         if secondary:
             check_paths()
         live = 'live' in sys.argv
@@ -241,6 +269,10 @@ with socket.socket(socket.AF_UNIX) as c:
             for host in (first, spare):
                 docker('exec','-d',host,'python3','/tmp/probe.py','server')
             time.sleep(1)
+            if 'reconfigure' in sys.argv:
+                for port in (25001, 25002):
+                    shell(control, f'PROBE_PORT={port} python3 /tmp/probe.py {ips[1]} fresh')
+                print('verified added service and second tunnel')
             docker('exec','-d',control,'sh','-ec','python3 /tmp/probe.py '+ips[1]+' >/tmp/flow 2>&1')
             for _ in range(12):
                 time.sleep(1)

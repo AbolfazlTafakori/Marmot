@@ -39,7 +39,7 @@ if sys.argv[1] == "server":
             conn, _ = server.accept()
             threading.Thread(target=echo, args=(conn,), daemon=True).start()
 else:
-    target = (sys.argv[1], 25000)
+    target = (sys.argv[1], int(os.getenv("PROBE_PORT", "25000")))
     timeout = int(os.getenv("PROBE_TIMEOUT","4"))
     if len(sys.argv) > 2:
         with socket.create_connection(target, timeout=4) as fresh:

@@ -594,6 +594,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         upgrade?: boolean;
+                        reconfigure?: components["schemas"]["BootstrapPlan"];
                         id: string;
                         revision: string;
                     };
@@ -2650,7 +2651,23 @@ export interface components {
             ready: number;
             adaptive: boolean;
         };
+        FleetService: {
+            id: string;
+            /** @enum {string} */
+            protocol?: "tcp" | "udp" | "tcp+udp";
+            listenPort: number;
+            targetPort: number;
+        };
+        FleetTunnel: {
+            id: string;
+            /** @enum {string} */
+            routing?: "standby" | "balanced" | "low_latency";
+            lanes?: components["schemas"]["FleetLanes"];
+            services: components["schemas"]["FleetService"][];
+        };
         BootstrapPlan: {
+            services?: components["schemas"]["FleetService"][];
+            tunnels?: components["schemas"]["FleetTunnel"][];
             id: string;
             entries: components["schemas"]["BootstrapHost"][];
             exits: components["schemas"]["BootstrapHost"][];
@@ -2665,7 +2682,7 @@ export interface components {
         };
         BootstrapResult: {
             /** @enum {string} */
-            stage: "binary" | "preflight" | "identity" | "config" | "enroll" | "start" | "upgrade" | "legacy" | "drain" | "verify" | "ready";
+            stage: "binary" | "preflight" | "identity" | "config" | "enroll" | "start" | "upgrade" | "legacy" | "drain" | "stage" | "activate" | "verify" | "ready";
             host?: string;
             unconfirmed?: string[];
         };

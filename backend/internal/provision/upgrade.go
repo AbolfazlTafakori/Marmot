@@ -23,7 +23,8 @@ type Deployment struct {
 // Operation is persisted before mutation. Upgrade rollback always uses
 // the previous committed digest, even after the controller binary changes.
 type Operation struct {
-	Slot    int `json:",omitempty"`
+	Next    *Plan `json:",omitempty"`
+	Slot    int   `json:",omitempty"`
 	used    *big.Int
 	limit   int
 	Live    bool `json:",omitempty"`
@@ -49,6 +50,8 @@ func (op Operation) Valid(self string) bool {
 		return false
 	}
 	switch {
+	case op.Next != nil:
+		return !op.Upgrade && !op.Renew && !op.Live && op.Slot == 0 && op.Token != d.Attempt && op.Target == d.Digest && d.Plan.CanReplace(*op.Next, self)
 	case op.Renew:
 		return !op.Upgrade && d.Plan.UsesCertificates() && op.Token != d.Attempt && op.Target == d.Digest
 	case op.Upgrade:
@@ -162,7 +165,7 @@ func (op Operation) Recover(ctx context.Context, self string, r Remote) ([]strin
 	if !op.Valid(self) {
 		return nil, errors.New("invalid deployment journal")
 	}
-	if op.Upgrade || op.Renew {
+	if op.Upgrade || op.Renew || op.Next != nil {
 		u, ok := r.(Updater)
 		if !ok {
 			return nil, errors.New("updater unavailable")

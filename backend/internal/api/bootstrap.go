@@ -133,7 +133,7 @@ func (s *Server) bootstrapPlans(w http.ResponseWriter, r *http.Request, a *authC
 			Plan     provision.Plan `json:"plan"`
 			Delete   bool           `json:"delete"`
 		}
-		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384))
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
 		dec.DisallowUnknownFields()
 		if dec.Decode(&req) != nil || dec.Decode(new(any)) != io.EOF {
 			writeError(w, 400, "bad_request", "invalid plan")
@@ -173,11 +173,12 @@ func (s *Server) bootstrapPlans(w http.ResponseWriter, r *http.Request, a *authC
 		return
 	}
 	var request struct {
-		Upgrade  bool   `json:"upgrade"`
-		ID       string `json:"id"`
-		Revision string `json:"revision"`
+		Next     *provision.Plan `json:"reconfigure"`
+		Upgrade  bool            `json:"upgrade"`
+		ID       string          `json:"id"`
+		Revision string          `json:"revision"`
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
 	dec.DisallowUnknownFields()
 	if dec.Decode(&request) != nil || dec.Decode(new(any)) != io.EOF {
 		writeError(w, 400, "bad_request", "expected installation ID and revision")
@@ -188,7 +189,7 @@ func (s *Server) bootstrapPlans(w http.ResponseWriter, r *http.Request, a *authC
 		writeError(w, 409, "plan_changed", "review the installation plan again")
 		return
 	}
-	s.runDeployment(w, r, a, v, p, groups[p.ID], request.Upgrade)
+	s.runDeployment(w, r, a, v, p, groups[p.ID], request.Upgrade, request.Next)
 }
 
 type pendingFleet struct {
@@ -255,7 +256,7 @@ func (p *pendingFleet) Commit(parent context.Context, plan provision.Plan) error
 		ready := true
 		for id, key := range p.keys {
 			e := f.entries[id]
-			if e == nil || !e.provisional || config.FormatPublicKey(e.key) != key || e.report == nil || !e.report.Running || e.report.Connected != expected[id] || e.report.Sessions < 1 || e.report.Tunnels != 1 || e.report.Ready != 1 || p.s.now().Sub(e.seen) > 2*reportPeriod {
+			if e == nil || !e.provisional || config.FormatPublicKey(e.key) != key || e.report == nil || !e.report.Running || e.report.Connected != expected[id] || e.report.Sessions < 1 || e.report.Tunnels != p.deployment.Plan.TunnelCount() || e.report.Ready != e.report.Tunnels || p.s.now().Sub(e.seen) > 2*reportPeriod {
 				ready = false
 				break
 			}

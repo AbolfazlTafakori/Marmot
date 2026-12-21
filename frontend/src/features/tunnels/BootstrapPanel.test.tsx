@@ -171,3 +171,28 @@ it('blocks new installs and upgrades while recovery is pending', async () => {
   expect(screen.getByText('Review installation')).toBeDisabled();
   expect(screen.queryByText('New group')).not.toBeInTheDocument();
 });
+
+it('pins installed SSH hosts and applies reviewed multi-tunnel edits with a revision', async () => {
+  vi.spyOn(api,'GET').mockResolvedValue({data:{revision:'original',plans:[plan],installed:{link1:'old'},candidate:'old'},response:new Response()});
+  const post=vi.spyOn(api,'POST').mockResolvedValue({data:{stage:'ready'},response:new Response()});
+  renderWithProviders(<BootstrapPanel fa={false}/>);
+  fireEvent.click(screen.getByText(/Install on fresh/));
+  fireEvent.click(await screen.findByRole('button',{name:/Edit link1/}));
+  expect(screen.getByDisplayValue('192.0.2.1')).toBeDisabled();
+  expect(screen.queryByText('Delete plan')).toBeNull();
+  fireEvent.click(screen.getByText('Add tunnel'));
+  const change=(name:string,value:string)=>{fireEvent.change(screen.getByLabelText(name),{target:{value}});};
+  change('Tunnel ID','blue');
+  change('Service ID','web');
+  change('Service listener','9000');
+  change('Service target','8443');
+  expect(screen.getByText('Review changes')).toBeDisabled();
+  change('Service listener','9001');
+  fireEvent.click(screen.getByText('Review changes'));
+  expect(post).not.toHaveBeenCalled();
+  expect(screen.getByLabelText('Tunnel ID')).toBeDisabled();
+  fireEvent.click(screen.getByText('Apply group changes'));
+  await waitFor(()=>{expect(post).toHaveBeenCalledWith('/fleet/bootstrap',{body:{
+    id:plan.id,revision:'original',reconfigure:{...plan,tunnels:[{id:'blue',services:[
+      {id:'web',listenPort:9001,targetPort:8443,protocol:'tcp+udp'}]}]}}});});
+});

@@ -9,6 +9,20 @@ test "$(id -u)" = 0
 test -d /run/systemd/system
 exec 9>/run/marmot-fleet.lock
 flock -w 8 9
+append_profiles() {
+    if [ -f assets.tar ]; then
+        printf '%s\n' '[Service]' 'LoadCredential=assets.tar:/opt/marmot-fleet/assets.tar' >>service
+        if tar -tf assets.tar | grep -x units >/dev/null; then
+            units=$(tar -xOf assets.tar units)
+            case "$units" in *[!a-zA-Z0-9@_\ -]*|'') exit 1 ;; esac
+            printf '%s\n' 'Environment=MARMOT_FLEET_PROFILES=1' "Environment=\"MARMOT_MANAGED_UNITS=$units\"" "Environment=\"MARMOT_NATIVE_UNITS=$units\"" >>service
+            if tar -tf assets.tar | grep -x admin >/dev/null; then
+                printf '%s\n' 'AmbientCapabilities=CAP_NET_ADMIN' 'CapabilityBoundingSet=CAP_NET_ADMIN' 'DevicePolicy=closed' 'DeviceAllow=/dev/net/tun rw' >>service
+            fi
+            case "$units" in *marmot-openvpn*) test -x /usr/sbin/openvpn ;; esac
+        fi
+    fi
+}
 empty_host() {
     for name in "$dir" "$unit" "$unit.d" /etc/marmot /usr/local/bin/marmot /var/lib/marmot; do
         test ! -e "$name" && test ! -L "$name" || return 1
@@ -43,7 +57,11 @@ probe-gen|load-gen|warm-gen|check-gen|switch-gen|finish-gen|revert-gen|inspect|r
     reserve_idle() {
         # The running core owns the decision. A timed-out or unsupported
         # drain must never fall through to a forced service restart.
-        ./marmot drain "$state" >/dev/null || exit 75
+        if test -f current; then
+            gen idle "$(cat current)" || exit 75
+        else
+            ./marmot drain "$state" >/dev/null || exit 75
+        fi
     }
     next="next-$run"
     gen() { ./marmot generation "$state" "$1" "$2"; }
@@ -142,30 +160,49 @@ probe-gen|load-gen|warm-gen|check-gen|switch-gen|finish-gen|revert-gen|inspect|r
         echo valid
         exit 0 ;;
     stage-cert)
-        test -S "$state/.fleet-maintenance"
+        if test -f current; then
+            test -S "$state/.generation"
+        else
+            test -S "$state/.fleet-maintenance"
+        fi
         matches "$old" marmot
         test -f "$state/node.toml" && test ! -L "$state/node.toml" || exit 1
-        cmp -s node.toml "$state/node.toml"
+        test -f current || cmp -s node.toml "$state/node.toml"
         mkdir -m 700 "$renewal"
         tar --no-same-owner -xf - -C "$renewal"
         ./marmot check -config "$renewal/node.toml" >/dev/null
+        test ! -e "$unit.d"
+        cp "$unit" "$renewal/old.service"
+        (
+            cd "$renewal"
+            sed '/^WantedBy=multi-user.target$/q' old.service >service
+            grep -qx 'WantedBy=multi-user.target' service
+            append_profiles
+            if test -f ../current; then
+                printf '%s\n' '[Service]' 'Environment=MARMOT_GENERATION=supervise' >>service
+            fi
+        )
         ln node.toml "$renewal/old.toml"
         if test -f assets.tar; then
-            test -f "$renewal/assets.tar"
             ln assets.tar "$renewal/old.tar"
         fi
         exit 0 ;;
     activate-cert)
         matches "$old" marmot
         test node.toml -ef "$renewal/old.toml"
-        cmp -s node.toml "$state/node.toml"
+        cmp -s "$unit" "$renewal/old.service"
+        test -f current || cmp -s node.toml "$state/node.toml"
         reserve_idle
         touch "$renewal/switch"
         systemctl stop marmot-fleet.service
-        cmp -s node.toml "$state/node.toml"
+        test -f current || cmp -s node.toml "$state/node.toml"
         touch "$renewal/changed"
         mv -Tf "$renewal/node.toml" node.toml
-        if test -f "$renewal/assets.tar"; then mv -Tf "$renewal/assets.tar" assets.tar; fi
+        if test -f "$renewal/assets.tar"; then mv -Tf "$renewal/assets.tar" assets.tar; else rm -f -- assets.tar "$state/assets.tar"; fi
+        if ! cmp -s "$renewal/service" "$unit"; then
+            cat "$renewal/service" >"$unit"
+            systemctl daemon-reload
+        fi
         rm -- "$state/node.toml"
         systemctl start marmot-fleet.service
         healthy 20
@@ -183,7 +220,14 @@ probe-gen|load-gen|warm-gen|check-gen|switch-gen|finish-gen|revert-gen|inspect|r
                     mv -Tf "$renewal/revert" "$dest"
                 fi
             done
-            if test -f "$renewal/changed"; then rm -f -- "$state/node.toml"; fi
+            if test -f "$renewal/changed"; then
+                rm -f -- "$state/node.toml"
+                if test -f "$renewal/old.service"; then
+                    if ! test -f "$renewal/old.tar"; then rm -f -- assets.tar "$state/assets.tar"; fi
+                    cat "$renewal/old.service" >"$unit"
+                    systemctl daemon-reload
+                fi
+            fi
             systemctl start marmot-fleet.service
             healthy 20
             rm -- "$renewal/switch"
@@ -318,18 +362,7 @@ LimitNOFILE=131072
 [Install]
 WantedBy=multi-user.target
 UNIT
-    if [ -f assets.tar ]; then
-        printf '%s\n' '[Service]' 'LoadCredential=assets.tar:/opt/marmot-fleet/assets.tar' >>service
-        if tar -tf assets.tar | grep -x units >/dev/null; then
-            units=$(tar -xOf assets.tar units)
-            case "$units" in *[!a-zA-Z0-9@_\ -]*|'') exit 1 ;; esac
-            printf '%s\n' 'Environment=MARMOT_FLEET_PROFILES=1' "Environment=\"MARMOT_MANAGED_UNITS=$units\"" "Environment=\"MARMOT_NATIVE_UNITS=$units\"" >>service
-            if tar -tf assets.tar | grep -x admin >/dev/null; then
-                printf '%s\n' 'AmbientCapabilities=CAP_NET_ADMIN' 'CapabilityBoundingSet=CAP_NET_ADMIN' 'DevicePolicy=closed' 'DeviceAllow=/dev/net/tun rw' >>service
-            fi
-            case "$units" in *marmot-openvpn*) test -x /usr/sbin/openvpn ;; esac
-        fi
-    fi
+    append_profiles
     if ./marmot generation supported 2>/dev/null; then
         printf '%s' "$run" >current
         chmod 644 current

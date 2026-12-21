@@ -41,10 +41,15 @@ func (p *pendingFleet) finish(ctx context.Context, keys map[string]string) error
 }
 
 func (p *pendingFleet) Complete(ctx context.Context, op provision.Operation) error {
-	if (!op.Upgrade && !op.Renew) || op.Token != p.token {
+	if (!op.Upgrade && !op.Renew && op.Next == nil) || op.Token != p.token {
 		return errors.New("operation changed")
 	}
 	p.deployment.Digest = op.Target
+	if op.Next != nil {
+		p.deployment.Plan = *op.Next
+		p.deployment.Slot = 0
+		p.deployment.Alternate = false
+	}
 	if op.Live {
 		p.deployment.Alternate = op.Slot == 1
 		p.deployment.Slot = op.Slot
@@ -79,7 +84,7 @@ func (p *pendingFleet) Healthy(parent context.Context, h provision.Host, d provi
 	for {
 		f.mu.RLock()
 		r := e.report
-		ready := f.entries[h.ID] == e && e.nonce != nonce && r != nil && r.Running && r.Connected == want && r.Tunnels == 1 && r.Ready == 1
+		ready := f.entries[h.ID] == e && e.nonce != nonce && r != nil && r.Running && r.Connected == want && r.Tunnels == d.Plan.TunnelCount() && r.Ready == r.Tunnels
 		f.mu.RUnlock()
 		if ready {
 			return nil
@@ -92,25 +97,42 @@ func (p *pendingFleet) Healthy(parent context.Context, h provision.Host, d provi
 	}
 }
 
-func (s *Server) runDeployment(w http.ResponseWriter, r *http.Request, a *authCtx, v *provision.Inventory, p provision.Plan, d provision.Deployment, upgrade bool) {
+func (s *Server) runDeployment(w http.ResponseWriter, r *http.Request, a *authCtx, v *provision.Inventory, p provision.Plan, d provision.Deployment, upgrade bool, next *provision.Plan) {
 	b := &s.bootstrap
 	var result provision.Result
 	tracker := &pendingFleet{s: s}
 	action := "fleet.install."
-	if upgrade {
+	if upgrade || next != nil {
 		action = "fleet.upgrade."
 		remote, ok := b.remote.(provision.Updater)
-		if !ok || d.Digest == "" || d.Digest == v.Digest || len(d.Keys) != len(p.Entries)+len(p.Exits) {
+		if !ok || d.Digest == "" || upgrade && d.Digest == v.Digest || len(d.Keys) != len(p.Entries)+len(p.Exits) {
 			writeError(w, 409, "no_upgrade", "no matching upgrade")
 			return
 		}
+		var configRemote provision.CertificateRemote
+		if next != nil {
+			action = "fleet.reconfigure."
+			configRemote, ok = b.remote.(provision.CertificateRemote)
+			if !ok || upgrade || !d.Plan.CanReplace(*next, s.cfg.Node.Config().Node.ID) {
+				writeError(w, 422, "invalid_plan", "change data settings only, preserving management hosts and roles")
+				return
+			}
+			if next.RequiresDevice() && !v.AllowDevices {
+				writeError(w, 403, "disabled", "device management disabled")
+				return
+			}
+		}
 		s.fleet.mu.RLock()
 		current := true
+		busy := ""
 		for id, key := range d.Keys {
 			e := s.fleet.entries[id]
 			if e == nil || config.FormatPublicKey(e.key) != key || e.report == nil || !e.report.Running || s.now().Sub(e.seen) > 2*reportPeriod {
 				current = false
 				break
+			}
+			if next != nil && e.report.Streams > 0 {
+				busy = id
 			}
 		}
 		s.fleet.mu.RUnlock()
@@ -118,10 +140,18 @@ func (s *Server) runDeployment(w http.ResponseWriter, r *http.Request, a *authCt
 			writeError(w, 409, "unhealthy", "waiting for fresh reports from all original nodes")
 			return
 		}
+		if busy != "" {
+			writeJSON(w, 200, provision.Result{Stage: "drain", Host: busy})
+			return
+		}
 		s.audit(r, a, action+"requested", p.ID)
 		ctx, cancel := context.WithTimeout(r.Context(), 35*time.Minute)
 		defer cancel()
-		result = v.Upgrade(ctx, d, remote, tracker)
+		if next != nil {
+			result = d.Reconfigure(ctx, *next, configRemote, tracker)
+		} else {
+			result = v.Upgrade(ctx, d, remote, tracker)
+		}
 	} else {
 		if d.Digest != "" {
 			writeError(w, 409, "installed", "already installed")

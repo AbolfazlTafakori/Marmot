@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"reflect"
+	"slices"
 	"sync"
 	"time"
 )
@@ -70,7 +72,6 @@ func (d Deployment) RenewWithTraffic(ctx context.Context, r CertificateRemote, j
 	if !op.Valid("") {
 		return
 	}
-	hosts := d.Order()
 	due := false
 	for _, h := range d.Plan.Exits {
 		if !d.Plan.certificateExit(h) {
@@ -99,6 +100,42 @@ func (d Deployment) RenewWithTraffic(ctx context.Context, r CertificateRemote, j
 	if busy {
 		return Result{Stage: "drain"}
 	}
+	return d.replaceConfig(ctx, r, j, op)
+}
+
+// CanReplace pins management identities and roles while allowing new data
+// paths, priority, transports, tunnels and services on the existing hosts.
+func (p Plan) CanReplace(next Plan, self string) bool {
+	if p.ID != next.ID || next.Validate(self) != nil || reflect.DeepEqual(p, next) {
+		return false
+	}
+	same := func(a, b []Host) bool {
+		if len(a) != len(b) {
+			return false
+		}
+		for _, h := range a {
+			if !slices.ContainsFunc(b, func(n Host) bool { return n.ID == h.ID && n.IP == h.IP && n.SSHPort == h.SSHPort }) {
+				return false
+			}
+		}
+		return true
+	}
+	return same(p.Entries, next.Entries) && same(p.Exits, next.Exits)
+}
+
+// Reconfigure stages all members before an idle maintenance restart.
+func (d Deployment) Reconfigure(ctx context.Context, next Plan, r CertificateRemote, j Journal) Result {
+	op := Operation{Before: d, Token: rand.Text(), Target: d.Digest, Next: &next}
+	if !op.Valid("") {
+		return Result{Stage: "config"}
+	}
+	d.Plan = next
+	d.Slot, d.Alternate = 0, false
+	return d.replaceConfig(ctx, r, j, op)
+}
+
+func (d Deployment) replaceConfig(ctx context.Context, r CertificateRemote, j Journal, op Operation) (result Result) {
+	hosts := d.Order()
 	result.Stage = "config"
 	payloads, err := generationPayloads(d, false)
 	if err != nil {
