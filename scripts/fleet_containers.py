@@ -17,6 +17,11 @@ def main():
     flags = ["--cap-add=NET_ADMIN", "--device=/dev/net/tun"] if devices else []
     if os.getenv("MARMOT_LAB_CPUSET"):
         flags.append("--cpuset-cpus=" + os.environ["MARMOT_LAB_CPUSET"])
+    held = int(os.getenv("MARMOT_HELD_TCP", "0"))
+    if not 0 <= held <= 20000 or (held and os.getenv("MARMOT_MEMBERS") != "1"):
+        raise SystemExit("MARMOT_HELD_TCP requires membership mode and 0..20000 sockets")
+    if held:
+        flags.extend(["--ulimit", "nofile=131072:131072", "-e", f"MARMOT_HELD_TCP={held}"])
     if os.getenv("MARMOT_MEMBERS") == "1":
         clients = int(os.getenv("MARMOT_MEMBER_CLIENTS", "16"))
         if not 1 <= clients <= 64:
@@ -52,7 +57,8 @@ def main():
                    "for s in left right extra; do ln -s /qa/opt/$s /opt/marmot-$s; "
                    "ln -s /qa/state/$s /var/lib/private/marmot-$s; done")
         for side in sides[1:]:
-            docker("exec", "-d", name + "-" + side, "python3", "/qa/flow.py", "server")
+            echo = "/scripts/fleet_capacity.py" if held else "/qa/flow.py"
+            docker("exec", "-d", name + "-" + side, "python3", "-B", echo, "server")
             docker("exec", "-d", name + "-" + side, "python3", "-B", "/scripts/fleet_side.py", side, *sys.argv[1:])
         docker("exec", left, "python3", "-u", "-B", "/scripts/fleet_side.py", "left", *sys.argv[1:], timeout=1750)
     finally:

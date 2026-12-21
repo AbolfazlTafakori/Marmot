@@ -94,6 +94,11 @@ def change(step, retained):
 pids = {s: pid(s) for s in ("right", "left")}
 clients = int(os.getenv("MARMOT_MEMBER_CLIENTS", "16"))
 assert 1 <= clients <= 64
+held = None
+if stem and int(os.getenv("MARMOT_HELD_TCP", "0")):
+    from fleet_capacity import HeldTCP
+    held = HeldTCP(int(os.environ["MARMOT_HELD_TCP"]))
+    held.burst("before")
 initial = cpu_pressure()
 load = Pressure(clients)
 try:
@@ -108,6 +113,8 @@ try:
         exchange(udp, 512)
     load.progress()
     assert snapshot("extra")["Forwarder"]["BytesIn"] > before, "new exit unused"
+    if held:
+        held.burst("after")
 except BaseException:
     load.finish(report=False)
     raise
@@ -115,6 +122,8 @@ else:
     load.finish()
 finally:
     final = cpu_pressure() if initial else None
+    if held:
+        held.close()
     if initial and final and final[0] > initial[0]:
         pct = 100_000 * (final[1] - initial[1]) / (final[0] - initial[0])
         scope = "INGRESS CGROUP" if stem else "CPU"
