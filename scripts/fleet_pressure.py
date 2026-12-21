@@ -20,6 +20,21 @@ def exchange(conn, size):
         raise ValueError("echo mismatch")
 
 
+def report_latency(label, histograms):
+    samples = Counter()
+    for hist in histograms:
+        samples.update(hist)
+    if not samples:
+        return
+    total = sum(samples.values())
+    covered = 0
+    for ms in sorted(samples):
+        covered += samples[ms]
+        if covered * 100 >= 95 * total:
+            print("QA", label, "MS", total, "p95", ms, "max", max(samples), flush=True)
+            return
+
+
 class Pressure:
     def __init__(self, clients):
         self.target = ("127.0.0.1", 25000)
@@ -28,6 +43,8 @@ class Pressure:
         self.rounds = [0] * clients
         # One writer per histogram. Merge only after all clients stop.
         self.fresh_ms = [Counter() for _ in range(clients)]
+        self.connect_ms = [Counter() for _ in range(clients)]
+        self.echo_ms = [Counter() for _ in range(clients)]
         self.jobs = [self.pool.submit(self.client, i) for i in range(clients)]
 
     def client(self, i):
@@ -45,9 +62,13 @@ class Pressure:
                     opened = time.monotonic()
                     phase = "new-connect"
                     with socket.create_connection(self.target, 12) as fresh:
+                        connected = time.monotonic()
                         phase = "new-echo"
                         exchange(fresh, 1024)
-                        self.fresh_ms[i][round((time.monotonic() - opened) * 1000)] += 1
+                        finished = time.monotonic()
+                        self.fresh_ms[i][round((finished - opened) * 1000)] += 1
+                        self.connect_ms[i][round((connected - opened) * 1000)] += 1
+                        self.echo_ms[i][round((finished - connected) * 1000)] += 1
                 except (OSError, ValueError) as exc:
                     print("QA FLOW FAILURE", phase, i, self.rounds[i],
                           round((time.monotonic() - start) * 1000), type(exc).__name__,
@@ -73,17 +94,9 @@ class Pressure:
     def finish(self, report=True):
         self.stop.set()
         self.pool.shutdown()
-        samples = Counter()
-        for hist in self.fresh_ms:
-            samples.update(hist)
-        if samples:
-            total = sum(samples.values())
-            covered = 0
-            for ms in sorted(samples):
-                covered += samples[ms]
-                if covered * 100 >= 95 * total:
-                    print("QA NEW TCP MS", total, "p95", ms, "max", max(samples), flush=True)
-                    break
+        report_latency("NEW TCP", self.fresh_ms)
+        report_latency("LOCAL CONNECT", self.connect_ms)
+        report_latency("FIRST ECHO", self.echo_ms)
         if not report:
             return
         worst = max(job.result() for job in self.jobs)

@@ -19,7 +19,8 @@ def cpu_pressure():
     # Linux PSI "some": wall time when runnable work waited for CPU.
     # Only the disposable VM owns the whole guest scheduling domain.
     try:
-        line = Path("/proc/pressure/cpu").read_text().splitlines()[0]
+        path = "/sys/fs/cgroup/cpu.pressure" if stem else "/proc/pressure/cpu"
+        line = Path(path).read_text().splitlines()[0]
         return time.monotonic_ns(), int(line.split("total=")[1])
     except (OSError, ValueError, IndexError):
         return None
@@ -93,7 +94,7 @@ def change(step, retained):
 pids = {s: pid(s) for s in ("right", "left")}
 clients = int(os.getenv("MARMOT_MEMBER_CLIENTS", "16"))
 assert 1 <= clients <= 64
-initial = cpu_pressure() if not stem else None
+initial = cpu_pressure()
 load = Pressure(clients)
 try:
     load.progress()
@@ -116,4 +117,5 @@ finally:
     final = cpu_pressure() if initial else None
     if initial and final and final[0] > initial[0]:
         pct = 100_000 * (final[1] - initial[1]) / (final[0] - initial[0])
-        print("QA CPU WAIT PCT", mode, round(pct, 1), flush=True)
+        scope = "INGRESS CGROUP" if stem else "CPU"
+        print("QA", scope, "WAIT PCT", mode, round(pct, 1), flush=True)
