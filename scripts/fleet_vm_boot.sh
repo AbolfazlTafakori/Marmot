@@ -9,7 +9,18 @@ chmod 1777 tmp var/tmp
 : >etc/fstab
 : >etc/machine-id
 cp /scripts/fleet_vm.sh qa/run
+ram=1800
+cores=2
 if test "${MEMBERS:-0}" = 1; then
+    held=${MARMOT_HELD_TCP:-0}
+    case "$held" in *[!0-9]*) exit 2 ;; esac
+    test "$held" -le 20000 || exit 2
+    echo "$held" >qa/held
+    if test "$held" -gt 0; then
+        ram=5120
+        cores=4
+        cp /scripts/fleet_capacity.py qa/fleet_capacity.py
+    fi
     cp /scripts/fleet_members.sh qa/run
     cp /scripts/fleet_members.py qa/members.py
     clients=${MARMOT_MEMBER_CLIENTS:-16}
@@ -43,7 +54,10 @@ TTYPath=/dev/ttyS0
 TimeoutStartSec=60min
 ExecStart=/bin/sh /qa/run
 UNIT
+if test "$ram" -gt 1800; then
+    sed -i 's/^TimeoutStartSec=60min$/TimeoutStartSec=180min/' etc/systemd/system/qa.service
+fi
 cd /
 truncate -s 1800M /disk
 mkfs.ext4 -q -F -d /guest /disk
-exec qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 2 -m 1800 -display none -serial stdio -no-reboot -nic none -kernel /vmlinuz -initrd /initrd.img -drive file=/disk,if=virtio,format=raw -append 'root=/dev/vda rw noresume console=ttyS0 quiet systemd.unit=qa.service panic=1'
+exec qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp "$cores" -m "$ram" -display none -serial stdio -no-reboot -nic none -kernel /vmlinuz -initrd /initrd.img -drive file=/disk,if=virtio,format=raw -append 'root=/dev/vda rw noresume console=ttyS0 quiet systemd.unit=qa.service panic=1'

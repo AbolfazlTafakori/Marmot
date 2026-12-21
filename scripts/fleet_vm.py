@@ -55,8 +55,41 @@ python3 -B /scripts/embedded_xray.py build -ldflags "-X main.version=$CANDIDATE"
                old + '" -o /out/marmot ./cmd/marmot; sha256sum /out/marmot /out/candidate')
 
 
+def verified_batch(lines, batch, held):
+    """Require the requested count and both probes inside each successful run."""
+    pending = iter(batch)
+    mode = None
+    phases = []
+    for line in lines:
+        if line.startswith(("QA FAIL", "QA FLOW FAILURE")):
+            return False
+        if line.startswith("QA START "):
+            if mode is not None or line[9:] != (mode := next(pending, None)):
+                return False
+            phases = []
+        elif held and line.startswith("QA ESTABLISHED "):
+            if not line.startswith(f"QA ESTABLISHED {held} "):
+                return False
+            phases.append("open")
+        elif held and line.startswith("QA HELD WINDOW "):
+            parts = line.split()
+            if len(parts) != 11 or parts[3:5] != ["24", "MS"] or parts[6] != str(held):
+                return False
+            phases.append(parts[5])
+        elif line.startswith("QA PASS "):
+            if mode is None or line != f"QA PASS {mode}":
+                return False
+            if held and phases != ["open", "before", "after"]:
+                return False
+            mode = None
+    return mode is None and next(pending, None) is None and "QA-DONE" in lines
+
+
 def main():
     members = os.getenv("MARMOT_MEMBERS") == "1"
+    held = int(os.getenv("MARMOT_HELD_TCP", "0"))
+    if not 0 <= held <= 20000 or (held and not members):
+        raise SystemExit("MARMOT_HELD_TCP requires membership mode and 0..20000 sockets")
     clients = int(os.getenv("MARMOT_MEMBER_CLIENTS", "16"))
     if members and not 1 <= clients <= 64:
         raise SystemExit("choose between 1 and 64 clients")
@@ -78,20 +111,21 @@ def main():
             batch = modes[index::parallel]
             try:
                 run = docker(*base, "--name", guest, "-e", f"MARMOT_MEMBER_CLIENTS={clients}",
-                             "-e", f"MEMBERS={int(members)}", "--memory=3500m", "--cpus=3",
+                             "-e", f"MEMBERS={int(members)}", "-e", f"MARMOT_HELD_TCP={held}",
+                             "--memory=6600m" if held else "--memory=3500m",
+                             "--cpus=5" if held else "--cpus=3",
                              "-v", str(root / "backend") + ":/project:ro", "-v", name + ":/build:ro",
                              "-w", "/", "marmot-vm", "sh", "/scripts/fleet_vm_boot.sh",
-                             *batch, capture=True, timeout=3700)
+                             *batch, capture=True, timeout=11000 if held else 3700)
                 print(run.stdout, flush=True)
                 lines = run.stdout.splitlines()
-                return ("QA-DONE" in lines and
-                        (members or "tcp+udp" not in batch or {"QA RESTART PASS", "QA REPEAT PASS"} <= set(lines)) and
-                        not any(line.startswith("QA FAIL") for line in lines) and
-                        all("QA PASS " + mode in lines for mode in batch))
+                return (verified_batch(lines, batch, held) and
+                        (members or "tcp+udp" not in batch or {"QA RESTART PASS", "QA REPEAT PASS"} <= set(lines)))
             finally:
                 subprocess.run(["docker", "rm", "-f", guest], stderr=subprocess.DEVNULL, check=False)
 
-        parallel = min(max(1, int(os.getenv("MARMOT_VM_JOBS", "2"))), 4, len(modes))
+        default_jobs = "1" if held else "2"
+        parallel = min(max(1, int(os.getenv("MARMOT_VM_JOBS", default_jobs))), 4, len(modes))
         with ThreadPoolExecutor(parallel) as pool:
             if not all(list(pool.map(boot, range(parallel)))):
                 raise SystemExit("VM tests incomplete")

@@ -39,10 +39,11 @@ async def server():
 class HeldTCP:
     """Open in paced batches, then challenge every socket without reconnects."""
 
-    def __init__(self, count):
+    def __init__(self, count, *, emulated=False):
         if not 1 <= count <= 20000:
             raise ValueError("invalid connection count")
         self.clients = [None] * count
+        self.emulated = emulated
 
         def connect(i):
             c = socket.create_connection(("127.0.0.1", 25000), 12)
@@ -51,15 +52,29 @@ class HeldTCP:
 
         start = time.monotonic()
         try:
-            with ThreadPoolExecutor(max_workers=64) as pool:
-                for _ in pool.map(connect, range(count)):
-                    pass
+            with ThreadPoolExecutor(max_workers=24 if emulated else 64) as pool:
+                for n, _ in enumerate(pool.map(connect, range(count)), 1):
+                    if emulated and n % 1000 == 0:
+                        print("QA OPEN", n, round(time.monotonic() - start, 2), flush=True)
         except BaseException:
             self.close()
             raise
         print("QA ESTABLISHED", count, round(time.monotonic() - start, 3), flush=True)
 
     def burst(self, phase):
+        if self.emulated:
+            # TCG is CPU emulation. Keep every socket open and bound the
+            # number of outstanding challenges instead of hiding timeouts.
+            def check(c):
+                start = time.monotonic()
+                exchange(c, 1024)
+                return round((time.monotonic() - start) * 1000)
+
+            with ThreadPoolExecutor(max_workers=24) as pool:
+                samples = sorted(pool.map(check, self.clients))
+            print("QA HELD WINDOW 24 MS", phase, len(samples), "p95",
+                  samples[(95*len(samples)-1)//100], "max", samples[-1], flush=True)
+            return
         # Each stream gets a unique challenge. Read fragments without letting
         # a single slow socket block the other responses.
         payloads = [os.urandom(1024) for _ in self.clients]

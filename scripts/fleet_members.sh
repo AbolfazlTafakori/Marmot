@@ -5,7 +5,13 @@ test "$(cat /proc/1/comm)" = systemd
 test -f /qa/guest-only
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 MARMOT_MEMBER_CLIENTS=$(cat /qa/clients)
-export MARMOT_MEMBER_CLIENTS
+MARMOT_HELD_TCP=$(cat /qa/held)
+export MARMOT_MEMBER_CLIENTS MARMOT_HELD_TCP
+echo_server=/qa/flow.py
+if test "$MARMOT_HELD_TCP" -gt 0; then
+    ulimit -n 131072
+    echo_server=/qa/fleet_capacity.py
+fi
 echo "QA BOOT $(uname -r) $(systemctl --version | head -1)"
 trap 'echo QA-STOP' EXIT
 for mod in tun ip_gre ip6_gre sit ipip fou; do modprobe "$mod" || echo "MODULE $mod unavailable"; done
@@ -30,8 +36,8 @@ for spec in left:1 right:2 extra:3; do
     echo "$side" >"$dir/attempt"
     sed -e "s/marmot-fleet/marmot-$side/g" -e "s/@RUN@/$side/g" -e 's/@URL@/https:\/\/127.0.0.1:7444/g' -e 's/@OP@/configure/g' /qa/bootstrap.sh >"$dir/configure"
 done
-ip netns exec right python3 /qa/flow.py server &
-ip netns exec extra python3 /qa/flow.py server &
+ip netns exec right python3 "$echo_server" server &
+ip netns exec extra python3 "$echo_server" server &
 check_pair(){
     for side in right left extra; do
         dir=/opt/marmot-$side

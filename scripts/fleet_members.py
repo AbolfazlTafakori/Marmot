@@ -95,9 +95,9 @@ pids = {s: pid(s) for s in ("right", "left")}
 clients = int(os.getenv("MARMOT_MEMBER_CLIENTS", "16"))
 assert 1 <= clients <= 64
 held = None
-if stem and int(os.getenv("MARMOT_HELD_TCP", "0")):
+if int(os.getenv("MARMOT_HELD_TCP", "0")):
     from fleet_capacity import HeldTCP
-    held = HeldTCP(int(os.environ["MARMOT_HELD_TCP"]))
+    held = HeldTCP(int(os.environ["MARMOT_HELD_TCP"]), emulated=not stem)
     held.burst("before")
 initial = cpu_pressure()
 load = Pressure(clients)
@@ -113,13 +113,15 @@ try:
         exchange(udp, 512)
     load.progress()
     assert snapshot("extra")["Forwarder"]["BytesIn"] > before, "new exit unused"
-    if held:
+    if held and stem:
         held.burst("after")
 except BaseException:
     load.finish(report=False)
     raise
 else:
     load.finish()
+    if held and not stem:
+        held.burst("after")
 finally:
     final = cpu_pressure() if initial else None
     if held:

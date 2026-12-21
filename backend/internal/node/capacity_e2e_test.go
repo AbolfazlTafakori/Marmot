@@ -67,6 +67,14 @@ func TestEndToEndCapacity(t *testing.T) {
 		}
 		return j % 2
 	}
+	sizes := []int{100, 1000, 10000, 20000}
+	paired := os.Getenv("MARMOT_E2E_PAIRED") == "1"
+	if paired {
+		if single {
+			t.Fatal("paired clients require two tunnels")
+		}
+		sizes = append(sizes, 40000)
+	}
 	var clients []net.Conn
 	defer func() {
 		for _, c := range clients {
@@ -75,7 +83,7 @@ func TestEndToEndCapacity(t *testing.T) {
 			}
 		}
 	}()
-	for _, size := range []int{100, 1000, 10000, 20000} {
+	for _, size := range sizes {
 		clients = append(clients, make([]net.Conn, size-len(clients))...)
 		for round := 0; round < 4; round++ {
 			start := time.Now()
@@ -94,23 +102,7 @@ func TestEndToEndCapacity(t *testing.T) {
 					}
 					clients[j] = c
 				}
-				if e := c.SetDeadline(time.Now().Add(20 * time.Second)); e != nil {
-					return e
-				}
-				var sent, got [1025]byte
-				binary.BigEndian.PutUint64(sent[:], uint64(j))
-				binary.BigEndian.PutUint64(sent[8:], uint64(size*10+round))
-				sent[1024] = byte(backend(j))
-				if _, e := c.Write(sent[:1024]); e != nil {
-					return e
-				}
-				if _, e := io.ReadFull(c, got[:]); e != nil {
-					return e
-				}
-				if got != sent {
-					return fmt.Errorf("payload or backend mismatch")
-				}
-				return nil
+				return capacityExchange(c, j, backend(j), size*10+round)
 			}
 			workers := size
 			if round == 0 {
@@ -146,6 +138,69 @@ func TestEndToEndCapacity(t *testing.T) {
 			}
 		}
 	}
+	if paired {
+		runPacedPairs(t, clients)
+	}
+}
+
+func capacityExchange(c net.Conn, j, target, sequence int) error {
+	if e := c.SetDeadline(time.Now().Add(20 * time.Second)); e != nil {
+		return e
+	}
+	var sent, got [1025]byte
+	binary.BigEndian.PutUint64(sent[:], uint64(j))
+	binary.BigEndian.PutUint64(sent[8:], uint64(sequence))
+	sent[1024] = byte(target)
+	if _, e := c.Write(sent[:1024]); e != nil {
+		return e
+	}
+	if _, e := io.ReadFull(c, got[:]); e != nil {
+		return e
+	}
+	if got != sent {
+		return fmt.Errorf("payload or backend mismatch")
+	}
+	return nil
+}
+
+// Each virtual user holds one existing socket per tunnel. Include scheduling
+// delay and any backlog from earlier requests in the observed latency.
+// A fixed epoch prevents a slow client from silently reducing offered load.
+func runPacedPairs(t *testing.T, clients []net.Conn) {
+	const rounds = 5
+	const period = 5 * time.Second
+	users := len(clients) / 2
+	if users == 0 || len(clients)%2 != 0 {
+		t.Fatal("expected pairs of connections")
+	}
+	latency := make([]time.Duration, rounds*len(clients))
+	var failures atomic.Int64
+	var wg sync.WaitGroup
+	start := time.Now().Add(500 * time.Millisecond)
+	for j, c := range clients {
+		wg.Go(func() {
+			offset := period * time.Duration(j/2) / time.Duration(users)
+			for r := range rounds {
+				due := start.Add(offset + time.Duration(r)*period)
+				time.Sleep(time.Until(due))
+				if err := capacityExchange(c, j, j%2, 1000000+r); err != nil {
+					if failures.Add(1) <= 3 {
+						t.Errorf("user=%d tunnel=%d round=%d: %v", j/2, j%2, r, err)
+					}
+					return
+				}
+				latency[r*len(clients)+j] = time.Since(due)
+			}
+		})
+	}
+	wg.Wait()
+	elapsed := time.Since(start)
+	if failures.Load() != 0 {
+		t.Fatalf("failed flows=%d", failures.Load())
+	}
+	slices.Sort(latency)
+	n := len(latency)
+	t.Logf("paced users=%d sockets=%d exchanges=%d elapsed=%v p50=%v p95=%v p99=%v max=%v", users, len(clients), n, elapsed, latency[n/2-1], latency[n*95/100-1], latency[n*99/100-1], latency[n-1])
 }
 
 func TestResizeLiveLanes(t *testing.T) {
