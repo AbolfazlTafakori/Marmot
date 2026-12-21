@@ -95,6 +95,7 @@ type MPSession struct {
 	resumeEpoch  uint64
 	checkStarted time.Time
 	secondProbe  time.Time
+	lastLoss     time.Time
 	brokenID     uint64
 	brokenAt     time.Time
 	lastJoin     time.Time
@@ -245,7 +246,7 @@ func (s *MPSession) Stats() ConnStats {
 	direct := s.healthyDirectLocked()
 	activeCount := 0
 	now := time.Now()
-	loss, progress := s.brokenAt, time.Time{}
+	loss, progress := s.lastLoss, time.Time{}
 	for i, p := range s.order {
 		isActive := false
 		if p.healthy() {

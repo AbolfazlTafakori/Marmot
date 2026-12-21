@@ -17,6 +17,8 @@ NAMES = ["entry", "primary", "backup"]
 CLIENTS = int(os.getenv("CLIENTS", "96"))
 DEADLINE = 4
 PAYLOAD = 4096
+TRANSPORTS = os.getenv("TRANSPORTS", "tcp,udp").split(",")
+assert 1 <= len(TRANSPORTS) <= 8 and all(t in ("tcp", "udp", "tls", "ws", "grpc", "quic", "kcp") for t in TRANSPORTS)
 
 
 def configure():
@@ -40,13 +42,13 @@ probe_interval = "500ms"
 """
         members = ""
         if i:
-            for j, t in enumerate(["tcp", "udp"]):
+            for j, t in enumerate(TRANSPORTS):
                 s += f'[[transport_listen]]\ntransport = "{t}"\nport = {24000+i*10+j}\n'
         for k in ([0] if i else [1, 2]):
             s += f'[[peers]]\nid = "{NAMES[k]}"\npublic_key = "{keys[k]}"\n'
             if not i:
                 s += 'ipv4_pool = ["127.0.0.1"]\n'
-                for j, t in enumerate(["tcp", "udp"]):
+                for j, t in enumerate(TRANSPORTS):
                     s += f'[[peers.endpoints]]\ntransport = "{t}"\nports = [{24000+k*10+j}]\n'
             members += f"""[[tunnels.members]]
 peer_id = "{NAMES[k]}"

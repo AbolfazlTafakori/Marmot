@@ -285,9 +285,15 @@ func (s *MPSession) pathFailed(p *mpPath, cause error) {
 	if p.retireSent && errors.Is(cause, io.EOF) {
 		cause = errPathRetired
 	}
-	if s.tunnelID != "" && p.meta.Transport == "tcp" && s.role == Initiator &&
+	// All authenticated carrier losses are soft scheduling evidence. Only
+	// the node can decide whether a configured endpoint supports a hard
+	// refusal check. A datagram loss must not overwrite an ongoing check.
+	if s.tunnelID != "" && s.role == Initiator &&
 		!p.draining && p.anyAcked && !errors.Is(cause, errPathRetired) && !errors.Is(cause, errPathTimeout) {
-		s.brokenID, s.brokenAt, s.checkStarted = p.id, time.Now(), time.Time{}
+		s.lastLoss = time.Now()
+		if !p.datagram {
+			s.brokenID, s.brokenAt, s.checkStarted = p.id, s.lastLoss, time.Time{}
+		}
 	}
 	p.dead = true
 	wasFirst := len(s.order) > 0 && s.order[0] == p

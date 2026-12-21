@@ -965,10 +965,15 @@ paths:
     get:
       tags: [node]
       security: []
-      summary: Readiness (the node is running)
+      summary: Check process readiness or traffic admission on all enabled tunnels
+      parameters:
+        - name: scope
+          in: query
+          schema: { type: string, enum: [process, traffic], default: process }
       responses:
         '200': { description: Ready }
-        '503': { description: Not running }
+        '400': { description: Unknown scope }
+        '503': { description: Not ready for the requested scope }
 
 components:
   securitySchemes:

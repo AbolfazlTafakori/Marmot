@@ -95,7 +95,11 @@ func standbyDemand(paths []session.PathInfo, total int, scoped bool) (join, rota
 			}
 		}
 		for i := range paths {
-			if paths[i].Suspect {
+			p := &paths[i]
+			// A first PTO already moves traffic. Rotating immediately during
+			// scheduler jitter churns sockets and can drop in-flight datagrams.
+			// Wait through a normal probe window before committing a spare.
+			if p.Suspect && time.Since(p.SuspectSince) >= max(500*time.Millisecond, 3*p.RTT) {
 				return true, true
 			}
 		}

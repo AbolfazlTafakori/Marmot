@@ -83,6 +83,13 @@ type ListenerStatus struct {
 	Addr      string
 }
 
+// Running is the cheap lifecycle probe used during ordered group startup.
+func (n *Node) Running() bool {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	return n.running
+}
+
 // Snapshot returns the current status.
 func (n *Node) Snapshot() Status {
 	st := n.LocalSnapshot()

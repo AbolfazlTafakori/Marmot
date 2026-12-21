@@ -176,13 +176,33 @@ func (c *client) do(method, path string, body, out any) int {
 	return resp.StatusCode
 }
 
+func TestReadinessDuringOrderedStartup(t *testing.T) {
+	f := newFixture(t)
+	c := f.login("root", ownerPassword)
+	peer := setupR02Peer(t, f, c)
+	if code := c.do(http.MethodPost, "/api/v1/tunnels", map[string]any{
+		"id": "pending", "mode": "relay", "members": []map[string]any{{"peerId": peer, "role": "entry", "weight": 10}},
+		"services": []map[string]any{{"id": "svc", "kind": "port", "port": freePort(t), "targetPort": 8080, "protocols": []string{"tcp"}}},
+	}, nil); code != 201 {
+		t.Fatal(code)
+	}
+	for path, want := range map[string]int{"/readyz": 200, "/readyz?scope=process": 200, "/readyz?scope=traffic": 503} {
+		if code := c.do(http.MethodGet, path, nil, nil); code != want {
+			t.Errorf("%s: got %d want %d", path, code, want)
+		}
+	}
+}
+
 func TestHealthAndAuthGate(t *testing.T) {
 	f := newFixture(t)
 	c := f.anon()
-	for _, p := range []string{"/healthz", "/readyz", "/api/v1/healthz", "/api/v1/readyz"} {
+	for _, p := range []string{"/healthz", "/readyz", "/api/v1/healthz", "/api/v1/readyz", "/readyz?scope=traffic", "/readyz?scope=process"} {
 		if code := c.do("GET", p, nil, nil); code != 200 {
 			t.Errorf("%s: %d", p, code)
 		}
+	}
+	if code := c.do("GET", "/readyz?scope=bogus", nil, nil); code != 400 {
+		t.Fatalf("invalid readiness scope: %d", code)
 	}
 	var e errorView
 	if code := c.do("GET", "/api/v1/node/status", nil, &e); code != 401 || e.Code != "unauthorized" {

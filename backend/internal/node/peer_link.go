@@ -486,7 +486,7 @@ func (l *peerLink) onPathDown(info session.PathInfo, cause error) {
 		"remote": info.Meta.Remote, "state": "down", "reason": fmt.Sprint(cause),
 	})
 	l.kick()
-	if l.deps.standbyFor != nil && info.Meta.Transport == "tcp" && info.Meta.Profile == "" {
+	if l.deps.standbyFor != nil && !info.Datagram && refusalCapable(info.Meta) {
 		go l.checkFailure(info)
 	}
 }

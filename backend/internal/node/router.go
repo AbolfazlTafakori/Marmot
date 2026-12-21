@@ -529,6 +529,14 @@ func rankPeerSessions(ss []session.PeerSession, proto core.Proto, minimum int) (
 		return nil, scheduler.Candidate{}, false, probing
 	}
 	slices.SortStableFunc(ready, func(a, b scored) int {
+		// Prefer a session still acknowledging data before applying the
+		// usual direction and RTT tie-breakers. Never replay a committed OPEN.
+		if a.cand.AwaitingProgress != b.cand.AwaitingProgress {
+			if a.cand.AwaitingProgress {
+				return 1
+			}
+			return -1
+		}
 		if a.relayed != b.relayed {
 			if !a.relayed {
 				return -1

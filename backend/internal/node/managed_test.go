@@ -3,6 +3,7 @@ package node
 import (
 	"net/netip"
 	"testing"
+	"time"
 
 	"marmot/internal/config"
 	"marmot/internal/mesh"
@@ -56,6 +57,16 @@ func TestStandbyDemandAndAdmission(t *testing.T) {
 	if meetsMinimum(st, 2) || !meetsMinimum(st, 1) {
 		t.Fatal("minimum counts suspect")
 	}
+	paths[1].SuspectSince = time.Now()
+	if a, _ := standbyDemand(paths, 2, true); a {
+		t.Fatal("transient probe delay rotated a path")
+	}
+	paths[1].SuspectSince = time.Now().Add(-time.Second)
+	paths[1].RTT = time.Second
+	if a, _ := standbyDemand(paths, 2, true); a {
+		t.Fatal("high RTT path rotated prematurely")
+	}
+	paths[1].RTT = time.Millisecond
 	if a, b := standbyDemand(paths, 2, true); !a || !b {
 		t.Fatal("suspect not rotated")
 	}

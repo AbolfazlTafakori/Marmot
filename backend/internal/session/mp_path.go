@@ -230,7 +230,7 @@ func (p *mpPath) info(first bool) PathInfo {
 	return PathInfo{
 		ID: p.id, Meta: p.meta, Active: first, RTT: p.srtt, RTTVar: p.rttvar,
 		LastRecv: p.lastRecv, BytesSent: p.bytesSent, BytesRecv: p.bytesRecv, Registered: p.created,
-		Datagram: p.datagram, Suspect: p.suspect, Draining: p.draining,
+		Datagram: p.datagram, Suspect: p.suspect, SuspectSince: p.suspectAt, Draining: p.draining,
 		PacketsSent: p.pktsSent, PacketsLost: p.pktsLost, Recovered: p.recovered,
 		PacketsRecv: p.pktsRecv, RecvSpan: p.recvSpan(),
 		Loss: p.lossEWMA, Cwnd: p.cwnd, InFlight: p.inflight,

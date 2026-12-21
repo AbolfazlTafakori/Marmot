@@ -2298,10 +2298,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Readiness (the node is running) */
+        /** Check process readiness or traffic admission on all enabled tunnels */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    scope?: "process" | "traffic";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -2315,7 +2317,14 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Not running */
+                /** @description Unknown scope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not ready for the requested scope */
                 503: {
                     headers: {
                         [name: string]: unknown;

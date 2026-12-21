@@ -9,6 +9,7 @@ import (
 	"marmot/internal/core"
 	"marmot/internal/mesh"
 	"marmot/internal/session"
+	"marmot/internal/transport/tcp"
 )
 
 // standbyFor is deliberately scoped to explicit primary/secondary exits.
@@ -44,6 +45,26 @@ func (n *Node) standbyFor(primary *session.MPSession) *session.MPSession {
 		}
 	}
 	return best
+}
+
+// Only direct transports terminating on a TCP listener can supply a
+// definitive connection refusal. A failed helper or relay says nothing
+// about the remote process. Unknown carriers keep the resume window.
+func refusalCapable(meta session.PathMeta) bool {
+	if meta.Profile != "" || isRelayed(meta) {
+		return false
+	}
+	switch meta.Transport {
+	case "tcp", "tls", "ws", "https", "http2", "grpc":
+		return true
+	}
+	return false
+}
+
+// A refusal on another source address is not evidence about this path.
+func matchesFailedRoute(c mesh.Candidate, failed mesh.Route) bool {
+	return !c.Relayed() && c.Profile == "" && c.Transport == failed.Transport &&
+		c.Remote == failed.Remote && failed.Local.IsValid() && (!c.Local.IsValid() || c.Local.Unmap() == failed.Local)
 }
 
 // Confirm failure independently of the normal Join loop. During shutdown a
@@ -92,8 +113,9 @@ func (l *peerLink) checkFailure(info session.PathInfo) {
 	}
 	// Only retry a currently configured direct endpoint. A timeout is
 	// ambiguous and leaves the full session resume window intact.
+	failed := routeOf(info.Meta)
 	for _, c := range l.routes.build(time.Now()) {
-		if c.Relayed() || c.Profile != "" || c.Transport != "tcp" || c.Remote.String() != info.Meta.Remote {
+		if !matchesFailedRoute(c, failed) {
 			continue
 		}
 		// A fleet-wide outage must not create an unbounded dial burst.
@@ -105,7 +127,7 @@ func (l *peerLink) checkFailure(info session.PathInfo) {
 			}
 		}
 		ctx, cancel := context.WithTimeout(l.ctx, grace)
-		conn, err := mesh.Dial(ctx, c)
+		conn, err := tcp.DialTCP(ctx, c.Remote, failed.Local)
 		cancel()
 		if sem := l.deps.reconnectSem; sem != nil {
 			<-sem

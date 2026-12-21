@@ -17,7 +17,18 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleReadyz(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	if !s.cfg.Node.ReadyForTraffic() {
+	// Bootstrap starts listeners before the dialing nodes exist. The
+	// default process probe must not wait on a circular dependency.
+	ready := s.cfg.Node.Running
+	switch r.URL.Query().Get("scope") {
+	case "", "process":
+	case "traffic":
+		ready = s.cfg.Node.ReadyForTraffic
+	default:
+		http.Error(w, "invalid readiness scope", http.StatusBadRequest)
+		return
+	}
+	if !ready() {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		_, _ = w.Write([]byte("node not ready\n"))
 		return
