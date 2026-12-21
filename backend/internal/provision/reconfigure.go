@@ -8,8 +8,7 @@ import (
 	"slices"
 )
 
-// CanReplace pins management identities and roles while allowing new data
-// paths, priority, transports, tunnels and services on the existing hosts.
+// CanReplace pins management endpoints and roles for every retained ID.
 func (p Plan) CanReplace(next Plan, self string) bool {
 	if p.ID != next.ID || next.Validate(self) != nil {
 		return false
@@ -21,18 +20,38 @@ func (p Plan) CanReplace(next Plan, self string) bool {
 	if bytes.Equal(current, proposed) {
 		return false
 	}
-	same := func(a, b []Host) bool {
-		if len(a) != len(b) {
-			return false
-		}
-		for _, h := range a {
-			if !slices.ContainsFunc(b, func(n Host) bool { return n.ID == h.ID && n.IP == h.IP && n.SSHPort == h.SSHPort }) {
+	for _, old := range p.hosts() {
+		for _, h := range next.hosts() {
+			if old.ID == h.ID {
+				if old.IP != h.IP || old.SSHPort != h.SSHPort || p.entry(old.ID) != next.entry(h.ID) {
+					return false
+				}
+			} else if old.IP == h.IP {
 				return false
 			}
 		}
+	}
+	return true
+}
+
+func (p Plan) entry(id string) bool {
+	return slices.ContainsFunc(p.Entries, func(h Host) bool { return h.ID == id })
+}
+func (p Plan) has(id string) bool {
+	return p.entry(id) || slices.ContainsFunc(p.Exits, func(h Host) bool { return h.ID == id })
+}
+
+// MembershipChanged reports whether the operation requires identity changes.
+func (p Plan) MembershipChanged(next Plan) bool {
+	if len(p.Entries)+len(p.Exits) != len(next.Entries)+len(next.Exits) {
 		return true
 	}
-	return same(p.Entries, next.Entries) && same(p.Exits, next.Exits)
+	for _, h := range next.hosts() {
+		if !p.has(h.ID) {
+			return true
+		}
+	}
+	return false
 }
 
 // liveExtension keeps the deployment's transport port layout, credentials
@@ -76,7 +95,7 @@ func (d Deployment) Reconfigure(ctx context.Context, next Plan, r CertificateRem
 // ReconfigureWithTraffic refuses maintenance while any member reports flows.
 func (d Deployment) ReconfigureWithTraffic(ctx context.Context, next Plan, r CertificateRemote, j Journal, busy string) Result {
 	op := Operation{Before: d, Token: rand.Text(), Target: d.Digest, Next: &next}
-	if !op.Valid("") {
+	if !op.Valid("") || d.Plan.MembershipChanged(next) {
 		return Result{Stage: "config"}
 	}
 	if g, ok := r.(generationRemote); ok && d.Plan.liveExtension(next) {

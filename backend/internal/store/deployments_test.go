@@ -46,3 +46,30 @@ func TestDeploymentCommitSurvivesReopen(t *testing.T) {
 		t.Fatal(e, groups)
 	}
 }
+
+func TestMembershipCommitAtomic(t *testing.T) {
+	ctx := t.Context()
+	s, e := Open(ctx, t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer func() { _ = s.Close() }()
+	if s.EnrollGroup(ctx, map[string]string{"a": "ka", "b": "kb"}) != nil || s.BeginDeployment(ctx, "x", []byte("intent")) != nil {
+		t.Fatal("setup")
+	}
+	for _, pair := range [][2]string{{"wrong", "kc"}, {"kb", "ka"}, {"kb", "kc"}} {
+		err := s.FinishMembership(ctx, "group", "x", []byte("next"), map[string]string{"c": pair[1]}, map[string]string{"b": pair[0]})
+		keys, e := s.FleetKeys(ctx)
+		pending, pErr := s.PendingDeployment(ctx)
+		if e != nil || pErr != nil || len(keys) != 2 || keys["a"] != "ka" {
+			t.Fatal(e, pErr, keys)
+		}
+		if pair[0] == "kb" && pair[1] == "kc" {
+			if err != nil || keys["c"] != "kc" || len(pending) > 0 {
+				t.Fatal(err, keys)
+			}
+		} else if err == nil || keys["b"] != "kb" || string(pending) != "intent" {
+			t.Fatal("partial commit", keys)
+		}
+	}
+}

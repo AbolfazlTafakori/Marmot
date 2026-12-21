@@ -44,6 +44,9 @@ func (p *pendingFleet) Complete(ctx context.Context, op provision.Operation) err
 	if (!op.Upgrade && !op.Renew && op.Next == nil) || op.Token != p.token {
 		return errors.New("operation changed")
 	}
+	if op.Next != nil && op.Before.Plan.MembershipChanged(*op.Next) {
+		return p.finishMembers(ctx, op)
+	}
 	p.deployment.Digest = op.Target
 	if op.Next != nil {
 		p.deployment.Plan = *op.Next
@@ -55,6 +58,47 @@ func (p *pendingFleet) Complete(ctx context.Context, op provision.Operation) err
 		p.deployment.Slot = op.Slot
 	}
 	return p.finish(ctx, nil)
+}
+
+func (p *pendingFleet) finishMembers(ctx context.Context, op provision.Operation) error {
+	d, err := op.Before.WithMembers(*op.Next, op.Token, p.keys)
+	if err != nil {
+		return err
+	}
+	raw, err := json.Marshal(d)
+	if err != nil {
+		return err
+	}
+	f := p.s.fleet
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	removed := map[string]string{}
+	for id, key := range op.Before.Keys {
+		if d.Keys[id] == "" {
+			removed[id] = key
+		}
+		e := f.entries[id]
+		if e == nil || config.FormatPublicKey(e.key) != key {
+			return errors.New("original identity changed")
+		}
+	}
+	for id, key := range p.keys {
+		e := f.entries[id]
+		if e == nil || !e.provisional || config.FormatPublicKey(e.key) != key {
+			return errors.New("new identity changed")
+		}
+	}
+	if err := p.s.cfg.Store.FinishMembership(ctx, d.Plan.ID, p.token, raw, p.keys, removed); err != nil {
+		return err
+	}
+	for id := range removed {
+		delete(f.entries, id)
+	}
+	for id := range p.keys {
+		f.entries[id].provisional = false
+	}
+	p.deployment = d
+	return nil
 }
 
 // Healthy rotates the challenge after the new instance has passed local
@@ -114,7 +158,7 @@ func (s *Server) runDeployment(w http.ResponseWriter, r *http.Request, a *authCt
 			action = "fleet.reconfigure."
 			configRemote, ok = b.remote.(provision.CertificateRemote)
 			if !ok || upgrade || !d.Plan.CanReplace(*next, s.cfg.Node.Config().Node.ID) {
-				writeError(w, 422, "invalid_plan", "change data settings only, preserving management hosts and roles")
+				writeError(w, 422, "invalid_plan", "preserve existing management identities and roles")
 				return
 			}
 			if next.RequiresDevice() && !v.AllowDevices {
@@ -143,9 +187,21 @@ func (s *Server) runDeployment(w http.ResponseWriter, r *http.Request, a *authCt
 		s.audit(r, a, action+"requested", p.ID)
 		ctx, cancel := context.WithTimeout(r.Context(), 35*time.Minute)
 		defer cancel()
-		if next != nil {
+		switch {
+		case next != nil && d.Plan.MembershipChanged(*next):
+			memberRemote, supported := b.remote.(provision.MemberRemote)
+			if !supported {
+				writeError(w, 409, "unsupported", "membership management unavailable")
+				return
+			}
+			if busy != "" {
+				result = provision.Result{Stage: "drain", Host: busy}
+			} else {
+				result = v.ChangeMembers(ctx, d, *next, memberRemote, tracker)
+			}
+		case next != nil:
 			result = d.ReconfigureWithTraffic(ctx, *next, configRemote, tracker, busy)
-		} else {
+		default:
 			result = v.Upgrade(ctx, d, remote, tracker)
 		}
 	} else {

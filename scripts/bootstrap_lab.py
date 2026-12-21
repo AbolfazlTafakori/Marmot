@@ -75,6 +75,26 @@ def request(path,body=None):
  with op.open(req,timeout=180) as resp:return json.load(resp)
 csrf=request('auth/login',{'username':'owner','password':open('/tmp/pass').read().strip()})['csrfToken']
 plan=request('fleet/bootstrap')
+if 'membership' in sys.argv:
+ original = plan['plans'][0]
+ def replace(snapshot, draft):
+  result=request('fleet/bootstrap',dict(id='lab',revision=snapshot['revision'],reconfigure=draft))
+  print('membership',result,flush=True)
+  assert result['stage']=='ready',result
+  after=request('fleet/bootstrap')
+  assert not after['pending'] and after['plans'][0]==draft
+  return after
+ def keys():
+  return {n['id']:n['publicKey'] for n in request('fleet')['nodes']}
+ before=keys()
+ reduced=replace(plan,dict(original,exits=original['exits'][:1]))
+ assert keys()=={i:k for i,k in before.items() if i!='backup'}
+ replace(reduced,original)
+ restored=keys()
+ assert restored.keys()==before.keys() and before['backup']!=restored['backup']
+ assert all(restored[i]==before[i] for i in ('primary','entry'))
+ print('verified removal, reenrollment and unchanged retained keys')
+ sys.exit(0)
 if 'reconfigure' in sys.argv:
  new=dict(plan['plans'][0],services=[dict(id='second',listenPort=25001,targetPort=26000,protocol='tcp')],
           tunnels=[dict(id='blue',routing='balanced',services=[dict(id='app',listenPort=25002,targetPort=26000,protocol='tcp')])])
@@ -263,6 +283,9 @@ with socket.socket(socket.AF_UNIX) as c:
                   'test ! -e /opt/marmot-fleet; ls /opt/marmot-fleet.failed-*/attempt >/dev/null')
         shell(entry, 'rm /tmp/fail-start')
         print(shell(control, 'python3 /tmp/check.py ' + url).decode())
+        if 'membership' in sys.argv:
+            print(shell(control,'python3 /tmp/check.py '+url+' membership').decode())
+            shell(spare,'test -f /opt/marmot-fleet.detached-*/attempt; test -f /opt/marmot-fleet/attempt')
         if 'reconfigure' in sys.argv:
             print(shell(control,'python3 /tmp/check.py '+url+' reconfigure').decode())
         if secondary:

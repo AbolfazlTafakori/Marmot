@@ -12,8 +12,9 @@ import (
 
 // Deployment pins a successful install independently of mutable panel drafts.
 type Deployment struct {
-	Slot      int  `json:",omitempty"`
-	Alternate bool `json:",omitempty"`
+	Attempts  map[string]string `json:",omitempty"`
+	Slot      int               `json:",omitempty"`
+	Alternate bool              `json:",omitempty"`
 	Plan      Plan
 	Attempt   string
 	Digest    string
@@ -43,6 +44,11 @@ var tokenPattern = regexp.MustCompile("^[A-Za-z0-9]{20,64}$")
 // Valid prevents corrupted journal data from reaching the SSH process.
 func (op Operation) Valid(self string) bool {
 	d := op.Before
+	for id, attempt := range d.Attempts {
+		if !tokenPattern.MatchString(attempt) || !d.Plan.has(id) || attempt == op.Token {
+			return false
+		}
+	}
 	if d.Slot < 0 || d.Slot >= d.Plan.capacity() || op.Slot < 0 || op.Slot >= d.Plan.capacity() || op.Live && !op.Upgrade && !op.Renew && op.Next == nil {
 		return false
 	}
@@ -176,7 +182,15 @@ func (op Operation) Recover(ctx context.Context, self string, r Remote) ([]strin
 		if !ok {
 			return nil, errors.New("updater unavailable")
 		}
-		return undo(ctx, op.Before.Order(), func(c context.Context, h Host) error { return u.Restore(c, h, op) }), nil
+		failed := undo(ctx, op.Before.Order(), func(c context.Context, h Host) error { return u.Restore(c, h, op) })
+		if op.Next != nil {
+			for _, h := range op.Next.hosts() {
+				if !op.Before.Plan.has(h.ID) && r.Rollback(ctx, h, op.Token) != nil {
+					failed = append(failed, h.ID)
+				}
+			}
+		}
+		return failed, nil
 	}
 	return undo(ctx, op.Before.Plan.hosts(), func(c context.Context, h Host) error { return r.Rollback(c, h, op.Token) }), nil
 }

@@ -125,6 +125,11 @@ func (d Deployment) replaceConfig(ctx context.Context, r CertificateRemote, j Jo
 			return
 		}
 	}
+	return d.activateAndVerify(ctx, r, j, op)
+}
+
+func (d Deployment) activateAndVerify(ctx context.Context, r CertificateRemote, j Journal, op Operation) (result Result) {
+	hosts := d.Order()
 	// No endpoint can be verified against peers still using the old root.
 	// Launch all replacements before waiting for any signed status.
 	waves := [][]Host{hosts}

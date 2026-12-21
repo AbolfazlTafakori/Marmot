@@ -51,6 +51,12 @@ func (s *Store) AbortDeployment(ctx context.Context, token string) error {
 // FinishDeployment commits the snapshot, optional new identities and journal
 // retirement atomically. No successful installation can be undone by replay.
 func (s *Store) FinishDeployment(ctx context.Context, id, token string, body []byte, keys map[string]string) error {
+	return s.FinishMembership(ctx, id, token, body, keys, nil)
+}
+
+// FinishMembership revokes pinned identities in the same transaction that
+// admits new members and commits the replacement snapshot.
+func (s *Store) FinishMembership(ctx context.Context, id, token string, body []byte, keys, removed map[string]string) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, "DELETE FROM deployment_pending WHERE token=?", token)
 		if err != nil {
@@ -62,6 +68,19 @@ func (s *Store) FinishDeployment(ctx context.Context, id, token string, body []b
 		}
 		if n != 1 {
 			return ErrNotFound
+		}
+		for node, key := range removed {
+			r, e := tx.ExecContext(ctx, "DELETE FROM fleet_nodes WHERE id=? AND public_key=?", node, key)
+			if e != nil {
+				return e
+			}
+			count, e := r.RowsAffected()
+			if e != nil {
+				return e
+			}
+			if count != 1 {
+				return ErrNotFound
+			}
 		}
 		if err := insertGroup(ctx, tx, keys); err != nil {
 			return err

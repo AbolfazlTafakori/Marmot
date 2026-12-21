@@ -37,7 +37,7 @@ func (s SSH) command(ctx context.Context, h Host, stage, attempt string, input [
 		if !op.Valid("") || (!op.Upgrade && !op.Renew && op.Next == nil) || op.Token != attempt {
 			return "", errors.New("invalid operation")
 		}
-		script = strings.NewReplacer("@WINDOW@", strconv.Itoa(int(renewalWindow.Seconds())), "@INSTALL@", op.Before.Attempt, "@OLD@", op.Before.Digest, "@TARGET@", op.Target).Replace(script)
+		script = strings.NewReplacer("@WINDOW@", strconv.Itoa(int(renewalWindow.Seconds())), "@INSTALL@", op.Before.installID(h.ID), "@OLD@", op.Before.Digest, "@TARGET@", op.Target).Replace(script)
 	}
 	cmd := exec.CommandContext(ctx, "/usr/bin/ssh", //nolint:gosec // Validated inventory, pinned trusted host and fixed operations.
 		"-F", "/dev/null", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
@@ -81,6 +81,10 @@ func (s SSH) Replace(ctx context.Context, h Host, op Operation, raw []byte) erro
 func (s SSH) Restore(ctx context.Context, h Host, op Operation) error {
 	if op.Live {
 		_, err := s.command(ctx, h, "revert-gen", op.Token, nil, op)
+		return err
+	}
+	if op.Next != nil && !op.Next.has(h.ID) {
+		_, err := s.command(ctx, h, "reattach", op.Token, nil, op)
 		return err
 	}
 	stage := "restore"

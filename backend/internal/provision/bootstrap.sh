@@ -42,11 +42,27 @@ healthy() {
     return 1
 }
 case "$op" in
-probe-gen|load-gen|warm-gen|check-gen|switch-gen|finish-gen|revert-gen|inspect|replace|restore|expiry|stage-cert|activate-cert|restore-cert)
+detach|reattach|probe-gen|load-gen|warm-gen|check-gen|switch-gen|finish-gen|revert-gen|inspect|replace|restore|expiry|stage-cert|activate-cert|restore-cert)
     install_id='@INSTALL@'
     old='@OLD@'
     target='@TARGET@'
+    archive="$dir.detached-$run"
+    if test "$op" = reattach && test -d "$archive"; then
+        test ! -e "$dir"
+        test "$(cat "$archive/attempt")" = "$install_id"
+        mv -T "$archive" "$dir"
+    fi
     test "$(cat "$dir/attempt")" = "$install_id"
+    if test "$op" = reattach && test -f "$dir/detach-$run"; then
+        if test ! -e "$unit"; then ln "$unit.$install_id" "$unit"; fi
+        test "$unit" -ef "$unit.$install_id"
+        cd "$dir"
+        systemctl daemon-reload
+        systemctl enable --now marmot-fleet.service
+        healthy 20
+        rm -- "detach-$run"
+        exit 0
+    fi
     test "$unit" -ef "$unit.$install_id"
     cd "$dir"
     state="/var/lib/private/marmot-$install_id"
@@ -66,6 +82,18 @@ probe-gen|load-gen|warm-gen|check-gen|switch-gen|finish-gen|revert-gen|inspect|r
     next="next-$run"
     gen() { ./marmot generation "$state" "$1" "$2"; }
     case "$op" in
+    detach)
+        matches "$old" marmot
+        test ! -e "$archive"
+        test ! -e "$unit.d"
+        reserve_idle
+        touch "detach-$run"
+        systemctl disable --now marmot-fleet.service
+        rm -- "$unit"
+        systemctl daemon-reload
+        mv -T "$dir" "$archive"
+        exit 0 ;;
+    reattach) exit 0 ;;
     probe-gen)
         matches "$old" marmot
         systemctl is-active --quiet marmot-fleet.service
@@ -308,8 +336,8 @@ case "$op" in
 assets)
     cat >assets.tar
     tar -tf assets.tar >/dev/null ;;
-configure)
-    cat >node.toml
+configure|bundle)
+    if test "$op" = bundle; then tar --no-same-owner -xf -; else cat >node.toml; fi
     ./marmot check -config node.toml >/dev/null
     openssl rand -hex 24 >initial.password
     cat >init <<'INIT'
