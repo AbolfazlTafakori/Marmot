@@ -160,11 +160,21 @@ func (d Deployment) replaceConfig(ctx context.Context, r CertificateRemote, j Jo
 	}
 	// No endpoint can be verified against peers still using the old root.
 	// Launch all replacements before waiting for any signed status.
-	for _, step := range []string{"activate", "verify"} {
-		result.Stage = step
-		failed := make(chan string, len(hosts))
+	waves := [][]Host{hosts}
+	if op.Next != nil {
+		// Bring listeners up before dialing. Simultaneous cold starts can
+		// demote every transport when all addresses refuse the first attempt.
+		waves = [][]Host{d.Plan.Exits, d.Plan.Entries}
+	}
+	for i, batch := range append(waves, hosts) {
+		result.Stage = "activate"
+		if i == len(waves) {
+			result.Stage = "verify"
+		}
+		step := result.Stage
+		failed := make(chan string, len(batch))
 		var wg sync.WaitGroup
-		for _, h := range hosts {
+		for _, h := range batch {
 			wg.Go(func() {
 				var err error
 				if step == "activate" {

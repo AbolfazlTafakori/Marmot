@@ -1,7 +1,10 @@
 package provision
 
 import (
+	"context"
+	"errors"
 	"slices"
+	"sync/atomic"
 	"testing"
 
 	"marmot/internal/config"
@@ -47,5 +50,34 @@ func TestMultiGroup(t *testing.T) {
 	p.Tunnels[0].ID = p.ID
 	if p.Validate("") == nil {
 		t.Fatal("duplicate tunnel")
+	}
+}
+
+type orderedRemote struct {
+	certLab
+	listeners atomic.Int32
+}
+
+func (r *orderedRemote) Activate(ctx context.Context, h Host, op Operation) error {
+	p := op.Next
+	if slices.ContainsFunc(p.Exits, func(exit Host) bool { return exit.ID == h.ID }) {
+		if err := r.certLab.Activate(ctx, h, op); err != nil {
+			return err
+		}
+		r.listeners.Add(1)
+		return nil
+	}
+	if int(r.listeners.Load()) != len(p.Exits) {
+		return errors.New("entry started before all listeners")
+	}
+	return r.certLab.Activate(ctx, h, op)
+}
+func TestReconfigureStartsListenersFirst(t *testing.T) {
+	d := genDeployment(t)
+	p := d.Plan
+	p.TargetPort++
+	remote := &orderedRemote{}
+	if result := d.Reconfigure(t.Context(), p, remote, remote); result.Stage != "ready" {
+		t.Fatal(result)
 	}
 }
