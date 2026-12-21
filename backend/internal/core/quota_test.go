@@ -121,3 +121,41 @@ func BenchmarkQuotaCounterReserveCommit(b *testing.B) {
 		l.Commit(1024)
 	}
 }
+
+func TestChargeHierarchyExact(t *testing.T) {
+	parent, child := NewQuotaCounter(0), NewQuotaCounter(10)
+	path := []*QuotaCounter{parent, nil, parent, child}
+	if !ChargeHierarchy(path, 10) || parent.Used() != 20 || child.Used() != 10 || !child.Exceeded() {
+		t.Fatal("boundary accounting")
+	}
+	if ChargeHierarchy(path, 1) || parent.Used() != 20 || child.Used() != 10 {
+		t.Fatal("failed rollback")
+	}
+	child.SetLimit(0)
+	if ChargeHierarchy(path, math.MaxUint64) {
+		t.Fatal("overflow accepted")
+	}
+	if n := testing.AllocsPerRun(1000, func() {
+		if !ChargeHierarchy(path, 1) {
+			t.Fatal("unlimited rejected")
+		}
+	}); n != 0 {
+		t.Fatalf("allocations per payload: %v", n)
+	}
+}
+
+func TestChargeHierarchyConcurrent(t *testing.T) {
+	parent, child := NewQuotaCounter(0), NewQuotaCounter(1000)
+	var wg sync.WaitGroup
+	for range 32 {
+		wg.Go(func() {
+			for range 100 {
+				ChargeHierarchy([]*QuotaCounter{parent, child}, 1)
+			}
+		})
+	}
+	wg.Wait()
+	if parent.Used() != 1000 || child.Used() != 1000 {
+		t.Fatalf("parent=%d child=%d", parent.Used(), child.Used())
+	}
+}

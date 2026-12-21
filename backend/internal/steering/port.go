@@ -218,12 +218,10 @@ func (c *countedConn) chargeRead(n int) error {
 	// Multiple readers can observe the same remaining credit before
 	// their blocking reads. Admit the actual payload atomically before
 	// handing any bytes to the forwarding loop.
-	lease, ok := c.p.quota.Reserve(uint64(n))
-	if !ok {
+	if !c.p.quota.ChargeExact(uint64(n)) {
 		_ = c.Close()
 		return net.ErrClosed
 	}
-	lease.Commit(uint64(n))
 	c.in.Add(int64(n))
 	if werr := c.p.waitRate(c.ctx, n); werr != nil {
 		_ = c.Close()

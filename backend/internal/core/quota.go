@@ -103,24 +103,50 @@ func (q *QuotaCounter) Reserve(n uint64) (*QuotaLease, bool) {
 	if q == nil || n == 0 {
 		return &QuotaLease{q: q}, true
 	}
+	if !q.ChargeExact(n) {
+		return nil, false
+	}
+	return &QuotaLease{q: q, reserved: n}, true
+}
+
+// ChargeExact is Reserve followed by a full Commit, without allocating a
+// lease. Only use it when the byte count is already known (e.g. after Read).
+func (q *QuotaCounter) ChargeExact(n uint64) bool {
+	if q == nil || n == 0 {
+		return true
+	}
 	for {
 		cur := q.used.Load()
 		next := cur + n
 		if next < cur { // uint64 overflow
-			return nil, false
+			return false
 		}
 		lim := q.limit.Load()
 		if lim > 0 && next > lim {
 			q.hitCap.Store(true)
-			return nil, false
+			return false
 		}
 		if !q.cover(next, lim) {
-			return nil, false
+			return false
 		}
 		if q.used.CompareAndSwap(cur, next) {
-			return &QuotaLease{q: q, reserved: n}, true
+			return true
 		}
 	}
+}
+
+// ChargeHierarchy admits an already read payload at all scopes. Refund
+// earlier counters in reverse order on rejection, including duplicate scopes.
+func ChargeHierarchy(counters []*QuotaCounter, n uint64) bool {
+	for i, c := range counters {
+		if !c.ChargeExact(n) {
+			for j := i - 1; j >= 0; j-- {
+				counters[j].refund(n)
+			}
+			return false
+		}
+	}
+	return true
 }
 
 // ReserveUpTo atomically reserves up to maxBytes (at least 1 byte when maxBytes > 0)

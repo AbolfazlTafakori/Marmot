@@ -96,13 +96,9 @@ func (s *shapedStream) readPayload(b []byte, datagram bool) (int, error) {
 	if n <= 0 {
 		return n, err
 	}
-	leases, ok := core.ReserveHierarchy(counters, uint64(n))
-	if !ok {
+	if !core.ChargeHierarchy(counters, uint64(n)) {
 		_ = s.Close()
 		return 0, ErrPeerQuotaExceeded
-	}
-	for _, lease := range leases {
-		lease.Commit(uint64(n))
 	}
 	for layer := s; layer != nil; {
 		if layer.limiter != nil {
