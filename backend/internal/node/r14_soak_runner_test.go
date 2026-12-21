@@ -194,6 +194,10 @@ func startDualLab(t *testing.T, backendA, backendB uint16) (entry *Node, makeEnt
 }
 
 func startDualLabCarrier(t *testing.T, backendA, backendB uint16, carrier string) (entry *Node, makeEntry func(int) string, userA, userB uint16) {
+	return startTrafficLab(t, backendA, backendB, carrier, 2, 2, false)
+}
+
+func startTrafficLab(t *testing.T, backendA, backendB uint16, carrier string, tunnels, lanes int, udp bool) (entry *Node, makeEntry func(int) string, userA, userB uint16) {
 	t.Helper()
 	entryID, _ := crypto.GenerateIdentity()
 	exitID, _ := crypto.GenerateIdentity()
@@ -301,6 +305,26 @@ mode = "relay"
 			userA, backendA, userB, backendB)
 	}
 
+	names := []string{"tun-a", "tun-b"}
+	if tunnels == 1 {
+		names = names[:1]
+	}
+	configure := func(cfg string) string {
+		if tunnels == 1 {
+			cfg, _, _ = strings.Cut(cfg, `[[tunnels]]
+id = "tun-b"`)
+		}
+		if lanes == 1 {
+			cfg = strings.NewReplacer("target_active_lanes = 2", "target_active_lanes = 1", "max_total_lanes = 2", "max_total_lanes = 1", "standby_paths = 2", "standby_paths = 1").Replace(cfg)
+		}
+		if udp {
+			cfg = strings.ReplaceAll(cfg, `protocols = ["tcp"]`, `protocols = ["tcp","udp"]`)
+		}
+		return cfg
+	}
+	exitTOML = configure(exitTOML)
+	original := makeEntry
+	makeEntry = func(rev int) string { return configure(original(rev)) }
 	switch carrier {
 	case "tcp":
 	case "http2":
@@ -318,7 +342,7 @@ mode = "relay"
 	_ = startTestNode(t, exitTOML, exitID)
 	releaseEntry()
 	entry = startTestNode(t, makeEntry(0), entryID)
-	waitTunnelsReady(t, entry, []string{"tun-a", "tun-b"}, 10*time.Second)
+	waitTunnelsReady(t, entry, names, 10*time.Second)
 
 	return
 }
