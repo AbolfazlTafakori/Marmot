@@ -206,7 +206,14 @@ func (n *Node) openStream(ctx context.Context, allowed []core.NodeID, h frame.St
 		}
 
 		if a, ok := st.(awaiter); ok {
-			err = a.AwaitReply(attemptCtx)
+			// After OPEN a timeout is ambiguous. Reserving time for an
+			// illegal replay would abort a slow but successful target dial.
+			// A definitive refusal can still use any remaining caller time.
+			replyCtx := ctx
+			if opts.allowAmbiguousRetry && ambiguousRetries < opts.maxAmbiguousRetries {
+				replyCtx = attemptCtx
+			}
+			err = a.AwaitReply(replyCtx)
 		}
 		cancel()
 		if err == nil {

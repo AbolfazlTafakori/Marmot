@@ -137,6 +137,8 @@ func Serve(ctx context.Context, n *node.Node, run func(context.Context) error) e
 	}
 }
 
+var traceOpens = os.Getenv("MARMOT_TRACE_OPENS") == "1"
+
 func forward(parent context.Context, n steering.Opener, routes *routeTable, op byte, c net.Conn) {
 	defer func() { _ = c.Close() }()
 	r, h, err := routes.readOpen(c, op)
@@ -144,12 +146,19 @@ func forward(parent context.Context, n steering.Opener, routes *routeTable, op b
 		return
 	}
 	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
+	started := time.Now()
 	st, err := n.Open(ctx, r, h)
 	cancel()
+	if traceOpens && err != nil {
+		slog.Warn("fleet open failed", "elapsed", time.Since(started), "proto", h.Proto, "err", err)
+	}
 	if err != nil {
 		return
 	}
 	if _, err = c.Write([]byte{1}); err != nil {
+		if traceOpens {
+			slog.Warn("fleet open ack failed", "elapsed", time.Since(started), "err", err)
+		}
 		_ = st.Close()
 		return
 	}

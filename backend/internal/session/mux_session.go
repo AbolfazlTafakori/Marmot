@@ -150,13 +150,10 @@ func (s *MuxSession) OpenStream(ctx context.Context, h frame.StreamHeader) (Stre
 	if err != nil {
 		return nil, fmt.Errorf("open stream: %w", err)
 	}
-	if d, ok := ctx.Deadline(); ok {
-		_ = st.SetWriteDeadline(d)
-	}
-	stop := context.AfterFunc(ctx, func() { _ = st.SetWriteDeadline(time.Unix(1, 0)) })
+	deadline, _ := ctx.Deadline()
+	clearDeadline := temporaryDeadline(ctx, deadline, st.SetWriteDeadline)
 	_, err = st.Write(hdr)
-	stop()
-	_ = st.SetWriteDeadline(time.Time{})
+	clearDeadline()
 	if err != nil {
 		_ = st.Close()
 		if ctx.Err() != nil {
@@ -308,13 +305,10 @@ func (s *openedStream) AwaitReply(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if d, ok := ctx.Deadline(); ok {
-		_ = s.st.SetReadDeadline(d)
-	}
-	stop := context.AfterFunc(ctx, func() { _ = s.st.SetReadDeadline(time.Unix(1, 0)) })
+	deadline, _ := ctx.Deadline()
+	clearDeadline := temporaryDeadline(ctx, deadline, s.st.SetReadDeadline)
 	err := s.readReply()
-	stop()
-	_ = s.st.SetReadDeadline(time.Time{})
+	clearDeadline()
 	if err != nil && ctx.Err() != nil {
 		return ctx.Err()
 	}

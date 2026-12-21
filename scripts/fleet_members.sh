@@ -42,7 +42,7 @@ check_pair(){
         if test -f "$fixture/assets.tar"; then cp "$fixture/assets.tar" "$dir/"; fi
         sh "$dir/configure" <"$fixture/node.toml" || return 1
         printf %s ABCDEFGHIJKLMNOPQRSTUVWXYZ >"$dir/current"
-        sed "/^\[Service\]$/a NetworkNamespacePath=/run/netns/$side" "$dir/service" >"/etc/systemd/system/marmot-$side.service"
+        sed "/^\[Service\]$/a NetworkNamespacePath=/run/netns/$side\\nEnvironment=MARMOT_TRACE_OPENS=1" "$dir/service" >"/etc/systemd/system/marmot-$side.service"
     done
     systemctl daemon-reload || return 1
     systemctl start --no-block marmot-left marmot-right || return 1
@@ -55,6 +55,7 @@ while IFS= read -r mode <&3; do
     echo "QA START $mode"
     if check_pair; then echo "QA PASS $mode"; else
         echo "QA FAIL $mode"
+        journalctl -u marmot-left --no-pager -o cat -g 'fleet open' -n 20
         journalctl -u marmot-left -u marmot-right -u marmot-extra -n 35 --no-pager -o cat
     fi
     systemctl stop marmot-left marmot-right marmot-extra || true

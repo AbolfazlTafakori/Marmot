@@ -360,13 +360,10 @@ func (s *MPSession) OpenStream(ctx context.Context, h frame.StreamHeader) (Strea
 	s.nextID += 2
 	s.streams[st.id] = st
 	s.mu.Unlock()
-	if d, ok := ctx.Deadline(); ok {
-		_ = st.SetWriteDeadline(d)
-	}
-	stop := context.AfterFunc(ctx, func() { _ = st.SetWriteDeadline(time.Unix(1, 0)) })
+	deadline, _ := ctx.Deadline()
+	clearDeadline := temporaryDeadline(ctx, deadline, st.SetWriteDeadline)
 	_, err = st.Write(hdr)
-	stop()
-	_ = st.SetWriteDeadline(time.Time{})
+	clearDeadline()
 	if err != nil {
 		st.reset(0)
 		if ctx.Err() != nil {

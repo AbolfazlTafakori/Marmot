@@ -681,3 +681,41 @@ func TestRouterPreservesDirectTierAndUsesObservedQuality(t *testing.T) {
 		t.Fatal("VIP overrode explicit failover order")
 	}
 }
+
+func TestCommittedReplyUsesRemainingBudget(t *testing.T) {
+	for _, retry := range []bool{false, true} {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		parent, _ := ctx.Deadline()
+		var opens int
+		links := make(map[core.NodeID]*peerLink)
+		for _, id := range []core.NodeID{"a", "b"} {
+			links[id] = linkWithSession(&fakePeerSession{
+				peer: id, role: session.Initiator, stats: readyDirectStats(time.Millisecond), done: make(chan struct{}),
+				openFunc: func(attempt context.Context, _ frame.StreamHeader) (session.Stream, error) {
+					opens++
+					first, ok := attempt.Deadline()
+					if !ok || !first.Before(parent) {
+						t.Error("no fallback budget before OPEN")
+					}
+					return &fakeAwaitStream{awaitFn: func(reply context.Context) error {
+						want := parent
+						if retry {
+							want = first
+						}
+						if got, ok := reply.Deadline(); !ok || !got.Equal(want) {
+							t.Errorf("retry=%v: reply deadline %v, want %v", retry, got, want)
+						}
+						return nil
+					}}, nil
+				},
+			})
+		}
+		n := newRoutingTestNode(links, map[core.NodeID]int{"a": 1, "b": 1}, 7)
+		st, err := n.openStream(ctx, []core.NodeID{"a", "b"}, frame.StreamHeader{Proto: core.ProtoTCP, TargetPort: 22}, openOptions{allowAmbiguousRetry: retry, maxAmbiguousRetries: 1})
+		cancel()
+		if err != nil || opens != 1 {
+			t.Fatalf("opens=%d err=%v", opens, err)
+		}
+		_ = st.Close()
+	}
+}

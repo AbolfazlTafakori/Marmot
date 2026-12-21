@@ -30,11 +30,26 @@ func boundHandshake(ctx context.Context, conn transport.Conn) func() {
 	if cd, ok := ctx.Deadline(); ok && cd.Before(deadline) {
 		deadline = cd
 	}
-	_ = d.SetDeadline(deadline)
-	stop := context.AfterFunc(ctx, func() { _ = d.SetDeadline(time.Unix(1, 0)) })
+	return temporaryDeadline(ctx, deadline, d.SetDeadline)
+}
+
+// temporaryDeadline joins an in-progress cancellation before clearing
+// the deadline. Otherwise a late callback can poison the next operation
+// on a stream that completed the handshake or OPEN successfully.
+func temporaryDeadline(ctx context.Context, deadline time.Time, set func(time.Time) error) func() {
+	if !deadline.IsZero() {
+		_ = set(deadline)
+	}
+	done := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		_ = set(time.Unix(1, 0))
+		close(done)
+	})
 	return func() {
-		stop()
-		_ = d.SetDeadline(time.Time{})
+		if !stop() {
+			<-done
+		}
+		_ = set(time.Time{})
 	}
 }
 
