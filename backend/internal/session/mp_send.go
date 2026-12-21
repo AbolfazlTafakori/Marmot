@@ -182,7 +182,7 @@ func (s *MPSession) probeDeadlineLocked(p *mpPath) (time.Time, bool) {
 	return p.progressBase().Add(budget), true
 }
 
-// onTimersLocked runs the loss and probe timers of p (spec §11.4).
+// onTimersLocked runs the loss and probe timers of p (spec Â§11.4).
 func (s *MPSession) onTimersLocked(p *mpPath, now time.Time) {
 	if !p.lossTime.IsZero() && !now.Before(p.lossTime) {
 		s.detectLostLocked(p, now)
@@ -267,6 +267,31 @@ func (s *MPSession) carriesLocked(p *mpPath) bool {
 // failoverQuiet spaces the failover reports of one path.
 const failoverQuiet = 10 * time.Second
 
+// On a managed TCP link the initiator probes at the configured interval.
+// Its PING and our ACK already exercise both directions. Avoid a second
+// independent probe train while receiving traffic, but sample our own RTT
+// periodically. An outstanding write always uses the normal PTO instead.
+func (s *MPSession) keepaliveAtLocked(p *mpPath) time.Time {
+	interval := s.cfg.ProbeInterval
+	due := p.lastElicit.Add(interval)
+	if s.role != Responder || p.datagram || p.meta.Transport != "managed-tcp" || !p.anyAcked || p.suspect || p.draining {
+		return due
+	}
+	// A quiet peer still gets probed before the silence watchdog.
+	quiet := min(interval+interval/2, s.cfg.DeadAfter/2)
+	if quiet <= interval {
+		return due
+	}
+	next := p.lastRecv.Add(quiet)
+	if latest := p.lastElicit.Add(4 * interval); next.After(latest) {
+		next = latest
+	}
+	if next.After(due) {
+		return next
+	}
+	return due
+}
+
 // nextDeadlineLocked is when p's writer must look again without a wake-up.
 func (s *MPSession) nextDeadlineLocked(p *mpPath, now time.Time) time.Time {
 	next := now.Add(time.Second)
@@ -283,7 +308,7 @@ func (s *MPSession) nextDeadlineLocked(p *mpPath, now time.Time) time.Time {
 		earlier(d)
 	}
 	if p.elicitCount == 0 {
-		earlier(p.lastElicit.Add(s.cfg.ProbeInterval))
+		earlier(s.keepaliveAtLocked(p))
 	}
 	if p.draining {
 		earlier(p.drainSince.Add(drainTimeout))
@@ -331,7 +356,7 @@ func (s *MPSession) buildLocked(p *mpPath, now time.Time, dst []byte) (frame.Typ
 		}
 	}
 	eliciting := len(fr) > 0
-	keepalive := p.elicitCount == 0 && !now.Before(p.lastElicit.Add(s.cfg.ProbeInterval))
+	keepalive := p.elicitCount == 0 && !now.Before(s.keepaliveAtLocked(p))
 	if !eliciting && (p.needProbe || keepalive) {
 		frames = frame.AppendPing(frames)
 		eliciting = true

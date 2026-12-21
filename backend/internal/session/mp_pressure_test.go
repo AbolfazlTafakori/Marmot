@@ -129,3 +129,34 @@ func TestDatagramQueueAllocatedOnFirstArrival(t *testing.T) {
 		t.Fatal("first datagram lost or queue replaced")
 	}
 }
+
+func TestManagedProbeCoalescing(t *testing.T) {
+	now := time.Now()
+	s := MPSession{role: Responder, cfg: ConnConfig{ProbeInterval: 500 * time.Millisecond, DeadAfter: 3 * time.Second}}
+	p := mpPath{meta: PathMeta{Transport: "managed-tcp"}, anyAcked: true, lastElicit: now, lastRecv: now.Add(400 * time.Millisecond)}
+	if got := s.keepaliveAtLocked(&p).Sub(now); got != 1150*time.Millisecond {
+		t.Fatal(got)
+	}
+	p.lastRecv = now.Add(1900 * time.Millisecond)
+	if got := s.keepaliveAtLocked(&p).Sub(now); got != 2*time.Second {
+		t.Fatal(got)
+	}
+	p.lastRecv = now.Add(-time.Second)
+	if got := s.keepaliveAtLocked(&p).Sub(now); got != 500*time.Millisecond {
+		t.Fatal(got)
+	}
+	p.lastRecv = now
+	for _, change := range []func(*mpPath){
+		func(q *mpPath) { q.anyAcked = false }, func(q *mpPath) { q.suspect = true }, func(q *mpPath) { q.datagram = true }, func(q *mpPath) { q.meta.Transport = "tcp" },
+	} {
+		q := p
+		change(&q)
+		if got := s.keepaliveAtLocked(&q).Sub(now); got != 500*time.Millisecond {
+			t.Fatal(got)
+		}
+	}
+	s.role = Initiator
+	if got := s.keepaliveAtLocked(&p).Sub(now); got != 500*time.Millisecond {
+		t.Fatal(got)
+	}
+}
