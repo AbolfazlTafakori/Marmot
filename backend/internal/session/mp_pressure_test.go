@@ -160,3 +160,34 @@ func TestManagedProbeCoalescing(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestQUICDatagramFlightUnderPressure(t *testing.T) {
+	now := time.Now()
+	for _, transport := range []string{"quic", "quicv2"} {
+		p := mpPath{meta: PathMeta{Transport: transport}, datagram: true, maxBody: 1100, hasRTT: true, minRTT: 5 * time.Millisecond, latestRTT: 5 * time.Millisecond, lossFactor: 1}
+		floor := p.windowFloor()
+		if floor != 24*p.maxBody {
+			t.Fatal(floor)
+		}
+		p.cwnd = floor
+		p.rates[0] = rateSample{at: now, rate: 100 << 20}
+		p.updateCwnd(now, 1100)
+		if p.cwnd != floor+1100 {
+			t.Fatal("compressed ACK expanded flight", p.cwnd)
+		}
+		p.latestRTT = time.Second
+		p.updateCwnd(now, 1100)
+		if p.cwnd != floor {
+			t.Fatal("failed to drain", p.cwnd)
+		}
+		p.datagram = false
+		if p.windowFloor() != minCwnd {
+			t.Fatal("QUIC stream fallback changed")
+		}
+		p.datagram = true
+		p.meta.Transport = "udp"
+		if p.windowFloor() != minCwnd {
+			t.Fatal("raw UDP changed")
+		}
+	}
+}

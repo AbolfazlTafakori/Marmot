@@ -41,8 +41,8 @@ func (s *MPSession) attachPath(conn transport.Conn, keys crypto.CipherPair, meta
 	if _, unpaced := conn.(transport.Unpaced); unpaced && datagram {
 		p.pace, p.tokens, p.paceAt = true, float64(paceBurst*maxBody), time.Now()
 	}
-	// Avoid blocking ACKs behind a full initial window on an unmeasured TCP path.
-	if !datagram {
+	// Avoid blocking ACKs behind a full initial window on nested transports.
+	if !datagram || p.quicDatagrams() {
 		p.cwnd = p.windowFloor()
 	}
 	p.needProbe = true // measure RTT at once

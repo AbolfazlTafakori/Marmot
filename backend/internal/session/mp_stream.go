@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Flow-control windows of v2 (ADR-0013 Â§8), the same sizes v1 gives smux.
+// Flow-control windows of v2 (ADR-0013 §8), the same sizes v1 gives smux.
 const (
 	streamWindow  = 2 << 20
 	sessionWindow = 16 << 20
@@ -20,7 +20,7 @@ var (
 )
 
 // mpStream is one stream of a v2 session. Each direction ends on its own
-// (spec Â§11.3): the send side with an acknowledged FIN or RESET, the
+// (spec §11.3): the send side with an acknowledged FIN or RESET, the
 // receive side when FIN is reached or RESET arrives. All state is guarded
 // by the session's mutex; Read and Write wait on the signal channels.
 type mpStream struct {
@@ -193,7 +193,7 @@ func (st *mpStream) CloseWrite() error {
 
 // Close ends both directions: data already written is still delivered,
 // then FIN; if the peer's direction is still open it is asked to stop
-// (ADR-0013 Â§9).
+// (ADR-0013 §9).
 func (st *mpStream) Close() error {
 	s := st.s
 	s.mu.Lock()

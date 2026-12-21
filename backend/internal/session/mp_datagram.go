@@ -13,7 +13,7 @@ import (
 // Datagrams of UDP flows (ADR-0019): when both sides keep CapDatagrams, a
 // flow's payloads travel in DATAGRAM frames that are never resent. A
 // payload too large for one packet goes on the stream, framed as in spec
-// Â§6.1, so the receiver reads from both.
+// §6.1, so the receiver reads from both.
 
 const (
 	maxDgQueue    = 256     // datagrams waiting to be sent, per session

@@ -135,10 +135,18 @@ func (p *mpPath) maxRate(now time.Time) float64 {
 	return best
 }
 
-// A managed TCP path already queues bytes in an inner socket and an
-// outer carrier. Start with one modest flight and let measured delivery
-// grow it. The direct TCP floor would hide backpressure on slow devices.
+func (p *mpPath) quicDatagrams() bool {
+	return p.datagram && (p.meta.Transport == "quic" || p.meta.Transport == "quicv2")
+}
+
+// Start nested transports with a modest flight and grow on measured delivery.
+// The outer QUIC connection controls wire congestion, but a successful
+// DATAGRAM write only means enqueue. Leave receive queue headroom for
+// small packets, ACKs and repair symbols during scheduler stalls.
 func (p *mpPath) windowFloor() int {
+	if p.quicDatagrams() {
+		return 24 * max(1, p.maxBody)
+	}
 	if !p.datagram && p.meta.Transport == "managed-tcp" {
 		return 16 << 10
 	}
@@ -152,12 +160,16 @@ func (p *mpPath) updateCwnd(now time.Time, delivered int) {
 	}
 	bdp := rate * max(p.minRTT, time.Millisecond).Seconds()
 	floor := p.windowFloor()
-	w := 2*bdp*p.lossFactor + float64(floor)
+	gain := 2.0
+	if p.quicDatagrams() {
+		gain = 1 // allow the measured pipe plus one queue margin
+	}
+	w := gain*bdp*p.lossFactor + float64(floor)
 	target := int(math.Min(math.Max(w, float64(floor)), maxCwnd))
 	// Compressed ACKs after a scheduler pause can inflate maxRate for a
 	// full rate window. Grow by at most one delivered byte per ACKed byte.
 	// Drain queues when RTT increases far beyond the propagation delay.
-	if !p.datagram && p.cwnd > 0 {
+	if (!p.datagram || p.quicDatagrams()) && p.cwnd > 0 {
 		target = min(target, p.cwnd+delivered)
 		if p.minRTT > 0 && p.latestRTT > max(4*p.minRTT, p.minRTT+2*maxAckDelay) {
 			target = min(target, max(floor, p.cwnd-delivered))

@@ -182,7 +182,7 @@ func (s *MPSession) probeDeadlineLocked(p *mpPath) (time.Time, bool) {
 	return p.progressBase().Add(budget), true
 }
 
-// onTimersLocked runs the loss and probe timers of p (spec Â§11.4).
+// onTimersLocked runs the loss and probe timers of p (spec §11.4).
 func (s *MPSession) onTimersLocked(p *mpPath, now time.Time) {
 	if !p.lossTime.IsZero() && !now.Before(p.lossTime) {
 		s.detectLostLocked(p, now)

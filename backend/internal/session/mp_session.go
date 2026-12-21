@@ -29,7 +29,7 @@ const (
 var errDuplicatePath = errors.New("session: duplicate path id")
 
 // MPSession is session v2: a multipath packet session with its own stream
-// layer (ADR-0013, spec Â§11). Every healthy path carries packets; lost
+// layer (ADR-0013, spec §11). Every healthy path carries packets; lost
 // frames are resent on another path; datagram paths add FEC.
 type MPSession struct {
 	trial    laneTrial

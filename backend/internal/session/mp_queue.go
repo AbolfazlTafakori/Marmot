@@ -12,7 +12,7 @@ type ctrlItem struct {
 }
 
 // dupItem is a range of a VIP stream sent on origin that another path
-// should send again (ADR-0013 Â§7).
+// should send again (ADR-0013 §7).
 type dupItem struct {
 	reserved []byte // bounded snapshot for a ready secondary writer
 	sid      uint32
