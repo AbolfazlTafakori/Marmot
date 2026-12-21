@@ -53,7 +53,12 @@ func TestEndToEndCapacity(t *testing.T) {
 		}()
 		return uint16(l.Addr().(*net.TCPAddr).Port)
 	}
-	_, _, a, b := startDualLab(t, listen(0), listen(1))
+	carrier := os.Getenv("MARMOT_E2E_CARRIER")
+	if carrier == "" {
+		carrier = "tcp"
+	}
+	t.Logf("carrier=%s", carrier)
+	_, _, a, b := startDualLabCarrier(t, listen(0), listen(1), carrier)
 	addr := [2]string{fmt.Sprintf("127.0.0.1:%d", a), fmt.Sprintf("127.0.0.1:%d", b)}
 	single := os.Getenv("MARMOT_E2E_SINGLE") == "1"
 	backend := func(j int) int {

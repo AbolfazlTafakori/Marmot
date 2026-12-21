@@ -9,12 +9,15 @@ import (
 	"io"
 	"net"
 	"os"
+	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
 	"marmot/internal/config"
 	"marmot/internal/crypto"
+	"marmot/internal/testcert"
 )
 
 // parseSoakDuration strictly validates MARMOT_SOAK_DURATION and release-mode
@@ -187,6 +190,11 @@ func TestR14MultiTunnelSoakRunner(t *testing.T) {
 
 func startDualLab(t *testing.T, backendA, backendB uint16) (entry *Node, makeEntry func(int) string, userA, userB uint16) {
 	t.Helper()
+	return startDualLabCarrier(t, backendA, backendB, "tcp")
+}
+
+func startDualLabCarrier(t *testing.T, backendA, backendB uint16, carrier string) (entry *Node, makeEntry func(int) string, userA, userB uint16) {
+	t.Helper()
 	entryID, _ := crypto.GenerateIdentity()
 	exitID, _ := crypto.GenerateIdentity()
 	reserveExit, releaseExit := labPorts(t)
@@ -293,6 +301,19 @@ mode = "relay"
 			userA, backendA, userB, backendB)
 	}
 
+	switch carrier {
+	case "tcp":
+	case "http2":
+		opts, cert := testcert.Loopback(t)
+		const tcpCarrier = `transport = "tcp"`
+		exitTOML = strings.ReplaceAll(exitTOML, tcpCarrier, fmt.Sprintf("transport = %q\noptions = {cert_file=%q,key_file=%q}", carrier, filepath.ToSlash(opts["cert_file"].(string)), filepath.ToSlash(opts["key_file"].(string))))
+		base := makeEntry
+		makeEntry = func(rev int) string {
+			return strings.ReplaceAll(base(rev), tcpCarrier, fmt.Sprintf("transport = %q\noptions = {ca_pem=%q}", carrier, string(cert)))
+		}
+	default:
+		t.Fatalf("unsupported lab carrier %q", carrier)
+	}
 	releaseExit()
 	_ = startTestNode(t, exitTOML, exitID)
 	releaseEntry()

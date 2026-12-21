@@ -74,8 +74,7 @@ func dialH2(ctx context.Context, sock *tls.Conn, host, path string) (transport.C
 	return &httpx.Conn{ReadWriteCloser: rw, Local: sock.LocalAddr(), Remote: sock.RemoteAddr(), Deadline: sock.SetDeadline}, nil
 }
 
-// Keep ResponseWriter on the handler goroutine. The pipe bounds buffering
-// and keeps deadlines usable after the accept loop hands off the stream.
+// Serve one full-duplex HTTP/2 stream until cancellation or local close.
 func (h *handler) serveH2(w http.ResponseWriter, r *http.Request) {
 	if r.ProtoMajor != 2 || r.Method != http.MethodPost || r.URL.Path != h.path || r.Header.Get("Content-Type") != streamMedia {
 		http.NotFound(w, r)
@@ -92,35 +91,137 @@ func (h *handler) serveH2(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	app, wire := net.Pipe()
-
-	c := &httpx.Conn{ReadWriteCloser: app, Local: local, Remote: remote, Deadline: app.SetDeadline}
+	stream := &serverStream{body: r.Body, writer: w, rc: rc, done: make(chan struct{})}
+	defer stream.finish()
+	c := &httpx.Conn{ReadWriteCloser: stream, Local: local, Remote: remote, Deadline: stream.setDeadline}
 	if !h.listener.Deliver(r.Context(), c) {
-		_ = wire.Close()
-		_ = app.Close()
 		return
 	}
-	stop := context.AfterFunc(r.Context(), func() { _ = wire.Close() })
-	defer stop()
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		_, _ = io.Copy(wire, r.Body)
-		_ = wire.Close()
-	}()
-	defer func() { _ = wire.Close(); _ = r.Body.Close(); <-done }()
-	buf := make([]byte, 32<<10)
-	for {
-		n, readErr := wire.Read(buf)
-		if n > 0 {
-			_ = rc.SetWriteDeadline(time.Now().Add(30 * time.Second))
-			if _, err = w.Write(buf[:n]); err != nil || rc.Flush() != nil {
-				return
-			}
-			_ = rc.SetWriteDeadline(time.Time{})
-		}
-		if readErr != nil {
-			return
-		}
+	select {
+	case <-r.Context().Done():
+	case <-stream.done:
+	case <-h.listener.Done():
 	}
+}
+
+// HTTP/2 already buffers and flow-controls each direction. Avoid another
+// pipe and forwarding goroutine. Only one caller can touch the response
+// writer at a time, and finish joins any pending I/O before ServeHTTP exits.
+type serverStream struct {
+	body            io.ReadCloser
+	writer          http.ResponseWriter
+	rc              *http.ResponseController
+	done            chan struct{}
+	closeOnce       sync.Once
+	readMu, writeMu sync.Mutex
+	control         sync.Mutex // serializes deadline changes and shutdown
+	writing         bool
+	watchdog        *time.Timer
+	expires         time.Time
+}
+
+// A stalled response must not hold shutdown for the entire write budget.
+// Only interrupt an active write: resetting a finished stream can discard
+// the last flushed response.
+func (s *serverStream) Close() error {
+	s.closeOnce.Do(func() {
+		s.control.Lock()
+		close(s.done)
+		if s.watchdog != nil {
+			s.watchdog.Stop()
+		}
+		if s.writing {
+			_ = s.rc.SetWriteDeadline(time.Now())
+		}
+		s.control.Unlock()
+		_ = s.body.Close()
+	})
+	return nil
+}
+
+func (s *serverStream) finish() {
+	_ = s.Close()
+	s.readMu.Lock()
+	s.body = nil
+	s.readMu.Unlock()
+	s.writeMu.Lock()
+	s.writer = nil
+	s.rc = nil
+	s.writeMu.Unlock()
+}
+
+func (s *serverStream) closed() bool {
+	select {
+	case <-s.done:
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *serverStream) Read(b []byte) (int, error) {
+	s.readMu.Lock()
+	defer s.readMu.Unlock()
+	if s.closed() {
+		return 0, net.ErrClosed
+	}
+	return s.body.Read(b)
+}
+
+func (s *serverStream) setDeadline(t time.Time) error {
+	s.control.Lock()
+	defer s.control.Unlock()
+	if s.closed() {
+		return net.ErrClosed
+	}
+	if err := s.rc.SetReadDeadline(t); err != nil {
+		return err
+	}
+	return s.rc.SetWriteDeadline(t)
+}
+
+// One lazy watchdog per lane, instead of creating and clearing HTTP/2
+// timers on the server event loop for every record. A stale tick can
+// only act on the current write's absolute deadline.
+func (s *serverStream) checkWrite() {
+	s.control.Lock()
+	defer s.control.Unlock()
+	if s.closed() {
+		return
+	}
+	if !s.writing {
+		s.watchdog = nil
+		return
+	}
+	if left := time.Until(s.expires); left > 0 {
+		s.watchdog.Reset(left)
+		return
+	}
+	s.watchdog = nil
+	_ = s.rc.SetWriteDeadline(time.Now())
+}
+
+func (s *serverStream) Write(b []byte) (int, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	s.control.Lock()
+	if s.closed() {
+		s.control.Unlock()
+		return 0, net.ErrClosed
+	}
+	s.writing = true
+	const budget = 30 * time.Second
+	s.expires = time.Now().Add(budget)
+	if s.watchdog == nil {
+		s.watchdog = time.AfterFunc(budget, s.checkWrite)
+	}
+	s.control.Unlock()
+	n, err := s.writer.Write(b)
+	if err == nil {
+		err = s.rc.Flush()
+	}
+	s.control.Lock()
+	s.writing = false
+	s.control.Unlock()
+	return n, err
 }

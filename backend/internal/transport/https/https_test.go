@@ -111,3 +111,55 @@ func TestHTTP2CancelBeforeHeaders(t *testing.T) {
 		t.Fatal("cancel failed to unblock dial")
 	}
 }
+
+func TestHTTP2CloseUnderBackpressure(t *testing.T) {
+	tr := Transport{h2: true}
+	opts, cert := testcert.Loopback(t)
+	l, err := tr.Listen(t.Context(), transport.ListenConfig{Addr: netip.MustParseAddrPort("127.0.0.1:0"), Options: opts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	ep := transport.Endpoint{Addr: netip.MustParseAddrPort(l.Addr().String()), Options: map[string]any{"ca_pem": string(cert)}}
+	client, err := tr.Dial(t.Context(), ep, netip.Addr{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	server, err := l.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	results := make(chan error, 2)
+	go func() { _, e := server.Read(make([]byte, 1)); results <- e }()
+	go func() {
+		data := make([]byte, 64<<10)
+		for {
+			if _, e := server.Write(data); e != nil {
+				results <- e
+				return
+			}
+		}
+	}()
+	// Confirm the server is writing, then stop consuming the response.
+	if _, err = io.ReadFull(client, make([]byte, 1)); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	go func() { _ = server.Close() }()
+	timeout := time.After(2 * time.Second)
+	for range 2 {
+		select {
+		case err := <-results:
+			if err == nil {
+				t.Fatal("unexpected success")
+			}
+		case <-timeout:
+			t.Fatal("stalled stream did not release both directions")
+		}
+	}
+	if _, err = server.Write([]byte("late")); err == nil {
+		t.Fatal("write after close")
+	}
+}
