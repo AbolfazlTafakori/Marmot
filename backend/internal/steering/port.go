@@ -64,6 +64,11 @@ func listen(s *Steering, r Rule) (*port, error) {
 		}
 		p.udp = newUDPPort(p, c)
 	}
+	return p, nil
+}
+
+// start admits traffic only after every socket in a batch is bound.
+func (p *port) start() {
 	if p.tcp != nil {
 		p.wg.Add(1)
 		go p.acceptLoop()
@@ -73,7 +78,6 @@ func listen(s *Steering, r Rule) (*port, error) {
 		go p.udp.readLoop()
 		go p.udp.janitor()
 	}
-	return p, nil
 }
 
 func (p *port) rule() Rule { return *p.r.Load() }

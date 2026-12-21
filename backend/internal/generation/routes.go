@@ -14,8 +14,8 @@ import (
 	"marmot/internal/steering"
 )
 
-// The listener set is immutable across a live binary upgrade. The service
-// identity, not the target port, determines the index on the private socket.
+// Each generation owns its own sorted service indices. Adding a service
+// can renumber every existing selector on that worker's private socket.
 type serviceKey struct {
 	tunnel  core.NodeID
 	service string
@@ -27,6 +27,7 @@ type socketKey struct {
 	proto  core.Proto
 }
 type routeTable struct {
+	roles    map[core.NodeID]map[core.NodeID]string
 	keys     []serviceKey
 	rules    []steering.Rule
 	bySocket map[socketKey]int
@@ -34,7 +35,7 @@ type routeTable struct {
 }
 
 func compileRoutes(c *config.Config) (*routeTable, error) {
-	t := &routeTable{bySocket: make(map[socketKey]int)}
+	t := &routeTable{bySocket: make(map[socketKey]int), roles: make(map[core.NodeID]map[core.NodeID]string)}
 	byID := make(map[serviceKey]steering.Rule)
 	for i := range c.Tunnels {
 		tun := &c.Tunnels[i]
@@ -42,10 +43,13 @@ func compileRoutes(c *config.Config) (*routeTable, error) {
 			continue
 		}
 		var peers []core.NodeID
+		roles := make(map[core.NodeID]string)
+		t.roles[core.NodeID(tun.ID)] = roles
 		for j := range tun.Members {
 			m := &tun.Members[j]
 			if m.IsEnabled() {
 				peers = append(peers, core.NodeID(m.PeerID))
+				roles[core.NodeID(m.PeerID)] = m.Role
 				t.entry = t.entry || m.Role == "exit"
 			}
 		}
@@ -89,13 +93,30 @@ func compileRoutes(c *config.Config) (*routeTable, error) {
 	return t, nil
 }
 
-func (t *routeTable) compatible(raw []byte) bool {
-	loaded, err := config.Parse(raw)
-	if err != nil {
+// contains requires unchanged ownership, protocols, destinations and limits
+// for every existing service. Both tables are sorted by stable identity.
+func (t *routeTable) contains(old *routeTable) bool {
+	if t.entry != old.entry || len(t.keys) < len(old.keys) {
 		return false
 	}
-	next, err := compileRoutes(loaded.Config)
-	return err == nil && t.entry == next.entry && slices.Equal(t.keys, next.keys) && reflect.DeepEqual(t.rules, next.rules)
+	// A new tunnel can keep entry true even if a member's role was
+	// reversed on a previously admitted tunnel.
+	for id, roles := range old.roles {
+		if !reflect.DeepEqual(t.roles[id], roles) {
+			return false
+		}
+	}
+	i := 0
+	for j, key := range old.keys {
+		for i < len(t.keys) && t.keys[i] != key {
+			i++
+		}
+		if i == len(t.keys) || !reflect.DeepEqual(old.rules[j], t.rules[i]) {
+			return false
+		}
+		i++
+	}
+	return true
 }
 
 func accepts(r steering.Rule, h frame.StreamHeader) bool {

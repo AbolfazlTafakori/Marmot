@@ -140,15 +140,11 @@ func (s *Server) runDeployment(w http.ResponseWriter, r *http.Request, a *authCt
 			writeError(w, 409, "unhealthy", "waiting for fresh reports from all original nodes")
 			return
 		}
-		if busy != "" {
-			writeJSON(w, 200, provision.Result{Stage: "drain", Host: busy})
-			return
-		}
 		s.audit(r, a, action+"requested", p.ID)
 		ctx, cancel := context.WithTimeout(r.Context(), 35*time.Minute)
 		defer cancel()
 		if next != nil {
-			result = d.Reconfigure(ctx, *next, configRemote, tracker)
+			result = d.ReconfigureWithTraffic(ctx, *next, configRemote, tracker, busy)
 		} else {
 			result = v.Upgrade(ctx, d, remote, tracker)
 		}

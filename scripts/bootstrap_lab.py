@@ -81,6 +81,11 @@ if 'reconfigure' in sys.argv:
  body=dict(id='lab',revision=plan['revision'],reconfigure=new)
  result=request('fleet/bootstrap',body)
  print(result,flush=True)
+ if 'conflict' in sys.argv:
+  assert result=={'stage':'verify','host':'entry'},result
+  after=request('fleet/bootstrap')
+  assert not after['pending'] and after['revision']==plan['revision'] and after['plans']==plan['plans']
+  sys.exit(0)
  assert result['stage']=='ready',result
  after=request('fleet/bootstrap')
  assert after['revision']!=plan['revision'] and after['plans'][0]==new
@@ -186,7 +191,7 @@ def main():
                                    lanes=dict(active=3, warm=1, ready=1, adaptive=True))
             nodes[2].update(modes=['tcp', 'udp'], lanes=dict(active=2, warm=1, ready=1, adaptive=True))
 
-            def check_paths():
+            def check_paths(extended=False):
                 script = b"""import glob,json,socket,os
 with socket.socket(socket.AF_UNIX) as c:
  meters = glob.glob('/var/lib/private/marmot-*/.plane-*/.meter')
@@ -202,7 +207,7 @@ with socket.socket(socket.AF_UNIX) as c:
                           for s in sessions),key=len,default=[])
  print(json.dumps(groups))
 """
-                names = ['lab', 'blue'] if 'reconfigure' in sys.argv else ['lab']
+                names = ['lab', 'blue'] if 'reconfigure' in sys.argv or extended else ['lab']
                 for name in names:
                     probe = script.replace(b'EXPECTED', repr(names).encode()).replace(b'PREFIX', repr(name + ':').encode())
                     for _ in range(25):
@@ -290,6 +295,30 @@ with socket.socket(socket.AF_UNIX) as c:
                         break
                 else:
                     raise AssertionError(shell(entry, 'cat /tmp/load'))
+            if 'liveplan' in sys.argv:
+                before = [shell(h,'cat /tmp/pid') for h in hosts[1:]]
+                if 'conflict' in sys.argv:
+                    docker('exec','-d',entry,'python3','-c',
+                           "import os,socket,time; s=socket.create_server(('127.0.0.1',25001)); open('/tmp/blocker','w').write(str(os.getpid())); time.sleep(240)")
+                    for _ in range(25):
+                        if shell(entry,'test ! -s /tmp/blocker || echo bound').strip():
+                            break
+                        time.sleep(.2)
+                    else:
+                        raise AssertionError('port blocker not ready')
+                    previous = [shell(h,'cat /opt/marmot-fleet/current') for h in hosts[1:]]
+                    print('live conflict rollback', shell(control,'python3 /tmp/check.py '+url+' reconfigure conflict').decode())
+                    assert previous == [shell(h,'cat /opt/marmot-fleet/current') for h in hosts[1:]]
+                    shell(control, f'python3 /tmp/probe.py {ips[1]} fresh')
+                    shell(entry, 'kill "$(cat /tmp/blocker)"')
+                    print('verified original service after rejected extension')
+                print('live extension', shell(control,'python3 /tmp/check.py '+url+' reconfigure').decode())
+                assert before == [shell(h,'cat /tmp/pid') for h in hosts[1:]]
+                for port in (25001, 25002):
+                    shell(control, f'PROBE_PORT={port} python3 /tmp/probe.py {ips[1]} fresh')
+                if secondary:
+                    check_paths(True)
+                print('verified live listener extension without restart')
         if 'renew' in sys.argv:
             def fingerprint():
                 return shell(first,'sha256sum /opt/marmot-fleet/assets.tar').split()[0]
@@ -391,7 +420,10 @@ with socket.socket(socket.AF_UNIX) as c:
             for h in hosts[1:]:
                 assert shell(h,'sha256sum /opt/marmot-fleet/marmot').decode().split()[0]==inv['sha256']
             if secondary:
-                check_paths()
+                check_paths('liveplan' in sys.argv)
+            if 'liveplan' in sys.argv:
+                for port in (25001, 25002):
+                    shell(control, f'PROBE_PORT={port} python3 /tmp/probe.py {ips[1]} fresh')
         if live and 'repeat' in sys.argv:
             def totals():
                 script = b"""import json,socket,glob
@@ -434,6 +466,12 @@ with socket.socket(socket.AF_UNIX) as c:
                         break
                 else:
                     raise AssertionError(output)
+            if 'liveplan' in sys.argv:
+                for host in (entry, first, spare):
+                    stats = shell(host, 'cat /proc/net/udp /proc/net/udp6').decode().splitlines()
+                    losses = [(line.split()[1], int(line.split()[-1])) for line in stats
+                              if line.split()[-1].isdigit() and int(line.split()[-1])]
+                    print('UDP socket drops', host, losses)
             shell(first, 'pkill -KILL -x marmot || true')
             for _ in range(10):
                 if shell(control,'if python3 /tmp/probe.py '+ips[1]+' once 2>/dev/null; then echo ready;fi').strip():

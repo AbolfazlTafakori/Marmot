@@ -218,3 +218,38 @@ func TestNewValidates(t *testing.T) {
 		t.Fatal("zero idle timeout accepted")
 	}
 }
+
+func TestExtendTransaction(t *testing.T) {
+	s, e := New(Config{Opener: &echoOpener{}, UDPIdleTimeout: time.Minute})
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer func() { _ = s.Close() }()
+	rule := func(port uint16) Rule {
+		return Rule{Bind: "127.0.0.1", Port: port, TargetPort: 6000, Protos: []core.Proto{core.ProtoTCP}}
+	}
+	base := rule(freePort(t))
+	if err := s.Update([]Rule{base}); err != nil {
+		t.Fatal(err)
+	}
+	original := s.ports[base.key()]
+	blocked, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer blocked.Close()
+	conflict := rule(uint16(blocked.Addr().(*net.TCPAddr).Port))
+	extra := rule(freePort(t))
+	commits := 0
+	commit := func() { commits++ }
+	changed := base
+	changed.TargetPort++
+	for _, rules := range [][]Rule{{base, extra, conflict}, {base, extra, extra}, {extra}, {changed, extra}} {
+		if s.Extend(rules, commit) == nil || commits != 0 || len(s.Ports()) != 1 || s.ports[base.key()] != original {
+			t.Fatal("non-atomic extension")
+		}
+	}
+	if e = s.Extend([]Rule{extra, base}, commit); e != nil || commits != 1 || len(s.Ports()) != 2 || s.ports[base.key()] != original {
+		t.Fatal(e)
+	}
+}

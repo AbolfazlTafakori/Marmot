@@ -43,7 +43,7 @@ var tokenPattern = regexp.MustCompile("^[A-Za-z0-9]{20,64}$")
 // Valid prevents corrupted journal data from reaching the SSH process.
 func (op Operation) Valid(self string) bool {
 	d := op.Before
-	if d.Slot < 0 || d.Slot >= d.Plan.capacity() || op.Slot < 0 || op.Slot >= d.Plan.capacity() || op.Live && !op.Upgrade && !op.Renew {
+	if d.Slot < 0 || d.Slot >= d.Plan.capacity() || op.Slot < 0 || op.Slot >= d.Plan.capacity() || op.Live && !op.Upgrade && !op.Renew && op.Next == nil {
 		return false
 	}
 	if d.Plan.Validate(self) != nil || !tokenPattern.MatchString(op.Token) || !tokenPattern.MatchString(d.Attempt) || !digest.MatchString(op.Target) || !digest.MatchString(d.Digest) {
@@ -51,7 +51,13 @@ func (op Operation) Valid(self string) bool {
 	}
 	switch {
 	case op.Next != nil:
-		return !op.Upgrade && !op.Renew && !op.Live && op.Slot == 0 && op.Token != d.Attempt && op.Target == d.Digest && d.Plan.CanReplace(*op.Next, self)
+		if op.Upgrade || op.Renew || op.Token == d.Attempt || op.Target != d.Digest || !d.Plan.CanReplace(*op.Next, self) {
+			return false
+		}
+		if op.Live {
+			return d.Plan.liveExtension(*op.Next)
+		}
+		return op.Slot == 0
 	case op.Renew:
 		return !op.Upgrade && d.Plan.UsesCertificates() && op.Token != d.Attempt && op.Target == d.Digest
 	case op.Upgrade:

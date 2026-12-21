@@ -261,3 +261,49 @@ func TestSlotUnionAndExhaustion(t *testing.T) {
 		}
 	}
 }
+
+func TestEmptySlicesCannotCreateUnrecoverablePlan(t *testing.T) {
+	p := example()
+	next := p
+	next.Tunnels = []FleetTunnel{}
+	next.Services = []FleetService{}
+	next.ExtraModes = []string{}
+	if p.CanReplace(next, "") {
+		t.Fatal("empty slices disappear in the journal")
+	}
+}
+
+func TestLivePlanUnderTraffic(t *testing.T) {
+	d := genDeployment(t)
+	next := d.Plan
+	next.Tunnels = []FleetTunnel{{ID: "blue", Services: []FleetService{{ID: "web", ListenPort: 25001, TargetPort: 26001}}}}
+	run := func(p Plan, fail string, classic bool) (Result, string) {
+		lab := &rotationLab{genLab: &genLab{fail: fail}, classic: classic}
+		r := d.ReconfigureWithTraffic(t.Context(), p, lab, lab, "ir")
+		return r, strings.Join(lab.actions, ",")
+	}
+	if r, a := run(next, "", false); r.Stage != "ready" || strings.Count(a, "signed ") != 4 {
+		t.Fatal(r, a)
+	}
+	if r, a := run(next, "signed ir", false); r.Stage == "ready" || strings.Count(a, "restore ") != 4 {
+		t.Fatal(r, a)
+	}
+	if r, a := run(next, "", true); r.Stage != "drain" {
+		t.Fatal(r, a)
+	}
+	policy := d.Plan
+	policy.Routing = "balanced"
+	if r, a := run(policy, "", false); r.Stage != "ready" {
+		t.Fatal(r, a)
+	}
+	next.TargetPort++
+	if r, a := run(next, "", false); r.Stage != "drain" || a != "" {
+		t.Fatal(r, a)
+	}
+	next.TargetPort--
+	d.Slot = 1
+	next.Tunnels[0].Services[0].ListenPort = d.Plan.TransportPort + uint16(d.Plan.width())
+	if r, a := run(next, "", false); r.Stage != "drain" || strings.Contains(a, "begin") {
+		t.Fatal(r, a)
+	}
+}

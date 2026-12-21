@@ -103,6 +103,7 @@ func ack(c net.Conn) error {
 }
 
 type worker struct {
+	routes     *routeTable
 	slot       int
 	token, dir string
 	cmd        *exec.Cmd
@@ -158,6 +159,7 @@ func (w *worker) stop() {
 }
 
 type supervisor struct {
+	listeners     *steering.Steering
 	routes        *routeTable
 	draining      []*worker
 	book          ledger
@@ -187,15 +189,15 @@ func (s *supervisor) ramp(w *worker, share uint64) {
 }
 
 func (s *supervisor) Open(ctx context.Context, r steering.Rule, h frame.StreamHeader) (session.Stream, error) {
-	b, err := s.routes.openPacket(r, h)
-	if err != nil {
-		return nil, err
-	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	w := s.pick()
 	if w == nil {
 		return nil, errUnavailable
+	}
+	b, err := w.routes.openPacket(r, h)
+	if err != nil {
+		return nil, err
 	}
 	c, err := (&net.Dialer{}).DialContext(ctx, "unix", filepath.Join(w.dir, endpoint))
 	if err != nil {
@@ -215,8 +217,13 @@ func (s *supervisor) Open(ctx context.Context, r steering.Rule, h frame.StreamHe
 	return c, nil
 }
 
-func (s *supervisor) launch(token, bin string, raw, assets []byte) (*worker, error) {
-	if slotOf(raw) < 0 || !s.routes.compatible(raw) {
+func (s *supervisor) launch(token, bin string, raw, assets []byte, recovering bool) (*worker, error) {
+	loaded, err := config.Parse(raw)
+	if err != nil || slotOf(raw) < 0 {
+		return nil, errUnavailable
+	}
+	routes, err := compileRoutes(loaded.Config)
+	if err != nil || (!recovering && !routes.contains(s.routes)) || (recovering && !s.routes.contains(routes)) {
 		return nil, errUnavailable
 	}
 	dir, err := os.MkdirTemp(".", ".plane-")
@@ -236,7 +243,7 @@ func (s *supervisor) launch(token, bin string, raw, assets []byte) (*worker, err
 		_ = os.RemoveAll(dir)
 		return nil, err
 	}
-	w := &worker{slot: slotOf(raw), token: token, dir: dir, cmd: cmd, done: make(chan struct{})}
+	w := &worker{routes: routes, slot: slotOf(raw), token: token, dir: dir, cmd: cmd, done: make(chan struct{})}
 	go func() { _ = cmd.Wait(); close(w.done) }()
 	for range 300 {
 		if w.command('s') {
@@ -317,7 +324,7 @@ func (s *supervisor) change(q request) bool {
 			s.draining = append(s.draining, s.other)
 			s.other = nil
 		}
-		w, e := s.launch(q.Token, "candidate-"+q.Token, q.Config, q.Assets)
+		w, e := s.launch(q.Token, "candidate-"+q.Token, q.Config, q.Assets, false)
 		if e != nil {
 			return false
 		}
@@ -331,7 +338,7 @@ func (s *supervisor) change(q request) bool {
 			return s.active.command('a')
 		}
 		if q.Action == "recover" && s.other == nil {
-			w, e := s.launch(q.Token, "marmot", q.Config, q.Assets)
+			w, e := s.launch(q.Token, "marmot", q.Config, q.Assets, true)
 			if e != nil {
 				return false
 			}
@@ -368,11 +375,32 @@ func (s *supervisor) change(q request) bool {
 			s.active.command('a')
 			return false
 		}
-		s.mu.Lock()
-		s.active, s.other = s.other, s.active
-		s.candidate = nil
-		s.share = 0
-		s.mu.Unlock()
+		commit := func() {
+			s.mu.Lock()
+			s.routes = s.other.routes
+			s.active, s.other = s.other, s.active
+			s.candidate = nil
+			s.share = 0
+			s.mu.Unlock()
+		}
+		if s.listeners != nil && len(s.routes.rules) < len(s.other.routes.rules) {
+			if err := s.listeners.Extend(s.other.routes.rules, commit); err != nil {
+				s.other.command('p')
+				s.active.command('a')
+				return false
+			}
+		} else {
+			// Only rollback may remove listeners. Never hold the admission
+			// lock while closing ports: in-flight Open calls must be able to finish.
+			if s.listeners != nil && len(s.routes.rules) > len(s.other.routes.rules) {
+				if err := s.listeners.Update(s.other.routes.rules); err != nil {
+					s.other.command('p')
+					s.active.command('a')
+					return false
+				}
+			}
+			commit()
+		}
 		s.retired = q.Action == "recover"
 		return true
 	case "discard":
@@ -423,7 +451,7 @@ func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Cont
 		return e
 	}
 	defer stopKernel()
-	s.active, e = s.launch(string(token), "marmot", raw, assets)
+	s.active, e = s.launch(string(token), "marmot", raw, assets, false)
 	if e != nil {
 		return e
 	}
@@ -447,6 +475,7 @@ func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Cont
 	if e := st.Update(routes.rules); e != nil {
 		return e
 	}
+	s.listeners = st
 	s.book.ports = st.Ports
 	closeStats, e := publish(".totals", s.book.snapshot)
 	if e != nil {

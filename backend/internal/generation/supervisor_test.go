@@ -38,7 +38,14 @@ func TestFlowPinning(t *testing.T) {
 	defer cancel()
 	var wg sync.WaitGroup
 	defer wg.Wait()
+	r := steering.Rule{TargetPort: 1234, Class: core.ClassTunneled, Protos: []core.Proto{core.ProtoTCP}}
 	start := func(marker byte) *worker {
+		table := &routeTable{rules: []steering.Rule{r}, bySocket: map[socketKey]int{{proto: core.ProtoTCP}: 0}}
+		if marker == 2 {
+			// A lexically earlier service changes the old rule's private index.
+			table.rules = []steering.Rule{{TargetPort: 5678}, r}
+			table.bySocket[socketKey{proto: core.ProtoTCP}] = 1
+		}
 		dir := t.TempDir()
 		l, err := listen(dir + "/" + endpoint)
 		if err != nil {
@@ -55,10 +62,10 @@ func TestFlowPinning(t *testing.T) {
 			defer func() { _ = c.Close() }()
 			_ = c.SetDeadline(time.Now().Add(4 * time.Second))
 			var op [1]byte
-			if _, e = io.ReadFull(c, op[:]); e != nil || op[0] != 'o' {
+			if _, e = io.ReadFull(c, op[:]); e != nil {
 				return
 			}
-			if _, e = frame.ReadStreamHeader(c); e != nil {
+			if _, _, e = table.readOpen(c, op[0]); e != nil {
 				return
 			}
 			_, _ = c.Write([]byte{1})
@@ -69,10 +76,9 @@ func TestFlowPinning(t *testing.T) {
 				_, _ = c.Write([]byte{marker})
 			}
 		})
-		return &worker{dir: dir}
+		return &worker{dir: dir, routes: table}
 	}
-	r := steering.Rule{TargetPort: 1234, Class: core.ClassTunneled, Protos: []core.Proto{core.ProtoTCP}}
-	s := &supervisor{active: start(1), routes: &routeTable{rules: []steering.Rule{r}, bySocket: map[socketKey]int{{proto: core.ProtoTCP}: 0}}}
+	s := &supervisor{active: start(1)}
 	open := func() io.ReadWriteCloser {
 		c, e := s.Open(ctx, steering.Rule{}, frame.StreamHeader{Proto: core.ProtoTCP, Class: core.ClassTunneled, TargetPort: 1234, Client: netip.MustParseAddrPort("192.0.2.1:2345")})
 		if e != nil {

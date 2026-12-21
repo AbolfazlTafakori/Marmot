@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"slices"
 	"sort"
 	"sync"
@@ -146,8 +147,53 @@ func (s *Steering) Update(rules []Rule) error {
 			continue
 		}
 		s.ports[r.key()] = p
+		p.start()
 	}
 	return errors.Join(errs...)
+}
+
+// Extend publishes an additive listener set as one batch. The commit
+// callback swaps admission to the prepared worker and must not re-enter
+// Steering. A failed bind leaves existing connections and counters intact.
+func (s *Steering) Extend(rules []Rule, commit func()) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	seen := make(map[portKey]bool, len(rules))
+	added := make([]Rule, 0)
+	for _, r := range rules {
+		k := r.key()
+		if k.protoSet == 0 || seen[k] {
+			return errors.New("steering: invalid or duplicate extension")
+		}
+		seen[k] = true
+		if current := s.ports[k]; current != nil {
+			if !reflect.DeepEqual(current.rule(), r) {
+				return errors.New("steering: changed existing rule")
+			}
+		} else {
+			added = append(added, r)
+		}
+	}
+	if len(rules)-len(added) != len(s.ports) {
+		return errors.New("steering: missing existing rule")
+	}
+	staged := make([]*port, 0, len(added))
+	for _, r := range added {
+		p, err := s.bind(r)
+		if err != nil {
+			for _, pending := range staged {
+				pending.close()
+			}
+			return err
+		}
+		staged = append(staged, p)
+	}
+	commit()
+	for _, p := range staged {
+		s.ports[p.rule().key()] = p
+		p.start()
+	}
+	return nil
 }
 
 func protoNames(ps []core.Proto) []string {

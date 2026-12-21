@@ -110,6 +110,9 @@ func payloadsAt(d Deployment, slot int) (map[string][]byte, error) {
 func switchGeneration(ctx context.Context, g generationRemote, j Journal, op Operation, binary []byte) (result Result) {
 	op.Live = true
 	d := op.Before
+	if op.Next != nil {
+		d.Plan = *op.Next
+	}
 	nodes := d.Order()
 	result.Stage = "config"
 	current := d.Slot
@@ -124,6 +127,20 @@ func switchGeneration(ctx context.Context, g generationRemote, j Journal, op Ope
 		op.limit = min(2, d.Plan.capacity())
 	}
 	op.used.SetBit(op.used, current, 1)
+	if op.Next != nil {
+		// New service ports cannot intersect any still-live generation.
+		width := d.Plan.width()
+		for _, t := range d.Plan.allTunnels() {
+			for _, s := range t.Services {
+				for _, port := range []uint16{s.ListenPort, s.TargetPort} {
+					if port >= d.Plan.TransportPort && op.used.Bit(int(port-d.Plan.TransportPort)/width) != 0 {
+						result.Stage = "drain"
+						return
+					}
+				}
+			}
+		}
+	}
 	var payloads map[string][]byte
 	var e error
 	for slot := 0; slot < op.limit; slot++ {

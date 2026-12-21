@@ -73,3 +73,38 @@ func TestAllEnabledTunnelsRequired(t *testing.T) {
 		t.Fatal("disabled handling")
 	}
 }
+
+func TestExtensionPreservesServiceOwnership(t *testing.T) {
+	configFor := func(id string, port uint16) config.Tunnel {
+		return config.Tunnel{ID: id, Members: []config.TunnelMember{{PeerID: "first", Role: "exit"}},
+			Services: []config.TunnelService{{ID: "web", Kind: "port", Bind: "127.0.0.1", Port: port, TargetPort: 1234, Protocols: []string{"tcp"}}}}
+	}
+	compile := func(ts ...config.Tunnel) *routeTable {
+		table, e := compileRoutes(&config.Config{Tunnels: ts})
+		if e != nil {
+			t.Fatal(e)
+		}
+		return table
+	}
+	green := configFor("green", 9000)
+	blue := configFor("blue", 9001)
+	old := compile(green)
+	extended := compile(blue, green)
+	if !extended.contains(old) || old.contains(extended) {
+		t.Fatal("extension direction reversed")
+	}
+	for _, change := range []func(*config.Tunnel){
+		func(tun *config.Tunnel) { tun.Services[0].ID = "other" },
+		func(tun *config.Tunnel) { tun.Services[0].TargetPort++ },
+		func(tun *config.Tunnel) { tun.Services[0].Protocols = []string{"udp"} },
+		func(tun *config.Tunnel) { tun.Members[0].PeerID = "other" },
+		func(tun *config.Tunnel) { tun.Members[0].Role = "entry" },
+		func(tun *config.Tunnel) { tun.Services[0].Quota = 100 },
+	} {
+		modified := configFor("green", 9000)
+		change(&modified)
+		if compile(blue, modified).contains(old) {
+			t.Fatal("existing socket could be repurposed")
+		}
+	}
+}
