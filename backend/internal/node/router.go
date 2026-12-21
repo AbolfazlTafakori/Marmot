@@ -78,6 +78,7 @@ func (e *OpenError) Ambiguous() bool {
 }
 
 type openOptions struct {
+	prefix steering.PrefixReader
 	// tunnelID scopes routing and accounting to one independent Tunnel when non-empty.
 	tunnelID core.NodeID
 	// retryOnTargetErr allows trying the next equivalent peer when the remote
@@ -102,6 +103,11 @@ type routedSession struct {
 // reply before returning, and fails over only on definitive pre-commitment
 // errors within the caller's deadline budget.
 func (n *Node) Open(ctx context.Context, rule steering.Rule, h frame.StreamHeader) (session.Stream, error) {
+	return n.OpenWithPrefix(ctx, rule, h, nil)
+}
+
+// OpenWithPrefix optionally forwards queued bytes on the selected TCP route.
+func (n *Node) OpenWithPrefix(ctx context.Context, rule steering.Rule, h frame.StreamHeader, prefix steering.PrefixReader) (session.Stream, error) {
 	allowAmbiguous := false
 	if rule.TunnelID != "" {
 		n.mu.RLock()
@@ -111,6 +117,7 @@ func (n *Node) Open(ctx context.Context, rule steering.Rule, h frame.StreamHeade
 		n.mu.RUnlock()
 	}
 	return n.openStream(ctx, rule.Peers, h, openOptions{
+		prefix:              prefix,
 		tunnelID:            rule.TunnelID,
 		retryOnTargetErr:    true,
 		allowAmbiguousRetry: allowAmbiguous,
@@ -205,6 +212,7 @@ func (n *Node) openStream(ctx context.Context, allowed []core.NodeID, h frame.St
 			continue
 		}
 
+		var scoped session.Stream
 		if a, ok := st.(awaiter); ok {
 			// After OPEN a timeout is ambiguous. Reserving time for an
 			// illegal replay would abort a slow but successful target dial.
@@ -213,14 +221,33 @@ func (n *Node) openStream(ctx context.Context, allowed []core.NodeID, h frame.St
 			if opts.allowAmbiguousRetry && ambiguousRetries < opts.maxAmbiguousRetries {
 				replyCtx = attemptCtx
 			}
-			err = a.AwaitReply(replyCtx)
+			// Only consume user data when no later candidate can need it.
+			if opts.prefix != nil && h.Proto == core.ProtoTCP && !opts.allowAmbiguousRetry && i == len(candidates)-1 && s.Version() == 2 {
+				scoped = n.wrapScopedStream(st, opts.tunnelID, peer)
+				if canPipeline(scoped) {
+					var data []byte
+					data, err = opts.prefix()
+					if err == nil && len(data) > 0 {
+						err = session.WritePrefix(replyCtx, scoped, data)
+					}
+				}
+			}
+			if err == nil {
+				err = a.AwaitReply(replyCtx)
+			}
 		}
 		cancel()
 		if err == nil {
 			if n.svcHealth != nil {
 				n.svcHealth.RecordSuccess(svcKey)
 			}
-			return n.wrapScopedStream(st, opts.tunnelID, peer), nil
+			if scoped == nil {
+				scoped = n.wrapScopedStream(st, opts.tunnelID, peer)
+			}
+			return scoped, nil
+		}
+		if scoped != nil {
+			st = scoped
 		}
 		_ = st.Close()
 
@@ -597,4 +624,19 @@ func rankPeerSessions(ss []session.PeerSession, proto core.Proto, minimum int) (
 		ranked[i] = routedSession{sess: ready[i].sess, rtt: ready[i].rtt}
 	}
 	return ranked, ready[0].cand, true, 0
+}
+
+// Unlimited accounts still count traffic. Write through every wrapper,
+// but defer bounded or paced streams to the normal forwarding path.
+func canPipeline(st session.Stream) bool {
+	for {
+		layer, ok := st.(*shapedStream)
+		if !ok {
+			return true
+		}
+		if _, limited := layer.quota.Remaining(); limited || layer.limiter != nil {
+			return false
+		}
+		st = layer.Stream
+	}
 }

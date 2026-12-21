@@ -318,6 +318,21 @@ func (s *openedStream) readReply() error {
 	return s.replyErr
 }
 
+// WritePrefix keeps the speculative first write within the OPEN budget.
+func WritePrefix(ctx context.Context, s Stream, b []byte) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	deadline, _ := ctx.Deadline()
+	clear := temporaryDeadline(ctx, deadline, s.SetWriteDeadline)
+	defer clear()
+	n, err := s.Write(b)
+	if err == nil && n != len(b) {
+		return io.ErrShortWrite
+	}
+	return err
+}
+
 // AwaitReply waits for the receiver's answer before any data, for callers
 // that must know the outcome first (TCP steering and SOCKS5). It honours both
 // ctx deadlines and cancellation, clears the temporary read deadline before

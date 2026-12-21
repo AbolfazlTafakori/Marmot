@@ -151,7 +151,8 @@ func (p *port) handleTCP(c *net.TCPConn) {
 	}
 	h := frame.StreamHeader{Proto: core.ProtoTCP, Class: r.Class, TargetPort: r.TargetPort, Client: client}
 	ctx, cancel := context.WithTimeout(p.ctx, openTimeout)
-	st, err := p.s.cfg.Opener.Open(ctx, r, h)
+	cc := &countedConn{Conn: c, p: p, ctx: ctx, in: &p.bytesIn, out: &p.bytesOut}
+	st, err := OpenTCP(ctx, p.s.cfg.Opener, r, h, c, cc.chargeRead)
 	cancel()
 	if err != nil {
 		p.s.log.Debug("no stream for connection", "port", r.Port, "err", err)
@@ -159,7 +160,8 @@ func (p *port) handleTCP(c *net.TCPConn) {
 		return
 	}
 	connCtx, connCancel := context.WithCancel(p.ctx)
-	core.Pipe(&countedConn{Conn: c, p: p, ctx: connCtx, cancel: connCancel, in: &p.bytesIn, out: &p.bytesOut}, st)
+	cc.ctx, cc.cancel = connCtx, connCancel
+	core.Pipe(cc, st)
 	connCancel()
 }
 
@@ -201,19 +203,8 @@ func (c *countedConn) Read(b []byte) (int, error) {
 	}
 	n, err := c.Conn.Read(b[:maxRead])
 	if n > 0 {
-		// Multiple readers can observe the same remaining credit before
-		// their blocking reads. Admit the actual payload atomically before
-		// handing any bytes to the forwarding loop.
-		lease, ok := c.p.quota.Reserve(uint64(n))
-		if !ok {
-			_ = c.Close()
-			return 0, net.ErrClosed
-		}
-		lease.Commit(uint64(n))
-		c.in.Add(int64(n))
-		if werr := c.p.waitRate(c.ctx, n); werr != nil {
-			_ = c.Close()
-			return n, werr
+		if err := c.chargeRead(n); err != nil {
+			return 0, err
 		}
 		if c.p.overQuota() {
 			_ = c.Close()
@@ -221,6 +212,24 @@ func (c *countedConn) Read(b []byte) (int, error) {
 		}
 	}
 	return n, err
+}
+
+func (c *countedConn) chargeRead(n int) error {
+	// Multiple readers can observe the same remaining credit before
+	// their blocking reads. Admit the actual payload atomically before
+	// handing any bytes to the forwarding loop.
+	lease, ok := c.p.quota.Reserve(uint64(n))
+	if !ok {
+		_ = c.Close()
+		return net.ErrClosed
+	}
+	lease.Commit(uint64(n))
+	c.in.Add(int64(n))
+	if werr := c.p.waitRate(c.ctx, n); werr != nil {
+		_ = c.Close()
+		return werr
+	}
+	return nil
 }
 
 func (c *countedConn) Write(b []byte) (int, error) {

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"reflect"
 	"slices"
 	"sort"
@@ -66,6 +67,30 @@ func (r Rule) has(p core.Proto) bool { return slices.Contains(r.Protos, p) }
 // The node implements it; in Phase 2 the scheduler does.
 type Opener interface {
 	Open(ctx context.Context, rule Rule, h frame.StreamHeader) (session.Stream, error)
+}
+
+// PrefixReader may be called once, synchronously, after route selection.
+type PrefixReader func() ([]byte, error)
+
+type prefixOpener interface {
+	OpenWithPrefix(context.Context, Rule, frame.StreamHeader, PrefixReader) (session.Stream, error)
+}
+
+// OpenTCP allows a local worker to pipeline queued TCP bytes with OPEN.
+// Legacy openers leave all data on the socket for the regular pipe.
+func OpenTCP(ctx context.Context, o Opener, r Rule, h frame.StreamHeader, c net.Conn, charge func(int) error) (session.Stream, error) {
+	if next, ok := o.(prefixOpener); ok && h.Proto == core.ProtoTCP && r.QuotaBytes == 0 && r.RateBps == 0 {
+		return next.OpenWithPrefix(ctx, r, h, func() ([]byte, error) {
+			b := readPrefix(c)
+			if len(b) > 0 && charge != nil {
+				if err := charge(len(b)); err != nil {
+					return nil, err
+				}
+			}
+			return b, nil
+		})
+	}
+	return o.Open(ctx, r, h)
 }
 
 // Config configures Steering.

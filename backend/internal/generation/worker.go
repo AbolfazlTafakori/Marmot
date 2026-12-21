@@ -181,7 +181,7 @@ func forward(parent context.Context, n steering.Opener, routes *routeTable, op b
 	}
 	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
 	started := time.Now()
-	st, err := n.Open(ctx, r, h)
+	st, err := steering.OpenTCP(ctx, n, r, h, c, nil)
 	cancel()
 	if traceOpens && err != nil {
 		slog.Warn("fleet open failed", "elapsed", time.Since(started), "proto", h.Proto, "err", err)

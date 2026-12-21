@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"marmot/internal/config"
+	"marmot/internal/core"
 	"marmot/internal/frame"
 	"marmot/internal/native"
 	"marmot/internal/node"
@@ -213,6 +214,11 @@ func (s *supervisor) ramp(w *worker, share uint64) {
 }
 
 func (s *supervisor) Open(ctx context.Context, r steering.Rule, h frame.StreamHeader) (session.Stream, error) {
+	return s.OpenWithPrefix(ctx, r, h, nil)
+}
+
+// OpenWithPrefix optionally forwards queued bytes on the selected TCP route.
+func (s *supervisor) OpenWithPrefix(ctx context.Context, r steering.Rule, h frame.StreamHeader, prefix steering.PrefixReader) (session.Stream, error) {
 	s.mu.RLock()
 	if s.paused {
 		defer s.mu.RUnlock()
@@ -257,6 +263,14 @@ func (s *supervisor) Open(ctx context.Context, r steering.Rule, h frame.StreamHe
 	}
 	if until, ok := ctx.Deadline(); ok {
 		_ = c.SetDeadline(until)
+	}
+	if prefix != nil && h.Proto == core.ProtoTCP {
+		data, e := prefix()
+		if e != nil {
+			_ = c.Close()
+			return nil, e
+		}
+		b = append(b, data...)
 	}
 	if _, err = c.Write(b); err == nil {
 		err = ack(c)
