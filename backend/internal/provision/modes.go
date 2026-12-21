@@ -48,6 +48,9 @@ func (p Plan) compile() (map[string]*layout, error) { return p.compileSlot(0) }
 func (p Plan) capacity() int                        { return (65536 - int(p.TransportPort)) / max(1, p.width()) }
 
 func (p Plan) compileSlot(slot int) (map[string]*layout, error) {
+	return p.compileAllocated(slot, nil)
+}
+func (p Plan) compileAllocated(slot int, kernel map[string]kernelLease) (map[string]*layout, error) {
 	if e := p.Validate(""); e != nil {
 		return nil, e
 	}
@@ -105,14 +108,13 @@ func (p Plan) compileSlot(slot int) (map[string]*layout, error) {
 		q.Mode = link.mode
 		outer := base + link.offset
 		f := serviceprofile.FamilyFor(q.Mode)
-		id := link.index
-		switch {
-		case f == serviceprofile.Kernel:
-			outer = int(p.TransportPort) + link.offset
-		case slot < 4:
-			id += slot * max(64, len(t.managed))
-		default:
-			id += 4*max(64, len(t.managed)) + (slot-4)*len(t.managed)
+		id := deviceIndex(slot, link.index, len(t.managed))
+		if f == serviceprofile.Kernel {
+			id, outer = link.index, int(p.TransportPort)+link.offset
+			if k, ok := kernel[link.key()]; ok {
+				id, outer = k.Device, k.Port
+				link.index = id
+			}
 		}
 		if e := q.pair(result[link.in.ID], result[link.out.ID], f, link, outer, base+link.offset+1, id); e != nil {
 			return nil, e

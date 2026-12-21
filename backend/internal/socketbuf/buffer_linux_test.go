@@ -1,4 +1,4 @@
-package udp
+package socketbuf
 
 import (
 	"net"
@@ -41,7 +41,7 @@ func TestReceiveHeadroom(t *testing.T) {
 		if e := actual.SetReadBuffer(8192); e != nil {
 			t.Fatal(e)
 		}
-		tuneReceive(actual, shared)
+		TuneReceive(actual, shared)
 		if got, want := size(actual), size(reference); got != want {
 			t.Fatalf("shared %t, got %d want %d", shared, got, want)
 		}
@@ -49,7 +49,7 @@ func TestReceiveHeadroom(t *testing.T) {
 			t.Fatal(e)
 		}
 		before := size(actual)
-		tuneReceive(actual, shared)
+		TuneReceive(actual, shared)
 		if got := size(actual); got < before {
 			t.Fatalf("reduced %d to %d", before, got)
 		}

@@ -40,7 +40,7 @@ func generationSupport(ctx context.Context, g generationRemote, op *Operation) (
 					return false, errors.New("invalid slot bitmap")
 				}
 				bits, ok := new(big.Int).SetString(raw, 16)
-				if !ok || bits.Sign() == 0 || bits.BitLen() > op.Before.Plan.capacity() {
+				if !ok || bits.Sign() == 0 || bits.BitLen() > op.Before.Plan.capacity() && len(op.Before.Resources) == 0 {
 					return false, errors.New("invalid slot range")
 				}
 				op.used.Or(op.used, bits)
@@ -75,7 +75,7 @@ func generationPayloads(d Deployment, alt bool) (map[string][]byte, error) {
 	return payloadsAt(d, 0)
 }
 func payloadsAt(d Deployment, slot int) (map[string][]byte, error) {
-	layouts, err := d.Plan.compileSlot(slot)
+	layouts, err := d.Plan.compileAllocated(slot, d.Resources[slot].Kernel)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +127,7 @@ func switchGeneration(ctx context.Context, g generationRemote, j Journal, op Ope
 		op.limit = min(2, d.Plan.capacity())
 	}
 	op.used.SetBit(op.used, current, 1)
-	if op.Next != nil {
+	if op.Next != nil && len(d.Resources) == 0 {
 		// New service ports cannot intersect any still-live generation.
 		width := d.Plan.width()
 		for _, t := range d.Plan.allTunnels() {
@@ -147,9 +147,10 @@ func switchGeneration(ctx context.Context, g generationRemote, j Journal, op Ope
 		if op.used.Bit(slot) != 0 {
 			continue
 		}
-		if !d.Plan.available(slot) {
+		if !d.Plan.available(slot) || !op.planSlot(d.Plan, slot) {
 			continue
 		}
+		d.Resources = op.Resources
 		payloads, e = payloadsAt(d, slot)
 		if e != nil {
 			return

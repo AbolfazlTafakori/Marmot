@@ -12,9 +12,10 @@ import (
 
 // Deployment pins a successful install independently of mutable panel drafts.
 type Deployment struct {
-	Attempts  map[string]string `json:",omitempty"`
-	Slot      int               `json:",omitempty"`
-	Alternate bool              `json:",omitempty"`
+	Resources map[int]allocation `json:",omitempty"`
+	Attempts  map[string]string  `json:",omitempty"`
+	Slot      int                `json:",omitempty"`
+	Alternate bool               `json:",omitempty"`
 	Plan      Plan
 	Attempt   string
 	Digest    string
@@ -24,16 +25,17 @@ type Deployment struct {
 // Operation is persisted before mutation. Upgrade rollback always uses
 // the previous committed digest, even after the controller binary changes.
 type Operation struct {
-	Next    *Plan `json:",omitempty"`
-	Slot    int   `json:",omitempty"`
-	used    *big.Int
-	limit   int
-	Live    bool `json:",omitempty"`
-	Before  Deployment
-	Token   string
-	Target  string
-	Upgrade bool
-	Renew   bool
+	Resources map[int]allocation `json:",omitempty"`
+	Next      *Plan              `json:",omitempty"`
+	Slot      int                `json:",omitempty"`
+	used      *big.Int
+	limit     int
+	Live      bool `json:",omitempty"`
+	Before    Deployment
+	Token     string
+	Target    string
+	Upgrade   bool
+	Renew     bool
 }
 
 var errDrain = errors.New("node could not reserve an idle interval")
@@ -49,7 +51,11 @@ func (op Operation) Valid(self string) bool {
 			return false
 		}
 	}
-	if d.Slot < 0 || d.Slot >= d.Plan.capacity() || op.Slot < 0 || op.Slot >= d.Plan.capacity() || op.Live && !op.Upgrade && !op.Renew && op.Next == nil {
+	targetPlan := d.Plan
+	if op.Next != nil {
+		targetPlan = *op.Next
+	}
+	if d.Slot < 0 || d.Slot >= d.Plan.capacity() || op.Slot < 0 || op.Slot >= targetPlan.capacity() || op.Live && !op.Upgrade && !op.Renew && op.Next == nil {
 		return false
 	}
 	if d.Plan.Validate(self) != nil || !tokenPattern.MatchString(op.Token) || !tokenPattern.MatchString(d.Attempt) || !digest.MatchString(op.Target) || !digest.MatchString(d.Digest) {

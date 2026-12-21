@@ -1,13 +1,16 @@
 package generation
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
 	"net"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"marmot/internal/native"
@@ -34,17 +37,76 @@ type kernelResult struct {
 	OK     bool
 }
 
-func serveKernel(ctx context.Context, shared string) (func(), error) {
-	if shared == "" {
-		return func() {}, nil
+type sharedLink struct {
+	profile serviceprofile.Profile
+	group   *native.Group
+	refs    int
+}
+type kernelPool struct {
+	mu    sync.Mutex
+	links map[string]*sharedLink
+	start func(context.Context, string, serviceprofile.Profile) (*native.Group, error)
+}
+
+func (p *kernelPool) acquire(dir, units string) (func(), error) {
+	var held []string
+	release := func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		for _, name := range held {
+			link := p.links[name]
+			link.refs--
+			if link.refs == 0 {
+				link.group.Close()
+				delete(p.links, name)
+			}
+		}
 	}
-	group, e := native.Start(ctx, shared, os.Getenv("MARMOT_MANAGED_UNITS"))
-	if e != nil {
-		return nil, e
+	for _, name := range strings.Fields(units) {
+		if err := p.add(dir, name); err != nil {
+			release()
+			return nil, err
+		}
+		held = append(held, name)
 	}
+	return release, nil
+}
+func (p *kernelPool) add(dir, name string) error {
+	if !serviceprofile.Name.MatchString(name) || serviceprofile.Owner(name) != serviceprofile.Kernel {
+		return errUnavailable
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "fleet", name+".json"))
+	if err != nil {
+		return err
+	}
+	cfg, err := serviceprofile.Read(name, bytes.NewReader(raw))
+	if err != nil {
+		return err
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if link := p.links[name]; link != nil {
+		if link.profile != cfg {
+			return errUnavailable
+		}
+		link.refs++
+		return nil
+	}
+	group, err := p.start(context.Background(), name, cfg)
+	if err != nil {
+		return err
+	}
+	p.links[name] = &sharedLink{cfg, group, 1}
+	return nil
+}
+func (p *kernelPool) lookup(name string) *sharedLink {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.links[name]
+}
+func serveKernel(ctx context.Context, p *kernelPool) (func(), error) {
 	l, e := listen(".kernel")
 	if e != nil {
-		group.Close()
 		return nil, e
 	}
 	done := make(chan struct{})
@@ -57,7 +119,13 @@ func serveKernel(ctx context.Context, shared string) (func(), error) {
 			}
 			_ = c.SetDeadline(time.Now().Add(20 * time.Second))
 			var q kernelCommand
-			if json.NewDecoder(io.LimitReader(c, 512)).Decode(&q) == nil && group.Owns(q.Name) {
+			if json.NewDecoder(io.LimitReader(c, 512)).Decode(&q) == nil {
+				link := p.lookup(q.Name)
+				if link == nil {
+					_ = c.Close()
+					continue
+				}
+				group := link.group
 				action, cancel := context.WithTimeout(ctx, 15*time.Second)
 				status, err := group.Action(action, q.Action, q.Name)
 				cancel()
@@ -66,7 +134,7 @@ func serveKernel(ctx context.Context, shared string) (func(), error) {
 			_ = c.Close()
 		}
 	}()
-	return func() { _ = l.Close(); <-done; group.Close() }, nil
+	return func() { _ = l.Close(); <-done }, nil
 }
 
 // Links routes panel actions for shared interfaces to their owner.

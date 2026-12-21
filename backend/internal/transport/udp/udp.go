@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"marmot/internal/socketbuf"
 	"marmot/internal/transport"
 )
 
@@ -71,7 +72,7 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 		return nil, fmt.Errorf("udp: bind %v: %w", laddr, err)
 	}
 	sock := pc.(*net.UDPConn)
-	tuneReceive(sock, false)
+	socketbuf.TuneReceive(sock, false)
 	raddr := netip.AddrPortFrom(ep.Addr.Addr().Unmap(), ep.Addr.Port())
 	c := newConn(sock, raddr, true, mask, nil)
 	go c.readOwn()
@@ -91,7 +92,7 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 	}
 	l := &listener{sock: pc.(*net.UDPConn), mask: mask, conns: map[netip.AddrPort]*conn{},
 		accept: make(chan *conn, 64), done: make(chan struct{})}
-	tuneReceive(l.sock, true)
+	socketbuf.TuneReceive(l.sock, true)
 	l.wg.Add(2)
 	go l.readLoop()
 	go l.reap()

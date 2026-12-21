@@ -93,6 +93,7 @@ pause-gen|resume-gen|probe-members|detach|reattach|probe-gen|load-gen|warm-gen|c
     gen() { ./marmot generation "$state" "$1" "$2"; }
     case "$op" in
     probe-members)
+        if test '@LAYOUT@' = dynamic; then gen supports-layout "$(cat current)" || exit 76; fi
         gen supports-members "$(cat current)" || exit 76
         exit 0 ;;
     pause-gen)

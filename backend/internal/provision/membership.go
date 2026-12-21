@@ -135,8 +135,11 @@ func (v *Inventory) ChangeMembersWithTraffic(ctx context.Context, d Deployment, 
 			if d.Alternate {
 				current = 1
 			}
+			if d.Plan.width() != next.width() {
+				op.limit = next.capacity()
+			}
 			for i := 0; i < op.limit; i++ {
-				if i != current && op.used.Bit(i) == 0 && next.available(i) {
+				if i != current && op.used.Bit(i) == 0 && next.available(i) && op.planSlot(next, i) {
 					op.Live, op.Slot = true, i
 					break
 				}
@@ -193,6 +196,7 @@ func (v *Inventory) ChangeMembersWithTraffic(ctx context.Context, d Deployment, 
 		return
 	}
 	result.Stage = "config"
+	updated.Resources = op.Resources
 	data, err := payloadsAt(updated, op.Slot)
 	if err != nil {
 		return

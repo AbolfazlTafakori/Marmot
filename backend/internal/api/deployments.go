@@ -48,6 +48,9 @@ func (p *pendingFleet) Complete(ctx context.Context, op provision.Operation) err
 		return p.finishMembers(ctx, op)
 	}
 	p.deployment.Digest = op.Target
+	if op.Live || op.Next != nil {
+		p.deployment.Resources = op.Resources
+	}
 	if op.Next != nil {
 		p.deployment.Plan = *op.Next
 		p.deployment.Slot = 0
@@ -65,6 +68,7 @@ func (p *pendingFleet) finishMembers(ctx context.Context, op provision.Operation
 	if err != nil {
 		return err
 	}
+	d.Resources = op.Resources
 	d.Slot, d.Alternate = op.Slot, op.Slot == 1
 	raw, err := json.Marshal(d)
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"marmot/internal/serviceprofile"
+	"marmot/internal/socketbuf"
 )
 
 // Run owns one managed profile. Ready signals successful local setup,
@@ -42,6 +43,7 @@ func serve(ctx context.Context, p serviceprofile.Profile, id identity, ready fun
 		if err != nil {
 			return err
 		}
+		socketbuf.TuneReceive(entry, true)
 		defer func() { _ = entry.Close() }()
 		if network == "tcp" {
 			listener, err = net.Listen(network, p.Addr)
@@ -81,6 +83,9 @@ func serve(ctx context.Context, p serviceprofile.Profile, id identity, ready fun
 		}
 		if err == nil {
 			udp, _ := conn.(*net.UDPConn)
+			if udp != nil {
+				socketbuf.TuneReceive(udp, true)
+			}
 			ch := &channel{Conn: conn, udp: udp}
 			stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 			codec, e := ch.establish(ctx, id, client)

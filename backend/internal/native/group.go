@@ -41,6 +41,11 @@ func Start(ctx context.Context, requested, registered string) (*Group, error) {
 	return start(ctx, strings.Fields(requested), strings.Fields(registered), prepare)
 }
 
+// StartKernel owns a single validated, immutable supervisor profile.
+func StartKernel(ctx context.Context, name string, p serviceprofile.Profile) (*Group, error) {
+	return start(ctx, []string{name}, []string{name}, func(unit string) (runner, error) { return kernelRunner(unit, p) })
+}
+
 func start(ctx context.Context, names, allowed []string, build factory) (*Group, error) {
 	if len(names) > 64 {
 		return nil, errors.New("too many native units")

@@ -27,6 +27,13 @@ func prepare(name string) (runner, error) {
 	return func(ctx context.Context, _ string, ready func()) error { return runProfile(ctx, name, p, ready) }, nil
 }
 
+func kernelRunner(name string, p serviceprofile.Profile) (runner, error) {
+	if serviceprofile.Owner(name) != serviceprofile.Kernel || p.Validate(name) != nil {
+		return nil, errors.New("invalid kernel profile")
+	}
+	return func(ctx context.Context, _ string, ready func()) error { return runProfile(ctx, name, p, ready) }, nil
+}
+
 func runProfile(ctx context.Context, name string, p serviceprofile.Profile, ready func()) error {
 	switch serviceprofile.Owner(name) {
 	case serviceprofile.OpenVPN:

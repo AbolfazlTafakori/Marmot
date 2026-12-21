@@ -8,6 +8,8 @@ import (
 	"net/netip"
 	"sync"
 	"time"
+
+	"marmot/internal/socketbuf"
 )
 
 const maxFlows = 256
@@ -207,6 +209,7 @@ func (s *session) deliver(ctx context.Context, id uint16, b []byte) {
 		var err error
 		sock, err = net.DialUDP("udp", nil, s.target)
 		if err == nil {
+			socketbuf.TuneReceive(sock, false)
 			s.sockets[id] = sock
 			s.wg.Go(func() {
 				s.readLocal(ctx, sock, id)

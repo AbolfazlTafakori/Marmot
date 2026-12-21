@@ -56,7 +56,7 @@ func (p Plan) MembershipChanged(next Plan) bool {
 
 // liveMembers compares the persisted form so omitted optional slices survive recovery.
 func (p Plan) liveMembers(next Plan) bool {
-	if !p.MembershipChanged(next) || p.width() != next.width() {
+	if !p.MembershipChanged(next) {
 		return false
 	}
 	for _, old := range p.hosts() {

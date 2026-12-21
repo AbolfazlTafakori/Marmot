@@ -15,12 +15,14 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"marmot/internal/config"
 	"marmot/internal/frame"
+	"marmot/internal/native"
 	"marmot/internal/node"
 	"marmot/internal/session"
 	"marmot/internal/steering"
@@ -108,6 +110,7 @@ type worker struct {
 	token, dir string
 	cmd        *exec.Cmd
 	done       chan struct{}
+	release    func()
 	book       *ledger
 }
 
@@ -155,10 +158,14 @@ func (w *worker) stop() {
 		_ = w.cmd.Process.Kill()
 		<-w.done
 	}
+	if w.release != nil {
+		w.release()
+	}
 	_ = os.RemoveAll(w.dir)
 }
 
 type supervisor struct {
+	kernel        kernelPool
 	listeners     *steering.Steering
 	routes        *routeTable
 	draining      []*worker
@@ -265,13 +272,30 @@ func (s *supervisor) launch(token, bin string, raw, assets []byte, action string
 	cmd := exec.Command(filepath.Join(s.base, bin), "run", "-config", "node.toml") //nolint:gosec // fixed binary or validated transaction token
 	cmd.Dir = dir
 	cmd.Stderr = os.Stderr
-	shared, private := splitUnits(os.Getenv("MARMOT_NATIVE_UNITS"))
-	cmd.Env = append(os.Environ(), "MARMOT_GENERATION=worker", "MARMOT_METERS=1", "MARMOT_NATIVE_UNITS="+private, "MARMOT_SHARED_KERNEL="+shared)
-	if err = cmd.Start(); err != nil {
+	// Every worker uses its own immutable manifest, including after a reboot.
+	manifest, err := os.ReadFile(filepath.Join(dir, "fleet", "units"))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		_ = os.RemoveAll(dir)
 		return nil, err
 	}
-	w := &worker{routes: routes, slot: slotOf(raw), token: token, dir: dir, cmd: cmd, done: make(chan struct{})}
+	units := string(manifest)
+	if len(strings.Fields(units)) > 64 {
+		_ = os.RemoveAll(dir)
+		return nil, errUnavailable
+	}
+	shared, private := splitUnits(units)
+	release, err := s.kernel.acquire(dir, shared)
+	if err != nil {
+		_ = os.RemoveAll(dir)
+		return nil, err
+	}
+	cmd.Env = append(os.Environ(), "MARMOT_GENERATION=worker", "MARMOT_METERS=1", "MARMOT_FLEET_PROFILES=1", "MARMOT_MANAGED_UNITS="+units, "MARMOT_NATIVE_UNITS="+private, "MARMOT_SHARED_KERNEL="+shared)
+	if err = cmd.Start(); err != nil {
+		release()
+		_ = os.RemoveAll(dir)
+		return nil, err
+	}
+	w := &worker{release: release, routes: routes, slot: slotOf(raw), token: token, dir: dir, cmd: cmd, done: make(chan struct{})}
 	go func() { _ = cmd.Wait(); close(w.done) }()
 	for range 300 {
 		if w.command('s') {
@@ -332,7 +356,7 @@ func (s *supervisor) change(q request) bool {
 		return false
 	}
 	switch q.Action {
-	case "supports-members":
+	case "supports-members", "supports-layout":
 		return true
 	case "pause-members", "resume-members":
 		s.mu.Lock()
@@ -489,8 +513,9 @@ func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Cont
 	if e != nil && !errors.Is(e, os.ErrNotExist) {
 		return e
 	}
-	shared, _ := splitUnits(os.Getenv("MARMOT_NATIVE_UNITS"))
-	stopKernel, e := serveKernel(ctx, shared)
+	s.kernel.start = native.StartKernel
+	s.kernel.links = map[string]*sharedLink{}
+	stopKernel, e := serveKernel(ctx, &s.kernel)
 	if e != nil {
 		return e
 	}
