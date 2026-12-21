@@ -15,6 +15,16 @@ sides = ("right", "left", "extra")
 state = {s: Path("/var/lib/private/marmot-" + s) for s in sides}
 
 
+def cpu_pressure():
+    # Linux PSI "some": wall time when runnable work waited for CPU.
+    # Only the disposable VM owns the whole guest scheduling domain.
+    try:
+        line = Path("/proc/pressure/cpu").read_text().splitlines()[0]
+        return time.monotonic_ns(), int(line.split("total=")[1])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
 def snapshot(side):
     with socket.socket(socket.AF_UNIX) as c:
         c.settimeout(10)
@@ -34,7 +44,8 @@ def pid(side):
 
 
 def call(side, action, token):
-    return subprocess.run(["/qa/marmot", "generation", str(state[side]), action, token],
+    return subprocess.run(["nice", "-n", "10", "/qa/marmot", "generation", str(state[side]), action, token],
+                          env=dict(os.environ, GOMAXPROCS="1"),
                           cwd="/opt/marmot-"+side, timeout=85, capture_output=True)
 
 
@@ -82,6 +93,7 @@ def change(step, retained):
 pids = {s: pid(s) for s in ("right", "left")}
 clients = int(os.getenv("MARMOT_MEMBER_CLIENTS", "16"))
 assert 1 <= clients <= 64
+initial = cpu_pressure() if not stem else None
 load = Pressure(clients)
 try:
     load.progress()
@@ -98,4 +110,10 @@ try:
 except BaseException:
     load.finish(report=False)
     raise
-load.finish()
+else:
+    load.finish()
+finally:
+    final = cpu_pressure() if initial else None
+    if initial and final and final[0] > initial[0]:
+        pct = 100_000 * (final[1] - initial[1]) / (final[0] - initial[0])
+        print("QA CPU WAIT PCT", mode, round(pct, 1), flush=True)

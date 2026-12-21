@@ -13,7 +13,7 @@ def exchange(conn, size):
     while len(reply) < size:
         chunk = conn.recv(size - len(reply))
         if not chunk:
-            raise ConnectionError("held stream closed")
+            raise ConnectionError("echo stream closed")
         reply.extend(chunk)
     if reply != payload:
         raise ValueError("echo mismatch")
@@ -34,10 +34,20 @@ class Pressure:
             udp.settimeout(12)
             while not self.stop.is_set():
                 start = time.monotonic()
-                exchange(held, 8192)
-                exchange(udp, 512)
-                with socket.create_connection(self.target, 12) as fresh:
-                    exchange(fresh, 1024)
+                phase = "held-tcp"
+                try:
+                    exchange(held, 8192)
+                    phase = "held-udp"
+                    exchange(udp, 512)
+                    phase = "new-connect"
+                    with socket.create_connection(self.target, 12) as fresh:
+                        phase = "new-echo"
+                        exchange(fresh, 1024)
+                except (OSError, ValueError) as exc:
+                    print("QA FLOW FAILURE", phase, i, self.rounds[i],
+                          round((time.monotonic() - start) * 1000), type(exc).__name__,
+                          time.time_ns(), flush=True)
+                    raise
                 peak = max(peak, time.monotonic() - start)
                 self.rounds[i] += 1
                 self.stop.wait(.02)

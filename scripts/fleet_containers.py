@@ -17,6 +17,11 @@ def main():
     flags = ["--cap-add=NET_ADMIN", "--device=/dev/net/tun"] if devices else []
     if os.getenv("MARMOT_LAB_CPUSET"):
         flags.append("--cpuset-cpus=" + os.environ["MARMOT_LAB_CPUSET"])
+    if os.getenv("MARMOT_MEMBERS") == "1":
+        clients = int(os.getenv("MARMOT_MEMBER_CLIENTS", "16"))
+        if not 1 <= clients <= 64:
+            raise SystemExit("MARMOT_MEMBER_CLIENTS must be between 1 and 64")
+        flags.extend(["-e", f"MARMOT_MEMBER_CLIENTS={clients}"])
     docker("network", "create", "--internal", *(["--ipv6"] if devices else []), name)
     try:
         docker("volume", "create", name)
