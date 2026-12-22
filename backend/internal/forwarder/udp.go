@@ -63,8 +63,10 @@ func (f *Forwarder) pumpUDP(p *Policy, st session.Stream, c net.Conn) {
 
 	defer wg.Wait()
 	defer stop()
-	buf := make([]byte, frame.MaxDatagram)
+	// Leave space for the fallback length prefix. Native sends copy
+	// the payload to the session before the next socket read.
 	scratch := make([]byte, 2+frame.MaxDatagram)
+	buf := scratch[2:]
 	idle := p.UDPIdleTimeout
 	for {
 		_ = c.SetReadDeadline(time.Now().Add(idle))

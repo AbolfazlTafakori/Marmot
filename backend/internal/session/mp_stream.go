@@ -182,6 +182,7 @@ func (st *mpStream) CloseWrite() error {
 	s := st.s
 	s.mu.Lock()
 	if !st.finWanted && !st.resetOut {
+		st.dg.sealed.Store(true)
 		st.finWanted = true
 		s.queueSendLocked(st)
 	}
@@ -199,6 +200,7 @@ func (st *mpStream) Close() error {
 	s := st.s
 	s.mu.Lock()
 	if !st.finWanted && !st.resetOut {
+		st.dg.sealed.Store(true)
 		st.finWanted = true
 		s.queueSendLocked(st)
 	}

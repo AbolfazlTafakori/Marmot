@@ -129,7 +129,7 @@ func (s *MPSession) streamAckedLocked(p *mpPath, st *mpStream, off uint64, n int
 		st.acked.add(lo, end)
 		st.retx.remove(off, end)
 		if f, ok := st.acked.first(); ok && f.lo <= st.ackBase {
-			if st.local && st.ackBase == 0 && len(s.dgQ) > 0 {
+			if st.local && st.ackBase == 0 && s.dgPending.Load() {
 				s.wakeWriters()
 			}
 			st.sbuf.Discard(int(f.hi - st.ackBase))
@@ -265,6 +265,7 @@ func (s *MPSession) resetSendLocked(st *mpStream, code uint64) {
 		return
 	}
 	s.dropSendLocked(st)
+	st.dg.sealed.Store(true)
 	st.resetOut, st.resetPending, st.resetQd, st.resetCode = true, true, true, code
 	s.queueCtrlLocked(ctrlItem{kind: fkReset, sid: st.id})
 }

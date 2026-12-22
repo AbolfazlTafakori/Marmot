@@ -227,6 +227,7 @@ func (s *MPSession) applyFrameLocked(p *mpPath, f *frame.Frame, now time.Time) e
 			return err
 		}
 		if st != nil && !st.stopped {
+			st.dg.sealed.Store(true)
 			st.stopped = true
 			s.resetSendLocked(st, 0)
 			s.maybeFreeLocked(st)

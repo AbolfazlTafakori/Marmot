@@ -24,11 +24,10 @@ func WriteDatagram(w io.Writer, scratch, payload []byte) error {
 // ReadDatagram reads one framed UDP payload into buf, which must hold
 // MaxDatagram bytes, and returns its length.
 func ReadDatagram(r io.Reader, buf []byte) (int, error) {
-	var hdr [2]byte
-	if _, err := io.ReadFull(r, hdr[:]); err != nil {
+	n, err := datagramSize(r)
+	if err != nil {
 		return 0, err
 	}
-	n := int(binary.BigEndian.Uint16(hdr[:]))
 	if n > len(buf) {
 		return 0, ErrTooLarge
 	}
@@ -36,4 +35,26 @@ func ReadDatagram(r io.Reader, buf []byte) (int, error) {
 		return 0, err
 	}
 	return n, nil
+}
+
+func datagramSize(r io.Reader) (int, error) {
+	var hdr [2]byte
+	if _, err := io.ReadFull(r, hdr[:]); err != nil {
+		return 0, err
+	}
+	return int(binary.BigEndian.Uint16(hdr[:])), nil
+}
+
+// ReadOwnedDatagram allocates exactly the payload after the length arrives.
+// Idle fallback readers retain only the header, even with native UDP traffic.
+func ReadOwnedDatagram(r io.Reader) ([]byte, error) {
+	n, err := datagramSize(r)
+	if err != nil {
+		return nil, err
+	}
+	b := make([]byte, n)
+	if _, err := io.ReadFull(r, b); err != nil {
+		return nil, err
+	}
+	return b, nil
 }

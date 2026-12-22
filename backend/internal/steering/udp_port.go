@@ -12,6 +12,7 @@ import (
 	"marmot/internal/core"
 	"marmot/internal/frame"
 	"marmot/internal/session"
+	"marmot/internal/socketbuf"
 )
 
 // flowQueue is how many datagrams may wait for a slow stream; beyond it
@@ -41,6 +42,7 @@ type udpFlow struct {
 }
 
 func newUDPPort(p *port, c *net.UDPConn) *udpPort {
+	socketbuf.TuneFanIn(c)
 	return &udpPort{p: p, conn: c, flows: make(map[netip.AddrPort]*udpFlow)}
 }
 
@@ -210,12 +212,15 @@ func (f *udpFlow) run() {
 
 	f.u.p.wg.Add(1)
 	go f.downlink(st)
-	scratch := make([]byte, 2+frame.MaxDatagram)
+	scratch := make([]byte, 2+core.SmallBufSize)
 	for {
 		select {
 		case <-f.done:
 			return
 		case pkt := <-f.queue:
+			if need := 2 + len(*pkt); need > len(scratch) {
+				scratch = make([]byte, need)
+			}
 			err := session.WriteDatagram(st, scratch, *pkt)
 			core.PutBuf(pkt)
 			if err != nil {

@@ -148,6 +148,13 @@ func (s *MPSession) reorderLocked() {
 	}
 	list := slices.Clone(s.order)
 	s.wakeList.Store(&list)
+	// Publish the new limit immediately. Invalidating on every reorder
+	// would force concurrent senders back through the session mutex.
+	if !s.closed && s.datagramsOK() {
+		s.dgBudget.Store(int32(s.dgBudgetLocked()))
+	} else {
+		s.dgBudget.Store(0)
+	}
 }
 
 // wakeWriters wakes every path writer. It does not block and may be

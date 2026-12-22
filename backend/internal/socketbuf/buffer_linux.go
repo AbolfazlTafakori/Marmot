@@ -16,6 +16,14 @@ func TuneReceive(sock *net.UDPConn, shared bool) {
 	if shared {
 		target = 2 << 20
 	}
+	tune(sock, target)
+}
+
+// TuneFanIn is for a service socket shared by thousands of independent
+// UDP senders. Never apply this ceiling to each individual client.
+func TuneFanIn(sock *net.UDPConn) { tune(sock, 8<<20) }
+
+func tune(sock *net.UDPConn, target int) {
 	raw, err := sock.SyscallConn()
 	if err != nil {
 		return

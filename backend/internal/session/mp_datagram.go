@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"sync"
+	"sync/atomic"
 
 	"marmot/internal/crypto"
 	"marmot/internal/frame"
@@ -16,7 +17,7 @@ import (
 // §6.1, so the receiver reads from both.
 
 const (
-	maxDgQueue    = 256     // datagrams waiting to be sent, per session
+	maxDgQueue    = 8192    // datagrams waiting to be sent, per session
 	maxDgQueueLen = 1 << 20 // and their bytes
 	dgRecvQueue   = 256     // datagrams waiting to be read, per stream
 )
@@ -68,6 +69,7 @@ type dgItem struct {
 
 // dgState is a v2 stream's datagram side.
 type dgState struct {
+	sealed   atomic.Bool
 	initOnce sync.Once
 	in       chan []byte
 	pumpOnce sync.Once
@@ -107,23 +109,37 @@ func (s *MPSession) dgBudgetLocked() int {
 
 func (st *mpStream) writeDatagram(scratch, payload []byte) error {
 	s := st.s
-	s.mu.Lock()
-	if err := st.writeErrLocked(); err != nil {
+	// A positive budget is published only for negotiated DATAGRAMs.
+	// Lane changes invalidate it under mu. A sealed stream always takes
+	// the slow path for the exact close/reset error.
+	s.dgMu.Lock()
+	budget := int(s.dgBudget.Load())
+	if budget <= 0 || len(payload) > budget || st.dg.sealed.Load() {
+		s.dgMu.Unlock()
+		s.mu.Lock()
+		if err := st.writeErrLocked(); err != nil {
+			s.mu.Unlock()
+			return err
+		}
+		budget = s.dgBudgetLocked()
+		if !s.datagramsOK() || budget <= 0 || len(payload) > budget {
+			s.mu.Unlock()
+			return frame.WriteDatagram(st, scratch, payload)
+		}
+		s.dgBudget.Store(int32(budget))
+		s.dgMu.Lock()
 		s.mu.Unlock()
-		return err
-	}
-	if !s.datagramsOK() || len(payload) > s.dgBudgetLocked() {
-		s.mu.Unlock()
-		return frame.WriteDatagram(st, scratch, payload)
 	}
 	for len(s.dgQ) >= maxDgQueue || (s.dgBytes+len(payload) > maxDgQueueLen && len(s.dgQ) > 0) {
+		s.dgEvicted.Add(1)
 		s.dgBytes -= len(s.dgQ[0].data) // the oldest is the least useful
 		s.dgQ[0] = dgItem{}
 		s.dgQ = s.dgQ[1:]
 	}
 	s.dgQ = append(s.dgQ, dgItem{sid: st.id, data: append([]byte(nil), payload...)})
 	s.dgBytes += len(payload)
-	s.mu.Unlock()
+	s.dgPending.Store(true)
+	s.dgMu.Unlock()
 	s.wakeWriters()
 	return nil
 }
@@ -160,9 +176,8 @@ func (st *mpStream) readDatagram(buf []byte) (int, error) {
 // the flow.
 func (st *mpStream) pumpStreamDatagrams() {
 	defer close(st.dg.pumpDone)
-	buf := make([]byte, frame.MaxDatagram)
 	for {
-		n, err := frame.ReadDatagram(st, buf)
+		payload, err := frame.ReadOwnedDatagram(st)
 		if err != nil {
 			if errors.Is(err, io.ErrUnexpectedEOF) {
 				err = io.EOF
@@ -170,7 +185,12 @@ func (st *mpStream) pumpStreamDatagrams() {
 			st.dg.pumpErr = err
 			return
 		}
-		st.dg.in <- append([]byte(nil), buf[:n]...)
+		select {
+		case st.dg.in <- payload:
+		case <-st.s.done:
+			st.dg.pumpErr = io.EOF
+			return
+		}
 	}
 }
 
@@ -187,14 +207,34 @@ func (s *MPSession) onDatagramLocked(f *frame.Frame) {
 		s.dgRecv++
 		s.dgBytesRecv += uint64(len(f.Data))
 	default:
+		s.dgRejected++
 	}
 }
 
 // appendDatagramsLocked appends queued datagrams that fit; they are never
 // resent, so their frames are recorded only to count in flight.
 func (s *MPSession) appendDatagramsLocked(b []byte, fr []sentFrame, limit int) ([]byte, []sentFrame) {
+	s.dgMu.Lock()
+	defer s.dgMu.Unlock()
+	// Reserve stream capacity after the first eligible datagram. Even a
+	// maximum-size datagram must be able to progress under constant TCP load.
+	softLimit := limit
+	if len(s.openQ)+len(s.sendQ)+len(s.vipQ) > 0 {
+		softLimit -= max(0, limit-len(b)) / 4
+	}
 	kept := s.dgQ[:0]
-	for _, it := range s.dgQ {
+	sent := false
+	for i, it := range s.dgQ {
+		if sent && (limit-len(b) < frame.DatagramFrameOverhead+len(it.data)) {
+			// Avoid scanning every queued packet on every full record.
+			if len(kept) == 0 {
+				clear(s.dgQ[:i])
+				s.dgQ = s.dgQ[i:]
+				return b, fr
+			}
+			kept = append(kept, s.dgQ[i:]...)
+			break
+		}
 		st := s.streams[it.sid]
 		if st == nil || st.sendAborted() {
 			s.dgBytes -= len(it.data)
@@ -208,13 +248,19 @@ func (s *MPSession) appendDatagramsLocked(b []byte, fr []sentFrame, limit int) (
 			continue
 		}
 		b = frame.AppendDatagram(b, it.sid, it.data)
+		if !sent {
+			// Datagram frames elicit an ACK but need no individual retransmit state.
+			fr = append(fr, sentFrame{kind: fkDatagram})
+			sent = true
+			limit = softLimit
+		}
 		s.dgBytes -= len(it.data)
 		s.dgSent++
 		s.dgBytesSent += uint64(len(it.data))
-		fr = append(fr, sentFrame{kind: fkDatagram, sid: it.sid})
 	}
 	clear(s.dgQ[len(kept):])
 	s.dgQ = kept
+	s.dgPending.Store(len(kept) > 0)
 	return b, fr
 }
 

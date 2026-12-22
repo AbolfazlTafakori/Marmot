@@ -44,3 +44,26 @@ func FuzzReadDatagram(f *testing.F) {
 		}
 	})
 }
+
+func TestOwnedDatagramWithSharedPrefix(t *testing.T) {
+	var wire bytes.Buffer
+	scratch := make([]byte, MaxDatagram+2)
+	for _, n := range []int{0, 1, 1280, MaxDatagram} {
+		payload := scratch[2 : 2+n]
+		for i := range payload {
+			payload[i] = byte(i)
+		}
+		if err := WriteDatagram(&wire, scratch, payload); err != nil {
+			t.Fatal(err)
+		}
+		got, err := ReadOwnedDatagram(&wire)
+		if err != nil || !bytes.Equal(got, payload) || cap(got) != n {
+			t.Fatal(n, err)
+		}
+	}
+	for _, raw := range [][]byte{{1}, {0, 2, 1}} {
+		if _, err := ReadOwnedDatagram(bytes.NewReader(raw)); !errors.Is(err, io.ErrUnexpectedEOF) {
+			t.Fatal(err)
+		}
+	}
+}

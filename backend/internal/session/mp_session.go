@@ -57,11 +57,17 @@ type MPSession struct {
 	peerOpen               int
 	acceptQ                chan *mpStream
 
-	sendQ, vipQ, openQ       []*mpStream // streams with bytes never sent
-	retxQ                    []*mpStream // streams with lost bytes
-	ctrlQ                    []ctrlItem
-	dupQ                     []dupItem
-	dupBytes                 int
+	sendQ, vipQ, openQ []*mpStream // streams with bytes never sent
+	retxQ              []*mpStream // streams with lost bytes
+	ctrlQ              []ctrlItem
+	dupQ               []dupItem
+	dupBytes           int
+	// Lock order: mu before dgMu. Native producers only need dgMu.
+	dgMu                     sync.Mutex
+	dgBudget                 atomic.Int32
+	dgPending                atomic.Bool
+	dgEvicted                atomic.Uint64
+	dgRejected               uint64
 	dgQ                      []dgItem // DATAGRAM frames waiting (ADR-0019)
 	dgBytes                  int
 	dgBytesSent, dgBytesRecv uint64
@@ -145,6 +151,7 @@ func (s *MPSession) shutdownLocked(err error, code uint16, notifyPeer bool) {
 		s.mu.Unlock()
 		return
 	}
+	s.dgBudget.Store(0)
 	s.closed, s.closeErr, s.closeCode, s.notifyPeer = true, err, code, notifyPeer
 	if s.resumeTimer != nil {
 		s.resumeTimer.Stop()
@@ -239,8 +246,9 @@ func (s *MPSession) Stats() ConnStats {
 		AckedOff:          s.acked,
 		RecvOff:           s.delivered,
 		DatagramBytesSent: s.dgBytesSent, DatagramBytesRecv: s.dgBytesRecv,
-		DatagramsSent: s.dgSent,
-		DatagramsRecv: s.dgRecv,
+		DatagramsSent:          s.dgSent,
+		DatagramsRecv:          s.dgRecv,
+		DatagramQueueEvictions: s.dgEvicted.Load(), DatagramQueueRejects: s.dgRejected,
 	}
 	cs.FECData, cs.FECParity = s.fecEnc.Params()
 	activeCap := s.activeLimitLocked()

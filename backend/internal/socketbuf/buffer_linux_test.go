@@ -29,6 +29,17 @@ func TestReceiveHeadroom(t *testing.T) {
 		}
 		return got
 	}
+	listener, ref := open(), open()
+	if e := ref.SetReadBuffer(4 << 20); e != nil {
+		t.Fatal(e)
+	}
+	if e := listener.SetReadBuffer(8192); e != nil {
+		t.Fatal(e)
+	}
+	TuneFanIn(listener)
+	if size(listener) != size(ref) {
+		t.Fatal("fan-in buffer differs from host ceiling")
+	}
 	for _, shared := range []bool{false, true} {
 		actual, reference := open(), open()
 		requested := 256 << 10

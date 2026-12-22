@@ -344,7 +344,9 @@ func (s *MPSession) buildLocked(p *mpPath, now time.Time, dst []byte) (frame.Typ
 		frames, fr = s.appendRetxLocked(p, frames, fr, limit)
 		frames, fr = s.appendDupLocked(p, frames, fr, limit, now)
 		if s.eligibleNewLocked(p) {
-			frames, fr = s.appendDatagramsLocked(frames, fr, limit)
+			if s.dgPending.Load() {
+				frames, fr = s.appendDatagramsLocked(frames, fr, limit)
+			}
 			if !p.datagram && p.meta.Transport == "managed-tcp" {
 				// Bound new stream data only. Control records, repairs and
 				// indivisible datagrams still have the full record budget.
