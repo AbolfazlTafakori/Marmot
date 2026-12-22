@@ -56,3 +56,5 @@ The cross rows use the retained core and the same four-process workload. Each ro
 | HTTP/2 | 2x1 | 800000 | 241–353 | 6.70–8.05 | 3.06 |
 
 Combining these six cases with the two repeated cases, five of eight configurations completed the observed 20000-client runs without missing UDP replies. This is not a reliability percentage. In HTTP/2 1x2 the four entry sessions evicted 92850 outgoing datagrams and listener drops were also present. Reducing the queue losses by buffering trades against response time. The results do not justify automatically adding lanes on congestion.
+
+See the [UDP pressure follow-up](udp-pressure.md) for the ring queue measurements, repeated runs and CPU isolation procedure.

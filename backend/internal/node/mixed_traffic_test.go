@@ -96,36 +96,11 @@ func runMixed(t *testing.T, carrier string, count, lanes, users int) {
 	a, b := origins[0], origins[1]
 	check := func() bool { return true }
 	if os.Getenv("MARMOT_MIXED_DIRECT") != "1" {
-		var n *Node
-		defer func() {
-			if n == nil {
-				return
-			}
-			n.mu.RLock()
-			defer n.mu.RUnlock()
-			for _, tr := range n.tunnels {
-				if link := tr.links["exit-r14"]; link != nil {
-					if sess := link.session(); sess != nil {
-						st := sess.Stats()
-						t.Logf("native tx=%d rx=%d evictions=%d rejects=%d", st.DatagramsSent, st.DatagramsRecv, st.DatagramQueueEvictions, st.DatagramQueueRejects)
-					}
-				}
-			}
-		}()
-		n, _, a, b = startTrafficLab(t, origins[0], origins[1], carrier, count, lanes, true)
-		check = func() bool {
-			ts := n.Tunnels()
-			if len(ts) != count {
-				return false
-			}
-			for _, x := range ts {
-				if x.ActiveLanes != lanes || x.StandbyLanes != 0 {
-					return false
-				}
-			}
-			return true
+		if cpu := os.Getenv("MARMOT_MIXED_NODE_CPUS"); cpu != "" {
+			a, b = isolatedPair(t, cpu, carrier, count, lanes, origins)
+		} else {
+			a, b, check = localPair(t, carrier, count, lanes, origins)
 		}
-		waitPhase06(t, 8*time.Second, check)
 	} else {
 		t.Log("direct control without tunnel")
 	}
