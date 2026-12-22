@@ -552,7 +552,15 @@ func rankPeerSessions(ss []session.PeerSession, proto core.Proto, minimum int) (
 		if !live(s) || (proto == core.ProtoUDP && s.Caps()&crypto.CapUDP == 0) {
 			continue
 		}
-		st := s.Stats()
+		var st session.ConnStats
+		streams := -1
+		if snap, ok := s.(interface {
+			RoutingStats() (session.ConnStats, int)
+		}); ok {
+			st, streams = snap.RoutingStats()
+		} else {
+			st = s.Stats()
+		}
 		p, ok := activePath(st)
 		if !ok || !meetsMinimum(st, minimum) {
 			for i := range st.Paths {
@@ -562,6 +570,9 @@ func rankPeerSessions(ss []session.PeerSession, proto core.Proto, minimum int) (
 			}
 			continue
 		}
+		if streams < 0 {
+			streams = s.NumStreams()
+		}
 		rel := isRelayed(p.Meta)
 		ready = append(ready, scored{
 			sess: s,
@@ -570,7 +581,7 @@ func rankPeerSessions(ss []session.PeerSession, proto core.Proto, minimum int) (
 				RTT:              p.RTT,
 				Jitter:           p.RTTVar, Loss: p.Loss,
 				Relayed: rel,
-				Streams: s.NumStreams(),
+				Streams: streams,
 			},
 			relayed: rel,
 			rtt:     p.RTT,

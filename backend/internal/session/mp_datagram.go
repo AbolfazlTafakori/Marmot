@@ -67,6 +67,39 @@ type dgItem struct {
 	data []byte
 }
 
+// dgQ's length is the number of live items. Its backing array wraps at
+// capacity. Only the producer and lane writer touch it, under the queue lock.
+func (s *MPSession) dgAt(i int) *dgItem {
+	i += s.dgHead
+	if i >= cap(s.dgQ) {
+		i -= cap(s.dgQ)
+	}
+	return &s.dgQ[:cap(s.dgQ)][i]
+}
+
+func (s *MPSession) dgPush(it dgItem) {
+	n := len(s.dgQ)
+	if n == cap(s.dgQ) {
+		next := make([]dgItem, n, min(maxDgQueue, max(32, n*2)))
+		k := copy(next, s.dgQ[s.dgHead:])
+		copy(next[k:], s.dgQ[:s.dgHead])
+		s.dgQ, s.dgHead = next, 0
+	}
+	s.dgQ = s.dgQ[:n+1]
+	*s.dgAt(n) = it
+}
+
+func (s *MPSession) dgAdvance(n int) {
+	for i := range n {
+		*s.dgAt(i) = dgItem{}
+	}
+	s.dgHead += n
+	if s.dgHead >= cap(s.dgQ) {
+		s.dgHead -= cap(s.dgQ)
+	}
+	s.dgQ = s.dgQ[:len(s.dgQ)-n]
+}
+
 // dgState is a v2 stream's datagram side.
 type dgState struct {
 	sealed   atomic.Bool
@@ -132,15 +165,20 @@ func (st *mpStream) writeDatagram(scratch, payload []byte) error {
 	}
 	for len(s.dgQ) >= maxDgQueue || (s.dgBytes+len(payload) > maxDgQueueLen && len(s.dgQ) > 0) {
 		s.dgEvicted.Add(1)
-		s.dgBytes -= len(s.dgQ[0].data) // the oldest is the least useful
-		s.dgQ[0] = dgItem{}
-		s.dgQ = s.dgQ[1:]
+		s.dgBytes -= len(s.dgAt(0).data) // the oldest is the least useful
+		s.dgAdvance(1)
 	}
-	s.dgQ = append(s.dgQ, dgItem{sid: st.id, data: append([]byte(nil), payload...)})
+	s.dgPush(dgItem{sid: st.id, data: append([]byte(nil), payload...)})
 	s.dgBytes += len(payload)
-	s.dgPending.Store(true)
+	notify := !s.dgNotified
+	if notify {
+		s.dgPending.Store(true)
+		s.dgNotified = true
+	}
 	s.dgMu.Unlock()
-	s.wakeWriters()
+	if notify {
+		s.wakeWriters()
+	}
 	return nil
 }
 
@@ -216,25 +254,25 @@ func (s *MPSession) onDatagramLocked(f *frame.Frame) {
 func (s *MPSession) appendDatagramsLocked(b []byte, fr []sentFrame, limit int) ([]byte, []sentFrame) {
 	s.dgMu.Lock()
 	defer s.dgMu.Unlock()
+	// Re-arm on every inspection, even if only unconfirmed flows were
+	// seen. A later eligible packet must be able to wake a sleeping lane.
+	s.dgNotified = false
 	// Reserve stream capacity after the first eligible datagram. Even a
 	// maximum-size datagram must be able to progress under constant TCP load.
 	softLimit := limit
 	if len(s.openQ)+len(s.sendQ)+len(s.vipQ) > 0 {
 		softLimit -= max(0, limit-len(b)) / 4
 	}
-	kept := s.dgQ[:0]
 	sent := false
-	for i, it := range s.dgQ {
-		if sent && (limit-len(b) < frame.DatagramFrameOverhead+len(it.data)) {
-			// Avoid scanning every queued packet on every full record.
-			if len(kept) == 0 {
-				clear(s.dgQ[:i])
-				s.dgQ = s.dgQ[i:]
-				return b, fr
-			}
-			kept = append(kept, s.dgQ[i:]...)
+	scanned := 0
+	kept := s.dgDeferred[:0]
+
+	for i := 0; i < len(s.dgQ); i++ {
+		it := *s.dgAt(i)
+		if sent && limit-len(b) < frame.DatagramFrameOverhead+len(it.data) {
 			break
 		}
+		scanned++
 		st := s.streams[it.sid]
 		if st == nil || st.sendAborted() {
 			s.dgBytes -= len(it.data)
@@ -258,9 +296,13 @@ func (s *MPSession) appendDatagramsLocked(b []byte, fr []sentFrame, limit int) (
 		s.dgSent++
 		s.dgBytesSent += uint64(len(it.data))
 	}
-	clear(s.dgQ[len(kept):])
-	s.dgQ = kept
-	s.dgPending.Store(len(kept) > 0)
+	s.dgAdvance(scanned - len(kept))
+	for i, it := range kept {
+		*s.dgAt(i) = it
+	}
+	clear(kept)
+	s.dgDeferred = kept[:0]
+	s.dgPending.Store(len(s.dgQ) > 0)
 	return b, fr
 }
 

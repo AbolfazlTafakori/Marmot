@@ -68,6 +68,9 @@ type MPSession struct {
 	dgPending                atomic.Bool
 	dgEvicted                atomic.Uint64
 	dgRejected               uint64
+	dgDeferred               []dgItem
+	dgNotified               bool
+	dgHead                   int
 	dgQ                      []dgItem // DATAGRAM frames waiting (ADR-0019)
 	dgBytes                  int
 	dgBytesSent, dgBytesRecv uint64
@@ -239,9 +242,16 @@ func (s *MPSession) NumStreams() int {
 
 // Stats implements PeerSession. Ready means a path can carry data.
 func (s *MPSession) Stats() ConnStats {
+	st, _ := s.RoutingStats()
+	return st
+}
+
+// RoutingStats keeps lane health and stream count in one snapshot. Hot
+// admission paths should not have to reacquire mu behind other openers.
+func (s *MPSession) RoutingStats() (ConnStats, int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cs := ConnStats{LaneDecision: s.trial.reason,
+	cs := ConnStats{Paths: make([]PathInfo, 0, len(s.order)), LaneDecision: s.trial.reason,
 		SentOff:           s.written,
 		AckedOff:          s.acked,
 		RecvOff:           s.delivered,
@@ -281,7 +291,7 @@ func (s *MPSession) Stats() ConnStats {
 		cs.Paths = append(cs.Paths, p.info(isActive))
 	}
 	cs.AwaitingProgress = loss.After(progress)
-	return cs
+	return cs, len(s.streams)
 }
 
 // Retire drains path id: it takes no new data and closes once what it
