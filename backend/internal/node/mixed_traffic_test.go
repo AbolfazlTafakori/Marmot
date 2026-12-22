@@ -9,9 +9,12 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"marmot/internal/socketbuf"
 )
 
 func mixedOrigin(t *testing.T, tag byte) uint16 {
@@ -25,6 +28,7 @@ func mixedOrigin(t *testing.T, tag byte) uint16 {
 	if e != nil {
 		t.Fatal(e)
 	}
+	socketbuf.TuneFanIn(u)
 	t.Cleanup(func() { u.Close() })
 	go func() {
 		var b [256]byte
@@ -88,20 +92,43 @@ func TestMixedTraffic(t *testing.T) {
 }
 
 func runMixed(t *testing.T, carrier string, count, lanes, users int) {
-	n, _, a, b := startTrafficLab(t, mixedOrigin(t, 1), mixedOrigin(t, 2), carrier, count, lanes, true)
-	check := func() bool {
-		ts := n.Tunnels()
-		if len(ts) != count {
-			return false
-		}
-		for _, x := range ts {
-			if x.ActiveLanes != lanes || x.StandbyLanes != 0 {
+	origins := [2]uint16{mixedOrigin(t, 1), mixedOrigin(t, 2)}
+	a, b := origins[0], origins[1]
+	check := func() bool { return true }
+	if os.Getenv("MARMOT_MIXED_DIRECT") != "1" {
+		var n *Node
+		defer func() {
+			if n == nil {
+				return
+			}
+			n.mu.RLock()
+			defer n.mu.RUnlock()
+			for _, tr := range n.tunnels {
+				if link := tr.links["exit-r14"]; link != nil {
+					if sess := link.session(); sess != nil {
+						st := sess.Stats()
+						t.Logf("native tx=%d rx=%d evictions=%d rejects=%d", st.DatagramsSent, st.DatagramsRecv, st.DatagramQueueEvictions, st.DatagramQueueRejects)
+					}
+				}
+			}
+		}()
+		n, _, a, b = startTrafficLab(t, origins[0], origins[1], carrier, count, lanes, true)
+		check = func() bool {
+			ts := n.Tunnels()
+			if len(ts) != count {
 				return false
 			}
+			for _, x := range ts {
+				if x.ActiveLanes != lanes || x.StandbyLanes != 0 {
+					return false
+				}
+			}
+			return true
 		}
-		return true
+		waitPhase06(t, 8*time.Second, check)
+	} else {
+		t.Log("direct control without tunnel")
 	}
-	waitPhase06(t, 8*time.Second, check)
 	const duration = time.Duration(gamePackets) * gameTick
 	var wg sync.WaitGroup
 	gate := make(chan struct{})
@@ -113,6 +140,12 @@ func runMixed(t *testing.T, carrier string, count, lanes, users int) {
 	}
 	results := make([]result, users)
 	games := users / 5
+	// Do not allocate a gigabyte of test fixtures at the start signal.
+	blocks := [2][]byte{bytes.Repeat([]byte{1}, 32768), bytes.Repeat([]byte{2}, 32768)}
+	warm := os.Getenv("MARMOT_MIXED_WARM") == "1"
+	var ready sync.WaitGroup
+	// Bound simultaneous setup but retain every connection for the timed load.
+	slots := make(chan struct{}, 32)
 	for i := range users {
 		game := i >= count && i < count+games
 		network := "tcp4"
@@ -127,10 +160,22 @@ func runMixed(t *testing.T, carrier string, count, lanes, users int) {
 			t.Fatal(e)
 		}
 		wg.Add(1)
+		if warm {
+			slots <- struct{}{}
+			ready.Add(1)
+		}
 		go func() {
 			defer wg.Done()
 			defer c.Close()
 			r := &results[i]
+			if warm {
+				r.err = warmMixed(c, game, blocks[i%count], i)
+				<-slots
+				ready.Done()
+				if r.err != nil {
+					return
+				}
+			}
 			<-gate
 			if start.IsZero() {
 				return
@@ -149,7 +194,7 @@ func runMixed(t *testing.T, carrier string, count, lanes, users int) {
 						return e
 					}
 					block := make([]byte, 32768)
-					want := bytes.Repeat([]byte{tag}, len(block))
+					want := blocks[i%count]
 					for time.Now().Before(end) {
 						if _, e := io.ReadFull(c, block); e != nil {
 							return e
@@ -167,9 +212,7 @@ func runMixed(t *testing.T, carrier string, count, lanes, users int) {
 					return playUDP(c, tag, req, start.Add(time.Duration(i-count)*gameTick/time.Duration(games)), &r.lat)
 				}
 				period := 5 * time.Second
-				size := 32768
-				buf := make([]byte, size)
-				want := bytes.Repeat([]byte{tag}, size)
+				want := blocks[i%count]
 				offset := time.Duration(i-count-games) * period / time.Duration(users-count-games)
 				for due := start.Add(offset); due.Before(end); due = due.Add(period) {
 					time.Sleep(time.Until(due))
@@ -177,21 +220,46 @@ func runMixed(t *testing.T, carrier string, count, lanes, users int) {
 					if _, e := c.Write(req[:]); e != nil {
 						return e
 					}
-					if _, e := io.ReadFull(c, buf); e != nil {
+					if e := readWebBlock(c, want); e != nil {
 						return e
 					}
-					if !bytes.Equal(buf, want) {
-						return fmt.Errorf("response mismatch")
-					}
+
 					r.lat = append(r.lat, time.Since(due))
 				}
 				return nil
 			}()
 		}()
 	}
+	ready.Wait()
+	if warm {
+		for i, r := range results {
+			if r.err != nil {
+				close(gate)
+				wg.Wait()
+				t.Fatalf("warm client %d: %v", i, r.err)
+			}
+		}
+		t.Logf("warmed %d clients", users)
+	}
+	if v := os.Getenv("MARMOT_MIXED_START"); v != "" {
+		target, err := strconv.ParseInt(v, 10, 64)
+		left := time.Until(time.Unix(target, 0))
+		if err != nil || left < 0 || left > time.Minute {
+			close(gate)
+			wg.Wait()
+			t.Fatalf("invalid or missed start timestamp %q", v)
+		}
+		time.Sleep(left)
+	}
 	start = time.Now()
 	close(gate)
+	t.Logf("load start %v", start.UTC())
 	wg.Wait()
+	entries := []uint16{a, b}[:count]
+	if a == origins[0] {
+		entries = nil
+	}
+	logSocketDrops(t, origins[:count], entries)
 	var web, udp []time.Duration
 	errors := 0
 	for i, r := range results {
@@ -221,7 +289,8 @@ func runMixed(t *testing.T, carrier string, count, lanes, users int) {
 		slices.Sort(v)
 		m := len(v)
 		if m == 0 {
-			t.Fatal("no samples")
+			t.Errorf("no samples for %s", k)
+			continue
 		}
 		t.Logf("%s samples=%d p95=%v p99=%v max=%v", k, m, v[(95*m-1)/100], v[(99*m-1)/100], v[m-1])
 	}
@@ -267,4 +336,73 @@ func playUDP(c net.Conn, tag byte, req [64]byte, first time.Time, lat *[]time.Du
 		*lat = append(*lat, time.Since(first.Add(time.Duration(j)*gameTick)))
 	}
 	return <-done
+}
+
+// Linux UDP counters are per socket. Read after the load while both listeners
+// are still alive. Client and exit sockets may already have closed.
+func logSocketDrops(t *testing.T, origins, entries []uint16) {
+	for _, file := range []string{"/proc/net/udp", "/proc/net/udp6"} {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(data), "\n") {
+			f := strings.Fields(line)
+			if len(f) < 13 {
+				continue
+			}
+			_, hex, ok := strings.Cut(f[1], ":")
+			if !ok {
+				continue
+			}
+			port, err := strconv.ParseUint(hex, 16, 16)
+			if err != nil {
+				continue
+			}
+			for role, ports := range map[string][]uint16{"origin": origins, "entry": entries} {
+				if slices.Contains(ports, uint16(port)) {
+					t.Logf("%s port=%d socket drops=%s", role, port, f[len(f)-1])
+				}
+			}
+		}
+	}
+}
+
+var webBuffers = sync.Pool{New: func() any { return new([32768]byte) }}
+
+func readWebBlock(c net.Conn, want []byte) error {
+	buf := webBuffers.Get().(*[32768]byte)
+	defer webBuffers.Put(buf)
+	if _, e := io.ReadFull(c, buf[:]); e != nil {
+		return e
+	}
+	if !bytes.Equal(buf[:], want) {
+		return fmt.Errorf("response mismatch")
+	}
+	return nil
+}
+
+func warmMixed(c net.Conn, game bool, want []byte, id int) error {
+	if err := c.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		return err
+	}
+	var req [64]byte
+	binary.BigEndian.PutUint32(req[1:], uint32(id))
+	req[63] = 1
+	if _, err := c.Write(req[:]); err != nil {
+		return err
+	}
+	if !game {
+		return readWebBlock(c, want)
+	}
+	var got [65]byte
+	n, err := c.Read(got[:])
+	if err != nil {
+		return err
+	}
+	req[0] = want[0]
+	if !bytes.Equal(got[:n], req[:]) {
+		return fmt.Errorf("warm UDP mismatch")
+	}
+	return nil
 }
