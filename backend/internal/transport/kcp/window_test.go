@@ -100,7 +100,7 @@ func (w wan) relay(t *testing.T, server netip.AddrPort) netip.AddrPort {
 // with loss, and no long queue in front of it. A fixed window of 128
 // packets gave 15 Mbit/s here.
 func TestWindowFillsLongLossyPath(t *testing.T) {
-	if testing.Short() {
+	if testing.Short() || raceEnabled {
 		t.Skip("needs real time")
 	}
 	for loss, want := range map[float64]float64{0: 60, 0.01: 35} { // Mbit/s

@@ -124,6 +124,7 @@ func serve(ctx context.Context, p serviceprofile.Profile, id identity, ready fun
 func serveTCP(ctx context.Context, l net.Listener, establish func(*channel) (*session, error)) error {
 	var wg sync.WaitGroup
 	defer wg.Wait()
+	outer := ctx // cancelled before anything that depends on it
 	ctx, stopAll := context.WithCancel(ctx)
 	defer stopAll()
 	var (
@@ -136,7 +137,7 @@ func serveTCP(ctx context.Context, l net.Listener, establish func(*channel) (*se
 	for {
 		conn, err := l.Accept()
 		if err != nil {
-			if ctx.Err() != nil {
+			if outer.Err() != nil {
 				return nil
 			}
 			return err

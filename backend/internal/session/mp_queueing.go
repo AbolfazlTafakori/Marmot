@@ -210,13 +210,14 @@ type tcpLane struct {
 	// A settled lane that has work but causes no queue may be slower than
 	// its path: then the kernel is told to search again.
 	starvedAt time.Time     // since when it looks so, zero if it does not
+	resentAt  uint32        // resent then
 	againAt   time.Time     // not before this
 	wait      time.Duration // doubles while searching finds nothing new
 	before    float64       // rate when the last search began, 0 if judged
 }
 
 const (
-	starvedRounds = 4
+	starvedRounds = 6
 	againFirst    = 2 * time.Second
 	againMost     = 2 * time.Minute
 	againWorth    = 1.3 // a search must have found this much more
@@ -238,11 +239,13 @@ func (l *tcpLane) revive(now time.Time, rate float64, rtt time.Duration, busy, q
 		l.starvedAt = time.Time{}
 		return
 	}
-	if l.starvedAt.IsZero() {
-		l.starvedAt = now
+	// Not on a lossy path. While segments are being sent again the detour
+	// over reno cuts the window to almost nothing.
+	if l.starvedAt.IsZero() || l.resent != l.resentAt {
+		l.starvedAt, l.resentAt = now, l.resent
 		return
 	}
-	if now.Sub(l.starvedAt) < max(starvedRounds*rtt, 200*time.Millisecond) {
+	if now.Sub(l.starvedAt) < max(starvedRounds*rtt, 300*time.Millisecond) {
 		return
 	}
 	l.starvedAt, l.before, l.searching = time.Time{}, rate, true

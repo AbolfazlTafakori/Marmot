@@ -119,7 +119,7 @@ func (l *shapedLink) relay(t *testing.T, server netip.AddrPort, back *shapedLink
 // TestUDPLanesKeepTheirRate loads four paced lanes in one direction, then
 // the other, over a path whose delay grew after the lanes were measured.
 func TestUDPLanesKeepTheirRate(t *testing.T) {
-	if testing.Short() {
+	if testing.Short() || raceEnabled {
 		t.Skip("needs real time")
 	}
 	const mbit = 1e6 / 8

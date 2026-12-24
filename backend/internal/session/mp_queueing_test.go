@@ -28,6 +28,15 @@ func TestTCPLaneSearchesAgain(t *testing.T) {
 	if searches != 1 {
 		t.Fatalf("%d searches by a lane that is held back", searches)
 	}
+	// Retransmissions put a search off.
+	l.againAt = time.Time{}
+	for range 100 {
+		l.resent++
+		run(100*time.Millisecond, 1e6, true, false)
+	}
+	if searches != 1 {
+		t.Fatal("a lane was restarted while it lost segments")
+	}
 	run(time.Minute, 1e6, true, false)
 	if searches > 7 {
 		t.Fatalf("%d searches although none found anything", searches)

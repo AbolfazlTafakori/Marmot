@@ -37,7 +37,8 @@ them queued up to 400 ms. Traces and wire counters showed the causes:
      settled or a queue shows.
    - BBR that settled on a quiet lane needs ten seconds and more to fill a
      fast path. A lane with work and without a queue makes it search again,
-     less often each time that finds nothing.
+     less often each time that finds nothing, and never while segments are
+     being sent again: the detour over another algorithm cuts the window then.
 5. **FEC** groups hold 20 packets by default, so a parity packet costs 5%. A
    group closed early gets its share of the parity. Parity counts against the
    pacing budget. The decoder drops the oldest groups. Packets lost into a
@@ -69,8 +70,9 @@ Mbit/s and 80 ms between them, kernel 6.8, one run each.
 20,000 connections that load a page of 24 KiB every 20 s, over 1 Gbit/s and
 80 ms: none failed, and a node used 379-535 MB instead of about 1.5 GB.
 
-Four `tcp` lanes to one address remain slower on a lossy path (98-262 Mbit/s
-at 2% loss) than one (241-265), since a stream waits for the slowest of them.
+At 2% loss `tcp` lanes vary: 170-251 Mbit/s with four, 165-268 with one, and
+a ping of 210-310 ms, since everything waits for a lost segment. `udp` lanes
+are the better choice there.
 
 ## Verification
 `TestLanesShareABottleneck` and `TestDatagramCongestionControl` run the real
