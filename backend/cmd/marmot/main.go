@@ -12,11 +12,14 @@ import (
 	"marmot/internal/generation"
 
 	_ "marmot/internal/transport/cover"
+	_ "marmot/internal/transport/dns"
 	_ "marmot/internal/transport/grpc"
 	_ "marmot/internal/transport/https"
 	_ "marmot/internal/transport/kcp"
 	_ "marmot/internal/transport/masque"
 	_ "marmot/internal/transport/quic"
+	_ "marmot/internal/transport/rawip"
+	_ "marmot/internal/transport/ssh"
 	_ "marmot/internal/transport/tcp"
 	_ "marmot/internal/transport/tls"
 	_ "marmot/internal/transport/udp"
@@ -38,7 +41,11 @@ commands:
   link    SUBCOMMAND        create or apply a marmot:// pairing link (create, apply)
   setup   -config FILE      interactive two-server configuration wizard
   drain   STATE_DIR         reserve an idle fleet node for maintenance
+  backup  -out FILE         save config, identity and panel data, encrypted
+  restore -in FILE          put a backup back; -list, -root DIR, -force
   health  -config FILE      exit 0 if the running node is ready (container health check)
+  update  [-restart SVC]    install the latest signed release; -check, -rollback
+  sign-release -dir DIR     sign the files of a release (for publishers)
   version                   print the version
 `
 
@@ -78,10 +85,18 @@ func dispatch(args []string, out io.Writer) error {
 		return cmdSetup(rest, os.Stdin, out)
 	case "generation":
 		return generation.Command(rest)
+	case "backup":
+		return cmdBackup(rest, os.Stdin, out)
+	case "restore":
+		return cmdRestore(rest, os.Stdin, out)
 	case "drain":
 		return cmdDrain(rest)
 	case "health":
 		return cmdHealth(rest, out)
+	case "update":
+		return cmdUpdate(rest, out)
+	case "sign-release":
+		return cmdSignRelease(rest, out)
 	case "version":
 		fmt.Fprintln(out, version)
 		return nil

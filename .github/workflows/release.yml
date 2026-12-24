@@ -33,13 +33,15 @@ jobs:
           cp -R dist/. ../backend/internal/webui/dist/
 
       - name: Cross-compile Single-Binary Linux Archives
+        env:
+          RELEASE_KEY: ${{ vars.RELEASE_PUBLIC_KEY }}
         run: |
           mkdir -p dist-release
           VERSION="${GITHUB_REF_NAME}"
           for ARCH in amd64 arm64; do
             OUT_DIR="$(mktemp -d)"
             (cd backend && CGO_ENABLED=0 GOOS=linux GOARCH="${ARCH}" \
-              go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" \
+              go build -trimpath -ldflags="-s -w -X main.version=${VERSION} -X main.releaseKey=${RELEASE_KEY} -X main.releaseURL=https://github.com/${GITHUB_REPOSITORY}/releases/latest/download" \
               -o "${OUT_DIR}/marmot" ./cmd/marmot)
             cp deploy/install.sh "${OUT_DIR}/install.sh"
             tar -C "${OUT_DIR}" -czf "dist-release/marmot-linux-${ARCH}.tar.gz" marmot install.sh
@@ -47,6 +49,18 @@ jobs:
           done
           cp deploy/install.sh dist-release/install.sh
           (cd dist-release && sha256sum marmot-linux-*.tar.gz install.sh > SHA256SUMS)
+
+      # RELEASE_SIGNING_KEY is the file made by `marmot keygen`; its public key
+      # is the repository variable RELEASE_PUBLIC_KEY, built into the binaries.
+      - name: Sign the release
+        if: ${{ vars.RELEASE_PUBLIC_KEY != '' }}
+        env:
+          SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          key="$(mktemp)"
+          trap 'rm -f "${key}"' EXIT
+          printf '%s\n' "${SIGNING_KEY}" > "${key}"
+          (cd backend && go run ./cmd/marmot sign-release -dir ../dist-release -version "${GITHUB_REF_NAME}" -key "${key}")
 
       - name: Publish GitHub Release
         env:

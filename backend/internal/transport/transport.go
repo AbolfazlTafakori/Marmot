@@ -62,6 +62,16 @@ type Datagrammer interface {
 	ReceiveDatagram(ctx context.Context) ([]byte, error)
 }
 
+// DatagramBatcher is implemented by a Datagrammer that sends a batch in
+// fewer system calls than one per datagram.
+type DatagramBatcher interface {
+	SendDatagrams(pkts [][]byte) error
+}
+
+// Queuer is implemented by a Datagrammer that knows how many received
+// datagrams ReceiveDatagram returns without waiting.
+type Queuer interface{ Queued() int }
+
 // DatagramOnly is implemented by a Conn whose stream only carries the
 // handshake (udp): session v1, which needs a byte stream, refuses it.
 type DatagramOnly interface{ DatagramOnly() }

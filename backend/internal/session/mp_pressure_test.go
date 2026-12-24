@@ -249,3 +249,41 @@ func TestLingerUnlinkAndPeerHistory(t *testing.T) {
 		t.Fatal("collapsed unseen id")
 	}
 }
+
+func TestBusyQueueSustainedFlowMakesProgress(t *testing.T) {
+	s := &MPSession{sendMax: sessionWindow}
+	for i := range busyQueue {
+		n := 4096
+		if i == 0 {
+			n = 2 * sustainedBacklog
+		}
+		st := &mpStream{id: uint32(i + 1), sbuf: newRing(n, n), sendMax: uint64(n), writeOff: uint64(n)}
+		st.sbuf.Write(make([]byte, n))
+		s.queueSendLocked(st)
+	}
+	p := &mpPath{}
+	stream, short := s.sendQ[0], s.sendQ[1]
+	s.appendNewLocked(p, nil, nil, 4096, time.Now())
+	if len(s.sustainedQ) != 1 || s.sustainedQ[0] != stream {
+		t.Fatal("missing sustained flow")
+	}
+	before := stream.sentOff
+	for i := range 16 {
+		b, _ := s.appendNewLocked(p, nil, nil, 4096, time.Now())
+		if len(b) > 4096 || (i < 15 && stream.sentOff != before) {
+			t.Fatalf("fragmented or oversized record %d", i)
+		}
+	}
+	if stream.sentOff-before < 4000 || short.sentOff < 4000 {
+		t.Fatal("unfair split", stream.sentOff-before, short.sentOff)
+	}
+	for range 500 {
+		if len(s.sendQ)+len(s.sustainedQ) == 0 {
+			break
+		}
+		s.appendNewLocked(p, nil, nil, 4096, time.Now())
+	}
+	if len(s.sendQ)+len(s.sustainedQ) != 0 || s.sentNew != 2*sustainedBacklog+(busyQueue-1)*4096 || stream.queued {
+		t.Fatal("incomplete drain", s.sentNew)
+	}
+}

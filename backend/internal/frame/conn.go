@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"math/rand/v2"
+	"net"
+	"slices"
 	"sync"
 
 	"marmot/internal/crypto"
@@ -21,9 +23,9 @@ type Conn struct {
 
 	wmu        sync.Mutex
 	keys       crypto.CipherPair
-	plain      []byte // scratch plaintext, guarded by wmu
 	wire       []byte // scratch length+ciphertext, guarded by wmu
-	splashLeft int    // remaining initial records to pad (guarded by wmu)
+	vec        net.Buffers
+	splashLeft int // remaining initial records to pad (guarded by wmu)
 
 	records  *bufio.Reader // read only by ReadRecord
 	consumed int           // bytes borrowed until the next ReadRecord
@@ -37,11 +39,13 @@ func NewConn(rw io.ReadWriteCloser, keys crypto.CipherPair) *Conn {
 	return &Conn{
 		rw:      rw,
 		keys:    keys,
-		plain:   make([]byte, 0, MaxPlaintext),
 		wire:    make([]byte, 0, 2+MaxPlaintext+tagSize),
-		records: bufio.NewReaderSize(rw, 2+MaxPlaintext+tagSize),
+		records: bufio.NewReaderSize(rw, readBuffer),
 	}
 }
+
+// readBuffer takes several records in one system call when a lane is busy.
+const readBuffer = 8 * (2 + MaxPlaintext + tagSize)
 
 const (
 	splashMinTarget = 900
@@ -81,62 +85,82 @@ func (c *Conn) WriteRecord(t Type, body []byte, pad int) error {
 	}
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
-
-	pad = c.effectivePad(t, len(body), pad)
-	p := c.plain[:0]
-	p = append(p, byte(t))
-	p = binary.BigEndian.AppendUint16(p, uint16(pad))
-	p = append(p, body...)
-	for i := 0; i < pad; i++ {
-		p = append(p, 0)
-	}
-	w := c.wire[:2]
-	w, err := c.keys.Send.Encrypt(w, nil, p)
+	w, err := c.sealLocked(c.wire[:0], t, body, pad)
 	if err != nil {
-		return fmt.Errorf("encrypt record: %w", err)
+		return err
 	}
-	binary.BigEndian.PutUint16(w, uint16(len(w)-2))
-	c.plain, c.wire = p[:0], w[:0]
+	c.wire = w[:0]
 	if _, err := c.rw.Write(w); err != nil {
 		return fmt.Errorf("write record: %w", err)
 	}
 	return nil
 }
 
-// AppendRecord encrypts one record and appends it, with its length
-// prefix, to dst; WriteRaw sends a batch of them in one write. Records
-// must reach the wire in the order they were built, so only a single
-// writer may use this pair, and never concurrently with WriteRecord.
-func (c *Conn) AppendRecord(dst []byte, t Type, body []byte, pad int) ([]byte, error) {
-	if pad < 0 || headerSize+len(body)+pad > MaxPlaintext {
-		return dst, ErrTooLarge
-	}
-	c.wmu.Lock()
-	defer c.wmu.Unlock()
+// sealLocked appends one record to dst. The plaintext is put together where
+// the ciphertext goes and sealed in place.
+func (c *Conn) sealLocked(dst []byte, t Type, body []byte, pad int) ([]byte, error) {
 	pad = c.effectivePad(t, len(body), pad)
-	p := c.plain[:0]
-	p = append(p, byte(t))
-	p = binary.BigEndian.AppendUint16(p, uint16(pad))
-	p = append(p, body...)
-	for i := 0; i < pad; i++ {
-		p = append(p, 0)
-	}
 	start := len(dst)
-	dst = append(dst, 0, 0)
-	dst, err := c.keys.Send.Encrypt(dst, nil, p)
+	dst = slices.Grow(dst, 2+headerSize+len(body)+pad+tagSize)
+	dst = append(dst, 0, 0, byte(t))
+	dst = binary.BigEndian.AppendUint16(dst, uint16(pad))
+	dst = append(dst, body...)
+	for range pad {
+		dst = append(dst, 0)
+	}
+	dst, err := c.keys.Send.Seal(dst[:start+2], dst[start+2:])
 	if err != nil {
-		return dst[:start], fmt.Errorf("encrypt record: %w", err)
+		return nil, fmt.Errorf("encrypt record: %w", err)
 	}
 	binary.BigEndian.PutUint16(dst[start:], uint16(len(dst)-start-2))
-	c.plain = p[:0]
 	return dst, nil
 }
 
-// WriteRaw writes records built by AppendRecord.
-func (c *Conn) WriteRaw(b []byte) error {
+// RecordHead and RecordTail are the room WriteRecords needs around a body.
+const (
+	RecordHead = 2 + headerSize
+	RecordTail = tagSize
+)
+
+// WriteRecords seals bodies where they are and writes them in one call. Each
+// body must have RecordHead bytes of its own array before it and RecordTail
+// after it: bufs[i][:RecordHead] and the capacity behind bufs[i]. bufs[i] is
+// the head and the body. The records take the order of bufs, so a path has a
+// single writer that uses either this or WriteRecord at a time.
+func (c *Conn) WriteRecords(types []Type, bufs [][]byte) error {
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
-	if _, err := c.rw.Write(b); err != nil {
+	c.vec = c.vec[:0]
+	total := 0
+	for i, b := range bufs {
+		if len(b) < RecordHead || len(b)-2 > MaxPlaintext {
+			return ErrTooLarge
+		}
+		b[2], b[3], b[4] = byte(types[i]), 0, 0
+		w, err := c.keys.Send.Seal(b[:2], b[2:])
+		if err != nil {
+			return fmt.Errorf("encrypt record: %w", err)
+		}
+		binary.BigEndian.PutUint16(w, uint16(len(w)-2))
+		c.vec = append(c.vec, w)
+		total += len(w)
+	}
+	var err error
+	if tc, ok := c.rw.(*net.TCPConn); ok && len(c.vec) > 1 {
+		vec := c.vec // WriteTo consumes its receiver
+		_, err = vec.WriteTo(tc)
+	} else if len(c.vec) == 1 {
+		_, err = c.rw.Write(c.vec[0])
+	} else {
+		// One write, so that a TLS or HTTP carrier sees one piece.
+		c.wire = slices.Grow(c.wire[:0], total)
+		for _, w := range c.vec {
+			c.wire = append(c.wire, w...)
+		}
+		_, err = c.rw.Write(c.wire)
+		c.wire = c.wire[:0]
+	}
+	if err != nil {
 		return fmt.Errorf("write record: %w", err)
 	}
 	return nil
@@ -174,7 +198,7 @@ func (c *Conn) ReadRecord() (Type, []byte, error) {
 	c.consumed = len(packet)
 	// In-place decoding must never alias the next buffered record.
 	ct := packet[2:len(packet):len(packet)]
-	pt, err := c.keys.Recv.Decrypt(ct[:0], nil, ct)
+	pt, err := c.keys.Recv.Open(ct[:0], ct)
 	if err != nil {
 		return 0, nil, fmt.Errorf("decrypt record: %w", err)
 	}

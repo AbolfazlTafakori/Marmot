@@ -23,6 +23,7 @@ import (
 // disguised as relayed or picked ahead of a healthy alternative.
 type Candidate struct {
 	AwaitingProgress    bool // lost a lane and still waiting for a fresh ACK
+	Demoted             bool // failed recently and has not proved itself again
 	Peer                core.NodeID
 	Weight              int           // configured peer weight; <= 0 excludes candidate
 	Priority            int           // lower value = higher priority in PolicyFailover
@@ -106,6 +107,12 @@ func byFailover(cands []Candidate, idx []int, profile CostProfile) []int {
 		// timeout. Preserve the configured order when all paths are probing.
 		if ca.AwaitingProgress != cb.AwaitingProgress {
 			if ca.AwaitingProgress {
+				return 1
+			}
+			return -1
+		}
+		if ca.Demoted != cb.Demoted {
+			if ca.Demoted {
 				return 1
 			}
 			return -1

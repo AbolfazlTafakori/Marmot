@@ -57,11 +57,12 @@ type MPSession struct {
 	peerOpen               int
 	acceptQ                chan *mpStream
 
-	sendQ, vipQ, openQ []*mpStream // streams with bytes never sent
-	retxQ              []*mpStream // streams with lost bytes
-	ctrlQ              []ctrlItem
-	dupQ               []dupItem
-	dupBytes           int
+	sustainedCredit                int         // byte deficit for backlogged streams under contention
+	sendQ, sustainedQ, vipQ, openQ []*mpStream // streams with bytes never sent
+	retxQ                          []*mpStream // streams with lost bytes
+	ctrlQ                          []ctrlItem
+	dupQ                           []dupItem
+	dupBytes                       int
 	// Lock order: mu before dgMu. Native producers only need dgMu.
 	dgMu                     sync.Mutex
 	dgBudget                 atomic.Int32
@@ -78,14 +79,17 @@ type MPSession struct {
 	dgRecv                   uint64
 	maxDataPend              bool
 
-	sendMax   uint64 // the peer's MAX_DATA
-	sentNew   uint64 // stream bytes sent at least once
-	recvMax   uint64 // our MAX_DATA
-	recvTotal uint64 // highest offsets received, summed over streams
-	consumed  uint64 // bytes read or discarded, summed over streams
-	written   uint64 // bytes written by callers
-	acked     uint64 // unique stream payload bytes acknowledged by peer protocol ACKs
-	delivered uint64 // bytes read by callers
+	sendMax   uint64     // the peer's MAX_DATA
+	sentNew   uint64     // stream bytes sent at least once
+	recvMax   uint64     // our MAX_DATA
+	recvTotal uint64     // highest offsets received, summed over streams
+	rwin      autoWindow // the window recvMax grants
+	rwinExtra uint64     // stream receive windows beyond streamWindow each
+	swinExtra uint64     // stream send buffers beyond streamWindow each
+	consumed  uint64     // bytes read or discarded, summed over streams
+	written   uint64     // bytes written by callers
+	acked     uint64     // unique stream payload bytes acknowledged by peer protocol ACKs
+	delivered uint64     // bytes read by callers
 
 	fecEnc   fec.Encoder
 	fecDec   fec.Decoder
@@ -109,6 +113,7 @@ type MPSession struct {
 	brokenID     uint64
 	brokenAt     time.Time
 	lastJoin     time.Time
+	lastHeard    time.Time // last record from the peer on a path since removed
 
 	done chan struct{}
 	wg   sync.WaitGroup
@@ -127,7 +132,7 @@ func newMPSession(cfg ConnConfig, role Role, id crypto.SessionID, peer core.Node
 		started: time.Now(),
 		paths:   map[uint64]*mpPath{}, streams: map[uint32]*mpStream{},
 		acceptQ: make(chan *mpStream, acceptBacklog),
-		sendMax: sessionWindow, recvMax: sessionWindow,
+		sendMax: sessionWindow, recvMax: sessionWindow, rwin: autoWindow{size: sessionWindow},
 		done: make(chan struct{}),
 	}
 	s.nextID = 2

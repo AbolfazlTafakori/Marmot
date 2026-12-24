@@ -177,7 +177,7 @@ func TestRecordWrongKeyRejected(t *testing.T) {
 	if _, err := io.ReadFull(y.rw, ct); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := q.keys.Recv.Decrypt(nil, nil, ct); err == nil {
+	if _, err := q.keys.Recv.Open(nil, ct); err == nil {
 		t.Fatal("record decrypted under another path's key")
 	}
 }
@@ -246,36 +246,39 @@ func BenchmarkWriteReadRecord(b *testing.B) {
 	}
 }
 
-// TestAppendRecordBatch checks that records built with AppendRecord and
-// sent in one WriteRaw read back like separately written ones, and that
-// they can be mixed with WriteRecord from the same writer.
-func TestAppendRecordBatch(t *testing.T) {
+// TestWriteRecords checks that records sealed in place and written together
+// read back like separately written ones, and mix with WriteRecord.
+func TestWriteRecords(t *testing.T) {
 	a, b := pipePair(t)
 	defer a.Close()
 	defer b.Close()
 	go func() {
-		var batch []byte
-		var err error
-		for i := range 3 {
-			if batch, err = a.AppendRecord(batch, TypePacket, []byte{byte(i)}, i); err != nil {
-				t.Error(err)
-				return
+		var types []Type
+		var bufs [][]byte
+		for i := range 5 {
+			buf := make([]byte, RecordHead+i+1, RecordHead+i+1+RecordTail)
+			for j := range i + 1 {
+				buf[RecordHead+j] = byte(i)
 			}
+			types, bufs = append(types, TypePacket), append(bufs, buf)
 		}
-		if _, err := a.AppendRecord(batch, TypePacket, make([]byte, MaxBody+1), 0); !errors.Is(err, ErrTooLarge) {
-			t.Errorf("oversized record: %v", err)
-		}
-		if err := a.WriteRaw(batch); err != nil {
+		if err := a.WriteRecords(types, bufs); err != nil {
 			t.Error(err)
 		}
-		if err := a.WriteRecord(TypePacket, []byte{3}, 0); err != nil {
+		if err := a.WriteRecords(types[:1], [][]byte{make([]byte, RecordHead+MaxBody+1, RecordHead+MaxBody+1+RecordTail)}); !errors.Is(err, ErrTooLarge) {
+			t.Errorf("oversized record: %v", err)
+		}
+		if err := a.WriteRecord(TypePacket, []byte("last"), 7); err != nil {
 			t.Error(err)
 		}
 	}()
-	for i := range 4 {
+	for i := range 5 {
 		typ, body, err := b.ReadRecord()
-		if err != nil || typ != TypePacket || !bytes.Equal(body, []byte{byte(i)}) {
+		if err != nil || typ != TypePacket || !bytes.Equal(body, bytes.Repeat([]byte{byte(i)}, i+1)) {
 			t.Fatalf("record %d: %v %x %v", i, typ, body, err)
 		}
+	}
+	if _, body, err := b.ReadRecord(); err != nil || string(body) != "last" {
+		t.Fatalf("%q %v", body, err)
 	}
 }

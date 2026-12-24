@@ -21,6 +21,9 @@ append_profiles() {
             fi
             case "$units" in *marmot-openvpn*) test -x /usr/sbin/openvpn ;; esac
         fi
+        if tar -tf assets.tar | grep -x raw >/dev/null; then
+            printf '%s\n' 'AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW' 'CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW' >>service
+        fi
     fi
 }
 empty_host() {

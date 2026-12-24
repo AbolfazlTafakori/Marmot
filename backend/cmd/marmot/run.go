@@ -13,9 +13,11 @@ import (
 	"syscall"
 	"time"
 
+	"marmot/internal/alerts"
 	"marmot/internal/api"
 	"marmot/internal/config"
 	"marmot/internal/crypto"
+	"marmot/internal/entryfailover"
 	"marmot/internal/generation"
 	"marmot/internal/native"
 	"marmot/internal/node"
@@ -107,16 +109,25 @@ func cmdRun(args []string) error {
 		return err
 	}
 
+	// Alerts go with the panel: of two fleet generations only one runs it.
+	panel := func(ctx context.Context) error {
+		ctx, cancel := context.WithCancel(ctx)
+		var bg sync.WaitGroup
+		bg.Go(func() { alerts.Run(ctx, n, log.With("component", "alerts")) })
+		bg.Go(func() { entryfailover.Run(ctx, n, log.With("component", "entry_failover")) })
+		defer func() { cancel(); bg.Wait() }()
+		return srv.Run(ctx)
+	}
 	if worker {
 		defer func() { _ = n.Stop() }()
-		return generation.Serve(ctx, n, srv.Run)
+		return generation.Serve(ctx, n, panel)
 	}
 	var wg sync.WaitGroup
 	errc := make(chan error, 2)
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		if err := srv.Run(ctx); err != nil {
+		if err := panel(ctx); err != nil {
 			errc <- fmt.Errorf("panel api: %w", err)
 		}
 	}()

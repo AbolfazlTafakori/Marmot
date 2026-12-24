@@ -10,6 +10,36 @@ import (
 // minStreamFrame is the least room worth starting a STREAM frame in.
 const minStreamFrame = 32
 
+// A continuously backlogged stream can otherwise wait for thousands of
+// small replies between two records. Classify only after its normal turn
+// and only while the ordinary queue is deep. No extra stream credits.
+const sustainedBacklog = 64 << 10
+const busyQueue = 64
+
+// Accumulate the sustained share across records instead of producing
+// a tiny write on every stream record. Credit is local to this session,
+// bounded by one record and never increases transport or flow-control
+// limits. A full record must still be available to ordinary flows.
+func (s *MPSession) sustainedRoom(room int) int {
+	sustained, ordinary := len(s.sustainedQ), len(s.sendQ)
+	if sustained == 0 || ordinary == 0 {
+		s.sustainedCredit = 0
+		return room
+	}
+	if room < minStreamFrame {
+		return 0
+	}
+	share := int(int64(room) * int64(sustained) / int64(sustained+ordinary))
+	floor := max(1, room/16)
+	s.sustainedCredit = min(s.sustainedCredit, room-1)
+	s.sustainedCredit += min(room-floor, max(floor, share))
+	if s.sustainedCredit < room {
+		return 0
+	}
+	s.sustainedCredit -= room
+	return room
+}
+
 // appendRetxLocked appends lost stream bytes. A path skips bytes lost on
 // itself while another healthy path has room: they go elsewhere first.
 func (s *MPSession) appendRetxLocked(p *mpPath, b []byte, fr []sentFrame, limit int) ([]byte, []sentFrame) {
@@ -71,17 +101,23 @@ func (s *MPSession) appendStreamRetx(st *mpStream, b []byte, fr []sentFrame, lim
 // appendNewLocked schedules OPEN prefixes before VIP and bulk payload.
 // VIP gets up to 75% of the remaining room when bulk streams are queued.
 func (s *MPSession) appendNewLocked(p *mpPath, b []byte, fr []sentFrame, limit int, now time.Time) ([]byte, []sentFrame) {
-	queues := [...]*[]*mpStream{&s.openQ, &s.vipQ, &s.sendQ}
+	queues := [...]*[]*mpStream{&s.openQ, &s.vipQ, &s.sustainedQ, &s.sendQ}
 	for qi, qp := range queues {
+		// Serve the other class in the same record if the selected
+		// queue drains or only holds cancelled streams.
+		if qi == 2 && s.sustainedRoom(limit-len(b)) == 0 {
+			queues[2], queues[3] = queues[3], queues[2]
+			qp = queues[2]
+		}
 		q := *qp
 		qLimit := limit
 		opening := qi == 0
-		if opening && (len(s.sendQ) > 0 || len(s.vipQ) > 0) {
+		if opening && (len(s.sendQ)+len(s.sustainedQ) > 0 || len(s.vipQ) > 0) {
 			// A burst of OPENs can consume at most a quarter of the
 			// available record when established streams are queued.
 			qLimit = min(limit, len(b)+max(minStreamFrame, (limit-len(b))/4))
 		}
-		if qi == 1 && len(s.sendQ) > 0 {
+		if qi == 1 && len(s.sendQ)+len(s.sustainedQ) > 0 {
 			// Reserve at least 25% of packet room for Bulk streams so VIP
 			// bursts cannot starve Bulk traffic (Section 4.4 / 5.3).
 			availRoom := limit - len(b)
@@ -89,6 +125,7 @@ func (s *MPSession) appendNewLocked(p *mpPath, b []byte, fr []sentFrame, limit i
 				qLimit = len(b) + (availRoom*3)/4
 			}
 		}
+
 		for len(q) > 0 {
 			st := q[0]
 			if st.freed || !st.canSendNew() {
@@ -146,7 +183,14 @@ func (s *MPSession) appendNewLocked(p *mpPath, b []byte, fr []sentFrame, limit i
 				s.queueSendLocked(st)
 			} else if st.canSendNew() { // to the back: round-robin
 				st.queued = true
-				q = append(q, st)
+				switch {
+				case qp == &s.sendQ && len(q)+1 >= busyQueue && st.writeOff-st.sentOff >= sustainedBacklog:
+					s.sustainedQ = append(s.sustainedQ, st)
+				case qp == &s.sustainedQ && st.writeOff-st.sentOff < sustainedBacklog/2:
+					s.sendQ = append(s.sendQ, st)
+				default:
+					q = append(q, st)
+				}
 			}
 		}
 		*qp = q

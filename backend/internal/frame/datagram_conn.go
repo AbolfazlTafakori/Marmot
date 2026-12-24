@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/flynn/noise"
-
 	"marmot/internal/crypto"
 )
 
@@ -16,6 +14,11 @@ type PacketIO interface {
 	ReadPacket(b []byte) (int, error)
 	WritePacket(b []byte) error
 	Close() error
+}
+
+// PacketBatcher is a PacketIO that can send several datagrams at once.
+type PacketBatcher interface {
+	WritePackets(pkts [][]byte) error
 }
 
 // replayWindow is the number of nonces below the highest one seen that
@@ -43,12 +46,12 @@ type DatagramConn struct {
 	maxSize int // largest datagram
 
 	wmu   sync.Mutex
-	send  noise.Cipher
+	send  *crypto.Cipher
 	nonce uint64
-	plain []byte
 	wire  []byte
+	batch [][]byte // sealed datagrams of WriteRecords
 
-	recv    noise.Cipher
+	recv    *crypto.Cipher
 	rbuf    []byte
 	highest uint64
 	seen    [replayWindow / 64]uint64 // bit i: highest-i was seen
@@ -57,6 +60,10 @@ type DatagramConn struct {
 	// Dropped counts datagrams that failed authentication or were replays;
 	// only the reader goroutine writes it.
 	Dropped uint64
+
+	// BeforeWait, if set, is called when ReadRecord is about to wait for the
+	// next datagram. Set it before the first ReadRecord.
+	BeforeWait func()
 
 	closeOnce sync.Once
 	closeErr  error
@@ -69,9 +76,8 @@ func NewDatagramConn(pc PacketIO, keys crypto.CipherPair, maxSize int) *Datagram
 	return &DatagramConn{
 		pc:      pc,
 		maxSize: maxSize,
-		send:    keys.Send.Cipher(),
-		recv:    keys.Recv.Cipher(),
-		plain:   make([]byte, 0, maxSize),
+		send:    keys.Send,
+		recv:    keys.Recv,
 		wire:    make([]byte, 0, maxSize),
 		rbuf:    make([]byte, max(maxSize, 64<<10)),
 	}
@@ -87,28 +93,65 @@ func (c *DatagramConn) WriteRecord(t Type, body []byte, pad int) error {
 	}
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
-	p := c.plain[:0]
-	p = append(p, byte(t))
-	p = binary.BigEndian.AppendUint16(p, uint16(pad))
-	p = append(p, body...)
-	for range pad {
-		p = append(p, 0)
-	}
-	n := c.nonce
-	c.nonce++
-	w := binary.BigEndian.AppendUint64(c.wire[:0], n)
-	w = c.send.Encrypt(w, n, nil, p)
-	c.plain, c.wire = p[:0], w[:0]
-	if err := c.pc.WritePacket(w); err != nil {
+	c.wire = c.seal(c.wire[:0], t, body, pad)
+	if err := c.pc.WritePacket(c.wire); err != nil {
 		return fmt.Errorf("write datagram: %w", err)
 	}
 	return nil
+}
+
+// Batches reports whether WriteRecords saves system calls.
+func (c *DatagramConn) Batches() bool {
+	_, ok := c.pc.(PacketBatcher)
+	return ok
+}
+
+// WriteRecords encrypts and sends one datagram per record, in order. It
+// needs a connection for which Batches is true.
+func (c *DatagramConn) WriteRecords(types []Type, bodies [][]byte) error {
+	for _, b := range bodies {
+		if DatagramOverhead+len(b) > c.maxSize {
+			return ErrDatagramTooLarge
+		}
+	}
+	c.wmu.Lock()
+	defer c.wmu.Unlock()
+	for len(c.batch) < len(bodies) {
+		c.batch = append(c.batch, make([]byte, 0, c.maxSize))
+	}
+	for i := range bodies {
+		c.batch[i] = c.seal(c.batch[i][:0], types[i], bodies[i], 0)
+	}
+	if err := c.pc.(PacketBatcher).WritePackets(c.batch[:len(bodies)]); err != nil {
+		return fmt.Errorf("write datagrams: %w", err)
+	}
+	return nil
+}
+
+// seal appends the next datagram to w; wmu is held.
+func (c *DatagramConn) seal(w []byte, t Type, body []byte, pad int) []byte {
+	n := c.nonce
+	c.nonce++
+	w = binary.BigEndian.AppendUint64(w, n)
+	sealed := len(w)
+	w = append(w, byte(t))
+	w = binary.BigEndian.AppendUint16(w, uint16(pad))
+	w = append(w, body...)
+	for range pad {
+		w = append(w, 0)
+	}
+	return c.send.SealAt(w[:sealed], n, w[sealed:])
 }
 
 // ReadRecord returns the next authentic, fresh record. Forged, damaged
 // and replayed datagrams are skipped.
 func (c *DatagramConn) ReadRecord() (Type, []byte, error) {
 	for {
+		if c.BeforeWait != nil {
+			if q, ok := c.pc.(interface{ Queued() int }); !ok || q.Queued() == 0 {
+				c.BeforeWait()
+			}
+		}
 		n, err := c.pc.ReadPacket(c.rbuf)
 		if err != nil {
 			return 0, nil, err
@@ -123,7 +166,7 @@ func (c *DatagramConn) ReadRecord() (Type, []byte, error) {
 			c.Dropped++
 			continue
 		}
-		pt, err := c.recv.Decrypt(d[nonceSize:nonceSize], nonce, nil, d[nonceSize:])
+		pt, err := c.recv.OpenAt(d[nonceSize:nonceSize], nonce, d[nonceSize:])
 		if err != nil {
 			c.Dropped++
 			continue

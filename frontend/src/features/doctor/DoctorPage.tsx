@@ -1,13 +1,14 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { formatCarrierStackLabel } from '@/shared/carrierLabel';
+import { RAW_CARRIERS, formatCarrierStackLabel } from '@/shared/carrierLabel';
 import { api, call, type Schemas } from '@/shared/api/client';
 import { usePanelText } from '@/shared/i18n/panelText';
 import { useI18n } from '@/shared/i18n/useI18n';
 import { ErrorMessage } from '@/shared/ui';
 import { FlaskIcon, RefreshIcon, SparklesIcon } from '@/shared/ui/icons';
 import { LtrMetric } from '@/shared/ui/Sparkline';
+import { SpeedTest } from './SpeedTest';
 
 type DoctorReport = Schemas['DoctorReport'];
 type DoctorResult = Schemas['DoctorResult'];
@@ -26,6 +27,11 @@ const CARRIERS = [
   'grpc',
   'cover',
   'tcp',
+  'faketcp',
+  'icmp',
+  ...RAW_CARRIERS,
+  'dns',
+  'ssh',
 ] as const;
 
 export function DoctorPage() {
@@ -70,6 +76,8 @@ export function DoctorPage() {
         </h1>
         <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{t.lab.subtitle}</p>
       </div>
+
+      <SpeedTest peers={(peers.data ?? []).map((p) => p.id)} />
 
       {/* Controls */}
       <form

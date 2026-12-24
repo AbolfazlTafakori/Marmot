@@ -23,6 +23,11 @@ const (
 	maintainEvery  = 2 * time.Second
 	minRedialDelay = 100 * time.Millisecond
 	maxRedialDelay = 30 * time.Second
+	// With no path up, no route is held longer than this and paths are
+	// looked for this often.
+	outageRetry = 3 * time.Second
+	outageCheck = 500 * time.Millisecond
+	outageDial  = 4 * time.Second
 )
 
 // linkDeps is what a peerLink needs from its node. It is a snapshot taken
@@ -182,6 +187,8 @@ func (l *peerLink) run(ctx context.Context) {
 		s, wait := l.establish(ctx)
 		l.deps.reconnectBudget.release()
 		if s == nil {
+			l.relax(outageRetry)
+			wait = min(wait, outageRetry)
 			if !l.sleep(ctx, min(max(wait, minRedialDelay), maxRedialDelay)) {
 				return
 			}

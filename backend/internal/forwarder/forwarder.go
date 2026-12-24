@@ -36,7 +36,9 @@ type TunnelForwardRule struct {
 // reload.
 type Policy struct {
 	TargetHost string
-	ProxyV2    bool
+	// Targets lists the servers of a target port that has several.
+	Targets map[uint16][]string
+	ProxyV2 bool
 	// ProxyV2Ports limits PROXY v2 to these target ports; empty = all.
 	ProxyV2Ports map[uint16]bool
 	// DeniedPorts may never be targeted by a peer: SSH and the panel API.
@@ -88,6 +90,8 @@ type Stats struct {
 type Forwarder struct {
 	policy atomic.Pointer[Policy]
 	log    *slog.Logger
+
+	health targetHealth
 
 	streams, active, refused, bytesIn, bytesOut atomic.Int64
 }
@@ -142,12 +146,17 @@ func (f *Forwarder) ServeScoped(ctx context.Context, st session.Stream, h frame.
 		f.serveExit(ctx, p, st, h)
 		return
 	}
-	target := net.JoinHostPort(p.TargetHost, strconv.Itoa(int(h.TargetPort)))
+	targets := p.Targets[h.TargetPort]
+	if len(targets) == 0 {
+		targets = []string{net.JoinHostPort(p.TargetHost, strconv.Itoa(int(h.TargetPort)))}
+	} else {
+		targets = f.health.order(targets, h.Client.Addr())
+	}
 	switch h.Proto {
 	case core.ProtoTCP:
-		f.serveTCP(ctx, p, st, h, target)
+		f.serveTCP(ctx, p, st, h, targets)
 	case core.ProtoUDP:
-		f.serveUDP(ctx, p, st, target)
+		f.serveUDP(ctx, p, st, targets[0])
 	}
 }
 
@@ -189,12 +198,10 @@ func (f *Forwarder) refuse(st session.Stream, code byte) {
 	_ = st.Close()
 }
 
-func (f *Forwarder) serveTCP(ctx context.Context, p *Policy, st session.Stream, h frame.StreamHeader, target string) {
-	d := net.Dialer{Timeout: p.dialTimeout()}
-	tuneTargetDialer(&d)
-	c, err := d.DialContext(ctx, "tcp", target)
+func (f *Forwarder) serveTCP(ctx context.Context, p *Policy, st session.Stream, h frame.StreamHeader, targets []string) {
+	c, err := f.dialTarget(ctx, p, targets)
 	if err != nil {
-		f.log.Debug("target dial failed", "target", target, "err", err)
+		f.log.Debug("target dial failed", "targets", targets, "err", err)
 		f.refuse(st, dialErrorCode(err))
 		return
 	}

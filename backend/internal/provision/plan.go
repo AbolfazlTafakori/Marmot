@@ -173,7 +173,7 @@ func (p Plan) validate(self string) error {
 func (p Plan) RequiresDevice() bool {
 	for _, method := range p.methods() {
 		f := serviceprofile.FamilyFor(method)
-		if f != "" && f != serviceprofile.Carrier && f != serviceprofile.Datagram {
+		if f != "" && f != serviceprofile.Carrier && f != serviceprofile.Datagram || rawCarrier(method) {
 			return true
 		}
 	}

@@ -8,6 +8,26 @@ type Props = { name: string; fa: boolean };
 type RecordView = Schemas['UnitProfile'];
 type Fields = RecordView['profile'];
 
+/** Kernel links. key: the identifier each needs or accepts; port: carried in UDP. */
+const KERNEL_MODES: Record<string, { key?: 'required' | 'optional'; port?: boolean }> = {
+  gre: {},
+  xgre: { key: 'required' },
+  ip6gre: {},
+  gretap: { key: 'optional' },
+  ip6gretap: { key: 'optional' },
+  erspan: { key: 'required' },
+  ipip: {},
+  sit: {},
+  isatap: {},
+  ip4ip6: {},
+  ip6ip6: {},
+  'fou-gre': { key: 'optional', port: true },
+  'gue-ipip': { port: true },
+  vxlan: { key: 'required', port: true },
+  geneve: { key: 'required', port: true },
+  l2tpv3: { key: 'required', port: true },
+};
+
 export function UnitEditor({ name, fa }: Props) {
   const [open, setOpen] = useState(false);
   return (
@@ -74,7 +94,7 @@ export function Editor({
               : 'xhttp',
     role: 'client',
     addr: '',
-    ...(tun ? { mtu: 1400 } : {}),
+    ...(tun && !vpn && !kernel ? { mtu: 1400 } : {}),
   };
   const [draft, setDraft] = useState<RecordView>(
     initial.revision ? initial : { revision: '', profile: blank },
@@ -138,7 +158,7 @@ export function Editor({
         onChange={(e) => {
           update({
             [key]: ['mtu', 'keepalive', 'greKey', 'kernelPort'].includes(key)
-              ? Number(e.target.value)
+              ? Number(e.target.value) || (key === 'mtu' ? undefined : 0)
               : e.target.value,
           });
         }}
@@ -286,7 +306,7 @@ export function Editor({
                       update({ mode: e.target.value, greKey: undefined, kernelPort: undefined });
                     }}
                   >
-                    {['gre', 'xgre', 'ip6gre', 'ipip', 'sit', 'fou-gre', 'gue-ipip'].map((m) => (
+                    {Object.keys(KERNEL_MODES).map((m) => (
                       <option key={m} value={m}>
                         {m.toUpperCase()}
                       </option>
@@ -300,10 +320,15 @@ export function Editor({
                 </p>
                 {field('source', 'Local underlay IP', 'آدرس بیرونی محلی', '192.0.2.1')}
                 {field('addr', 'Remote underlay IP', 'آدرس بیرونی همتا', '192.0.2.2')}
-                {(form.mode === 'xgre' || form.mode === 'fou-gre') &&
-                  field('greKey', 'GRE key', 'شناسه GRE', '', form.mode === 'xgre')}
-                {(form.mode === 'fou-gre' || form.mode === 'gue-ipip') &&
-                  field('kernelPort', 'UDP port', 'پورت UDP', '41005')}
+                {KERNEL_MODES[form.mode]?.key &&
+                  field(
+                    'greKey',
+                    form.mode.includes('gre') ? 'GRE key' : 'Link ID',
+                    form.mode.includes('gre') ? 'شناسه GRE' : 'شناسهٔ لینک',
+                    '',
+                    KERNEL_MODES[form.mode]?.key === 'required',
+                  )}
+                {KERNEL_MODES[form.mode]?.port && field('kernelPort', 'UDP port', 'پورت UDP', '41005')}
               </>
             ) : vpn || direct ? (
               field(
@@ -317,7 +342,31 @@ export function Editor({
             )}
             {field('local', 'Local IP', 'آدرس محلی', vpn || direct ? '10.77.0.1' : 'fd44::1')}
             {field('peer', 'Peer IP', 'آدرس همتا', vpn || direct ? '10.77.0.2' : 'fd44::2')}
-            {field('mtu', 'MTU', 'MTU')}
+            {vpn || kernel
+              ? field('mtu', 'MTU', 'MTU', fa ? 'خودکار' : 'automatic', false)
+              : field('mtu', 'MTU', 'MTU')}
+            {awg && (
+              <label>
+                {fa ? 'روش' : 'Mode'}{' '}
+                <select
+                  value={form.mode}
+                  onChange={(e) => {
+                    update({ mode: e.target.value, obfuscation: undefined });
+                  }}
+                >
+                  <option value="awg">AmneziaWG</option>
+                  <option value="wireguard">WireGuard</option>
+                </select>
+              </label>
+            )}
+            {form.mode === 'awg' &&
+              field(
+                'obfuscation',
+                'Hiding word (same on both sides)',
+                'کلمهٔ پنهان‌سازی (در دو سمت یکسان)',
+                '',
+                false,
+              )}
             {awg &&
               !server &&
               field('keepalive', 'Keepalive (seconds)', 'فاصلهٔ نگه‌داری اتصال (ثانیه)', '25', false)}

@@ -86,6 +86,30 @@ func (l *RateLimiter) Wait(ctx context.Context, n int) error {
 	return nil
 }
 
+// Allow takes n bytes from the bucket if they may pass right now. Datagram
+// sockets shared by many senders use it: waiting there would delay every
+// sender behind the one that is over its rate.
+func (l *RateLimiter) Allow(n int) bool {
+	if l == nil || n <= 0 {
+		return true
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.rate <= 0 {
+		return true
+	}
+	now := time.Now()
+	if elapsed := now.Sub(l.last).Seconds(); elapsed > 0 {
+		l.tokens = min(l.burst, l.tokens+elapsed*l.rate)
+		l.last = now
+	}
+	if l.tokens < float64(n) {
+		return false
+	}
+	l.tokens -= float64(n)
+	return true
+}
+
 func (l *RateLimiter) reserveChunk(rem *float64) time.Duration {
 	l.mu.Lock()
 	defer l.mu.Unlock()

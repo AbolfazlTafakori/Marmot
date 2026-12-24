@@ -41,6 +41,11 @@ port_range = "40000-40099"             # at most 256 ports; each one is bound
 transport = "udp"                      # plain UDP, Marmot's own pacing (ADR-0016)
 port_range = "41000-41099"
 # options = { mask = "shared-udp-secret", pad_max = 32 }  # ADR-0020 datagram obfuscation
+# look = "srtp" beside mask starts each packet with the header of a known
+# protocol: srtp, dtls, wireguard, turn, quic, openvpn or gtpu. Same on both ends.
+# Raw carriers (Linux, CAP_NET_RAW): faketcp, icmp, raw-gre, raw-esp, raw-l2tp,
+# raw-etherip, raw-ipip, raw-6in4, raw-sctp. Except for faketcp their port is
+# only a label that both ends share.
 # quic options: alpn (default "h3"), cert_file, key_file, sni as for tls
 
 # ---------------------------------------------------------------
@@ -79,7 +84,7 @@ standby_paths = 2                     # extra paths kept up per peer (v2 uses th
 
 [fec]                                 # QUIC datagram paths only (ADR-0014)
 mode = "adaptive"                     # off | fixed | adaptive (controller sizes parity from loss)
-data_shards = 4
+data_shards = 20                      # each parity packet then costs 5% of the path
 max_parity_shards = 3
 
 [relay]
@@ -149,3 +154,40 @@ data_dir = "/var/lib/marmot"
 [telemetry]
 log_level = "info"
 metrics_listen = "127.0.0.1:9100"
+
+# ---------------------------------------------------------------
+# Backup servers (ADR-0026)
+# ---------------------------------------------------------------
+# Several exits: the lowest priority leads, the next takes over by itself.
+# [[tunnels]]
+# id = "main"
+# [tunnels.policy]
+# routing = "standby"
+# failover_after = "6s"               # silence before open streams are released
+# failback_after = "10s"              # health needed to lead again; doubles on repeats
+# quota_reset = "monthly"             # daily, weekly (Saturday), monthly; empty = never
+# failover_loss = 20                  # percent loss that counts as failing, 100 = off
+# [[tunnels.members]]
+# peer_id = "kharej-01"
+# role = "exit"
+# priority = 1
+# [[tunnels.members]]
+# peer_id = "kharej-02"
+# role = "exit"
+# priority = 2
+#
+# Several entries: on ONE node abroad that all of them tunnel to.
+# [[entry_failover]]
+# name = "in.example.com"             # an existing A or AAAA record
+# cloudflare_zone = "zone-id"
+# cloudflare_token_file = "/etc/marmot/cloudflare.token"
+# webhook_url = "https://example.com/hook" # instead of or beside Cloudflare
+# after = "15s"
+# back = "2m"
+# [[entry_failover.entries]]
+# peer_id = "iran-01"
+# address = "203.0.113.10"
+# check_port = 443                    # must answer too; 0 checks only the tunnel
+# [[entry_failover.entries]]
+# peer_id = "iran-02"
+# address = "203.0.113.20"

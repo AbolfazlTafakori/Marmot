@@ -255,3 +255,24 @@ func TestProvenPairBeforeCrossingOccupiedNetworks(t *testing.T) {
 		t.Fatal(c)
 	}
 }
+
+func TestQuarantineRelax(t *testing.T) {
+	now := time.Unix(0, 0)
+	q := newQuarantine(func() time.Time { return now })
+	for range 6 {
+		q.fail("a")
+	}
+	now = now.Add(time.Second)
+	if !q.held("a") {
+		t.Fatal("not held after six failures")
+	}
+	q.relax(2 * time.Second)
+	now = now.Add(1900 * time.Millisecond)
+	if !q.held("a") {
+		t.Fatal("relax released the route early")
+	}
+	now = now.Add(200 * time.Millisecond)
+	if q.held("a") {
+		t.Fatal("still held after the relaxed time")
+	}
+}

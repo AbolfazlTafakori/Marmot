@@ -609,7 +609,7 @@ func Supervise(ctx context.Context, cfg *config.Config, sample func(context.Cont
 		return e
 	}
 	defer func() { _ = l.Close() }()
-	st, e := steering.New(steering.Config{Opener: s, UDPIdleTimeout: cfg.Session.UDPIdleTimeout.D()})
+	st, e := steering.New(steering.Config{Opener: s, MaxPerClient: cfg.Steering.MaxConnsPerIP, UDPIdleTimeout: cfg.Session.UDPIdleTimeout.D()})
 	if e != nil {
 		return e
 	}

@@ -52,14 +52,17 @@ func (s *shapedStream) CloseWrite() error {
 	return core.ErrHalfCloseUnsupported
 }
 
-func (s *shapedStream) Read(b []byte) (int, error) { return s.readPayload(b, false) }
+func (s *shapedStream) Read(b []byte) (int, error) {
+	if len(b) == 0 {
+		return 0, nil
+	}
+	return s.readPayload(len(b), func(raw session.Stream, limit int) (int, error) { return raw.Read(b[:limit]) })
+}
 
 // Read before reserving so an idle socket cannot monopolize credit. All
 // scopes admit the same payload or none of it, even on concurrent reads.
-func (s *shapedStream) readPayload(b []byte, datagram bool) (int, error) {
-	if len(b) == 0 && !datagram {
-		return 0, nil
-	}
+// limit is the most bytes read may return, 0 for an indivisible datagram.
+func (s *shapedStream) readPayload(limit int, read func(raw session.Stream, limit int) (int, error)) (int, error) {
 	var stack [3]*core.QuotaCounter
 	counters := stack[:0]
 	var raw session.Stream = s
@@ -77,22 +80,16 @@ func (s *shapedStream) readPayload(b []byte, datagram bool) (int, error) {
 			_ = s.Close()
 			return 0, ErrPeerQuotaExceeded
 		}
-		if rem, limited := q.Remaining(); !datagram && limited && rem < uint64(len(b)) {
+		if rem, limited := q.Remaining(); limit > 0 && limited && rem < uint64(limit) {
 			if rem == 0 {
 				_ = s.Close()
 				return 0, ErrPeerQuotaExceeded
 			}
-			b = b[:rem]
+			limit = int(rem)
 		}
 		counters = append(counters, q)
 	}
-	var n int
-	var err error
-	if datagram {
-		n, err = session.ReadDatagram(raw, b)
-	} else {
-		n, err = raw.Read(b)
-	}
+	n, err := read(raw, limit)
 	if n <= 0 {
 		return n, err
 	}
@@ -159,7 +156,19 @@ func (s *shapedStream) WriteDatagram(scratch, payload []byte) error {
 // ReadDatagram preserves native unreliable DATAGRAM reads on the underlying
 // session stream while accounting received payload bytes against peer quota
 // and rate.
-func (s *shapedStream) ReadDatagram(buf []byte) (int, error) { return s.readPayload(buf, true) }
+func (s *shapedStream) ReadDatagram(buf []byte) (int, error) {
+	return s.readPayload(0, func(raw session.Stream, _ int) (int, error) { return session.ReadDatagram(raw, buf) })
+}
+
+// NextDatagram is ReadDatagram for callers that keep no buffer.
+func (s *shapedStream) NextDatagram() ([]byte, error) {
+	var d []byte
+	n, err := s.readPayload(0, func(raw session.Stream, _ int) (n int, err error) {
+		d, err = session.NextDatagram(raw)
+		return len(d), err
+	})
+	return d[:n], err
+}
 
 func buildPeerPolicies(prev map[core.NodeID]*peerPolicy, c *config.Config) map[core.NodeID]*peerPolicy {
 	out := make(map[core.NodeID]*peerPolicy, len(c.Peers))

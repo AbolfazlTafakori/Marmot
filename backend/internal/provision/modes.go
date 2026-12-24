@@ -12,6 +12,8 @@ import (
 
 	"marmot/internal/serviceprofile"
 	"marmot/internal/transport"
+	"marmot/internal/transport/rawip"
+	"marmot/internal/tun"
 )
 
 type endpoint struct {
@@ -25,7 +27,11 @@ type layout struct {
 	files  files
 	units  []string
 	admin  bool
+	raw    bool // a carrier here opens raw sockets
 }
+
+// rawCarrier reports the transports that need CAP_NET_RAW and CAP_NET_ADMIN.
+func rawCarrier(mode string) bool { return rawip.Is(mode) }
 
 // Modes returns the built-in transports and the profile engines known to this controller.
 func Modes() []string {
@@ -100,6 +106,9 @@ func (p Plan) compileAllocated(slot int, kernel map[string]kernelLease) (map[str
 			clients[out][link.offset] = client
 		}
 		l := result[link.in.ID]
+		if rawCarrier(link.mode) {
+			l.raw, result[out].raw = true, true
+		}
 		l.dial[out] = append(l.dial[out], client)
 	}
 	for i := range t.managed {
@@ -131,7 +140,10 @@ func (p Plan) pair(a, b *layout, f serviceprofile.Family, link *binding, outer, 
 	}
 	loop := socket("127.0.0.1", inner)
 	left, right := fmt.Sprintf("10.%d.%d.1", 253-n/256, n%256), fmt.Sprintf("10.%d.%d.2", 253-n/256, n%256)
-	if p.Mode == "sit" {
+	if p.Mode == "isatap" {
+		left = tun.ISATAPAddr(uint16(n), netip.MustParseAddr(in.IP)).String()   //nolint:gosec // a device index
+		right = tun.ISATAPAddr(uint16(n), netip.MustParseAddr(out.IP)).String() //nolint:gosec // a device index
+	} else if tun.KernelNeedsIPv6Link(p.Mode) {
 		left, right = fmt.Sprintf("fd73:%x::1", n), fmt.Sprintf("fd73:%x::2", n)
 	}
 	if slices.Contains([]string{in.IP, out.IP}, left) || slices.Contains([]string{in.IP, out.IP}, right) {
@@ -147,12 +159,15 @@ func (p Plan) pair(a, b *layout, f serviceprofile.Family, link *binding, outer, 
 	case serviceprofile.Kernel:
 		x.Source, x.Addr = in.IP, out.IP
 		y.Source, y.Addr = out.IP, in.IP
-		if p.Mode == "fou-gre" || p.Mode == "gue-ipip" {
+		if tun.KernelPort(p.Mode) {
 			x.KernelPort = outer
 			y.KernelPort = outer
 		}
-		if p.Mode == "xgre" {
+		if tun.KernelKey(p.Mode) {
 			x.GREKey = uint32(n + 1)
+			if p.Mode == "erspan" { // has only ten bits
+				x.GREKey = uint32(n%1023 + 1)
+			}
 			y.GREKey = x.GREKey
 		}
 	case serviceprofile.Tunnel:
@@ -172,6 +187,13 @@ func (p Plan) pair(a, b *layout, f serviceprofile.Family, link *binding, outer, 
 	case serviceprofile.AWG:
 		y.Addr = socket("0.0.0.0", outer)
 		x.Keepalive = 20
+		if p.Mode == "awg" {
+			word, err := uuid.NewRandom()
+			if err != nil {
+				return err
+			}
+			x.Obfuscation, y.Obfuscation = word.String(), word.String()
+		}
 	case serviceprofile.Carrier:
 		id, err := uuid.NewRandom()
 		if err != nil {
@@ -223,6 +245,9 @@ func (l *layout) assets() ([]byte, error) {
 		if l.admin {
 			l.files["admin"] = []byte("yes")
 		}
+	}
+	if l.raw {
+		l.files["raw"] = []byte("yes")
 	}
 	return l.files.archive()
 }

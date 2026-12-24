@@ -226,6 +226,10 @@ func (p *Planner) choose(inUse []Route, kinds Kinds, minScore int) (Candidate, t
 // Failed puts the candidate's route in quarantine and returns for how long.
 func (p *Planner) Failed(c Candidate) time.Duration { return p.q.fail(c.Key()) }
 
+// Relax bounds how long any route stays held, for when none is up: with no
+// working path a long backoff only prolongs the outage.
+func (p *Planner) Relax(d time.Duration) { p.q.relax(d) }
+
 // Succeeded clears the candidate's route from quarantine.
 func (p *Planner) Succeeded(c Candidate) { p.q.ok(c.Key()) }
 

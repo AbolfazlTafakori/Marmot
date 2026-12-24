@@ -71,12 +71,16 @@ func CreateExclusive(name string, offload bool) (*os.File, error) {
 
 // ConfigureLink sets addresses and private routes on an exclusively owned interface.
 func ConfigureLink(link netlink.Link, local, peer netip.Addr, mtu int, routes Routes) error {
+	return configureLink(link, local, peer, local.BitLen(), mtu, routes)
+}
+
+func configureLink(link netlink.Link, local, peer netip.Addr, bits, mtu int, routes Routes) error {
 	if err := netlink.LinkSetMTU(link, mtu); err != nil {
 		return err
 	}
-	addr := &netlink.Addr{IPNet: &net.IPNet{IP: local.AsSlice(), Mask: net.CIDRMask(local.BitLen(), local.BitLen())}}
+	addr := &netlink.Addr{IPNet: &net.IPNet{IP: local.AsSlice(), Mask: net.CIDRMask(bits, local.BitLen())}}
 	if local.Is6() {
-		addr.Flags = unix.IFA_F_NODAD
+		addr.Flags = unix.IFA_F_NODAD | unix.IFA_F_NOPREFIXROUTE
 	}
 	if err := netlink.AddrAdd(link, addr); err != nil {
 		return err

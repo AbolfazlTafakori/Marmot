@@ -59,6 +59,12 @@ func (s *Server) routes() http.Handler {
 	authed("GET "+v1+"/node/identity", store.RoleViewer, s.handleIdentity)
 	authed("POST "+v1+"/node/reload", store.RoleOperator, s.handleReload)
 	authed("POST "+v1+"/node/doctor", store.RoleOperator, s.handleDoctor)
+	authed("POST "+v1+"/node/speedtest", store.RoleOperator, s.handleSpeedTest)
+	authed("GET "+v1+"/alerts", store.RoleOperator, s.handleAlertsGet)
+	authed("PUT "+v1+"/alerts", store.RoleOwner, s.handleAlertsPut)
+	authed("POST "+v1+"/alerts/test", store.RoleOwner, s.handleAlertsTest)
+	authed("GET "+v1+"/entry-failover", store.RoleOperator, s.handleEntryFailoverGet)
+	authed("PUT "+v1+"/entry-failover", store.RoleOwner, s.handleEntryFailoverPut)
 
 	authed("GET "+v1+"/config", store.RoleViewer, s.handleConfigGet)
 	authed("PUT "+v1+"/config", store.RoleOperator, s.handleConfigPut)

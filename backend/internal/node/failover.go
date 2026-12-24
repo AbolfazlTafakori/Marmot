@@ -21,7 +21,7 @@ func (n *Node) standbyFor(primary *session.MPSession) *session.MPSession {
 	defer n.mu.RUnlock()
 	tr := n.tunnels[tid]
 	if !n.running || tr == nil || !tr.enabled || tr.links[id] == nil || tr.links[id].session() != primary ||
-		(tr.cfg.Policy.Routing != "standby" && tr.cfg.Policy.Routing != "failover") ||
+		tr.cfg.Policy.Routing != "standby" ||
 		(tr.quota != nil && tr.quota.Exceeded()) {
 		return nil
 	}

@@ -6,18 +6,24 @@ export type TunnelPatchPayload = Partial<Schemas['TunnelCreateRequest']>;
 export type TunnelProfile = NonNullable<Schemas['TunnelCreateRequest']['profile']>;
 export type TunnelRouting = NonNullable<Schemas['TunnelCreateRequest']['routing']>;
 
+export type QuotaReset = NonNullable<Schemas['TunnelCreateRequest']['quotaReset']>;
+
 export interface TunnelEditDraft {
   members: Schemas['TunnelCreateRequest']['members'];
   name: string;
   profile: TunnelProfile;
   routing: TunnelRouting;
   quotaBytes: number;
+  quotaReset: QuotaReset;
   rateBps: number;
   adaptiveLanes: boolean;
   targetActiveLanes: number;
   warmStandbyLanes: number;
   minReadyLanes: number;
   maxTotalLanes: number;
+  failoverAfterSeconds: number;
+  failbackAfterSeconds: number;
+  failoverLossPercent: number;
   allowAmbiguousRetry: boolean;
 }
 
@@ -38,12 +44,16 @@ export function draftFromTunnel(tun: TunnelView): TunnelEditDraft {
     profile,
     routing,
     quotaBytes: tun.quotaBytes,
+    quotaReset: tun.quotaReset ?? '',
     rateBps: tun.rateBps ?? 0,
     adaptiveLanes: tun.adaptiveLanes ?? false,
     targetActiveLanes: tun.targetActiveLanes ?? 1,
     warmStandbyLanes: tun.warmStandbyLanes ?? 0,
     minReadyLanes: tun.minReadyLanes ?? 1,
     maxTotalLanes: tun.maxTotalLanes ?? 0,
+    failoverAfterSeconds: tun.failoverAfterSeconds ?? 6,
+    failbackAfterSeconds: tun.failbackAfterSeconds ?? 10,
+    failoverLossPercent: tun.failoverLossPercent ?? 20,
     allowAmbiguousRetry: tun.allowAmbiguousRetry ?? false,
   };
 }
@@ -56,6 +66,11 @@ export function validateTunnelDraft(draft: TunnelEditDraft): string[] {
   if (draft.warmStandbyLanes < 0) errs.push('warmStandbyLanes must be >= 0');
   if (draft.minReadyLanes < 0) errs.push('minReadyLanes must be >= 0');
   if (draft.maxTotalLanes < 0) errs.push('maxTotalLanes must be >= 0');
+  if (draft.failoverAfterSeconds < 1) errs.push('failoverAfterSeconds must be >= 1');
+  if (draft.failbackAfterSeconds < 1) errs.push('failbackAfterSeconds must be >= 1');
+  if (draft.failoverLossPercent < 1 || draft.failoverLossPercent > 100) {
+    errs.push('failoverLossPercent must be 1..100');
+  }
   if (draft.minReadyLanes > draft.targetActiveLanes) {
     errs.push('minReadyLanes cannot exceed targetActiveLanes');
   }
@@ -77,6 +92,7 @@ export function buildTunnelPatch(initial: TunnelEditDraft, draft: TunnelEditDraf
   if (draft.profile !== initial.profile) patch.profile = draft.profile;
   if (draft.routing !== initial.routing) patch.routing = draft.routing;
   if (draft.quotaBytes !== initial.quotaBytes) patch.quotaBytes = draft.quotaBytes;
+  if (draft.quotaReset !== initial.quotaReset) patch.quotaReset = draft.quotaReset;
   if (draft.rateBps !== initial.rateBps) patch.rateBps = draft.rateBps;
   if (draft.adaptiveLanes !== initial.adaptiveLanes) patch.adaptiveLanes = draft.adaptiveLanes;
   if (draft.targetActiveLanes !== initial.targetActiveLanes) {
@@ -90,6 +106,9 @@ export function buildTunnelPatch(initial: TunnelEditDraft, draft: TunnelEditDraf
   }
   if (draft.maxTotalLanes !== initial.maxTotalLanes) {
     patch.maxTotalLanes = draft.maxTotalLanes;
+  }
+  for (const key of ['failoverAfterSeconds', 'failbackAfterSeconds', 'failoverLossPercent'] as const) {
+    if (draft[key] !== initial[key]) patch[key] = draft[key];
   }
   if (draft.allowAmbiguousRetry !== initial.allowAmbiguousRetry) {
     patch.allowAmbiguousRetry = draft.allowAmbiguousRetry;

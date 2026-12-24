@@ -36,7 +36,7 @@ const (
 	hsTimeout   = 10 * time.Second
 	idleTimeout = 60 * time.Second
 	maxConns    = 1024
-	recvQueue   = 512
+	recvQueue   = 2048 // more than one batched read can deliver
 	readBuf     = 64 << 10
 )
 
@@ -72,11 +72,11 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 		return nil, fmt.Errorf("udp: bind %v: %w", laddr, err)
 	}
 	sock := pc.(*net.UDPConn)
-	socketbuf.TuneReceive(sock, false)
+	socketbuf.TuneLane(sock)
 	raddr := netip.AddrPortFrom(ep.Addr.Addr().Unmap(), ep.Addr.Port())
 	c := newConn(sock, raddr, true, mask, nil)
 	go c.readOwn()
-	return c, nil
+	return batched(c, newWriter(sock)), nil
 }
 
 // Listen implements transport.Transport.
@@ -90,63 +90,78 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 	if err != nil {
 		return nil, err
 	}
-	l := &listener{sock: pc.(*net.UDPConn), mask: mask, conns: map[netip.AddrPort]*conn{},
+	sock := pc.(*net.UDPConn)
+	socketbuf.TuneLane(sock)
+	return listenOn(sock, mask), nil
+}
+
+func listenOn(sock PacketSocket, mask *masker) *listener {
+	l := &listener{sock: sock, mask: mask, conns: map[netip.AddrPort]*conn{},
 		accept: make(chan *conn, 64), done: make(chan struct{})}
-	socketbuf.TuneReceive(l.sock, true)
+	l.out = newWriter(sock)
 	l.wg.Add(2)
 	go l.readLoop()
 	go l.reap()
-	return l, nil
+	return l
 }
 
 // listener tells peers apart by address and port on one socket.
 type listener struct {
-	sock   *net.UDPConn
-	mask   *masker
-	mu     sync.Mutex
-	conns  map[netip.AddrPort]*conn
-	accept chan *conn
-	done   chan struct{}
-	once   sync.Once
-	wg     sync.WaitGroup
+	sock    PacketSocket
+	out     batchWriter       // shared by every connection, nil if the socket has none
+	plain   [maxDatagram]byte // readLoop's unmasking buffer
+	mask    *masker
+	touched []*conn // got datagrams of the group being read; readLoop only
+	mu      sync.Mutex
+	conns   map[netip.AddrPort]*conn
+	accept  chan *conn
+	done    chan struct{}
+	once    sync.Once
+	wg      sync.WaitGroup
 }
 
 func (l *listener) readLoop() {
 	defer l.wg.Done()
-	buf := make([]byte, readBuf)
-	var plain [maxDatagram]byte
-	for {
-		n, from, err := l.sock.ReadFromUDPAddrPort(buf)
-		if err != nil {
+	readSocket(l.sock, l.receive, func() {
+		for _, c := range l.touched {
+			c.touched = false
+			c.dg.wake()
+		}
+		clear(l.touched)
+		l.touched = l.touched[:0]
+	})
+}
+
+// receive hands one datagram to its connection; only readLoop calls it.
+func (l *listener) receive(pkt []byte, from netip.AddrPort) {
+	if len(pkt) == 0 {
+		return
+	}
+	if l.mask != nil {
+		var ok bool
+		if pkt, ok = l.mask.open(l.plain[:0], pkt); !ok {
 			return
 		}
-		if n == 0 {
-			continue
+	}
+	from = netip.AddrPortFrom(from.Addr().Unmap(), from.Port())
+	l.mu.Lock()
+	c := l.conns[from]
+	if c == nil && pkt[0] == kindHandshake && len(l.conns) < maxConns {
+		c = newConn(l.sock, from, false, l.mask, l.forget)
+		l.conns[from] = c
+		select {
+		case l.accept <- c:
+		default: // nobody accepts fast enough: drop it
+			delete(l.conns, from)
+			c = nil
 		}
-		pkt := buf[:n]
-		if l.mask != nil {
-			var ok bool
-			pkt, ok = l.mask.open(plain[:0], pkt)
-			if !ok {
-				continue
-			}
-		}
-		from = netip.AddrPortFrom(from.Addr().Unmap(), from.Port())
-		l.mu.Lock()
-		c := l.conns[from]
-		if c == nil && pkt[0] == kindHandshake && len(l.conns) < maxConns {
-			c = newConn(l.sock, from, false, l.mask, l.forget)
-			l.conns[from] = c
-			select {
-			case l.accept <- c:
-			default: // nobody accepts fast enough: drop it
-				delete(l.conns, from)
-				c = nil
-			}
-		}
-		l.mu.Unlock()
-		if c != nil {
-			c.receive(pkt)
+	}
+	l.mu.Unlock()
+	if c != nil {
+		c.receive(pkt)
+		if !c.touched {
+			c.touched = true
+			l.touched = append(l.touched, c)
 		}
 	}
 }
@@ -188,7 +203,7 @@ func (l *listener) forget(c *conn) {
 func (l *listener) Accept() (transport.Conn, error) {
 	select {
 	case c := <-l.accept:
-		return c, nil
+		return batched(c, l.out), nil
 	case <-l.done:
 		return nil, errClosed
 	}

@@ -17,7 +17,7 @@ import (
 // Run the actual dial and listener options emitted by the deployment compiler.
 func TestDirectFleetWire(t *testing.T) {
 	for _, mode := range transport.Names() {
-		if serviceprofile.Managed(mode) {
+		if serviceprofile.Managed(mode) || rawCarrier(mode) { // raw sockets need privileges
 			continue
 		}
 		t.Run(mode, func(t *testing.T) {

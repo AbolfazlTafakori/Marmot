@@ -26,7 +26,7 @@ func kernelLink(mode, name string, src, dst, local, peer netip.Addr, mtu int) (n
 	case mode == "sit" && src.Is4() && local.Is6():
 		return &netlink.Sittun{LinkAttrs: a, Local: src.AsSlice(), Remote: dst.AsSlice(), Ttl: 64, PMtuDisc: 1, Proto: unix.IPPROTO_IPV6}, nil
 	}
-	return nil, errors.New("unsupported kernel mode or mismatched address families")
+	return ethernetLink(mode, a, src, dst, local)
 }
 
 // Kernel owns an unencrypted Linux point-to-point link until cancellation.
@@ -39,8 +39,8 @@ func Kernel(ctx context.Context, mode, name string, src, dst, local, peer netip.
 // on the port. No existing host listener may be adopted or deleted.
 func encapPlan(mode string, port int) (string, *netlink.Fou, error) {
 	if mode != "fou-gre" && mode != "gue-ipip" {
-		if port != 0 {
-			return "", nil, errors.New("UDP port requires fou-gre or gue-ipip")
+		if port != 0 && !kernelModes[mode].port {
+			return "", nil, errors.New("this mode takes no UDP port")
 		}
 		return mode, nil, nil
 	}
@@ -84,8 +84,8 @@ func KernelReady(ctx context.Context, mode, name string, src, dst, local, peer n
 	if err != nil {
 		return err
 	}
-	if key != 0 {
-		gre := link.(*netlink.Gretun)
+	setLinkID(link, key, port)
+	if gre, ok := link.(*netlink.Gretun); ok && key != 0 {
 		gre.IKey, gre.OKey = key, key
 		// TOS 1 selects inheritance from the inner IP packet on Linux.
 		if mode == "xgre" {
@@ -113,14 +113,19 @@ func KernelReady(ctx context.Context, mode, name string, src, dst, local, peer n
 		}
 		defer func() { err = errors.Join(err, netlink.FouDel(*listener)) }()
 	}
-	if err := netlink.LinkAdd(link); err != nil {
-		return err
+	remove, err := addLink(link)
+	if err != nil {
+		return fmt.Errorf("create %s link: %w", mode, err)
 	}
+	defer func() { err = errors.Join(err, remove()) }()
 	if link.Attrs().Index <= 0 {
 		return errors.New("kernel did not return interface index")
 	}
-	defer func() { err = errors.Join(err, netlink.LinkDel(link)) }()
-	if err := ConfigureLink(link, local, peer, mtu, Routes{}); err != nil {
+	bits := local.BitLen()
+	if mode == "isatap" {
+		bits = 64 // the driver drops senders outside the prefix of its own address
+	}
+	if err := configureLink(link, local, peer, bits, mtu, Routes{}); err != nil {
 		return err
 	}
 	ready()

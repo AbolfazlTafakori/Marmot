@@ -13,6 +13,7 @@ import (
 
 	wire "github.com/xtaci/kcp-go/v5"
 
+	"marmot/internal/socketbuf"
 	"marmot/internal/transport"
 )
 
@@ -47,9 +48,11 @@ func stream(s *wire.UDPSession) (transport.Conn, error) {
 		return nil, fmt.Errorf("kcp: rejected mtu")
 	}
 	// UDPSession already splits writes at MSS and buffers partial reads.
-	s.SetWindowSize(128, 128)
-	s.SetNoDelay(0, 20, 2, 0)
-	return s, nil
+	// KCP's own congestion control halves on every loss and is useless on
+	// lossy routes, so it is off and conn sizes the window by delay.
+	s.SetNoDelay(1, 40, 2, 1)
+	s.SetACKNoDelay(true)
+	return newConn(s), nil
 }
 
 // Dial opens a stream using the requested source address.
@@ -96,6 +99,9 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 		_ = s.Close()
 		return nil, err
 	}
+	if u, ok := pc.(*net.UDPConn); ok {
+		socketbuf.TuneLane(u)
+	}
 	return stream(s)
 }
 
@@ -138,5 +144,11 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 	if err != nil {
 		return nil, err
 	}
+	_ = l.Control(func(pc net.PacketConn) error {
+		if u, ok := pc.(*net.UDPConn); ok {
+			socketbuf.TuneLane(u)
+		}
+		return nil
+	})
 	return &listener{Listener: l}, nil
 }

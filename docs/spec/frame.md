@@ -70,7 +70,7 @@ After message 2 both sides hold a pair of Noise `CipherState`s for this path. Ha
 record     = length:u16 | ciphertext[length]
 plaintext  = type:u8 | pad_len:u16 | body | padding[pad_len]
 ```
-- `ciphertext` is one Noise transport message (ChaCha20-Poly1305, implicit 64-bit nonce counter). Max plaintext 16 384.
+- `ciphertext` is one Noise transport message (ChaCha20-Poly1305, implicit 64-bit nonce counter). If both ends offered capability bit 31, it is AES-256-GCM instead: nonce = 4 zero bytes and the record number, big-endian; key = SHA-256("marmot aes-256-gcm" || Noise transport key || e:u64) with e = record number / 2^22 + 1 (ADR-0028). Max plaintext 16 384.
 - Padding is zero bytes, chosen by the scheduler's size policy; receivers ignore it.
 - Any decryption failure closes the **path** (not the session).
 

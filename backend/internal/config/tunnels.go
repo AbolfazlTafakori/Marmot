@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"time"
 
 	"marmot/internal/core"
 )
@@ -30,15 +31,28 @@ func (t *Tunnel) IsEnabled() bool {
 
 // TunnelPolicy governs routing, lane concurrency, and aggregate tunnel limits.
 type TunnelPolicy struct {
-	Routing             string   `toml:"routing,omitempty"` // standby | balanced | low_latency
-	MinReadyLanes       int      `toml:"min_ready_lanes,omitempty"`
-	AdaptiveLanes       bool     `toml:"adaptive_lanes,omitempty"`
-	TargetActiveLanes   int      `toml:"target_active_lanes,omitempty"`
-	WarmStandbyLanes    int      `toml:"warm_standby_lanes,omitempty"`
-	MaxTotalLanes       int      `toml:"max_total_lanes,omitempty"`
-	Quota               ByteSize `toml:"quota,omitempty"`
+	Routing           string   `toml:"routing,omitempty"` // standby | balanced | low_latency
+	MinReadyLanes     int      `toml:"min_ready_lanes,omitempty"`
+	AdaptiveLanes     bool     `toml:"adaptive_lanes,omitempty"`
+	TargetActiveLanes int      `toml:"target_active_lanes,omitempty"`
+	WarmStandbyLanes  int      `toml:"warm_standby_lanes,omitempty"`
+	MaxTotalLanes     int      `toml:"max_total_lanes,omitempty"`
+	Quota             ByteSize `toml:"quota,omitempty"`
+	// QuotaReset restarts the usage of the tunnel, its members and services:
+	// "daily", "weekly" (Saturday) or "monthly", at midnight of the server's
+	// clock. Empty means the quota is for the tunnel's lifetime.
+	QuotaReset          string   `toml:"quota_reset,omitempty"`
 	RateBps             ByteSize `toml:"rate_bps,omitempty"`
 	AllowAmbiguousRetry bool     `toml:"allow_ambiguous_retry,omitempty"`
+
+	// With more than one exit: how long an exit may be silent before its
+	// open streams are released to reconnect through another (new streams
+	// move within a fraction of a second), how long a failed exit must stay
+	// healthy before it leads again, and the packet loss in percent that
+	// counts as failing (100 turns that off).
+	FailoverAfter Duration `toml:"failover_after,omitempty"`
+	FailbackAfter Duration `toml:"failback_after,omitempty"`
+	FailoverLoss  int      `toml:"failover_loss,omitempty"`
 }
 
 // TunnelMember binds a Peer (from [[peers]]) to a Tunnel with tunnel-local
@@ -101,6 +115,9 @@ func (c *Config) applyTunnelDefaults() {
 				t.Policy.Routing = "standby"
 			}
 		}
+		setDur(&t.Policy.FailoverAfter, DefaultFailoverAfter)
+		setDur(&t.Policy.FailbackAfter, DefaultFailbackAfter)
+		setInt(&t.Policy.FailoverLoss, DefaultFailoverLoss)
 		if t.Policy.MinReadyLanes == 0 {
 			t.Policy.MinReadyLanes = 1
 		}
@@ -240,8 +257,14 @@ func (c *Config) validateTunnels(is *issues, legacyUser map[uint16]bool) {
 	}
 	for _, tl := range c.TransportListen {
 		proto := "tcp"
-		if tl.Transport == "masque" || tl.Transport == "quic" || tl.Transport == "quicv2" || tl.Transport == "managed-udp" || tl.Transport == "udp" || tl.Transport == "kcp" {
+		if strings.HasPrefix(tl.Transport, "raw-") {
+			continue // like icmp, no port
+		}
+		switch tl.Transport {
+		case "masque", "quic", "quicv2", "managed-udp", "udp", "kcp", "dns":
 			proto = "udp"
+		case "icmp":
+			continue // its port is only a label inside the packets
 		}
 		if tl.Port > 0 {
 			reserved = append(reserved, bindOwner{wildcard: true, proto: proto, port: tl.Port, owner: "transport_listen." + tl.Transport})
@@ -275,6 +298,15 @@ func (c *Config) validateTunnels(is *issues, legacyUser map[uint16]bool) {
 		if !oneOf(t.Policy.Routing, "standby", "balanced", "low_latency") {
 			is.errf(tp+".policy.routing", "must be standby, balanced or low_latency")
 		}
+		if d := t.Policy.FailoverAfter.D(); d < time.Second || d > time.Hour {
+			is.errf(tp+".policy.failover_after", "must be 1s..1h")
+		}
+		if d := t.Policy.FailbackAfter.D(); d < time.Second || d > time.Hour {
+			is.errf(tp+".policy.failback_after", "must be 1s..1h")
+		}
+		if t.Policy.FailoverLoss < 1 || t.Policy.FailoverLoss > 100 {
+			is.errf(tp+".policy.failover_loss", "must be 1..100")
+		}
 		if t.Policy.MinReadyLanes < 1 {
 			is.errf(tp+".policy.min_ready_lanes", "must be >= 1")
 		}
@@ -286,6 +318,9 @@ func (c *Config) validateTunnels(is *issues, legacyUser map[uint16]bool) {
 		}
 		if t.Policy.MaxTotalLanes < t.Policy.TargetActiveLanes+t.Policy.WarmStandbyLanes {
 			is.errf(tp+".policy.max_total_lanes", "must be >= target_active_lanes + warm_standby_lanes")
+		}
+		if !oneOf(t.Policy.QuotaReset, "", "daily", "weekly", "monthly") {
+			is.errf(tp+".policy.quota_reset", "must be daily, weekly, monthly or empty")
 		}
 		if t.Policy.Quota < 0 {
 			is.errf(tp+".policy.quota", "must be non-negative")

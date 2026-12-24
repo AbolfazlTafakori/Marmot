@@ -149,6 +149,12 @@ func (p *port) handleTCP(c *net.TCPConn) {
 		_ = c.Close()
 		return
 	}
+	if !p.s.clients.acquire(client.Addr()) {
+		p.s.log.Debug("too many connections from one address", "port", r.Port)
+		_ = c.Close()
+		return
+	}
+	defer p.s.clients.release(client.Addr())
 	h := frame.StreamHeader{Proto: core.ProtoTCP, Class: r.Class, TargetPort: r.TargetPort, Client: client}
 	ctx, cancel := context.WithTimeout(p.ctx, openTimeout)
 	cc := &countedConn{Conn: c, p: p, ctx: ctx, in: &p.bytesIn, out: &p.bytesOut}

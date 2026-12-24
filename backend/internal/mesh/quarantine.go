@@ -49,6 +49,20 @@ func (q *quarantine) ok(key string) {
 	q.mu.Unlock()
 }
 
+// relax lets every held route be tried again within d. The failure counts
+// stay, so a route that keeps failing backs off again.
+func (q *quarantine) relax(d time.Duration) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	limit := q.now().Add(d)
+	for k, e := range q.state {
+		if e.until.After(limit) {
+			e.until = limit
+			q.state[k] = e
+		}
+	}
+}
+
 // held reports whether key may not be tried yet.
 func (q *quarantine) held(key string) bool {
 	q.mu.Lock()

@@ -2,8 +2,10 @@ package node
 
 import (
 	"context"
+	"errors"
 	"time"
 
+	"marmot/internal/crypto"
 	"marmot/internal/mesh"
 	"marmot/internal/session"
 )
@@ -16,7 +18,7 @@ import (
 // direct route works again, and rotates paths, until the session ends or
 // the link stops.
 func (l *peerLink) maintain(ctx context.Context, s session.PeerSession) {
-	t := time.NewTicker(maintainEvery)
+	t := time.NewTimer(maintainEvery)
 	defer t.Stop()
 	lastRotate, baseBytes := time.Now(), sessionBytes(s)
 	for {
@@ -35,6 +37,11 @@ func (l *peerLink) maintain(ctx context.Context, s session.PeerSession) {
 			l.rotate(ctx, s)
 			lastRotate, baseBytes = time.Now(), sessionBytes(s)
 		}
+		every := maintainEvery
+		if !pathsUp(s.Stats()) {
+			every = outageCheck
+		}
+		t.Reset(every)
 		select {
 		case <-ctx.Done():
 			return
@@ -117,11 +124,18 @@ func (l *peerLink) fillStandby(ctx context.Context, s session.PeerSession) {
 		if !join {
 			return
 		}
+		outage := !pathsUp(st)
+		if outage {
+			l.relax(outageRetry)
+		}
 		c, _, ok := l.next(routes(st))
 		if !ok {
 			return
 		}
-		if err := l.join(ctx, s, c, rotate); err != nil {
+		if err := l.fillOne(ctx, s, c, rotate, outage); err != nil {
+			if errors.Is(err, crypto.ErrUnknownSession) {
+				return
+			}
 			l.fail(c, "standby join failed", err)
 		}
 		if rotate {
@@ -404,11 +418,56 @@ func (l *peerLink) join(ctx context.Context, s session.PeerSession, c mesh.Candi
 	jctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
 	if err := s.Join(jctx, conn, meta, rotate); err != nil {
+		if errors.Is(err, crypto.ErrUnknownSession) {
+			// The route works, the session does not.
+			l.succeeded(c)
+			l.sessionLost(s)
+		}
 		return err
 	}
 	l.succeeded(c)
 	l.noteHop(meta, c.Hop)
 	return nil
+}
+
+// fillOne joins one path. With no path up it gives a silent route less time,
+// so that one blackholed route cannot hold up the others.
+func (l *peerLink) fillOne(ctx context.Context, s session.PeerSession, c mesh.Candidate, rotate, outage bool) error {
+	if outage {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, outageDial)
+		defer cancel()
+	}
+	return l.join(ctx, s, c, rotate)
+}
+
+// sessionLost ends a session the peer no longer knows, so that run dials a
+// new one at once instead of waiting out the resume timeout. The answer is
+// authenticated. During a handoff between two processes of the peer the old
+// one still serves its paths, so a session with a healthy path is kept.
+func (l *peerLink) sessionLost(s session.PeerSession) {
+	if pathsUp(s.Stats()) {
+		return
+	}
+	l.deps.log.Info("peer lost the session, starting a new one")
+	_ = s.Close()
+}
+
+// pathsUp reports whether any path is up and acknowledged.
+func pathsUp(st session.ConnStats) bool {
+	for i := range st.Paths {
+		if !st.Paths[i].Suspect && !st.Paths[i].Draining {
+			return true
+		}
+	}
+	return false
+}
+
+// relax bounds how long failed routes are held.
+func (l *peerLink) relax(d time.Duration) {
+	l.planMu.Lock()
+	l.plan.Relax(d)
+	l.planMu.Unlock()
 }
 
 // routes lists the routes of a session's live paths.

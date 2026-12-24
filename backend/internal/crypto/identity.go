@@ -54,6 +54,9 @@ func IdentityFromSeed(seed []byte) (*Identity, error) {
 // PublicKey returns the Ed25519 public key.
 func (id *Identity) PublicKey() ed25519.PublicKey { return id.pub }
 
+// SigningKey returns the Ed25519 private key.
+func (id *Identity) SigningKey() ed25519.PrivateKey { return id.priv }
+
 // Sign signs msg with the Ed25519 key.
 func (id *Identity) Sign(msg []byte) []byte { return ed25519.Sign(id.priv, msg) }
 

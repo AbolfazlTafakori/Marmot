@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"marmot/internal/serviceprofile"
+	"marmot/internal/tun"
 )
 
 // Empty data pools retain legacy SSH addressing and OS source selection.
@@ -188,7 +189,7 @@ func (p Plan) topology() (topology, error) {
 				case serviceprofile.Kernel:
 					for _, src := range a.addresses() {
 						for _, dst := range b.addresses() {
-							if compatible(src, dst) && strings.Contains(src, ":") == (mode == "ip6gre") {
+							if compatible(src, dst) && tun.KernelUnderlay(mode, strings.Contains(src, ":")) {
 								if e := add(src, dst); e != nil {
 									return t, e
 								}

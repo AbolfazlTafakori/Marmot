@@ -63,6 +63,7 @@ type Server struct {
 	traffic   *trafficSampler
 	now       func() time.Time
 
+	speedTest   sync.Mutex
 	cfgMu       sync.Mutex // serialises writes of marmot.toml
 	usedLinksMu sync.Mutex
 	usedLinks   map[string]time.Time // replay digest -> expiry

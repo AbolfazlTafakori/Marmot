@@ -299,7 +299,7 @@ func conflictingProfiles(a, b serviceprofile.Profile) bool {
 		return true
 	}
 	udp := func(m string) bool {
-		return m == "shabdiz-udp" || m == "awg" || m == "openvpn-udp" || m == "direct-masque"
+		return m == "shabdiz-udp" || m == "awg" || m == "wireguard" || m == "openvpn-udp" || m == "direct-masque"
 	}
 	x, ex := netip.ParseAddrPort(a.Addr)
 	y, ey := netip.ParseAddrPort(b.Addr)

@@ -21,21 +21,39 @@ const MaxClockSkew = 60 * time.Second
 
 // Handshake errors.
 var (
-	ErrUnknownPeer  = errors.New("handshake: unknown peer key")
-	ErrReplay       = errors.New("handshake: replayed or stale hello")
-	ErrBadVersion   = errors.New("handshake: unsupported protocol version")
-	ErrRejected     = errors.New("handshake: rejected by peer")
-	ErrMsgTooLarge  = errors.New("handshake: message too large")
-	errNoCipherPair = errors.New("handshake: no cipher states")
+	ErrUnknownPeer = errors.New("handshake: unknown peer key")
+	ErrReplay      = errors.New("handshake: replayed or stale hello")
+	ErrBadVersion  = errors.New("handshake: unsupported protocol version")
+	ErrRejected    = errors.New("handshake: rejected by peer")
+	// ErrUnknownSession means the peer authenticated us and holds no such
+	// session: it restarted, or it closed the session. It wraps ErrRejected.
+	ErrUnknownSession = fmt.Errorf("%w: unknown session", ErrRejected)
+	ErrMsgTooLarge    = errors.New("handshake: message too large")
+	errNoCipherPair   = errors.New("handshake: no cipher states")
 )
+
+func newCipherPair(send, recv *noise.CipherState, binding []byte, useAES bool) (CipherPair, error) {
+	if send == nil || recv == nil {
+		return CipherPair{}, errNoCipherPair
+	}
+	out, err := newCipher(send, useAES)
+	if err != nil {
+		return CipherPair{}, err
+	}
+	in, err := newCipher(recv, useAES)
+	if err != nil {
+		return CipherPair{}, err
+	}
+	return CipherPair{Send: out, Recv: in, Binding: [32]byte(binding)}, nil
+}
 
 var suite = noise.NewCipherSuite(noise.DH25519, noise.CipherChaChaPoly, noise.HashBLAKE2s)
 
 // CipherPair holds the transport keys of one path. They are not safe for
 // concurrent use; the record layer serialises access.
 type CipherPair struct {
-	Send *noise.CipherState
-	Recv *noise.CipherState
+	Send *Cipher
+	Recv *Cipher
 	// Binding is the handshake hash. Both sides of a path hold the same
 	// value and no one else can produce it; session v2 names paths by it.
 	Binding [32]byte
@@ -68,6 +86,11 @@ func Initiate(rw io.ReadWriter, local *Identity, peer ed25519.PublicKey, hello H
 			return CipherPair{}, Welcome{}, err
 		}
 	}
+	// The record cipher is agreed for each path here; sessions need not know.
+	hello.Caps &^= capAES
+	if hasAES {
+		hello.Caps |= capAES
+	}
 	msg1, _, _, err := hs.WriteMessage(nil, hello.MarshalBinary())
 	if err != nil {
 		return CipherPair{}, Welcome{}, fmt.Errorf("handshake write: %w", err)
@@ -83,17 +106,20 @@ func Initiate(rw io.ReadWriter, local *Identity, peer ed25519.PublicKey, hello H
 	if err != nil {
 		return CipherPair{}, Welcome{}, fmt.Errorf("handshake read: %w", err)
 	}
-	if cs1 == nil || cs2 == nil {
-		return CipherPair{}, Welcome{}, errNoCipherPair
-	}
 	var w Welcome
 	if err := w.UnmarshalBinary(payload); err != nil {
 		return CipherPair{}, Welcome{}, err
 	}
+	if w.Status == StatusUnknownSession {
+		return CipherPair{}, w, ErrUnknownSession
+	}
 	if w.Status != StatusOK {
 		return CipherPair{}, w, fmt.Errorf("%w (status %d)", ErrRejected, w.Status)
 	}
-	return CipherPair{Send: cs1, Recv: cs2, Binding: [32]byte(hs.ChannelBinding())}, w, nil
+	useAES := hasAES && w.Caps&capAES != 0
+	w.Caps &^= capAES
+	pair, err := newCipherPair(cs1, cs2, hs.ChannelBinding(), useAES)
+	return pair, w, err
 }
 
 // Accepted is the result of a successful responder handshake.
@@ -157,7 +183,12 @@ func (r *Responder) Respond(rw io.ReadWriter, decide func(peer ed25519.PublicKey
 	if skew > MaxClockSkew || skew < -MaxClockSkew || !r.replay.check(peerX, h.Nonce, now) {
 		return Accepted{}, ErrReplay
 	}
+	useAES := hasAES && h.Caps&capAES != 0
+	h.Caps &^= capAES
 	w := decide(peerKey, h)
+	if w.Caps &^= capAES; useAES {
+		w.Caps |= capAES
+	}
 	msg2, cs1, cs2, err := hs.WriteMessage(nil, w.MarshalBinary())
 	if err != nil {
 		return Accepted{}, fmt.Errorf("handshake write: %w", err)
@@ -168,11 +199,11 @@ func (r *Responder) Respond(rw io.ReadWriter, decide func(peer ed25519.PublicKey
 	if w.Status != StatusOK {
 		return Accepted{}, fmt.Errorf("%w (status %d)", ErrRejected, w.Status)
 	}
-	if cs1 == nil || cs2 == nil {
-		return Accepted{}, errNoCipherPair
+	pair, err := newCipherPair(cs2, cs1, hs.ChannelBinding(), useAES)
+	if err != nil {
+		return Accepted{}, err
 	}
-	return Accepted{PeerKey: peerKey, Hello: h,
-		Ciphers: CipherPair{Send: cs2, Recv: cs1, Binding: [32]byte(hs.ChannelBinding())}}, nil
+	return Accepted{PeerKey: peerKey, Hello: h, Ciphers: pair}, nil
 }
 
 func writeMsg(w io.Writer, msg []byte) error {

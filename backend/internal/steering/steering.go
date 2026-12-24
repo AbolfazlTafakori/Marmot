@@ -96,6 +96,7 @@ func OpenTCP(ctx context.Context, o Opener, r Rule, h frame.StreamHeader, c net.
 // Config configures Steering.
 type Config struct {
 	Opener         Opener
+	MaxPerClient   int // connections and flows per user address; 0 = unlimited
 	UDPIdleTimeout time.Duration
 	Logger         *slog.Logger
 }
@@ -104,6 +105,8 @@ type Config struct {
 type Steering struct {
 	cfg Config
 	log *slog.Logger
+
+	clients clientLimit
 
 	mu    sync.Mutex
 	ports map[portKey]*port
@@ -121,7 +124,9 @@ func New(cfg Config) (*Steering, error) {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Steering{cfg: cfg, log: log, ports: make(map[portKey]*port)}, nil
+	s := &Steering{cfg: cfg, log: log, ports: make(map[portKey]*port)}
+	s.SetMaxPerClient(cfg.MaxPerClient)
+	return s, nil
 }
 
 // Update applies a new rule set. Ports whose protocols did not change keep

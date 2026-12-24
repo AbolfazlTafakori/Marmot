@@ -17,6 +17,10 @@ var errSessionProtocol = errors.New("session: protocol violation")
 func (s *MPSession) readLoop(p *mpPath) {
 	defer s.wg.Done()
 	defer close(p.readerDone)
+	defer s.releaseWakes(p)
+	if dc, ok := p.conn.(*frame.DatagramConn); ok {
+		dc.BeforeWait = func() { s.releaseWakes(p) }
+	}
 	for {
 		typ, body, err := p.conn.ReadRecord()
 		if err != nil {
@@ -170,19 +174,36 @@ func (s *MPSession) markRecvLocked(p *mpPath, pn uint64, eliciting bool, now tim
 	p.ackStale = true
 	if eliciting {
 		p.ackPending++
-		every := ackEveryStream
-		if p.datagram {
-			every = ackEveryDatagram
-		}
-		if p.ackPending >= every {
-			p.ackNow = true
-		}
-		if p.ackDue.IsZero() {
-			p.ackDue = now.Add(maxAckDelay)
-		}
-		signal(p.wake)
+		p.planAck(now)
 	}
 	return true
+}
+
+// planAck decides when the packets received so far are acknowledged, and
+// wakes the writer only if that changes what it waits for.
+func (p *mpPath) planAck(now time.Time) {
+	every, due := ackEveryStream, p.ackDue
+	if p.datagram {
+		every = ackEveryDatagram
+	}
+	if due.IsZero() {
+		due = now.Add(maxAckDelay)
+	}
+	if p.ackPending >= every {
+		// A fast datagram path fills this in microseconds. Its sender learns
+		// nothing from thousands of ACKs a second, but both ends pay a system
+		// call for each.
+		next := p.ackSentAt.Add(min(p.srtt/8, ackSpacing))
+		if !p.datagram || !now.Before(next) {
+			p.ackNow = true
+		} else if next.Before(due) {
+			due = next
+		}
+	}
+	if p.ackNow || !due.Equal(p.ackDue) {
+		p.ackDue = due
+		signal(p.wake)
+	}
 }
 
 // recoveredLocked processes packets FEC rebuilt, each as if it had
@@ -215,7 +236,7 @@ func (s *MPSession) applyFrameLocked(p *mpPath, f *frame.Frame, now time.Time) e
 	case frame.FrameAck:
 		return s.onAckLocked(p, f, now)
 	case frame.FrameStream:
-		return s.onStreamLocked(f)
+		return s.onStreamLocked(p, f)
 	case frame.FrameReset:
 		return s.onResetLocked(f)
 	case frame.FrameStop:
@@ -241,6 +262,7 @@ func (s *MPSession) applyFrameLocked(p *mpPath, f *frame.Frame, now time.Time) e
 		}
 		if st != nil && f.Max > st.sendMax {
 			st.sendMax = f.Max
+			s.growSendBufferLocked(st)
 			s.queueSendLocked(st)
 			s.wakeWriters()
 		}
@@ -299,7 +321,7 @@ func (s *MPSession) refuseLocked(st *mpStream) {
 }
 
 // onStreamLocked handles a STREAM frame.
-func (s *MPSession) onStreamLocked(f *frame.Frame) error {
+func (s *MPSession) onStreamLocked(p *mpPath, f *frame.Frame) error {
 	st, err := s.streamForLocked(f.StreamID)
 	if st == nil || err != nil {
 		return err
@@ -328,10 +350,43 @@ func (s *MPSession) onStreamLocked(f *frame.Frame) error {
 		st.rbuf.write(st.readOff, off, data)
 	}
 	if st.rbuf.contiguous(st.readOff) > 0 || st.recvDone() {
-		signal(st.readable)
+		s.wakeReaderLocked(p, st)
 	}
 	s.maybeFreeLocked(st)
 	return nil
+}
+
+// wakeReaderLocked wakes st's reader once p has handled the packets that
+// arrived together. A reader woken for each would pass them on one by one,
+// at the cost of a system call per packet.
+func (s *MPSession) wakeReaderLocked(p *mpPath, st *mpStream) {
+	if !p.datagram {
+		signal(st.readable)
+		return
+	}
+	if !st.wakeHeld {
+		st.wakeHeld = true
+		p.heldWakes = append(p.heldWakes, st)
+	}
+	if p.heldPkts++; p.heldPkts >= maxHeldPkts {
+		p.releaseWakesLocked()
+	}
+}
+
+func (p *mpPath) releaseWakesLocked() {
+	for i, st := range p.heldWakes {
+		st.wakeHeld = false
+		signal(st.readable)
+		p.heldWakes[i] = nil
+	}
+	p.heldWakes, p.heldPkts = p.heldWakes[:0], 0
+}
+
+// releaseWakes runs on p's reader before it waits for the network.
+func (s *MPSession) releaseWakes(p *mpPath) {
+	s.mu.Lock()
+	p.releaseWakesLocked()
+	s.mu.Unlock()
 }
 
 // onResetLocked handles RESET: the peer abandoned its direction after

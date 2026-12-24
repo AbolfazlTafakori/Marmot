@@ -51,7 +51,6 @@ it.each(['awg', 'openvpn'])('creates a %s profile without carrier credentials', 
     device: 'mt0',
     local: '10.77.0.1',
     peer: '10.77.0.2',
-    mtu: 1400,
   };
   stubFetchRoutes({
     ['GET ' + path]: { status: 200, body: { revision: '', profile: {} } },
@@ -74,6 +73,7 @@ it.each(['awg', 'openvpn'])('creates a %s profile without carrier credentials', 
   await user.click(screen.getByText('Save profile'));
   await waitFor(() => {
     expect(sent).toMatchObject({ revision: '', profile });
+    expect(sent).not.toHaveProperty('profile.mtu'); // empty: measured when the link starts
   });
 });
 

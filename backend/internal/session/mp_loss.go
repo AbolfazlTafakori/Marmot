@@ -33,6 +33,9 @@ func (s *MPSession) onAckLocked(p *mpPath, f *frame.Frame, now time.Time) error 
 			if !sp.lost {
 				p.settle(sp)
 				p.onDelivered(sp, now)
+			} else if p.epoch.lost > 0 {
+				p.epoch.lost-- // reordered, not lost
+				p.epoch.acked++
 			}
 			sp.acked = true
 			newly = true
@@ -49,7 +52,12 @@ func (s *MPSession) onAckLocked(p *mpPath, f *frame.Frame, now time.Time) error 
 		p.largestAcked, p.anyAcked = largest, true
 	}
 	if largestNew != nil && largestNew.ackEliciting {
-		p.observeRTT(now.Sub(largestNew.at), time.Duration(f.DelayUs)*time.Microsecond)
+		sample := now.Sub(largestNew.at)
+		first := !p.hasRTT
+		p.observeRTT(sample, time.Duration(f.DelayUs)*time.Microsecond)
+		s.measureRouteLocked(p, sample, largestNew.at, now, first)
+		p.watchQueue(now)
+		s.shareRouteLocked(p, now)
 	}
 	p.ptoCount = 0
 	p.lastPTO = time.Time{}
@@ -75,6 +83,7 @@ func (s *MPSession) onAckLocked(p *mpPath, f *frame.Frame, now time.Time) error 
 		s.finishRotationLocked(p, now)
 	}
 	s.detectLostLocked(p, now)
+	p.judgeLoss(largest, now)
 	signal(p.wake)
 	return nil
 }
@@ -119,7 +128,8 @@ func (s *MPSession) detectLostLocked(p *mpPath, now time.Time) {
 			requeued = true
 		}
 		if sp.ackEliciting {
-			p.onCongestion(sp.pn, now)
+			p.epoch.lost++
+			p.pacer.lost = true
 		}
 	}
 	p.pruneSent(s.releaseSent)

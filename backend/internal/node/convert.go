@@ -49,6 +49,14 @@ func (n *Node) forwarderPolicy(c *config.Config) forwarder.Policy {
 		AllowExit:        c.Node.Role == "exit" || c.Node.Role == "hybrid",
 		UDPIdleTimeout:   c.Session.UDPIdleTimeout.D(),
 	}
+	for k, targets := range c.PanelIntegration.Targets {
+		if port, err := strconv.ParseUint(k, 10, 16); err == nil {
+			if p.Targets == nil {
+				p.Targets = map[uint16][]string{}
+			}
+			p.Targets[uint16(port)] = targets
+		}
+	}
 	if len(c.PanelIntegration.ProxyV2Ports) > 0 {
 		p.ProxyV2Ports = map[uint16]bool{}
 		for _, port := range c.PanelIntegration.ProxyV2Ports {

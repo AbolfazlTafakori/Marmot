@@ -12,8 +12,16 @@ import (
 	"marmot/internal/socketbuf"
 )
 
-const maxFlows = 256
+const maxFlows = 4096
 const idle = time.Minute
+
+// quiet is how long the peer must have been silent before a new handshake
+// replaces its session. A peer that lives sends something every 5 seconds,
+// but one that restarted repeats its handshake every 2.
+const quiet = 1500 * time.Millisecond
+
+// dead is two missed keepalives and some: the peer is gone.
+const dead = 12 * time.Second
 
 type endpoint struct {
 	addr netip.AddrPort
@@ -21,6 +29,7 @@ type endpoint struct {
 }
 type session struct {
 	ch *channel
+	id identity
 	*codec
 	entry   *net.UDPConn
 	target  *net.UDPAddr
@@ -83,14 +92,23 @@ func (s *session) run(parent context.Context) {
 
 func (s *session) receive(ctx context.Context) {
 	var buf [maxFrame + 1]byte
+	heard := time.Now()
 	for ctx.Err() == nil {
-		if s.ch.SetReadDeadline(time.Now().Add(30*time.Second)) != nil {
+		if s.ch.SetReadDeadline(time.Now().Add(dead)) != nil {
 			return
 		}
 		for ctx.Err() == nil {
 			pkt, src, err := s.ch.read(buf[:])
 			if err != nil {
 				return
+			}
+			if s.ch.peer.IsValid() && isGreeting(pkt) && !bytes.Equal(pkt, s.ch.first) {
+				if time.Since(heard) > quiet {
+					if s.ch.next = s.ch.greet(s.id, pkt, src); s.ch.next != nil {
+						return
+					}
+				}
+				continue
 			}
 			if s.ch.peer.IsValid() && src != s.ch.peer {
 				continue
@@ -108,6 +126,7 @@ func (s *session) receive(ctx context.Context) {
 			if len(data) == 0 {
 				continue
 			}
+			heard = time.Now()
 			switch data[0] {
 			case 1:
 				if len(data) >= 3 && len(data) <= 3+s.mtu {

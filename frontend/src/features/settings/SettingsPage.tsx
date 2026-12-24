@@ -7,12 +7,14 @@ import { usePanelText } from '@/shared/i18n/panelText';
 import { useI18n } from '@/shared/i18n/useI18n';
 import { useTheme, type ThemeChoice } from '@/shared/theme';
 import { Alert, Button, Card, ErrorMessage, Field, Input, PageHeader, Select } from '@/shared/ui';
+import { AlertsCard } from './AlertsCard';
+import { EntryFailoverCard } from './EntryFailoverCard';
 
 export function SettingsPage() {
   const { m, locale, setLocale } = useI18n();
   const pt = usePanelText(locale);
   const [theme, setTheme] = useTheme();
-  const { me } = useAuth();
+  const { me, can } = useAuth();
   const qc = useQueryClient();
   const logout = useMutation({
     mutationFn: () => call(api.POST('/auth/logout')),
@@ -78,6 +80,8 @@ export function SettingsPage() {
             </Button>
           </div>
         </Card>
+        {can('owner') && <AlertsCard />}
+        {can('owner') && <EntryFailoverCard />}
         {me && <TwoFactor enabled={me.totpEnabled} />}
         {me && (
           <Card title={pt.common.savePass}>

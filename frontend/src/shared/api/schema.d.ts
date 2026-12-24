@@ -1003,6 +1003,213 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/node/speedtest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Measure the speed and ping of the link to a peer, inside the tunnel */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        peer: string;
+                        /** @description Of each direction. Default 5 */
+                        seconds?: number;
+                        /** @description Default 4 */
+                        streams?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SpeedResult"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                409: components["responses"]["Conflict"];
+                502: components["responses"]["BadGateway"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where notices about links that go down are sent */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Alerts"];
+                    };
+                };
+            };
+        };
+        /** Change where notices are sent */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Alerts"];
+                };
+            };
+            responses: {
+                /** @description Applied */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Alerts"];
+                    };
+                };
+                422: components["responses"]["InvalidConfig"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/alerts/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a test message with the saved settings */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sent */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                409: components["responses"]["Conflict"];
+                502: components["responses"]["BadGateway"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entry-failover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** DNS names kept on a working entry server */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EntryFailover"];
+                    };
+                };
+            };
+        };
+        /** Replace the DNS names and their entry servers */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EntryFailover"];
+                };
+            };
+            responses: {
+                /** @description Applied */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EntryFailover"];
+                    };
+                };
+                422: components["responses"]["InvalidConfig"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/config": {
         parameters: {
             query?: never;
@@ -2371,6 +2578,7 @@ export interface components {
                 keepalive?: number;
                 tlsCrypt?: boolean;
                 psk?: boolean;
+                obfuscation?: string;
                 greKey?: number;
                 kernelPort?: number;
             };
@@ -2406,6 +2614,63 @@ export interface components {
         DoctorReport: {
             skipped_transports?: string[];
             results: components["schemas"]["DoctorResult"][];
+        };
+        SpeedResult: {
+            /** @description Bits per second from the peer */
+            downBps: number;
+            /** @description Bits per second to the peer */
+            upBps: number;
+            idlePingMs: number;
+            /** @description While the test was loading the link */
+            loadPingMs: number;
+            streams: number;
+            durationSec: number;
+        };
+        Alerts: {
+            /** @description Omit to keep the saved token */
+            telegramToken?: string;
+            telegramTokenSet: boolean;
+            /**
+             * Format: int64
+             * @description 0 turns Telegram off
+             */
+            telegramChatId: number;
+            /** @description Replaces https://api.telegram.org */
+            telegramApi?: string;
+            /** @description Answer /status in the chat */
+            telegramCommands: boolean;
+            webhookUrl?: string;
+            /** @description An http or socks5 URL the requests go through */
+            proxy?: string;
+            /** @description How long a peer must be down first */
+            afterSeconds: number;
+        };
+        EntryFailover: {
+            records: {
+                /** @description The DNS name users connect to */
+                name: string;
+                /** @description Zone ID; omit to turn Cloudflare off */
+                cloudflareZone?: string;
+                /** @description Omit to keep the saved token */
+                cloudflareToken?: string;
+                cloudflareTokenSet: boolean;
+                /** @description Replaces https://api.cloudflare.com/client/v4 */
+                cloudflareApi?: string;
+                webhookUrl?: string;
+                /** @description An http or socks5 URL the requests go through */
+                proxy?: string;
+                /** @description How long the current entry must fail before the name moves */
+                afterSeconds: number;
+                /** @description How long a preferred entry must work before the name moves back */
+                backSeconds: number;
+                /** @description In order of preference */
+                entries: {
+                    peerId: string;
+                    address: string;
+                    /** @description A TCP port that must answer at the address; 0 for none */
+                    checkPort: number;
+                }[];
+            }[];
         };
         Error: {
             /** @example invalid_credentials */
@@ -2566,6 +2831,12 @@ export interface components {
         Steering: {
             ports: components["schemas"]["PortRule"][];
             splitRouting?: components["schemas"]["SplitRouting"];
+            /** @description Connections and UDP flows one user address may have open; 0 = unlimited. Kept when omitted */
+            maxConnsPerIp?: number;
+            /** @description Servers ("host:port") behind a target port on this node, by port. Kept when omitted */
+            targets?: {
+                [key: string]: string[];
+            };
             /** @description Ports not listed here are never touched by Marmot */
             readonly bypassNote?: string;
             warnings?: components["schemas"]["ApplyWarnings"];
@@ -2841,6 +3112,17 @@ export interface components {
             targetActiveLanes?: number;
             warmStandbyLanes?: number;
             maxTotalLanes?: number;
+            /** @description How long an exit may be silent before its open streams move to a backup exit. */
+            failoverAfterSeconds?: number;
+            /** @description How long a failed exit must stay healthy before it leads again; doubles when it keeps failing. */
+            failbackAfterSeconds?: number;
+            /** @description Sustained packet loss that counts as a failing exit; 100 turns this off. */
+            failoverLossPercent?: number;
+            /**
+             * @description When used quota starts again at zero, server time; empty means never. Weeks begin on Saturday.
+             * @enum {string}
+             */
+            quotaReset?: "" | "daily" | "weekly" | "monthly";
             allowAmbiguousRetry?: boolean;
             standbyLanes: number;
             bytesUsed: number;
@@ -2873,6 +3155,17 @@ export interface components {
             targetActiveLanes?: number;
             warmStandbyLanes?: number;
             maxTotalLanes?: number;
+            /** @description How long an exit may be silent before its open streams move to a backup exit. */
+            failoverAfterSeconds?: number;
+            /** @description How long a failed exit must stay healthy before it leads again; doubles when it keeps failing. */
+            failbackAfterSeconds?: number;
+            /** @description Sustained packet loss that counts as a failing exit; 100 turns this off. */
+            failoverLossPercent?: number;
+            /**
+             * @description When used quota starts again at zero, server time; empty means never. Weeks begin on Saturday.
+             * @enum {string}
+             */
+            quotaReset?: "" | "daily" | "weekly" | "monthly";
             allowAmbiguousRetry?: boolean;
             quotaBytes?: number;
             rateBps?: number;
@@ -2945,6 +3238,15 @@ export interface components {
         };
         /** @description Version conflict or duplicate */
         Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description The peer or an outside service failed */
+        BadGateway: {
             headers: {
                 [name: string]: unknown;
             };

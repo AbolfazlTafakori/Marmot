@@ -83,6 +83,8 @@ type Node struct {
 	hystMu          sync.Mutex
 	hysteresis      map[routeScope]*scheduler.HysteresisSelector
 	reconnectBudget *dialBudget
+	guardMu         sync.Mutex // guards guards
+	guards          map[memberKey]*exitGuard
 
 	ctx    context.Context // cancelled by Stop; parent of stream serving
 	cancel context.CancelFunc
@@ -93,6 +95,7 @@ type Node struct {
 	totalsMu sync.Mutex
 	closed   map[core.NodeID]byteTotals
 
+	speedTests   atomic.Int32  // speed tests served now
 	transit      atomic.Int64  // relayed paths passing through this node now
 	transitBytes atomic.Uint64 // bytes of ended relayed paths
 
@@ -117,6 +120,7 @@ func New(cfg *config.Config, identity *crypto.Identity, opts Options) (*Node, er
 		exitDestinations: opts.exitDestinations, picker: scheduler.New(),
 		svcHealth:       scheduler.NewServiceHealthTracker(scheduler.ServiceHealthConfig{}),
 		hysteresis:      map[routeScope]*scheduler.HysteresisSelector{},
+		guards:          map[memberKey]*exitGuard{},
 		reconnectBudget: &dialBudget{limit: DialCapacity()},
 		closed:          map[core.NodeID]byteTotals{}}, nil
 }
@@ -176,7 +180,7 @@ func (n *Node) Start() error {
 		cancel()
 		return err
 	}
-	st, err := steering.New(steering.Config{Opener: n, UDPIdleTimeout: cfg.Session.UDPIdleTimeout.D(),
+	st, err := steering.New(steering.Config{Opener: n, MaxPerClient: cfg.Steering.MaxConnsPerIP, UDPIdleTimeout: cfg.Session.UDPIdleTimeout.D(),
 		Logger: n.log.With("component", "steering")})
 	if err != nil {
 		cancel()
@@ -200,8 +204,9 @@ func (n *Node) Start() error {
 	if err := n.applyTunnels(nil, cfg); err != nil {
 		errs = append(errs, err)
 	}
-	n.wg.Add(1)
+	n.wg.Add(2)
 	go n.controlLoop(ctx)
+	go n.guardLoop(ctx)
 	n.mu.RLock()
 	rules := n.activeSteeringRulesLocked(cfg)
 	n.mu.RUnlock()
@@ -321,6 +326,10 @@ func (n *Node) serveSession(s session.PeerSession) {
 				defer n.admission.RUnlock()
 				if h.Path {
 					n.servePath(ctx, s, st, h)
+					return
+				}
+				if isSpeedTest(h) {
+					n.serveSpeedTest(ctx, n.wrapScopedStream(st, s.TunnelID(), s.Peer()))
 					return
 				}
 				if n.tunnelOverQuota(s.TunnelID(), s.Peer()) {

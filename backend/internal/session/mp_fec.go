@@ -92,7 +92,10 @@ func (s *MPSession) buildRepairLocked(p *mpPath, now time.Time, dst []byte) (fra
 	body = append(body, it.parity...)
 	sp := s.newSentLocked()
 	sp.pn, sp.at, sp.size = pn, now, len(body)
-	sp.delivered, sp.deliveredAt = p.delivered, p.deliveredAt
+	if p.pace {
+		p.tokens -= float64(len(body)) // it takes its place on the wire
+	}
+	p.stampSend(sp, now)
 	p.track(sp)
 	return frame.TypeRepair, body, true
 }

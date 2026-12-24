@@ -59,6 +59,19 @@ describe('tunnelFormMapper (R10)', () => {
     expect(buildTunnelPatch(draft, { ...draft, rateBps: 0 })).toEqual({ rateBps: 0 });
     expect(validateTunnelDraft({ ...draft, maxTotalLanes: 3 })).not.toHaveLength(0);
   });
+  it('sends only the changed failover setting and rejects impossible ones', () => {
+    const initial = draftFromTunnel({ ...sampleTunnel, failoverAfterSeconds: 4 });
+    expect(initial).toMatchObject({ failoverAfterSeconds: 4, failbackAfterSeconds: 10 });
+    expect(buildTunnelPatch(initial, { ...initial, failoverAfterSeconds: 3 })).toEqual({
+      failoverAfterSeconds: 3,
+    });
+    expect(validateTunnelDraft({ ...initial, failoverLossPercent: 0 })).not.toHaveLength(0);
+  });
+  it('sends a changed quota period, also when it is turned off', () => {
+    const initial = draftFromTunnel({ ...sampleTunnel, quotaReset: 'monthly' });
+    expect(initial.quotaReset).toBe('monthly');
+    expect(buildTunnelPatch(initial, { ...initial, quotaReset: '' })).toEqual({ quotaReset: '' });
+  });
   it('rename-only change emits ONLY name and omits quotaBytes/rateBps/lanes', () => {
     const initial = draftFromTunnel(sampleTunnel);
     const draft: TunnelEditDraft = { ...initial, name: 'تانل ویرایش‌شده' };

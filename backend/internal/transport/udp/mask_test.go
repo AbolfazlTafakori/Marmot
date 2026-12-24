@@ -19,11 +19,11 @@ func TestMaskerRoundtrip(t *testing.T) {
 		payload := bytes.Repeat([]byte{0xAB}, size)
 		var buf1, buf2, plain [maxDatagram]byte
 
-		pkt1, err := m.seal(buf1[:0], payload)
+		pkt1, err := m.seal(buf1[:0], payload, nil)
 		if err != nil {
 			t.Fatalf("seal(%d): %v", size, err)
 		}
-		pkt2, err := m.seal(buf2[:0], payload)
+		pkt2, err := m.seal(buf2[:0], payload, nil)
 		if err != nil {
 			t.Fatalf("seal2(%d): %v", size, err)
 		}
@@ -47,7 +47,7 @@ func TestMaskerRoundtrip(t *testing.T) {
 	other, _ := newMasker("other-secret", 32)
 	var sbuf, obuf [maxDatagram]byte
 	orig := []byte{kindHandshake, 0, 1, 2, 3}
-	pkt, _ := m.seal(sbuf[:0], orig)
+	pkt, _ := m.seal(sbuf[:0], orig, nil)
 	if got, ok := other.open(obuf[:0], pkt); ok && bytes.Equal(got, orig) {
 		t.Fatal("wrong key recovered original payload")
 	}
@@ -130,12 +130,49 @@ func BenchmarkMaskSealOpen(b *testing.B) {
 	var sealed, plain [maxDatagram]byte
 	b.ReportAllocs()
 	for b.Loop() {
-		pkt, err := m.seal(sealed[:0], payload)
+		pkt, err := m.seal(sealed[:0], payload, nil)
 		if err != nil {
 			b.Fatal(err)
 		}
 		if _, ok := m.open(plain[:0], pkt); !ok {
 			b.Fatal("open failed")
+		}
+	}
+}
+
+func TestLooks(t *testing.T) {
+	for _, name := range Looks() {
+		m, err := maskerFromOptions(map[string]any{"mask": "secret", "look": name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m.head > maxLook {
+			t.Fatalf("%s: header of %d", name, m.head)
+		}
+		st := newLookState()
+		for n := 1; n <= m.maxPayload(); n += 13 {
+			in := bytes.Repeat([]byte{7}, n)
+			pkt, err := m.seal(nil, in, st)
+			if err != nil {
+				t.Fatalf("%s: %d bytes: %v", name, n, err)
+			}
+			if len(pkt) > maxDatagram || m.look.align > 0 && len(pkt)%m.look.align != 0 {
+				t.Fatalf("%s: datagram of %d", name, len(pkt))
+			}
+			if out, ok := m.open(nil, pkt); !ok || !bytes.Equal(out, in) {
+				t.Fatalf("%s: %d bytes did not come back", name, n)
+			}
+		}
+		plain, _ := maskerFromOptions(map[string]any{"mask": "secret"})
+		bare, _ := plain.seal(nil, []byte("x"), nil)
+		bare[0] = 0xFF
+		if _, ok := m.open(nil, bare); ok {
+			t.Fatalf("%s: accepted a datagram without the header", name)
+		}
+	}
+	for _, bad := range []map[string]any{{"look": "srtp"}, {"mask": "s", "look": "fax"}} {
+		if _, err := maskerFromOptions(bad); err == nil {
+			t.Errorf("accepted %v", bad)
 		}
 	}
 }

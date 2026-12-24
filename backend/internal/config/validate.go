@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"marmot/internal/core"
 	"marmot/internal/serviceprofile"
@@ -68,6 +71,12 @@ func (c *Config) validateSteering(is *issues) map[uint16]bool {
 		is.warnf("steering", "no ports are tunneled; the node will only relay")
 	}
 	validateProtocols(is, "steering.protocols", s.Protocols)
+
+	if s.MaxConnsPerIP < 0 {
+		is.errf("steering.max_conns_per_ip", "must be non-negative")
+	} else if s.MaxConnsPerIP > 0 && s.MaxConnsPerIP < 32 {
+		is.warnf("steering.max_conns_per_ip", "%d is low: one browser opens dozens of connections, and mobile users share addresses", s.MaxConnsPerIP)
+	}
 
 	for k, target := range s.PortMap {
 		path := "steering.port_map." + k
@@ -146,6 +155,29 @@ func (c *Config) validatePanel(is *issues) {
 	if !validHost(p.TargetHost) {
 		is.errf("panel_integration.target_host", "invalid host %q", p.TargetHost)
 	}
+	for k, targets := range p.Targets {
+		path := "panel_integration.targets." + k
+		if port, err := strconv.ParseUint(k, 10, 16); err != nil || port == 0 {
+			is.errf(path, "the key must be a target port")
+		}
+		if len(targets) == 0 || len(targets) > 32 {
+			is.errf(path, "needs 1 to 32 servers")
+		}
+		for i, t := range targets {
+			host, ps, err := net.SplitHostPort(t)
+			port, perr := strconv.ParseUint(ps, 10, 16)
+			switch {
+			case err != nil || perr != nil || port == 0 || !validHost(host):
+				is.errf(path, "invalid host:port %q", t)
+			case slices.Contains(targets[:i], t):
+				is.errf(path, "%q listed twice", t)
+			case slices.Contains(c.Steering.ProtectedPorts, uint16(port)):
+				is.errf(path, "port %d is protected (SSH or management)", port)
+			}
+		}
+	}
+	c.validateAlerts(is)
+	c.validateEntryFailover(is)
 	if c.SOCKS5.Enabled {
 		ap, err := netip.ParseAddrPort(c.SOCKS5.Listen)
 		switch {
@@ -566,9 +598,142 @@ func validateWireOptions(is *issues, path, name string, opts map[string]any) {
 			}
 		}
 	}
+	if v, ok := opts["ignore_ping"]; ok {
+		if _, valid := v.(bool); !valid || name != "icmp" || !strings.HasPrefix(path, "transport_listen[") {
+			is.errf(path+".options.ignore_ping", "requires a boolean on an icmp listener")
+		}
+	}
+	if v, ok := opts["domain"]; ok {
+		if s, _ := v.(string); name != "dns" || !validZone(s) {
+			is.errf(path+".options.domain", "requires a domain name on dns")
+		}
+	}
+	if v, ok := opts["look"]; ok {
+		s, _ := v.(string)
+		if mask, _ := opts["mask"].(string); name != "udp" || mask == "" || !oneOf(s, UDPLooks...) {
+			is.errf(path+".options.look", "requires udp with a mask, and one of %s", strings.Join(UDPLooks, ", "))
+		}
+	}
+	if v, ok := opts["frag_sni"]; ok {
+		if _, valid := v.(bool); !valid || !oneOf(name, "tls", "ws", "grpc", "cover") {
+			is.errf(path+".options.frag_sni", "requires a boolean on tls, ws, grpc or cover")
+		}
+	}
 	if v, ok := opts["kcp_fec"]; ok {
 		if _, valid := v.(bool); !valid || name != "kcp" {
 			is.errf(path+".options.kcp_fec", "requires a boolean on kcp")
 		}
 	}
+}
+
+// UDPLooks are the protocols the udp transport can look like.
+var UDPLooks = []string{"srtp", "dtls", "wireguard", "turn", "quic", "openvpn", "gtpu"}
+
+// validZone reports whether s fits in the queries of the dns transport.
+func validZone(s string) bool {
+	if s == "" || len(s) > 200 {
+		return false
+	}
+	for _, label := range strings.Split(s, ".") {
+		if label == "" || len(label) > 63 || strings.Trim(strings.ToLower(label), "abcdefghijklmnopqrstuvwxyz0123456789-_") != "" {
+			return false
+		}
+	}
+	return true
+}
+
+func (c *Config) validateEntryFailover(is *issues) {
+	peers, names := map[string]bool{}, map[string]bool{}
+	for i := range c.Peers {
+		peers[c.Peers[i].ID] = true
+	}
+	for i := range c.EntryFailover {
+		f := &c.EntryFailover[i]
+		at := fmt.Sprintf("entry_failover[%d]", i)
+		if !validDNSName(f.Name) {
+			is.errf(at+".name", "must be a full DNS name")
+		}
+		if names[strings.ToLower(f.Name)] {
+			is.errf(at+".name", "duplicate name")
+		}
+		names[strings.ToLower(f.Name)] = true
+		if (f.CloudflareZone == "") != (f.CloudflareTokenFile == "") {
+			is.errf(at, "cloudflare_zone and cloudflare_token_file go together")
+		}
+		if f.CloudflareTokenFile == "" && f.WebhookURL == "" {
+			is.errf(at, "needs Cloudflare or a webhook")
+		}
+		for _, u := range []struct {
+			field, raw string
+			schemes    []string
+		}{{"cloudflare_api", f.CloudflareAPI, []string{"https", "http"}}, {"webhook_url", f.WebhookURL, []string{"https", "http"}}, {"proxy", f.Proxy, []string{"http", "socks5"}}} {
+			if p, err := url.Parse(u.raw); u.raw != "" && (err != nil || p.Host == "" || !oneOf(p.Scheme, u.schemes...)) {
+				is.errf(at+"."+u.field, "must be a URL with scheme %s", strings.Join(u.schemes, " or "))
+			}
+		}
+		for field, d := range map[string]time.Duration{"after": f.After.D(), "back": f.Back.D()} {
+			if d < time.Second || d > 24*time.Hour {
+				is.errf(at+"."+field, "must be 1s..24h")
+			}
+		}
+		if len(f.Entries) < 2 {
+			is.errf(at+".entries", "needs at least two entries")
+		}
+		seen, v6 := map[netip.Addr]bool{}, false
+		for j := range f.Entries {
+			e := &f.Entries[j]
+			ep := fmt.Sprintf("%s.entries[%d]", at, j)
+			if !peers[e.PeerID] {
+				is.errf(ep+".peer_id", "unknown peer %q", e.PeerID)
+			}
+			a, err := netip.ParseAddr(e.Address)
+			if err != nil || a.Zone() != "" || !a.IsGlobalUnicast() {
+				is.errf(ep+".address", "must be a public IP address")
+				continue
+			}
+			if seen[a] {
+				is.errf(ep+".address", "duplicate address")
+			}
+			seen[a] = true
+			if j == 0 {
+				v6 = a.Is6()
+			} else if a.Is6() != v6 {
+				is.errf(ep+".address", "all entries must be IPv4, or all IPv6")
+			}
+		}
+	}
+}
+
+func validDNSName(s string) bool {
+	if len(s) > 253 || !strings.Contains(s, ".") {
+		return false
+	}
+	for l := range strings.SplitSeq(s, ".") {
+		if l == "" || len(l) > 63 || l[0] == '-' || l[len(l)-1] == '-' ||
+			strings.Trim(strings.ToLower(l), "abcdefghijklmnopqrstuvwxyz0123456789-_") != "" {
+			return false
+		}
+	}
+	return true
+}
+
+func (c *Config) validateAlerts(is *issues) {
+	a := &c.Alerts
+	if (a.TelegramTokenFile == "") != (a.TelegramChatID == 0) {
+		is.errf("alerts", "telegram_token_file and telegram_chat_id go together")
+	}
+	if a.After < 0 {
+		is.errf("alerts.after", "must be non-negative")
+	}
+	check := func(field, raw string, schemes ...string) {
+		if raw == "" {
+			return
+		}
+		if u, err := url.Parse(raw); err != nil || u.Host == "" || !oneOf(u.Scheme, schemes...) {
+			is.errf("alerts."+field, "must be a URL with scheme %s", strings.Join(schemes, " or "))
+		}
+	}
+	check("telegram_api", a.TelegramAPI, "https")
+	check("webhook_url", a.WebhookURL, "https", "http")
+	check("proxy", a.Proxy, "http", "https", "socks5")
 }

@@ -390,6 +390,89 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DoctorReport' }
         '400': { $ref: '#/components/responses/BadRequest' }
+  /node/speedtest:
+    post:
+      tags: [node]
+      summary: Measure the speed and ping of the link to a peer, inside the tunnel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [peer]
+              properties:
+                peer: { type: string }
+                seconds: { type: integer, minimum: 1, maximum: 15, description: Of each direction. Default 5 }
+                streams: { type: integer, minimum: 1, maximum: 16, description: Default 4 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SpeedResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+
+  /alerts:
+    get:
+      tags: [config]
+      summary: Where notices about links that go down are sent
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Alerts' }
+    put:
+      tags: [config]
+      summary: Change where notices are sent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Alerts' }
+      responses:
+        '200':
+          description: Applied
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Alerts' }
+        '422': { $ref: '#/components/responses/InvalidConfig' }
+  /alerts/test:
+    post:
+      tags: [config]
+      summary: Send a test message with the saved settings
+      responses:
+        '204': { description: Sent }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+  /entry-failover:
+    get:
+      tags: [config]
+      summary: DNS names kept on a working entry server
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EntryFailover' }
+    put:
+      tags: [config]
+      summary: Replace the DNS names and their entry servers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EntryFailover' }
+      responses:
+        '200':
+          description: Applied
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EntryFailover' }
+        '422': { $ref: '#/components/responses/InvalidConfig' }
 
   /config:
     get:
@@ -1006,6 +1089,9 @@ components:
     Conflict:
       description: Version conflict or duplicate
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    BadGateway:
+      description: The peer or an outside service failed
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     InvalidConfig:
       description: Configuration rejected; running config unchanged
       content: { application/json: { schema: { $ref: '#/components/schemas/ValidationResult' } } }
@@ -1047,6 +1133,7 @@ components:
             keepalive: { type: integer, minimum: 0, maximum: 65535 }
             tlsCrypt: { type: boolean }
             psk: { type: boolean }
+            obfuscation: { type: string, maxLength: 64 }
             greKey: { type: integer, minimum: 0, maximum: 4294967295 }
             kernelPort: { type: integer, minimum: 0, maximum: 65535 }
     ManagedUnit:
@@ -1094,6 +1181,61 @@ components:
         results:
           type: array
           items: { $ref: '#/components/schemas/DoctorResult' }
+
+    SpeedResult:
+      type: object
+      required: [downBps, upBps, idlePingMs, loadPingMs, streams, durationSec]
+      properties:
+        downBps: { type: integer, description: Bits per second from the peer }
+        upBps: { type: integer, description: Bits per second to the peer }
+        idlePingMs: { type: number }
+        loadPingMs: { type: number, description: While the test was loading the link }
+        streams: { type: integer }
+        durationSec: { type: number }
+
+    Alerts:
+      type: object
+      required: [telegramTokenSet, telegramChatId, telegramCommands, afterSeconds]
+      properties:
+        telegramToken: { type: string, writeOnly: true, description: Omit to keep the saved token }
+        telegramTokenSet: { type: boolean }
+        telegramChatId: { type: integer, format: int64, description: 0 turns Telegram off }
+        telegramApi: { type: string, description: Replaces https://api.telegram.org }
+        telegramCommands: { type: boolean, description: Answer /status in the chat }
+        webhookUrl: { type: string }
+        proxy: { type: string, description: An http or socks5 URL the requests go through }
+        afterSeconds: { type: integer, minimum: 0, maximum: 86400, description: How long a peer must be down first }
+
+    EntryFailover:
+      type: object
+      required: [records]
+      properties:
+        records:
+          type: array
+          items:
+            type: object
+            required: [name, cloudflareTokenSet, afterSeconds, backSeconds, entries]
+            properties:
+              name: { type: string, description: The DNS name users connect to }
+              cloudflareZone: { type: string, description: Zone ID; omit to turn Cloudflare off }
+              cloudflareToken: { type: string, writeOnly: true, description: Omit to keep the saved token }
+              cloudflareTokenSet: { type: boolean }
+              cloudflareApi: { type: string, description: Replaces https://api.cloudflare.com/client/v4 }
+              webhookUrl: { type: string }
+              proxy: { type: string, description: An http or socks5 URL the requests go through }
+              afterSeconds: { type: integer, minimum: 1, maximum: 86400, description: How long the current entry must fail before the name moves }
+              backSeconds: { type: integer, minimum: 1, maximum: 86400, description: How long a preferred entry must work before the name moves back }
+              entries:
+                type: array
+                minItems: 2
+                description: In order of preference
+                items:
+                  type: object
+                  required: [peerId, address, checkPort]
+                  properties:
+                    peerId: { type: string }
+                    address: { type: string }
+                    checkPort: { type: integer, minimum: 0, maximum: 65535, description: A TCP port that must answer at the address; 0 for none }
 
     Error:
       type: object
@@ -1331,6 +1473,18 @@ components:
           type: array
           items: { $ref: '#/components/schemas/PortRule' }
         splitRouting: { $ref: '#/components/schemas/SplitRouting' }
+        maxConnsPerIp:
+          type: integer
+          minimum: 0
+          description: Connections and UDP flows one user address may have open; 0 = unlimited. Kept when omitted
+        targets:
+          type: object
+          description: Servers ("host:port") behind a target port on this node, by port. Kept when omitted
+          additionalProperties:
+            type: array
+            minItems: 1
+            maxItems: 32
+            items: { type: string }
         bypassNote:
           type: string
           readOnly: true
@@ -1647,6 +1801,10 @@ components:
         targetActiveLanes: { type: integer }
         warmStandbyLanes: { type: integer }
         maxTotalLanes: { type: integer }
+        failoverAfterSeconds: { type: integer, minimum: 1, maximum: 3600, description: "How long an exit may be silent before its open streams move to a backup exit." }
+        failbackAfterSeconds: { type: integer, minimum: 1, maximum: 3600, description: "How long a failed exit must stay healthy before it leads again; doubles when it keeps failing." }
+        failoverLossPercent: { type: integer, minimum: 1, maximum: 100, description: "Sustained packet loss that counts as a failing exit; 100 turns this off." }
+        quotaReset: { type: string, enum: ["", daily, weekly, monthly], description: "When used quota starts again at zero, server time; empty means never. Weeks begin on Saturday." }
         allowAmbiguousRetry: { type: boolean }
         standbyLanes: { type: integer }
         bytesUsed: { type: integer }
@@ -1675,6 +1833,10 @@ components:
         targetActiveLanes: { type: integer, minimum: 1 }
         warmStandbyLanes: { type: integer, minimum: 0 }
         maxTotalLanes: { type: integer, minimum: 0 }
+        failoverAfterSeconds: { type: integer, minimum: 1, maximum: 3600, description: "How long an exit may be silent before its open streams move to a backup exit." }
+        failbackAfterSeconds: { type: integer, minimum: 1, maximum: 3600, description: "How long a failed exit must stay healthy before it leads again; doubles when it keeps failing." }
+        failoverLossPercent: { type: integer, minimum: 1, maximum: 100, description: "Sustained packet loss that counts as a failing exit; 100 turns this off." }
+        quotaReset: { type: string, enum: ["", daily, weekly, monthly], description: "When used quota starts again at zero, server time; empty means never. Weeks begin on Saturday." }
         allowAmbiguousRetry: { type: boolean }
         quotaBytes: { type: integer, minimum: 0 }
         rateBps: { type: integer, minimum: 0 }

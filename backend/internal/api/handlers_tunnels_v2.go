@@ -55,6 +55,9 @@ type tunnelView struct {
 	TargetActiveLanes   int                 `json:"targetActiveLanes"`
 	WarmStandbyLanes    int                 `json:"warmStandbyLanes"`
 	MaxTotalLanes       int                 `json:"maxTotalLanes"`
+	FailoverAfterSec    int                 `json:"failoverAfterSeconds"`
+	FailbackAfterSec    int                 `json:"failbackAfterSeconds"`
+	FailoverLoss        int                 `json:"failoverLossPercent"`
 	AllowAmbiguousRetry bool                `json:"allowAmbiguousRetry"`
 	ID                  string              `json:"id"`
 	Name                string              `json:"name"`
@@ -70,6 +73,7 @@ type tunnelView struct {
 	StandbyLanes        int                 `json:"standbyLanes"`
 	BytesUsed           uint64              `json:"bytesUsed"`
 	QuotaBytes          uint64              `json:"quotaBytes"`
+	QuotaReset          string              `json:"quotaReset"`
 	QuotaExceeded       bool                `json:"quotaExceeded"`
 	LastError           string              `json:"lastError,omitempty"`
 	UpdatedAt           string              `json:"updatedAt"`
@@ -106,8 +110,12 @@ type tunnelCreateReq struct {
 	TargetActiveLanes   int                `json:"targetActiveLanes"`
 	WarmStandbyLanes    int                `json:"warmStandbyLanes"`
 	MaxTotalLanes       int                `json:"maxTotalLanes"`
+	FailoverAfterSec    int                `json:"failoverAfterSeconds"`
+	FailbackAfterSec    int                `json:"failbackAfterSeconds"`
+	FailoverLoss        int                `json:"failoverLossPercent"`
 	AllowAmbiguousRetry bool               `json:"allowAmbiguousRetry"`
 	QuotaBytes          int64              `json:"quotaBytes"`
+	QuotaReset          string             `json:"quotaReset"`
 	RateBps             int64              `json:"rateBps"`
 	Members             []tunnelMemberReq  `json:"members"`
 	Services            []tunnelServiceReq `json:"services"`
@@ -125,8 +133,12 @@ type tunnelUpdateReq struct {
 	TargetActiveLanes   *int                `json:"targetActiveLanes"`
 	WarmStandbyLanes    *int                `json:"warmStandbyLanes"`
 	MaxTotalLanes       *int                `json:"maxTotalLanes"`
+	FailoverAfterSec    *int                `json:"failoverAfterSeconds"`
+	FailbackAfterSec    *int                `json:"failbackAfterSeconds"`
+	FailoverLoss        *int                `json:"failoverLossPercent"`
 	AllowAmbiguousRetry *bool               `json:"allowAmbiguousRetry"`
 	QuotaBytes          *int64              `json:"quotaBytes"`
+	QuotaReset          *string             `json:"quotaReset"`
 	RateBps             *int64              `json:"rateBps"`
 	Members             *[]tunnelMemberReq  `json:"members"`
 	Services            *[]tunnelServiceReq `json:"services"`
@@ -201,6 +213,9 @@ func toTunnelView(t *node.TunnelStatus) tunnelView {
 		TargetActiveLanes:   t.Policy.TargetActiveLanes,
 		WarmStandbyLanes:    t.Policy.WarmStandbyLanes,
 		MaxTotalLanes:       t.Policy.MaxTotalLanes,
+		FailoverAfterSec:    int(t.Policy.FailoverAfter.D() / time.Second),
+		FailbackAfterSec:    int(t.Policy.FailbackAfter.D() / time.Second),
+		FailoverLoss:        t.Policy.FailoverLoss,
 		AllowAmbiguousRetry: t.Policy.AllowAmbiguousRetry,
 		Generation:          t.Generation,
 		ReadyMembers:        t.ReadyMembers,
@@ -209,6 +224,7 @@ func toTunnelView(t *node.TunnelStatus) tunnelView {
 		StandbyLanes:        t.StandbyLanes,
 		BytesUsed:           t.BytesUsed,
 		QuotaBytes:          t.QuotaBytes,
+		QuotaReset:          t.Policy.QuotaReset,
 		QuotaExceeded:       t.QuotaExceeded,
 		LastError:           t.LastError,
 		UpdatedAt:           t.UpdatedAt.UTC().Format(time.RFC3339),
@@ -233,6 +249,11 @@ func (s *Server) handleTunnelsList(w http.ResponseWriter, _ *http.Request, _ *au
 	writeJSON(w, http.StatusOK, map[string]any{"tunnels": views, "version": version})
 }
 
+// seconds bounds n first: a huge value must fail validation, not wrap.
+func seconds(n int) config.Duration {
+	return config.Duration(time.Duration(min(max(n, -1), 1<<30)) * time.Second)
+}
+
 func (s *Server) handleTunnelCreate(w http.ResponseWriter, r *http.Request, a *authCtx) {
 	var req tunnelCreateReq
 	if !decodeJSON(w, r, &req) {
@@ -252,8 +273,12 @@ func (s *Server) handleTunnelCreate(w http.ResponseWriter, r *http.Request, a *a
 			TargetActiveLanes:   req.TargetActiveLanes,
 			WarmStandbyLanes:    req.WarmStandbyLanes,
 			MaxTotalLanes:       req.MaxTotalLanes,
+			FailoverAfter:       seconds(req.FailoverAfterSec),
+			FailbackAfter:       seconds(req.FailbackAfterSec),
+			FailoverLoss:        req.FailoverLoss,
 			AllowAmbiguousRetry: req.AllowAmbiguousRetry,
 			Quota:               config.ByteSize(req.QuotaBytes),
+			QuotaReset:          req.QuotaReset,
 			RateBps:             config.ByteSize(req.RateBps),
 		},
 	}
@@ -447,8 +472,20 @@ func (s *Server) handleTunnelUpdate(w http.ResponseWriter, r *http.Request, a *a
 		if req.MaxTotalLanes != nil {
 			cur.Policy.MaxTotalLanes = *req.MaxTotalLanes
 		}
+		if req.FailoverAfterSec != nil {
+			cur.Policy.FailoverAfter = seconds(*req.FailoverAfterSec)
+		}
+		if req.FailbackAfterSec != nil {
+			cur.Policy.FailbackAfter = seconds(*req.FailbackAfterSec)
+		}
+		if req.FailoverLoss != nil {
+			cur.Policy.FailoverLoss = *req.FailoverLoss
+		}
 		if req.AllowAmbiguousRetry != nil {
 			cur.Policy.AllowAmbiguousRetry = *req.AllowAmbiguousRetry
+		}
+		if req.QuotaReset != nil {
+			cur.Policy.QuotaReset = *req.QuotaReset
 		}
 		if req.QuotaBytes != nil {
 			cur.Policy.Quota = config.ByteSize(*req.QuotaBytes)

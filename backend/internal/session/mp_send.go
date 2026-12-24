@@ -11,8 +11,9 @@ import (
 // path they leave in one write. Only packets ready now are batched, so
 // batching adds no delay.
 const (
-	maxBatch      = 4
-	maxBatchBytes = 48 << 10
+	maxBatch      = 8
+	maxDgramBatch = 32 // on a path that sends datagrams in batches
+	maxBatchBytes = 112 << 10
 )
 
 // writeLoop is the only goroutine that writes to p (the v1 invariant:
@@ -21,16 +22,24 @@ const (
 func (s *MPSession) writeLoop(p *mpPath) {
 	defer s.wg.Done()
 	var (
-		bufs   [maxBatch][]byte
-		types  [maxBatch]frame.Type
-		bodies [maxBatch][]byte
-		wire   []byte
+		batch  = maxBatch
+		bufs   [maxDgramBatch][]byte
+		types  [maxDgramBatch]frame.Type
+		bodies [maxDgramBatch][]byte
+		head   int // room before each body
 	)
-	for i := range bufs {
-		bufs[i] = make([]byte, 0, p.maxBody)
+	if dc, ok := p.conn.(*frame.DatagramConn); ok && dc.Batches() {
+		batch = maxDgramBatch
+	}
+	stream, _ := p.conn.(*frame.Conn)
+	tail := 0
+	if stream != nil {
+		head, tail = frame.RecordHead, frame.RecordTail
+	}
+	for i := range batch {
+		bufs[i] = make([]byte, head+p.maxBody+tail)
 	}
 	p.fbuf = make([]byte, 0, p.maxBody)
-	stream, _ := p.conn.(*frame.Conn)
 	t := time.NewTimer(time.Hour)
 	defer t.Stop()
 	for {
@@ -72,16 +81,24 @@ func (s *MPSession) writeLoop(p *mpPath) {
 		}
 		n, size := 0, 0
 		p.paceRefill(now)
-		for n < maxBatch && size < maxBatchBytes && p.paceReady() {
-			typ, body, ok := s.buildLocked(p, now, bufs[n][:0])
+		for n < batch && size < maxBatchBytes {
+			typ, body, ok := s.buildLocked(p, now, bufs[n][head:head:head+p.maxBody])
 			if !ok {
+				if p.hasRoom() && p.paceReady() {
+					p.markIdle()
+				}
 				break
 			}
-			types[n], bodies[n], bufs[n] = typ, body, body[:0]
-			size += len(body)
-			if p.pace {
-				p.tokens -= float64(len(body))
+			types[n], bodies[n] = typ, body
+			if stream != nil {
+				// buildLocked keeps to the room it is given; if it ever
+				// had to move, bring the packet back.
+				bodies[n] = bufs[n][:head+len(body)]
+				if &body[0] != &bufs[n][head] {
+					copy(bodies[n][head:], body)
+				}
 			}
+			size += len(body)
 			n++
 		}
 		if n > 0 {
@@ -94,7 +111,7 @@ func (s *MPSession) writeLoop(p *mpPath) {
 				runtime.Gosched()
 			}
 			var err error
-			if wire, err = writeBatch(p.conn, stream, wire, types[:n], bodies[:n]); err != nil {
+			if err = writeBatch(p.conn, stream, types[:n], bodies[:n]); err != nil {
 				s.pathFailed(p, err)
 				return
 			}
@@ -120,24 +137,21 @@ func (s *MPSession) writeLoop(p *mpPath) {
 }
 
 // writeBatch sends packets built by one writer pass: in a single write on
-// a stream path, one datagram each otherwise. It returns wire for reuse.
-func writeBatch(conn recordConn, stream *frame.Conn, wire []byte, types []frame.Type, bodies [][]byte) ([]byte, error) {
-	if stream == nil {
-		for i := range types {
-			if err := conn.WriteRecord(types[i], bodies[i], 0); err != nil {
-				return wire, err
-			}
-		}
-		return wire, nil
+// a stream path, where bodies have room for the record around them; one
+// datagram each otherwise, batched if the transport can.
+func writeBatch(conn recordConn, stream *frame.Conn, types []frame.Type, bodies [][]byte) error {
+	if stream != nil {
+		return stream.WriteRecords(types, bodies)
 	}
-	wire = wire[:0]
+	if dc, ok := conn.(*frame.DatagramConn); ok && len(types) > 1 && dc.Batches() {
+		return dc.WriteRecords(types, bodies)
+	}
 	for i := range types {
-		var err error
-		if wire, err = stream.AppendRecord(wire, types[i], bodies[i], 0); err != nil {
-			return wire, err
+		if err := conn.WriteRecord(types[i], bodies[i], 0); err != nil {
+			return err
 		}
 	}
-	return wire, stream.WriteRaw(wire)
+	return nil
 }
 
 // closePath ends p when the session closes: CLOSE to the peer if asked,
@@ -321,25 +335,35 @@ func (s *MPSession) nextDeadlineLocked(p *mpPath, now time.Time) time.Time {
 
 // buildLocked assembles the next packet for p into dst, if there is
 // anything to send, and records it as sent.
+//
+// Pacing holds back data only. ACKs and probes always leave: an ACK that
+// waited for the budget of a lane that sends little would stall the peer.
 func (s *MPSession) buildLocked(p *mpPath, now time.Time, dst []byte) (frame.Type, []byte, bool) {
-	if len(p.repairQ) > 0 && !p.suspect {
+	paced := p.paceReady()
+	ackDue := p.ackNow || (p.ackPending > 0 && !now.Before(p.ackDue))
+	keepalive := p.elicitCount == 0 && !now.Before(s.keepaliveAtLocked(p))
+	if !paced && !ackDue && !p.needProbe && !keepalive {
+		return 0, nil, false
+	}
+	if paced && len(p.repairQ) > 0 && !p.suspect {
 		return s.buildRepairLocked(p, now, dst)
 	}
 	fecSource := p.datagram && s.fecEnc.Enabled() && p.maxBody > fecReserve+64
-	limit := p.maxBody - 8
+	// Frames go straight behind the packet header. A FEC source needs them
+	// apart: its symbol is made of them.
+	pn := p.nextPN
+	limit := p.maxBody
+	frames := frame.AppendPacketHeader(dst, pn)
 	if fecSource {
-		limit = p.maxBody - fecReserve
+		limit, frames = p.maxBody-fecReserve, p.fbuf[:0]
 	}
-
-	frames := p.fbuf[:0]
-	ackDue := p.ackNow || (p.ackPending > 0 && !now.Before(p.ackDue))
 	withAck := p.ackStale
 	if withAck {
 		frames = s.appendAckLocked(frames, p, now)
 	}
 	sp := s.newSentLocked()
 	fr := sp.frames[:0]
-	if s.carriesLocked(p) {
+	if paced && s.carriesLocked(p) {
 		frames, fr = s.appendCtrlLocked(frames, fr, limit)
 		frames, fr = s.appendRetxLocked(p, frames, fr, limit)
 		frames, fr = s.appendDupLocked(p, frames, fr, limit, now)
@@ -358,7 +382,6 @@ func (s *MPSession) buildLocked(p *mpPath, now time.Time, dst []byte) (frame.Typ
 		}
 	}
 	eliciting := len(fr) > 0
-	keepalive := p.elicitCount == 0 && !now.Before(s.keepaliveAtLocked(p))
 	if !eliciting && (p.needProbe || keepalive) {
 		frames = frame.AppendPing(frames)
 		eliciting = true
@@ -370,27 +393,30 @@ func (s *MPSession) buildLocked(p *mpPath, now time.Time, dst []byte) (frame.Typ
 	}
 	if withAck {
 		p.ackPending, p.ackNow, p.ackDue, p.ackStale = 0, false, time.Time{}, false
+		p.ackSentAt = now
 	}
 	if eliciting {
 		p.needProbe = false
 	}
-	pn := p.nextPN
 	p.nextPN++
-	typ := frame.TypePacket
-	var body []byte
+	typ, body := frame.TypePacket, frames
 	if fecSource && eliciting {
 		s.fecSym = frame.AppendFECSymbol(s.fecSym[:0], p.id, pn, frames)
 		group, ix := s.fecEnc.Add(s.fecSym)
-		body = frame.FECSource{PN: pn, Group: group, Index: ix}.Append(dst)
+		body = append(frame.FECSource{PN: pn, Group: group, Index: ix}.Append(dst), frames...)
 		typ = frame.TypePacketFEC
-	} else {
-		body = frame.AppendPacketHeader(dst, pn)
+	} else if fecSource {
+		body = append(frame.AppendPacketHeader(dst, pn), frames...)
 	}
-	body = append(body, frames...)
-	p.fbuf = frames[:0]
+	if fecSource {
+		p.fbuf = frames[:0]
+	}
 
+	if p.pace && eliciting {
+		p.tokens -= float64(len(body))
+	}
 	sp.pn, sp.at, sp.size, sp.ackEliciting, sp.frames = pn, now, len(body), eliciting, fr
-	sp.delivered, sp.deliveredAt = p.delivered, p.deliveredAt
+	p.stampSend(sp, now)
 	p.track(sp)
 	if typ == frame.TypePacketFEC {
 		s.afterFECSourceLocked(p)

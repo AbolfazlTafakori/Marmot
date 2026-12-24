@@ -58,7 +58,7 @@ func randBytes() []byte { b := make([]byte, 32); _, _ = rand.Read(b); return b }
 func credentials(mode string) (files, files, error) {
 	a, b := files{}, files{}
 	switch mode {
-	case "shabdiz-tcp", "shabdiz-udp", "awg":
+	case "shabdiz-tcp", "shabdiz-udp", "awg", "wireguard":
 		first, err := ecdh.X25519().GenerateKey(rand.Reader)
 		if err != nil {
 			return nil, nil, err
@@ -70,7 +70,7 @@ func credentials(mode string) (files, files, error) {
 		enc := func(data []byte) []byte { return []byte(base64.StdEncoding.EncodeToString(data)) }
 		a["private.key"], a["peer.pub"] = enc(first.Bytes()), enc(second.PublicKey().Bytes())
 		b["private.key"], b["peer.pub"] = enc(second.Bytes()), enc(first.PublicKey().Bytes())
-		if mode != "awg" {
+		if mode != "awg" && mode != "wireguard" {
 			a["token"] = enc(randBytes())
 			b["token"] = a["token"]
 		}

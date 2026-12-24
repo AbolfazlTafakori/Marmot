@@ -18,6 +18,7 @@ type Decoder struct {
 	Now func() time.Time // nil = time.Now
 
 	groups     map[uint32]*group
+	oldest     uint32 // no group before this one is kept or taken
 	lastExpire time.Time
 }
 
@@ -51,8 +52,23 @@ func (d *Decoder) group(id uint32) *group {
 	d.expire(now)
 	g := d.groups[id]
 	if g == nil {
-		if len(d.groups) >= maxGroups {
-			return nil
+		// A fast path fills the table within a round trip. The newest groups
+		// are the ones that can still be completed in time to matter.
+		if len(d.groups) == 0 {
+			d.oldest = id
+		} else if int32(id-d.oldest) < 0 { //nolint:gosec // group numbers wrap
+			if len(d.groups) >= maxGroups {
+				return nil
+			}
+			d.oldest = id
+		}
+		if gap := id - d.oldest; gap >= 2*maxGroups {
+			clear(d.groups)
+			d.oldest = id
+		}
+		for len(d.groups) >= maxGroups {
+			delete(d.groups, d.oldest)
+			d.oldest++
 		}
 		g = &group{created: now}
 		d.groups[id] = g
@@ -139,7 +155,7 @@ func (g *group) try() []Recovered {
 		}
 	}
 	if missing == 0 {
-		g.done = true
+		g.done, g.shards = true, [MaxData + MaxParity][]byte{} // free the copies
 		return nil
 	}
 	if g.count < g.k {
@@ -167,5 +183,6 @@ func (g *group) try() []Recovered {
 			out = append(out, Recovered{Index: uint8(i), Symbol: shards[i]})
 		}
 	}
+	g.shards = [MaxData + MaxParity][]byte{}
 	return out
 }

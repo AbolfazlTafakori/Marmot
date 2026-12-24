@@ -104,6 +104,11 @@ func steeringFrom(c *config.Config, livePorts []steering.PortStatus) steeringVie
 			DirectCIDRs:       c.SOCKS5.DirectCIDRs,
 		},
 	}
+	limit, targets := c.Steering.MaxConnsPerIP, c.PanelIntegration.Targets
+	if targets == nil {
+		targets = map[string][]string{}
+	}
+	v.MaxConnsPerIP, v.Targets = &limit, &targets
 	for _, pr := range c.Steering.PortRules() {
 		pv := portRuleView{
 			Port:       int(pr.Port),
@@ -136,6 +141,12 @@ func (s *Server) handleSteeringPut(w http.ResponseWriter, r *http.Request, a *au
 	loaded, warnings, err := s.mutateConfig(func(c *config.Config) error {
 		if err := applySteering(c, req.Ports); err != nil {
 			return err
+		}
+		if req.MaxConnsPerIP != nil {
+			c.Steering.MaxConnsPerIP = *req.MaxConnsPerIP
+		}
+		if req.Targets != nil {
+			c.PanelIntegration.Targets = *req.Targets
 		}
 		if req.SplitRouting != nil {
 			c.SOCKS5.SplitDNSListen = req.SplitRouting.SplitDNSListen

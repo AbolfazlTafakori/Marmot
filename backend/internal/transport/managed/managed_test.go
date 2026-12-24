@@ -13,6 +13,7 @@ func TestManagedLinkBindings(t *testing.T) {
 	for _, tc := range []struct{ family, mode string }{
 		{"awg", "awg"}, {"openvpn", "openvpn-tcp"}, {"openvpn", "openvpn-udp"}, {"tun", "direct-tls"}, {"tun", "direct-masque"}, {"tun", "tun"}, {"kernel", "fou-gre"},
 		{"kernel", "ipip"}, {"kernel", "gue-ipip"}, {"kernel", "gre"}, {"kernel", "xgre"}, {"kernel", "ip6gre"}, {"kernel", "sit"},
+		{"awg", "wireguard"}, {"kernel", "vxlan"}, {"kernel", "geneve"}, {"kernel", "l2tpv3"}, {"kernel", "gretap"}, {"kernel", "erspan"},
 	} {
 		t.Run(tc.mode, func(t *testing.T) {
 			unit := "marmot-" + tc.family + "@test"
@@ -26,7 +27,9 @@ func TestManagedLinkBindings(t *testing.T) {
 				switch tc.mode {
 				case "gue-ipip", "fou-gre":
 					p.KernelPort = 41005
-				case "xgre":
+				case "vxlan", "geneve", "l2tpv3":
+					p.KernelPort, p.GREKey = 41005, 1
+				case "xgre", "erspan":
 					p.GREKey = 1
 				case "ip6gre":
 					p.Addr = "2001:db8::1"

@@ -74,16 +74,16 @@ func TestHandshakeAndTransport(t *testing.T) {
 	if err != nil || r2.err != nil || cp2.Binding == cp.Binding {
 		t.Fatalf("a second handshake must have its own binding: %v %v", err, r2.err)
 	}
-	ct, err := cp.Send.Encrypt(nil, nil, []byte("ping"))
+	ct, err := cp.Send.Seal(nil, []byte("ping"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	pt, err := r.acc.Ciphers.Recv.Decrypt(nil, nil, ct)
+	pt, err := r.acc.Ciphers.Recv.Open(nil, ct)
 	if err != nil || string(pt) != "ping" {
 		t.Fatalf("decrypt: %q %v", pt, err)
 	}
-	ct, _ = r.acc.Ciphers.Send.Encrypt(nil, nil, []byte("pong"))
-	if pt, err := cp.Recv.Decrypt(nil, nil, ct); err != nil || string(pt) != "pong" {
+	ct, _ = r.acc.Ciphers.Send.Seal(nil, []byte("pong"))
+	if pt, err := cp.Recv.Open(nil, ct); err != nil || string(pt) != "pong" {
 		t.Fatalf("decrypt reverse: %q %v", pt, err)
 	}
 }

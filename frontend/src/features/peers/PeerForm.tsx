@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { RAW_CARRIERS } from '@/shared/carrierLabel';
 import type { Schemas } from '@/shared/api/client';
 import { usePanelText } from '@/shared/i18n/panelText';
 import { useI18n } from '@/shared/i18n/useI18n';
@@ -36,6 +37,11 @@ const transports = [
   'quic',
   'quicv2',
   'udp',
+  'faketcp',
+  'icmp',
+  ...RAW_CARRIERS,
+  'dns',
+  'ssh',
   'cover',
 ];
 
@@ -49,6 +55,8 @@ const extraOption: Record<string, string | undefined> = {
   grpc: 'service',
   quic: 'alpn',
   quicv2: 'alpn',
+  dns: 'domain',
+  udp: 'look',
 };
 const extraKeys = new Set(Object.values(extraOption));
 
@@ -58,9 +66,13 @@ const extraPlaceholder: Record<string, string | undefined> = {
   grpc: 'marmot.Tunnel',
   quic: 'h3',
   quicv2: 'h3',
+  dns: 'example.com',
+  udp: 'srtp',
 };
 
-const usesTLS = (t: string) => !['tcp', 'udp', 'kcp', 'kcp-fec', 'ws-plain'].includes(t);
+const usesTLS = (t: string) =>
+  !t.startsWith('raw-') &&
+  !['tcp', 'udp', 'kcp', 'kcp-fec', 'ws-plain', 'faketcp', 'icmp', 'dns', 'ssh'].includes(t);
 
 function optionString(e: Endpoint, key: string | undefined): string {
   const v = key ? e.options?.[key] : undefined;

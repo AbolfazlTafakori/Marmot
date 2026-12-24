@@ -14,7 +14,7 @@ const (
 	DefaultStandbyPaths   = 2
 	DefaultRelayMaxHops   = 2
 	DefaultPeerWeight     = 1
-	DefaultFECDataShards  = 4
+	DefaultFECDataShards  = 20 // each parity packet costs 5% of the path
 	DefaultFECMaxParity   = 3
 	DefaultIPv6Active     = 4
 	DefaultSendBuffer     = 4 << 20
@@ -22,6 +22,9 @@ const (
 	DefaultRotateInterval = 10 * time.Minute
 	DefaultResumeTimeout  = 30 * time.Second
 	DefaultProbeInterval  = time.Second
+	DefaultFailoverAfter  = 6 * time.Second
+	DefaultFailbackAfter  = 10 * time.Second
+	DefaultFailoverLoss   = 20 // percent
 	DefaultUDPIdleTimeout = 60 * time.Second
 	DefaultIPv6Epoch      = 5 * time.Minute
 )
@@ -40,6 +43,9 @@ func (c *Config) ApplyDefaults() {
 	}
 	setStr(&c.PanelIntegration.PreserveClientIP, "none")
 	setStr(&c.PanelIntegration.TargetHost, DefaultTargetHost)
+	if c.Alerts.Enabled() && c.Alerts.After == 0 {
+		c.Alerts.After = Duration(30 * time.Second)
+	}
 	setStr(&c.SOCKS5.Listen, DefaultSOCKS5Listen)
 
 	if c.Local.IPv6Rotation.Epoch == 0 {
@@ -53,6 +59,10 @@ func (c *Config) ApplyDefaults() {
 	setDur(&s.RotateInterval, DefaultRotateInterval)
 	setInt(&s.StandbyPaths, DefaultStandbyPaths)
 	setDur(&s.ResumeTimeout, DefaultResumeTimeout)
+	for i := range c.EntryFailover {
+		setDur(&c.EntryFailover[i].After, 15*time.Second)
+		setDur(&c.EntryFailover[i].Back, 2*time.Minute)
+	}
 	setSize(&s.SendBuffer, DefaultSendBuffer)
 	setDur(&s.ProbeInterval, DefaultProbeInterval)
 	setDur(&s.UDPIdleTimeout, DefaultUDPIdleTimeout)

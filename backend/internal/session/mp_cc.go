@@ -116,8 +116,11 @@ func (p *mpPath) lossDelay() time.Duration {
 // delivery rate (ADR-0013 §6).
 func (p *mpPath) onDelivered(sp *sentPacket, now time.Time) {
 	p.delivered += int64(sp.size)
+	p.epoch.acked++
 	p.deliveredAt = now
-	if dt := now.Sub(sp.deliveredAt); dt > 0 {
+	if p.pace {
+		p.sampleRate(sp, now)
+	} else if dt := now.Sub(sp.deliveredAt); dt > 0 {
 		rate := float64(p.delivered-sp.delivered) / dt.Seconds()
 		p.rates[p.rateIdx%len(p.rates)] = rateSample{at: now, rate: rate}
 		p.rateIdx++
@@ -126,6 +129,9 @@ func (p *mpPath) onDelivered(sp *sentPacket, now time.Time) {
 }
 
 func (p *mpPath) maxRate(now time.Time) float64 {
+	if p.pace {
+		return p.pacer.rate()
+	}
 	best := 0.0
 	for _, r := range p.rates {
 		if !r.at.IsZero() && now.Sub(r.at) < rateWindow {
@@ -158,36 +164,41 @@ func (p *mpPath) updateCwnd(now time.Time, delivered int) {
 	if rate == 0 || !p.hasRTT {
 		return
 	}
-	bdp := rate * max(p.minRTT, time.Millisecond).Seconds()
+	bdp := rate * max(p.baseRTT(), time.Millisecond).Seconds()
 	floor := p.windowFloor()
+	switch {
+	case p.pace:
+		w := int(math.Min(2*bdp*p.lossFactor+float64(floor), maxCwnd))
+		p.cwnd = p.yield(w, p.cwnd, delivered, bdp)
+	case p.tcp.count != nil && p.tcp.lossy:
+		// Keep the kernel busy while the peer waits for a retransmission.
+		w := min(1.5*rate*p.srtt.Seconds(), 3*rate*p.minRTT.Seconds()) + 2*float64(floor)
+		p.cwnd = min(int(math.Min(w, maxCwnd)), p.cwnd+delivered)
+	case p.tcp.count != nil:
+		w := int(math.Min(2*bdp+float64(floor), maxCwnd))
+		p.cwnd = p.yield(w, p.cwnd, delivered, bdp)
+	default:
+		p.cwnd = p.nestedCwnd(bdp, floor, delivered)
+	}
+}
+
+// nestedCwnd is the window over a carrier that queues behind our back.
+func (p *mpPath) nestedCwnd(bdp float64, floor, delivered int) int {
 	gain := 2.0
 	if p.quicDatagrams() {
 		gain = 1 // allow the measured pipe plus one queue margin
 	}
-	w := gain*bdp*p.lossFactor + float64(floor)
-	target := int(math.Min(math.Max(w, float64(floor)), maxCwnd))
+	target := int(math.Min(gain*bdp*p.lossFactor+float64(floor), maxCwnd))
 	// Compressed ACKs after a scheduler pause can inflate maxRate for a
 	// full rate window. Grow by at most one delivered byte per ACKed byte.
 	// Drain queues when RTT increases far beyond the propagation delay.
-	if (!p.datagram || p.quicDatagrams()) && p.cwnd > 0 {
+	if p.cwnd > 0 {
 		target = min(target, p.cwnd+delivered)
 		if p.minRTT > 0 && p.latestRTT > max(4*p.minRTT, p.minRTT+2*maxAckDelay) {
 			target = min(target, max(floor, p.cwnd-delivered))
 		}
 	}
-	p.cwnd = target
-}
-
-// onCongestion answers a loss that FEC did not repair: datagram paths cut
-// their window once per round trip. Stream paths lose packets only when
-// they die, and their transport already reacts to congestion.
-func (p *mpPath) onCongestion(pn uint64, now time.Time) {
-	if !p.datagram || pn < p.recoveryPN {
-		return
-	}
-	p.recoveryPN = p.nextPN
-	p.lossFactor = max(p.lossFactor*0.7, lossFactorMin)
-	p.updateCwnd(now, 0)
+	return target
 }
 
 // sampleLoss updates the smoothed loss rate; called once a second.
@@ -199,33 +210,8 @@ func (p *mpPath) sampleLoss() {
 	}
 	sample := float64(lost) / float64(sent)
 	p.lossEWMA = 0.75*p.lossEWMA + 0.25*sample
-	if lost == 0 && p.lossFactor < 1 {
-		p.lossFactor = min(1, p.lossFactor*1.1)
+	if !p.epoch.cut && p.lossFactor < 1 {
+		p.lossFactor = min(1, p.lossFactor*1.25)
 	}
-}
-
-// paceBurst is how many full packets a paced path may send back to back.
-const paceBurst = 10
-
-// paceRefill adds the budget earned since the last refill: 1.25 × window
-// per smoothed RTT (ADR-0016 §5).
-func (p *mpPath) paceRefill(now time.Time) {
-	if !p.pace {
-		return
-	}
-	rate := 1.25 * float64(p.cwnd) / max(p.rtt(), time.Millisecond).Seconds()
-	p.tokens = math.Min(p.tokens+rate*now.Sub(p.paceAt).Seconds(), float64(paceBurst*p.maxBody))
-	p.paceAt = now
-}
-
-// paceReady reports whether a full packet may leave now.
-func (p *mpPath) paceReady() bool { return !p.pace || p.tokens >= float64(p.maxBody) }
-
-// paceWait is how long until a full packet may leave.
-func (p *mpPath) paceWait() time.Duration {
-	if p.paceReady() {
-		return 0
-	}
-	rate := 1.25 * float64(p.cwnd) / max(p.rtt(), time.Millisecond).Seconds()
-	return time.Duration((float64(p.maxBody) - p.tokens) / rate * float64(time.Second))
+	p.epoch.cut = false
 }

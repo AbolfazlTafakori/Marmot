@@ -35,6 +35,7 @@ func (s *MPSession) housekeeping(interval time.Duration) {
 		var dead []*mpPath
 		for _, p := range s.paths {
 			s.onTimersLocked(p, now)
+			p.tcp.update(now)
 			if s.watchdogExpiredLocked(p, now, gap) {
 				dead = append(dead, p)
 			}

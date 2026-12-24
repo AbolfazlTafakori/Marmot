@@ -387,5 +387,6 @@ func cloneConfig(src *Config) *Config {
 	cp.Peers = slices.Clone(src.Peers)
 	cp.TransportListen = slices.Clone(src.TransportListen)
 	cp.Tunnels = slices.Clone(src.Tunnels)
+	cp.EntryFailover = slices.Clone(src.EntryFailover)
 	return &cp
 }

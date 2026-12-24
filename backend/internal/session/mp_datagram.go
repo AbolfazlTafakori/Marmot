@@ -55,6 +55,26 @@ func ReadDatagram(st io.Reader, buf []byte) (int, error) {
 	return frame.ReadDatagram(st, buf)
 }
 
+// datagramSource hands out received datagrams without a caller buffer.
+type datagramSource interface {
+	NextDatagram() ([]byte, error)
+}
+
+// NextDatagram returns the next UDP payload of st, whichever way it came.
+// The caller owns it. A waiting flow holds no buffer: a node has tens of
+// thousands of them, and each may receive up to frame.MaxDatagram bytes.
+func NextDatagram(st io.Reader) ([]byte, error) {
+	if ds, ok := st.(datagramSource); ok {
+		return ds.NextDatagram()
+	}
+	if _, ok := st.(DatagramStream); ok {
+		buf := make([]byte, frame.MaxDatagram)
+		n, err := ReadDatagram(st, buf)
+		return buf[:n], err
+	}
+	return frame.ReadOwnedDatagram(st)
+}
+
 // datagramStream is a stream that can carry unreliable datagrams.
 type datagramStream interface {
 	writeDatagram(scratch, payload []byte) error
@@ -183,29 +203,37 @@ func (st *mpStream) writeDatagram(scratch, payload []byte) error {
 }
 
 func (st *mpStream) readDatagram(buf []byte) (int, error) {
-	s := st.s
-	if !s.datagramsOK() {
+	if !st.s.datagramsOK() {
 		return frame.ReadDatagram(st, buf)
+	}
+	d, err := st.NextDatagram()
+	return copy(buf, d), err
+}
+
+// NextDatagram implements datagramSource.
+func (st *mpStream) NextDatagram() ([]byte, error) {
+	if !st.s.datagramsOK() {
+		return frame.ReadOwnedDatagram(st)
 	}
 	st.dg.init()
 	st.dg.pumpOnce.Do(func() { go st.pumpStreamDatagrams() })
 	select {
 	case d := <-st.dg.in:
-		return copy(buf, d), nil
+		return d, nil
 	default:
 	}
 	select {
 	case d := <-st.dg.in:
-		return copy(buf, d), nil
+		return d, nil
 	case <-st.dg.pumpDone:
 		select {
 		case d := <-st.dg.in: // drain what arrived before the end
-			return copy(buf, d), nil
+			return d, nil
 		default:
 		}
-		return 0, st.dg.pumpErr
+		return nil, st.dg.pumpErr
 	case <-st.rdl.wait():
-		return 0, os.ErrDeadlineExceeded
+		return nil, os.ErrDeadlineExceeded
 	}
 }
 
@@ -260,7 +288,7 @@ func (s *MPSession) appendDatagramsLocked(b []byte, fr []sentFrame, limit int) (
 	// Reserve stream capacity after the first eligible datagram. Even a
 	// maximum-size datagram must be able to progress under constant TCP load.
 	softLimit := limit
-	if len(s.openQ)+len(s.sendQ)+len(s.vipQ) > 0 {
+	if len(s.openQ)+len(s.sendQ)+len(s.sustainedQ)+len(s.vipQ) > 0 {
 		softLimit -= max(0, limit-len(b)) / 4
 	}
 	sent := false
@@ -332,6 +360,14 @@ func (s *openedStream) writeDatagram(scratch, payload []byte) error {
 		return ds.writeDatagram(scratch, payload)
 	}
 	return frame.WriteDatagram(s.st, scratch, payload)
+}
+
+// NextDatagram implements datagramSource.
+func (s *openedStream) NextDatagram() ([]byte, error) {
+	if err := s.readReply(); err != nil {
+		return nil, err
+	}
+	return NextDatagram(s.st)
 }
 
 func (s *openedStream) readDatagram(buf []byte) (int, error) {

@@ -2,7 +2,6 @@ package node
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -45,8 +44,7 @@ func (n *Node) bindCredit(q *core.QuotaCounter, scope ...string) *core.QuotaCoun
 	if r.store == nil || q == nil {
 		return q
 	}
-	keyBytes, _ := json.Marshal(append([]string{fmt.Sprintf("%x", n.identity.PublicKey())}, scope...))
-	key := string(keyBytes)
+	key := n.creditKey(scope...)
 	if prev := r.live[key]; prev != nil {
 		prev.SetLimit(q.Limit())
 		return prev

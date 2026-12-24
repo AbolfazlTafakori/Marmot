@@ -9,17 +9,34 @@ import (
 	"marmot/internal/crypto"
 	"marmot/internal/serviceprofile"
 	_ "marmot/internal/transport/cover"
+	_ "marmot/internal/transport/dns"
 	_ "marmot/internal/transport/grpc"
 	_ "marmot/internal/transport/https"
 	_ "marmot/internal/transport/kcp"
 	_ "marmot/internal/transport/managed"
 	_ "marmot/internal/transport/masque"
 	_ "marmot/internal/transport/quic"
+	_ "marmot/internal/transport/ssh"
 	_ "marmot/internal/transport/ws"
+	"marmot/internal/tun"
 )
 
+func v6Only(mode string) bool {
+	return tun.KernelUnderlay(mode, true) && !tun.KernelUnderlay(mode, false)
+}
+
+func kernelNames() []string {
+	var out []string
+	for _, m := range serviceprofile.Modes() {
+		if serviceprofile.FamilyFor(m) == serviceprofile.Kernel {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
 func TestEveryFleetMode(t *testing.T) {
-	if len(Modes()) != 30 {
+	if len(Modes()) != 51 {
 		t.Fatal(Modes())
 	}
 	for _, mode := range Modes() {
@@ -27,7 +44,7 @@ func TestEveryFleetMode(t *testing.T) {
 			p := example()
 			p.Mode = mode
 			p.Exits[1].IP = "198.51.100.2"
-			if mode == "ip6gre" {
+			if v6Only(mode) {
 				for i := range p.Entries {
 					p.Entries[i].IP = fmt.Sprintf("2001:db8:1::%d", i+1)
 					p.Exits[i].IP = fmt.Sprintf("2001:db8:2::%d", i+1)

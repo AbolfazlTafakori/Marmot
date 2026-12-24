@@ -35,6 +35,7 @@ func kernelRunner(name string, p serviceprofile.Profile) (runner, error) {
 }
 
 func runProfile(ctx context.Context, name string, p serviceprofile.Profile, ready func()) error {
+	p = ResolveMTU(ctx, name, p)
 	switch serviceprofile.Owner(name) {
 	case serviceprofile.OpenVPN:
 		args, err := serviceprofile.VPNCommand(p, serviceprofile.Credentials(name))
@@ -70,7 +71,7 @@ func runProfile(ctx context.Context, name string, p serviceprofile.Profile, read
 }
 
 func runAWG(ctx context.Context, name string, p serviceprofile.Profile, ready func()) error {
-	d, err := OpenAWG(name, p)
+	d, err := OpenVPNLink(name, p)
 	if err != nil {
 		return err
 	}

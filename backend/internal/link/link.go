@@ -22,6 +22,8 @@ import (
 	"marmot/internal/config"
 	"marmot/internal/core"
 	"marmot/internal/serviceprofile"
+	"marmot/internal/transport/rawip"
+	"marmot/internal/transport/udp"
 )
 
 const (
@@ -134,8 +136,11 @@ func BuildTunnelAt(cfg *config.Config, localPub ed25519.PublicKey, sign func([]b
 			if !hasTransportListener(cfg, c) {
 				return "", fmt.Errorf("configure a %s listener with a local certificate first", c)
 			}
-		case "ws", "ws-plain", "kcp", "kcp-fec", "quic", "quicv2", "tcp", "udp", "tls", "cover", "grpc":
+		case "ws", "ws-plain", "kcp", "kcp-fec", "quic", "quicv2", "tcp", "udp", "tls", "cover", "grpc", "faketcp", "icmp", "dns", "ssh":
 		default:
+			if rawip.Is(c) || udpLook(c) != "" {
+				continue
+			}
 			return "", fmt.Errorf("unknown carrier %q", c)
 		}
 	}
@@ -528,7 +533,18 @@ func listenerMode(name string, opts map[string]any) string {
 	if name == "kcp" && opts["kcp_fec"] == true {
 		return "kcp-fec"
 	}
+	if l, _ := opts["look"].(string); name == "udp" && l != "" {
+		return "udp-" + l
+	}
 	return name
+}
+
+// udpLook returns the look of a carrier such as udp-srtp, "" for others.
+func udpLook(carrier string) string {
+	if l, ok := strings.CutPrefix(carrier, "udp-"); ok && slices.Contains(udp.Looks(), l) {
+		return l
+	}
+	return ""
 }
 func toListenerSpecs(tls []config.TransportListen) []ListenerSpec {
 	out := make([]ListenerSpec, 0, len(tls))
@@ -652,10 +668,25 @@ func ensureListeners(cfg *config.Config, carriers []string, maskSecret string, u
 			continue
 		}
 		var tl config.TransportListen
+		if strings.HasPrefix(tr, "raw-") {
+			// The port is only a label, but both ends need the same one.
+			tl = config.TransportListen{Transport: tr, Port: freeSinglePort(used, 43000), Options: map[string]any{"mask": maskSecret}}
+		}
+		if l := udpLook(tr); l != "" {
+			tl = config.TransportListen{Transport: "udp", Port: freeSinglePort(used, 41000), Options: map[string]any{"mask": maskSecret, "pad_max": 32, "look": l}}
+		}
 		switch tr {
 		case "udp":
 			p := freeSinglePort(used, 41000)
 			tl = config.TransportListen{Transport: "udp", Port: p, Options: map[string]any{"mask": maskSecret, "pad_max": 32}}
+		case "faketcp":
+			tl = config.TransportListen{Transport: tr, Port: freeSinglePort(used, 8443), Options: map[string]any{"mask": maskSecret}}
+		case "icmp":
+			tl = config.TransportListen{Transport: tr, Port: freeSinglePort(used, 43000), Options: map[string]any{"mask": maskSecret}}
+		case "dns":
+			tl = config.TransportListen{Transport: tr, Port: freeSinglePort(used, 53), Options: map[string]any{"mask": maskSecret, "pad_max": 0}}
+		case "ssh":
+			tl = config.TransportListen{Transport: tr, Port: freeSinglePort(used, 2222)}
 		case "kcp", "kcp-fec":
 			tl = config.TransportListen{Transport: "kcp", Port: freeSinglePort(used, 42000)}
 			if tr == "kcp-fec" {
@@ -698,7 +729,7 @@ func endpointsFromListeners(listeners []config.TransportListen, dir string) []co
 			ep.PortRange = tl.PortRange
 		}
 		opts := map[string]any{}
-		for _, k := range []string{"sni", "path", "service", "tls", "alpn", "mask", "pad_max", "kcp_fec"} {
+		for _, k := range []string{"sni", "path", "service", "tls", "alpn", "mask", "pad_max", "look", "kcp_fec", "domain"} {
 			if v, ok := tl.Options[k]; ok {
 				opts[k] = v
 			}
@@ -706,6 +737,9 @@ func endpointsFromListeners(listeners []config.TransportListen, dir string) []co
 		if tl.Transport == "tls" || tl.Transport == "ws" || tl.Transport == "grpc" {
 			opts["fingerprint"] = "chrome"
 			opts["frag_bytes"] = 24
+			if opts["sni"] != nil {
+				opts["frag_sni"] = true
+			}
 		}
 		if len(opts) > 0 {
 			ep.Options = opts

@@ -41,6 +41,9 @@ func (s *MPSession) attachPath(conn transport.Conn, keys crypto.CipherPair, meta
 	if _, unpaced := conn.(transport.Unpaced); unpaced && datagram {
 		p.pace, p.tokens, p.paceAt = true, float64(paceBurst*maxBody), time.Now()
 	}
+	if !datagram {
+		p.tcp.count = transport.NewTCPCounter(conn)
+	}
 	// Avoid blocking ACKs behind a full initial window on nested transports.
 	if !datagram || p.quicDatagrams() {
 		p.cwnd = p.windowFloor()
@@ -304,6 +307,9 @@ func (s *MPSession) pathFailed(p *mpPath, cause error) {
 		}
 	}
 	p.dead = true
+	if p.lastRecv.After(s.lastHeard) {
+		s.lastHeard = p.lastRecv
+	}
 	wasFirst := len(s.order) > 0 && s.order[0] == p
 	delete(s.paths, p.id)
 	for _, sp := range p.sent {

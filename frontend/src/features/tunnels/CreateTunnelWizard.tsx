@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
+import { RAW_CARRIERS, UDP_LOOKS } from '@/shared/carrierLabel';
 import { api, call, type Schemas } from '@/shared/api/client';
 import { statusKey } from '@/shared/hooks/useLiveEvents';
 import { usePanelText } from '@/shared/i18n/panelText';
@@ -29,6 +30,7 @@ interface PortDraft {
 
 const ALL_CARRIERS = [
   'udp',
+  ...UDP_LOOKS.map((l) => `udp-${l}` as const),
   'tls',
   'quic',
   'quicv2',
@@ -41,6 +43,11 @@ const ALL_CARRIERS = [
   'grpc',
   'cover',
   'tcp',
+  'faketcp',
+  'icmp',
+  ...RAW_CARRIERS,
+  'dns',
+  'ssh',
 ] as const;
 
 export function CreateTunnelWizard({

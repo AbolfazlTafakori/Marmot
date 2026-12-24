@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,7 +20,7 @@ import (
 	"marmot/internal/session"
 	"marmot/internal/transport"
 	_ "marmot/internal/transport/tls"
-	_ "marmot/internal/transport/udp"
+	"marmot/internal/transport/udp"
 )
 
 func assertNoSeedInURI(t *testing.T, uri string) {
@@ -395,6 +396,14 @@ func countErrors(issues []config.Issue) int {
 func TestCarrierModesAndLocalCertificates(t *testing.T) {
 	cfg := &config.Config{}
 	modes := []string{"kcp", "kcp-fec", "ws", "ws-plain", "quic", "quicv2"}
+	for _, l := range udp.Looks() {
+		modes = append(modes, "udp-"+l)
+	}
+	for _, name := range transport.Names() {
+		if strings.HasPrefix(name, "raw-") {
+			modes = append(modes, name)
+		}
+	}
 	for range 2 {
 		ls := ensureListeners(cfg, modes, "", collectUsedPorts(cfg, nil))
 		if len(cfg.TransportListen) != len(modes) {
@@ -407,6 +416,9 @@ func TestCarrierModesAndLocalCertificates(t *testing.T) {
 			}
 			seen[ls[i].Port] = true
 		}
+	}
+	if !slices.Equal(udp.Looks(), config.UDPLooks) {
+		t.Fatalf("validation knows %v, the transport %v", config.UDPLooks, udp.Looks())
 	}
 	opts := map[string]any{"cert_file": "local", "key_file": "private", "ca_pem": "trust", "path": "/m"}
 	specs := toListenerSpecs([]config.TransportListen{{Transport: "https", Options: opts}})

@@ -15,7 +15,7 @@ func TestMembershipLayoutAllModes(t *testing.T) {
 			p := example()
 			p.Mode = mode
 			p.Exits[1].IP = "198.51.100.2"
-			if mode == "ip6gre" {
+			if v6Only(mode) {
 				p.Exits[0].IP, p.Exits[1].IP = "2001:db8:1::1", "2001:db8:1::2"
 				p.Entries[0].IP, p.Entries[1].IP = "2001:db8:2::1", "2001:db8:2::2"
 			}

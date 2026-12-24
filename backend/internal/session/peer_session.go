@@ -99,7 +99,11 @@ func newStreamRecordConn(conn transport.Conn, keys crypto.CipherPair) *frame.Con
 // the largest record body it carries.
 func newPathConn(conn transport.Conn, keys crypto.CipherPair) (recordConn, bool, int) {
 	if d, ok := datagramPath(conn); ok {
-		dc := frame.NewDatagramConn(datagramIO{d: d, conn: conn}, keys, d.MaxDatagramSize())
+		var pio frame.PacketIO = datagramIO{d: d, conn: conn}
+		if b, ok := conn.(transport.DatagramBatcher); ok {
+			pio = batchedIO{datagramIO{d: d, conn: conn}, b}
+		}
+		dc := frame.NewDatagramConn(pio, keys, d.MaxDatagramSize())
 		maxBody := dc.MaxBody()
 		return dc, true, maxBody
 	}
@@ -122,4 +126,20 @@ func (a datagramIO) ReadPacket(b []byte) (int, error) {
 	return copy(b, p), nil
 }
 
+// Queued implements transport.Queuer. Without knowledge it says none.
+func (a datagramIO) Queued() int {
+	if q, ok := a.d.(transport.Queuer); ok {
+		return q.Queued()
+	}
+	return 0
+}
+
 func (a datagramIO) Close() error { return a.conn.Close() }
+
+// batchedIO is datagramIO over a transport that sends batches.
+type batchedIO struct {
+	datagramIO
+	b transport.DatagramBatcher
+}
+
+func (a batchedIO) WritePackets(pkts [][]byte) error { return a.b.SendDatagrams(pkts) }

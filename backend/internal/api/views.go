@@ -110,8 +110,11 @@ type splitRoutingView struct {
 type steeringView struct {
 	Ports        []portRuleView    `json:"ports"`
 	SplitRouting *splitRoutingView `json:"splitRouting,omitempty"`
-	BypassNote   string            `json:"bypassNote,omitempty"`
-	Warnings     []string          `json:"warnings,omitempty"`
+	// Left as they are when a request omits them.
+	MaxConnsPerIP *int                 `json:"maxConnsPerIp,omitempty"`
+	Targets       *map[string][]string `json:"targets,omitempty"`
+	BypassNote    string               `json:"bypassNote,omitempty"`
+	Warnings      []string             `json:"warnings,omitempty"`
 }
 
 type portRuleView struct {

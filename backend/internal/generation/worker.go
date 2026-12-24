@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"marmot/internal/core"
-	"marmot/internal/frame"
 	"marmot/internal/node"
 	"marmot/internal/session"
 	"marmot/internal/steering"
@@ -212,11 +211,16 @@ func forward(parent context.Context, n steering.Opener, routes *routeTable, op b
 func pumpDatagrams(src, dst session.Stream) {
 	defer func() { _ = src.Close() }()
 	defer func() { _ = dst.Close() }()
-	buf := make([]byte, frame.MaxDatagram)
-	scratch := make([]byte, 2+frame.MaxDatagram)
+	var scratch []byte
 	for {
-		n, err := session.ReadDatagram(src, buf)
-		if err != nil || session.WriteDatagram(dst, scratch, buf[:n]) != nil {
+		d, err := session.NextDatagram(src)
+		if err != nil {
+			return
+		}
+		if cap(scratch) < 2+len(d) {
+			scratch = make([]byte, 2+len(d))
+		}
+		if session.WriteDatagram(dst, scratch, d) != nil {
 			return
 		}
 	}

@@ -200,16 +200,18 @@ func (s *MPSession) consumedLocked(st *mpStream, n int, read bool) bool {
 		s.delivered += uint64(n)
 	}
 	wake := false
-	if s.recvMax-s.consumed < sessionWindow/2 {
-		s.recvMax = s.consumed + sessionWindow
+	if s.recvMax-s.consumed < s.rwin.size/2 {
+		s.rwin.size = s.rwin.next(time.Now(), s.windowRTTLocked(), maxSessionWindow)
+		s.recvMax = s.consumed + s.rwin.size
 		if !s.maxDataPend {
 			s.maxDataPend = true
 			s.queueCtrlLocked(ctrlItem{kind: fkMaxData})
 		}
 		wake = true
 	}
-	if read && !st.finKnown && st.recvMax-st.readOff < streamWindow/2 {
-		st.recvMax = st.readOff + streamWindow
+	if read && !st.finKnown && st.recvMax-st.readOff < st.rwin.size/2 {
+		s.growStreamWindowLocked(st, time.Now())
+		st.recvMax = st.readOff + st.rwin.size
 		if !st.maxPending {
 			st.maxPending = true
 			s.queueCtrlLocked(ctrlItem{kind: fkMaxStreamData, sid: st.id})
@@ -296,6 +298,7 @@ func (s *MPSession) freeLocked(st *mpStream) {
 	}
 	s.unlinkLingerLocked(st)
 	st.freed = true
+	s.releaseWindowsLocked(st)
 	delete(s.streams, st.id)
 	if !st.local {
 		s.peerOpen--

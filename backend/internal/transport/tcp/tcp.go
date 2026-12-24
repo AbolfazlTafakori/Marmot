@@ -60,6 +60,7 @@ func DialTCP(ctx context.Context, addr netip.AddrPort, local netip.Addr) (*net.T
 	tc := c.(*net.TCPConn)
 	// Records are already sized; Nagle would only add latency.
 	_ = tc.SetNoDelay(true)
+	TuneLane(tc)
 	return tc, nil
 }
 
@@ -90,7 +91,9 @@ func ListenTCP(ctx context.Context, addr netip.AddrPort) (*net.TCPListener, erro
 	if err != nil {
 		return nil, fmt.Errorf("tcp listen %s: %w", addr, err)
 	}
-	return l.(*net.TCPListener), nil
+	tl := l.(*net.TCPListener)
+	TuneLane(tl)
+	return tl, nil
 }
 
 type listener struct {

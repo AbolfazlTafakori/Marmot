@@ -302,6 +302,27 @@ func (q *QuotaCounter) cover(next, limit uint64) bool {
 	return true
 }
 
+// Reset starts a new accounting period on live traffic. A payload charged at
+// the same moment may count to either period.
+func (q *QuotaCounter) Reset() error {
+	if q == nil {
+		return nil
+	}
+	if j := q.journal; j != nil {
+		j.mu.Lock()
+		defer j.mu.Unlock()
+		if prev := j.covered.Load(); prev != 0 {
+			if err := j.persist(prev, 0); err != nil {
+				return err
+			}
+			j.covered.Store(0)
+		}
+	}
+	q.used.Store(0)
+	q.hitCap.Store(false)
+	return nil
+}
+
 // SettleQuota must run only after all users of the counter have stopped.
 func (q *QuotaCounter) SettleQuota() error {
 	j := q.journal

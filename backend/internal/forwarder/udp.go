@@ -8,8 +8,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"marmot/internal/core"
 	"marmot/internal/frame"
 	"marmot/internal/session"
+	"marmot/internal/udpio"
 )
 
 // serveUDP carries one UDP flow: framed datagrams on the stream, plain
@@ -47,41 +49,71 @@ func (f *Forwarder) pumpUDP(p *Policy, st session.Stream, c net.Conn) {
 	go func() {
 		defer wg.Done()
 		defer stop()
-		buf := make([]byte, frame.MaxDatagram)
 		for {
-			n, err := session.ReadDatagram(st, buf)
+			d, err := session.NextDatagram(st)
 			if err != nil {
 				return
 			}
 			touch()
-			if _, err := c.Write(buf[:n]); err != nil {
+			if _, err := c.Write(d); err != nil {
 				return
 			}
-			f.bytesIn.Add(int64(n))
+			f.bytesIn.Add(int64(len(d)))
 		}
 	}()
 
 	defer wg.Wait()
 	defer stop()
-	// Leave space for the fallback length prefix. Native sends copy
-	// the payload to the session before the next socket read.
-	scratch := make([]byte, 2+frame.MaxDatagram)
-	buf := scratch[2:]
+	// Native sends copy the payload to the session and need no scratch.
+	// Only the framed fallback grows it, to the datagram it carries.
+	var scratch []byte
+	var sendErr error
+	send := func(d []byte) error {
+		touch()
+		if cap(scratch) < 2+len(d) {
+			scratch = make([]byte, 2+max(len(d), core.SmallBufSize-2))
+		}
+		if sendErr = session.WriteDatagram(st, scratch, d); sendErr == nil {
+			f.bytesOut.Add(int64(len(d)))
+		}
+		return sendErr
+	}
+	read, err := datagramReader(c)
+	if err != nil {
+		return
+	}
 	idle := p.UDPIdleTimeout
 	for {
 		_ = c.SetReadDeadline(time.Now().Add(idle))
-		n, err := c.Read(buf)
-		if err != nil {
+		if err := read(send); err != nil {
+			if sendErr != nil {
+				return
+			}
 			var ne net.Error
 			if errors.As(err, &ne) && ne.Timeout() && time.Since(time.Unix(0, last.Load())) < idle {
 				continue // the other direction is still active
 			}
 			return
 		}
-		touch()
-		if err := session.WriteDatagram(st, scratch, buf[:n]); err != nil {
-			return
-		}
-		f.bytesOut.Add(int64(n))
 	}
+}
+
+// datagramReader reads c without holding a buffer between datagrams when
+// it is a plain UDP socket.
+func datagramReader(c net.Conn) (func(func([]byte) error) error, error) {
+	if uc, ok := c.(*net.UDPConn); ok {
+		r, err := udpio.NewConnReader(uc)
+		if err != nil {
+			return nil, err
+		}
+		return r.Read, nil
+	}
+	buf := make([]byte, frame.MaxDatagram)
+	return func(fn func([]byte) error) error {
+		n, err := c.Read(buf)
+		if err != nil {
+			return err
+		}
+		return fn(buf[:n])
+	}, nil
 }

@@ -215,12 +215,15 @@ func (f *udpFlow) run() {
 	}
 	f.a.wg.Add(1)
 	go f.downlink(st)
-	scratch := make([]byte, 2+frame.MaxDatagram)
+	scratch := make([]byte, 2+core.SmallBufSize)
 	for {
 		select {
 		case <-f.done:
 			return
 		case pkt := <-f.queue:
+			if need := 2 + len(*pkt); need > len(scratch) {
+				scratch = make([]byte, need)
+			}
 			err := session.WriteDatagram(st, scratch, *pkt)
 			core.PutBuf(pkt)
 			if err != nil {
@@ -236,10 +239,9 @@ func (f *udpFlow) run() {
 func (f *udpFlow) downlink(st io.Reader) {
 	defer f.a.wg.Done()
 	defer f.close()
-	buf := make([]byte, frame.MaxDatagram)
-	out := make([]byte, 0, 262+frame.MaxDatagram)
+	var out []byte
 	for {
-		n, err := session.ReadDatagram(st, buf)
+		d, err := session.NextDatagram(st)
 		if err != nil {
 			return
 		}
@@ -248,7 +250,7 @@ func (f *udpFlow) downlink(st io.Reader) {
 		if client == nil {
 			continue
 		}
-		out = appendUDP(out[:0], f.dst, buf[:n])
+		out = appendUDP(out[:0], f.dst, d)
 		if _, err := f.a.uc.WriteToUDPAddrPort(out, *client); err != nil {
 			return
 		}

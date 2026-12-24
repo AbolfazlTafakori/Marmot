@@ -13,10 +13,13 @@ import (
 	"time"
 
 	"marmot/internal/transport"
+	_ "marmot/internal/transport/dns"
 	_ "marmot/internal/transport/grpc"
 	_ "marmot/internal/transport/https"
 	_ "marmot/internal/transport/kcp"
 	_ "marmot/internal/transport/quic"
+	_ "marmot/internal/transport/rawip"
+	_ "marmot/internal/transport/ssh"
 	_ "marmot/internal/transport/tcp"
 	_ "marmot/internal/transport/tls"
 	_ "marmot/internal/transport/ws"
@@ -27,7 +30,7 @@ func TestRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	names := transport.Names()
-	if strings.Join(names, ",") != "grpc,http2,https,kcp,quic,quicv2,tcp,tls,ws" {
+	if strings.Join(names, ",") != "dns,faketcp,grpc,http2,https,icmp,kcp,quic,quicv2,raw-6in4,raw-esp,raw-etherip,raw-gre,raw-ipip,raw-l2tp,raw-sctp,ssh,tcp,tls,udp,ws" {
 		t.Fatalf("names = %v", names)
 	}
 	if _, err := transport.Get("carrier-pigeon"); !errors.Is(err, transport.ErrUnknown) {
@@ -40,7 +43,7 @@ func TestRoundTrip(t *testing.T) {
 		name string
 		opts map[string]any
 	}{
-		{"tcp", nil},
+		{"tcp", nil}, {"ssh", nil}, {"ssh", map[string]any{"version": "SSH-2.0-dropbear_2022.83"}},
 		{"kcp", nil}, {"kcp", map[string]any{"kcp_fec": true}},
 		{"tls", map[string]any{"sni": "example.com"}},
 		{"tls", map[string]any{"fingerprint": "firefox"}},

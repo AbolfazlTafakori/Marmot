@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"marmot/internal/serviceprofile"
@@ -66,6 +67,15 @@ func serve(ctx context.Context, p serviceprofile.Profile, id identity, ready fun
 		}
 	}
 	ready()
+	seen := newReplays()
+	if listener != nil {
+		return serveTCP(ctx, listener, func(ch *channel) (*session, error) {
+			ch.seen = seen
+			codec, err := ch.establish(ctx, id, false)
+			return &session{ch: ch, id: id, codec: codec, entry: entry, target: target}, err
+		})
+	}
+	var next *greeting
 	delay := 250 * time.Millisecond
 	for ctx.Err() == nil {
 		var conn net.Conn
@@ -73,11 +83,6 @@ func serve(ctx context.Context, p serviceprofile.Profile, id identity, ready fun
 		case client:
 			d := net.Dialer{Timeout: 5 * time.Second}
 			conn, err = d.DialContext(ctx, network, p.Addr)
-		case listener != nil:
-			conn, err = listener.Accept()
-			if err != nil && ctx.Err() == nil {
-				return err
-			}
 		default:
 			conn = outer
 		}
@@ -86,13 +91,15 @@ func serve(ctx context.Context, p serviceprofile.Profile, id identity, ready fun
 			if udp != nil {
 				socketbuf.TuneReceive(udp, true)
 			}
-			ch := &channel{Conn: conn, udp: udp}
+			ch := &channel{Conn: conn, udp: udp, seen: seen, next: next}
+			next = nil
 			stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 			codec, e := ch.establish(ctx, id, client)
 			if e == nil {
 				delay = 250 * time.Millisecond
-				s := session{ch: ch, codec: codec, entry: entry, target: target}
+				s := session{ch: ch, id: id, codec: codec, entry: entry, target: target}
 				s.run(ctx)
+				next = ch.next
 			}
 			stop()
 			if outer == nil {
@@ -109,4 +116,62 @@ func serve(ctx context.Context, p serviceprofile.Profile, id identity, ready fun
 		}
 	}
 	return nil
+}
+
+// serveTCP gives the profile to the newest connection that authenticates.
+// The one before may be dead without the kernel knowing yet, so handshakes
+// do not wait for it.
+func serveTCP(ctx context.Context, l net.Listener, establish func(*channel) (*session, error)) error {
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	ctx, stopAll := context.WithCancel(ctx)
+	defer stopAll()
+	var (
+		mu     sync.Mutex // held while a session runs
+		lock   sync.Mutex // guards cancel and turn
+		cancel = func() {}
+		turn   int
+	)
+	pending := make(chan struct{}, 16)
+	for {
+		conn, err := l.Accept()
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
+		select {
+		case pending <- struct{}{}:
+		default: // too many strangers at once
+			_ = conn.Close()
+			continue
+		}
+		wg.Go(func() {
+			defer func() { _ = conn.Close() }()
+			stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+			defer stop()
+			s, err := establish(&channel{Conn: conn})
+			<-pending
+			if err != nil {
+				return
+			}
+			lock.Lock()
+			cancel()
+			own, end := context.WithCancel(ctx)
+			defer end()
+			cancel = end
+			turn++
+			mine := turn
+			lock.Unlock()
+			mu.Lock()
+			defer mu.Unlock()
+			lock.Lock()
+			newest := mine == turn
+			lock.Unlock()
+			if newest {
+				s.run(own)
+			}
+		})
+	}
 }

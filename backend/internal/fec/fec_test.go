@@ -132,7 +132,7 @@ func TestPartialGroupAndNextGroup(t *testing.T) {
 	e.Add([]byte("a"))
 	e.Add([]byte("bcd"))
 	g0, k, parity, ok, err := e.Flush()
-	if err != nil || !ok || k != 2 || len(parity) != 2 || len(parity[0]) != 3 {
+	if err != nil || !ok || k != 2 || len(parity) != 1 || len(parity[0]) != 3 {
 		t.Fatalf("partial flush: k=%d %v %v", k, ok, err)
 	}
 	if _, _, _, ok, _ := e.Flush(); ok {
@@ -143,7 +143,7 @@ func TestPartialGroupAndNextGroup(t *testing.T) {
 	}
 	var d Decoder
 	r := d.AddSource(g0, 1, []byte("bcd"))
-	r = append(r, d.AddParity(g0, 2, 2, 3, parity[1])...)
+	r = append(r, d.AddParity(g0, 2, 1, 2, parity[0])...)
 	if len(r) != 1 || r[0].Index != 0 || r[0].Symbol[0] != 'a' {
 		t.Fatalf("recovered %+v", r)
 	}
@@ -220,5 +220,34 @@ func BenchmarkEncodeGroup(b *testing.B) {
 			e.Add(sym)
 		}
 		_, _, _, _, _ = e.Flush()
+	}
+}
+
+// A fast path opens more groups than the decoder keeps. The newest must
+// still be rebuilt.
+func TestDecoderKeepsTheNewestGroups(t *testing.T) {
+	var e Encoder
+	var d Decoder
+	e.SetParams(4, 1)
+	for range 4 * maxGroups {
+		var group uint32
+		for i := range 4 {
+			sym := []byte{byte(i), 1, 2, 3}
+			g, ix := e.Add(sym)
+			if group = g; ix != 2 { // the third one is lost
+				d.AddSource(g, ix, sym)
+			}
+		}
+		_, k, parity, _, err := e.Flush()
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := d.AddParity(group, uint8(k), 1, uint8(k), parity[0])
+		if len(got) != 1 || got[0].Index != 2 || got[0].Symbol[0] != 2 {
+			t.Fatalf("group %d was not rebuilt: %+v", group, got)
+		}
+	}
+	if len(d.groups) > maxGroups {
+		t.Fatalf("%d groups kept", len(d.groups))
 	}
 }

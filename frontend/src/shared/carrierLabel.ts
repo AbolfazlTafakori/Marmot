@@ -1,5 +1,32 @@
+/** Our packets behind the header of another IP protocol. Linux only. */
+export const RAW_CARRIERS = [
+  'raw-gre',
+  'raw-esp',
+  'raw-l2tp',
+  'raw-etherip',
+  'raw-ipip',
+  'raw-6in4',
+  'raw-sctp',
+] as const;
+
+/** UDP packets that start with the header of a well-known protocol. */
+export const UDP_LOOKS = ['srtp', 'dtls', 'wireguard', 'turn', 'quic', 'openvpn', 'gtpu'] as const;
+
+const RAW_LABELS: Record<string, string | undefined> = {
+  'raw-gre': 'GRE (raw)',
+  'raw-esp': 'ESP (raw)',
+  'raw-l2tp': 'L2TPv3 (raw)',
+  'raw-etherip': 'EtherIP (raw)',
+  'raw-ipip': 'IPIP (raw)',
+  'raw-6in4': '6in4 (raw)',
+  'raw-sctp': 'SCTP (raw)',
+};
+
 export function formatCarrierStackLabel(tr: string, opts?: Record<string, unknown>): string {
   const upper = tr.toUpperCase();
+  const look = opts?.['look'];
+  if (tr === 'udp' && typeof look === 'string') return `UDP (${look})`;
+  if (tr.startsWith('udp-')) return `UDP (${tr.slice(4)})`;
   if (tr === 'udp') return opts?.['mask'] ? 'UDP+Mask+FEC' : 'UDP+FEC';
   if (tr === 'tls') return opts?.['frag_bytes'] ? 'TLS+Frag+Splash' : 'TLS 1.3+uTLS';
   if (tr === 'ws') return opts?.tls === false ? 'WS' : 'WSS';
@@ -9,5 +36,9 @@ export function formatCarrierStackLabel(tr: string, opts?: Record<string, unknow
   if (tr === 'quic') return 'QUIC+FEC';
   if (tr === 'cover') return 'HTTP-Cover';
   if (tr === 'tcp') return opts?.['mask'] ? 'TCP+Stealth+' : 'TCP';
-  return upper;
+  if (tr === 'faketcp') return 'FakeTCP';
+  if (tr === 'icmp') return 'ICMP';
+  if (tr === 'dns') return 'DNS/UDP';
+  if (tr === 'ssh') return 'SSH';
+  return RAW_LABELS[tr] ?? upper;
 }

@@ -38,7 +38,7 @@ ExecStart=/usr/local/bin/marmot run -config /etc/marmot/marmot.toml
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=2s
-AmbientCapabilities=CAP_NET_BIND_SERVICE CAP_NET_ADMIN
+AmbientCapabilities=CAP_NET_BIND_SERVICE CAP_NET_ADMIN CAP_NET_RAW
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/etc/marmot /var/lib/marmot
@@ -87,7 +87,7 @@ build_or_copy() {
     echo "error: pass path to marmot binary, install curl, or run from the Marmot repository root" >&2
     exit 1
   fi
-  setcap cap_net_bind_service,cap_net_admin=+ep "${BIN_PATH}" 2>/dev/null || true
+  setcap cap_net_bind_service,cap_net_admin,cap_net_raw=+ep "${BIN_PATH}" 2>/dev/null || true
 }
 
 cmd_install() {
@@ -127,7 +127,7 @@ cmd_update() {
   bak_bin="${BIN_PATH}.bak.$(date +%s)"
   cp -a "${BIN_PATH}" "${bak_bin}"
   install -m 0755 "${new_bin}" "${BIN_PATH}"
-  setcap cap_net_bind_service,cap_net_admin=+ep "${BIN_PATH}" 2>/dev/null || true
+  setcap cap_net_bind_service,cap_net_admin,cap_net_raw=+ep "${BIN_PATH}" 2>/dev/null || true
 
   systemctl restart marmot
   for _ in $(seq 1 15); do

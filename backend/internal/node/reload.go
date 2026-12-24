@@ -46,6 +46,7 @@ func (n *Node) Reload(next *config.Config) error {
 	}
 	n.mu.Lock()
 	n.cfg = next
+	n.pruneGuards(next.Tunnels)
 	n.weights = peerWeights(next)
 	n.policies = buildPeerPolicies(n.policies, next)
 	n.bindPeers()
@@ -60,6 +61,7 @@ func (n *Node) Reload(next *config.Config) error {
 	n.mu.RLock()
 	rules := n.activeSteeringRulesLocked(next)
 	n.mu.RUnlock()
+	n.steering.SetMaxPerClient(next.Steering.MaxConnsPerIP)
 	errs = append(errs, n.steering.Update(rules), n.applySOCKS5(prev, next))
 
 	err = errors.Join(errs...)

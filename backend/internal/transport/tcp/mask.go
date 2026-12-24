@@ -21,6 +21,9 @@ const (
 // maskConn wraps a TCP stream in a directional ChaCha20 keystream with a
 // per-connection random salt and random initial handshake padding ("Stealth+"),
 // hiding record lengths and Noise ephemeral keys from DPI (ADR-0020).
+// NetConn returns the connection below the mask.
+func (c *maskConn) NetConn() net.Conn { return c.Conn }
+
 type maskConn struct {
 	net.Conn
 	key [32]byte

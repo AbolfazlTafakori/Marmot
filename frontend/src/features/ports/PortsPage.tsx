@@ -4,13 +4,13 @@ import { api, call, validationOf, type Schemas } from '@/shared/api/client';
 import { useAuth } from '@/shared/auth/context';
 import { usePanelText } from '@/shared/i18n/panelText';
 import { useI18n } from '@/shared/i18n/useI18n';
-import { Alert, ApplyWarnings, ErrorMessage, Loading } from '@/shared/ui';
+import { Alert, ApplyWarnings, ErrorMessage, Field, Input, Loading } from '@/shared/ui';
 import { LockIcon, PlusIcon, TrashIcon } from '@/shared/ui/icons';
 import { LtrMetric } from '@/shared/ui/Sparkline';
 import { ValidationIssues } from '@/shared/ui/ValidationIssues';
+import { formatTargets, parseTargets } from './targets';
 
 type Rule = Schemas['PortRule'];
-type SplitRouting = Schemas['SplitRouting'];
 
 interface Row {
   port: string;
@@ -62,12 +62,17 @@ export function PortsPage() {
   const [directDns, setDirectDns] = useState('');
   const [directDomains, setDirectDomains] = useState('');
   const [directCidrs, setDirectCidrs] = useState('');
+  const [maxConns, setMaxConns] = useState('0');
+  const [targets, setTargets] = useState('');
+  const [targetsBad, setTargetsBad] = useState(false);
   const [saved, setSaved] = useState(false);
   const [warnings, setWarnings] = useState<string[] | null>(null);
 
   useEffect(() => {
     if (q.data && rows === null) {
       setRows(toRows(q.data.ports));
+      setMaxConns(String(q.data.maxConnsPerIp ?? 0));
+      setTargets(formatTargets(q.data.targets));
       const sr = q.data.splitRouting;
       if (sr) {
         setSplitListen(sr.splitDnsListen ?? '');
@@ -80,8 +85,7 @@ export function PortsPage() {
   }, [q.data, rows]);
 
   const save = useMutation({
-    mutationFn: (payload: { ports: Rule[]; splitRouting?: SplitRouting }) =>
-      call(api.PUT('/steering', { body: payload })),
+    mutationFn: (payload: Schemas['Steering']) => call(api.PUT('/steering', { body: payload })),
     onSuccess: (data) => {
       setRows(toRows(data.ports));
       setWarnings(data.warnings ?? null);
@@ -98,6 +102,9 @@ export function PortsPage() {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!rows) return;
+    const parsed = parseTargets(targets);
+    setTargetsBad(parsed === null);
+    if (parsed === null) return;
     const hasSplit =
       splitListen.trim() ||
       tunnelDns.trim() ||
@@ -107,6 +114,8 @@ export function PortsPage() {
       q.data?.splitRouting;
     save.mutate({
       ports: fromRows(rows),
+      maxConnsPerIp: Number(maxConns) || 0,
+      targets: parsed,
       ...(hasSplit
         ? {
             splitRouting: {
@@ -339,100 +348,6 @@ export function PortsPage() {
                         />
                       </td>
                       <td className="px-3 py-2.5 text-end">
-                        {/* Anti-Leak Split-DNS & Domestic Direct Routing */}
-                        <div className="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-                          <div>
-                            <h3 className="text-xs font-semibold">{t.routing.splitDnsTitle}</h3>
-                            <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                              {t.routing.splitDnsDesc}
-                            </p>
-                          </div>
-                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                            <div>
-                              <label className="mb-1 block text-[11px] text-zinc-500">
-                                {t.routing.splitListen}
-                              </label>
-                              <input
-                                dir="ltr"
-                                disabled={!writable}
-                                placeholder="127.0.0.1:5353"
-                                value={splitListen}
-                                onChange={(e) => {
-                                  setSaved(false);
-                                  setSplitListen(e.target.value);
-                                }}
-                                className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-xs dark:border-zinc-800 dark:bg-[#18181B]"
-                              />
-                            </div>
-                            <div>
-                              <label className="mb-1 block text-[11px] text-zinc-500">
-                                {t.routing.tunnelDns}
-                              </label>
-                              <input
-                                dir="ltr"
-                                disabled={!writable}
-                                placeholder="1.1.1.1:53"
-                                value={tunnelDns}
-                                onChange={(e) => {
-                                  setSaved(false);
-                                  setTunnelDns(e.target.value);
-                                }}
-                                className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-xs dark:border-zinc-800 dark:bg-[#18181B]"
-                              />
-                            </div>
-                            <div>
-                              <label className="mb-1 block text-[11px] text-zinc-500">
-                                {t.routing.directDns}
-                              </label>
-                              <input
-                                dir="ltr"
-                                disabled={!writable}
-                                placeholder="9.9.9.9:53"
-                                value={directDns}
-                                onChange={(e) => {
-                                  setSaved(false);
-                                  setDirectDns(e.target.value);
-                                }}
-                                className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-xs dark:border-zinc-800 dark:bg-[#18181B]"
-                              />
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div>
-                              <label className="mb-1 block text-[11px] text-zinc-500">
-                                {t.routing.directDomains}
-                              </label>
-                              <input
-                                dir="ltr"
-                                disabled={!writable}
-                                placeholder="ir, shaparak.ir"
-                                value={directDomains}
-                                onChange={(e) => {
-                                  setSaved(false);
-                                  setDirectDomains(e.target.value);
-                                }}
-                                className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-xs dark:border-zinc-800 dark:bg-[#18181B]"
-                              />
-                            </div>
-                            <div>
-                              <label className="mb-1 block text-[11px] text-zinc-500">
-                                {t.routing.directCidrs}
-                              </label>
-                              <input
-                                dir="ltr"
-                                disabled={!writable}
-                                placeholder="10.0.0.0/8"
-                                value={directCidrs}
-                                onChange={(e) => {
-                                  setSaved(false);
-                                  setDirectCidrs(e.target.value);
-                                }}
-                                className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-xs dark:border-zinc-800 dark:bg-[#18181B]"
-                              />
-                            </div>
-                          </div>
-                        </div>
-
                         {writable && (
                           <button
                             type="button"
@@ -450,6 +365,40 @@ export function PortsPage() {
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            {/* Limits and destinations */}
+            <div className="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+              <h3 className="text-xs font-semibold">{t.routing.limitsTitle}</h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label={t.routing.maxConns} hint={t.routing.maxConnsHint}>
+                  <Input
+                    ltr
+                    type="number"
+                    min={0}
+                    disabled={!writable}
+                    value={maxConns}
+                    onChange={(e) => {
+                      setSaved(false);
+                      setMaxConns(e.target.value);
+                    }}
+                  />
+                </Field>
+                <Field label={t.routing.targets} hint={t.routing.targetsHint}>
+                  <textarea
+                    dir="ltr"
+                    rows={3}
+                    disabled={!writable}
+                    value={targets}
+                    onChange={(e) => {
+                      setSaved(false);
+                      setTargets(e.target.value);
+                    }}
+                    className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-xs dark:border-zinc-800 dark:bg-[#18181B]"
+                  />
+                </Field>
+              </div>
+              {targetsBad && <Alert tone="error">{t.routing.targetsBad}</Alert>}
             </div>
 
             {/* Anti-Leak Split-DNS & Domestic Direct Routing */}

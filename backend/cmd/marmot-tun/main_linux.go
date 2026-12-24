@@ -37,9 +37,9 @@ func run() error {
 	pin := flag.String("peer-cert", "", "peer public leaf PEM")
 	near := flag.String("local-nets", "", "comma-separated private local prefixes")
 	far := flag.String("remote-nets", "", "comma-separated private peer prefixes")
-	mode := flag.String("kernel", "", "unencrypted kernel link on trusted underlay: gre, xgre, ip6gre, ipip, sit, fou-gre, gue-ipip")
-	keyID := flag.Uint64("gre-key", 0, "32-bit xgre ID or optional 24-bit fou-gre ID")
-	port := flag.Int("kernel-port", 0, "shared UDP port for FOU/GUE (1024..65535)")
+	mode := flag.String("kernel", "", "unencrypted kernel link on trusted underlay: gre, xgre, ip6gre, ipip, sit, isatap, ip4ip6, ip6ip6, fou-gre, gue-ipip, gretap, ip6gretap, erspan, vxlan, geneve, l2tpv3")
+	keyID := flag.Uint64("gre-key", 0, "link identifier: GRE key, VXLAN or GENEVE VNI, ERSPAN or L2TPv3 session")
+	port := flag.Int("kernel-port", 0, "shared UDP port for FOU, GUE, VXLAN, GENEVE and L2TPv3 (1024..65535)")
 	outer := flag.String("outer-local", "", "local underlay address")
 	target := flag.String("outer-peer", "", "remote underlay address")
 	managed := flag.String("profile", "", "registered TUN service name")
@@ -59,6 +59,7 @@ func run() error {
 			}
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
+			p = native.ResolveMTU(ctx, *managed, p)
 			return tun.KernelKeyed(ctx, p.Mode, p.Device, netip.MustParseAddr(p.Source), netip.MustParseAddr(p.Addr), netip.MustParseAddr(p.Local), netip.MustParseAddr(p.Peer), p.MTU, p.KernelPort, p.GREKey)
 		}
 		if p.Mode == "direct-tls" || p.Mode == "direct-masque" {

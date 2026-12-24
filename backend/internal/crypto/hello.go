@@ -30,6 +30,11 @@ const (
 	CapMultipath   uint32 = 1 << 3
 	CapDatagrams   uint32 = 1 << 4 // unreliable datagrams for UDP flows (ADR-0019)
 	CapTunnelScope uint32 = 1 << 5 // session is scoped to an authenticated TunnelID (Phase 04)
+
+	// capAES: records of this path use AES-256-GCM instead of ChaCha20
+	// (ADR-0028). Offered only by processors that compute it themselves. The
+	// handshake settles it for each path and hides it from sessions.
+	capAES uint32 = 1 << 31
 )
 
 // Hello is the initiator's encrypted handshake payload.

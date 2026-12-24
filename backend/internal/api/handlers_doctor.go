@@ -48,3 +48,44 @@ func (s *Server) handleDoctor(w http.ResponseWriter, r *http.Request, a *authCtx
 	}
 	writeJSON(w, http.StatusOK, doctorReportView{Skipped: skipped, Results: results})
 }
+
+type speedTestRequest struct {
+	Peer    string `json:"peer"`
+	Seconds int    `json:"seconds"` // of each direction
+	Streams int    `json:"streams"`
+}
+
+// handleSpeedTest runs one test at a time: two would measure each other.
+func (s *Server) handleSpeedTest(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	var req speedTestRequest
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	peer, err := core.ParseNodeID(req.Peer)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", "peer: "+err.Error())
+		return
+	}
+	if req.Seconds == 0 {
+		req.Seconds = 5
+	}
+	if req.Streams == 0 {
+		req.Streams = 4
+	}
+	if req.Seconds < 1 || req.Seconds > 15 || req.Streams < 1 || req.Streams > 16 {
+		writeError(w, http.StatusBadRequest, "bad_request", "seconds must be 1..15 and streams 1..16")
+		return
+	}
+	if !s.speedTest.TryLock() {
+		writeError(w, http.StatusConflict, "busy", "a speed test is already running")
+		return
+	}
+	defer s.speedTest.Unlock()
+	s.audit(r, a, "node.speedtest", req.Peer)
+	res, err := s.cfg.Node.SpeedTest(r.Context(), peer, time.Duration(req.Seconds)*time.Second, req.Streams)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "speedtest_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}

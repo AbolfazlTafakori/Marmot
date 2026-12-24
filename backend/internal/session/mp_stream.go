@@ -7,7 +7,8 @@ import (
 	"time"
 )
 
-// Flow-control windows of v2 (ADR-0013 §8), the same sizes v1 gives smux.
+// Initial flow-control windows of v2 (ADR-0013 §8), the same sizes v1 gives
+// smux; mp_window.go grows them.
 const (
 	streamWindow  = 2 << 20
 	sessionWindow = 16 << 20
@@ -31,6 +32,7 @@ type mpStream struct {
 	openEnd uint64 // exclusive end of the OPEN header or its reply
 
 	readable, writable chan struct{}
+	wakeHeld           bool // in some path's heldWakes
 	rdl, wdl           *deadline
 
 	// Send side: sbuf holds [ackBase, writeOff).
@@ -62,9 +64,10 @@ type mpStream struct {
 	finKnown    bool // final size known, from FIN or RESET
 	resetIn     bool // the peer abandoned its send side
 	recvMax     uint64
-	readClosed  bool // the caller closed; incoming bytes are discarded
-	maxPending  bool // MAX_STREAM_DATA queued
-	stopPending bool // STOP queued
+	rwin        autoWindow // the window recvMax grants
+	readClosed  bool       // the caller closed; incoming bytes are discarded
+	maxPending  bool       // MAX_STREAM_DATA queued
+	stopPending bool       // STOP queued
 
 	dg dgState // datagrams of a UDP flow (ADR-0019)
 
@@ -80,7 +83,7 @@ func newMPStream(s *MPSession, id uint32, local bool) *mpStream {
 		rdl: newDeadline(), wdl: newDeadline(),
 		sbuf:    newRing(2<<10, streamWindow),
 		sendMax: streamWindow, recvMax: streamWindow,
-		rbuf: recvBuf{max: streamWindow},
+		rbuf: recvBuf{max: streamWindow}, rwin: autoWindow{size: streamWindow},
 	}
 }
 

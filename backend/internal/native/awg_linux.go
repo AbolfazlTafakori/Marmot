@@ -3,7 +3,9 @@ package native
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -57,6 +59,9 @@ func writeConfig(dst *bytes.Buffer, p serviceprofile.Profile, dir *os.Root, rout
 	if p.Role == "server" {
 		fmt.Fprintf(dst, "listen_port=%d\n", netip.MustParseAddrPort(p.Addr).Port())
 	}
+	if p.Obfuscation != "" {
+		writeObfuscation(dst, p.Obfuscation)
+	}
 	if err := appendKey(dst, dir, "public_key", "peer.pub"); err != nil {
 		return err
 	}
@@ -80,9 +85,26 @@ func writeConfig(dst *bytes.Buffer, p serviceprofile.Profile, dir *os.Root, rout
 	return nil
 }
 
+// writeObfuscation derives AmneziaWG's parameters from the shared word. The
+// two ends must agree on all of them but the junk packets.
+func writeObfuscation(dst *bytes.Buffer, word string) {
+	h := sha256.Sum256([]byte("marmot-awg " + word))
+	s1, s2 := 15+int(h[0])%64, 15+int(h[1])%64
+	if s1+56 == s2 { // would make the padded handshake messages equally long
+		s2++
+	}
+	fmt.Fprintf(dst, "jc=%d\njmin=%d\njmax=%d\ns1=%d\ns2=%d\n", 3+int(h[2])%6, 40, 40+int(h[3])%64+30, s1, s2)
+	for i := range uint32(4) {
+		// One quarter of the range each keeps the four distinct, and
+		// clear of WireGuard's own 1 to 4.
+		v := binary.BigEndian.Uint32(h[4+4*i:])%(1<<30-8) + 8 + i<<30
+		fmt.Fprintf(dst, "h%d=%d\n", i+1, v)
+	}
+}
+
 // OpenAWG returns an active, exclusively owned link. Close removes its routes.
 func OpenAWG(name string, p serviceprofile.Profile) (*device.Device, error) {
-	if p.Mode != "awg" || p.Validate(name) != nil {
+	if serviceprofile.FamilyFor(p.Mode) != serviceprofile.AWG || p.Validate(name) != nil {
 		return nil, errors.New("invalid AWG profile")
 	}
 	dir, err := os.OpenRoot(serviceprofile.Credentials(name))

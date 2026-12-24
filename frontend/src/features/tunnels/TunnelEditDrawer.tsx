@@ -9,6 +9,7 @@ import {
   type TunnelEditDraft,
   type TunnelPatchPayload,
   type TunnelProfile,
+  type QuotaReset,
   type TunnelRouting,
 } from './tunnelFormMapper';
 
@@ -149,6 +150,23 @@ export function TunnelEditDrawer({ tunnel, locale, pending, error, onClose, onSa
             </label>
             <label className="block space-y-1 text-xs">
               <span className="font-medium text-zinc-600 dark:text-zinc-300">
+                {locale === 'fa' ? 'شروع دوبارهٔ مصرف' : 'Usage restarts'}
+              </span>
+              <select
+                value={draft.quotaReset}
+                onChange={(e) => {
+                  setDraft((d) => ({ ...d, quotaReset: e.target.value as QuotaReset }));
+                }}
+                className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-xs dark:border-zinc-800 dark:bg-zinc-950"
+              >
+                <option value="">{locale === 'fa' ? 'هیچ‌وقت' : 'Never'}</option>
+                <option value="daily">{locale === 'fa' ? 'هر روز' : 'Daily'}</option>
+                <option value="weekly">{locale === 'fa' ? 'هر هفته (شنبه)' : 'Weekly (Saturday)'}</option>
+                <option value="monthly">{locale === 'fa' ? 'هر ماه میلادی (روز اول)' : 'Monthly (the 1st)'}</option>
+              </select>
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="font-medium text-zinc-600 dark:text-zinc-300">
                 {locale === 'fa' ? 'محدودیت سرعت (B/s)' : 'Rate Limit (B/s)'}
               </span>
               <input
@@ -233,6 +251,33 @@ export function TunnelEditDrawer({ tunnel, locale, pending, error, onClose, onSa
               </label>
             ))}
           </div>
+          {draft.members.filter((member) => member.role === 'exit').length > 1 && (
+            <div className="grid grid-cols-3 gap-3">
+              {(
+                [
+                  ['failoverAfterSeconds', 'رفتن به پشتیبان (ثانیه)', 'Move to backup after (s)', 3600],
+                  ['failbackAfterSeconds', 'بازگشت به اصلی (ثانیه)', 'Move back after (s)', 3600],
+                  ['failoverLossPercent', 'اتلاف بسته برای جابه‌جایی (٪)', 'Packet loss to move (%)', 100],
+                ] as const
+              ).map(([key, fa, en, max]) => (
+                <label key={key} className="text-xs">
+                  {locale === 'fa' ? fa : en}
+                  <input
+                    type="number"
+                    dir="ltr"
+                    min={1}
+                    max={max}
+                    value={draft[key]}
+                    onChange={(e) => {
+                      const value = Number(e.target.value);
+                      setDraft((d) => ({ ...d, [key]: value }));
+                    }}
+                    className="mt-1 w-full rounded-lg border p-2 dark:bg-zinc-950"
+                  />
+                </label>
+              ))}
+            </div>
+          )}
 
           {draft.members.map((member, index) => (
             <fieldset key={member.peerId} className="grid grid-cols-2 gap-2">

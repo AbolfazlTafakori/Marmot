@@ -18,6 +18,8 @@ type Config struct {
 	Tunnels          []Tunnel          `toml:"tunnels,omitempty"`
 	API              API               `toml:"api,omitempty"`
 	Telemetry        Telemetry         `toml:"telemetry,omitempty"`
+	Alerts           Alerts            `toml:"alerts,omitempty"`
+	EntryFailover    []EntryFailover   `toml:"entry_failover,omitempty"`
 }
 
 // Node describes this node.
@@ -45,6 +47,9 @@ type Steering struct {
 	PortQuota map[string]ByteSize `toml:"port_quota,omitempty"`
 	// PortRateBps caps aggregate throughput on a port in bytes/sec; 0 = unlimited.
 	PortRateBps map[string]ByteSize `toml:"port_rate_bps,omitempty"`
+	// MaxConnsPerIP limits the TCP connections and UDP flows one user
+	// address (an IPv6 /64) may have open over all ports; 0 = unlimited.
+	MaxConnsPerIP int `toml:"max_conns_per_ip,omitempty"`
 }
 
 // PanelIntegration controls delivery on the receiving node.
@@ -54,6 +59,54 @@ type PanelIntegration struct {
 	TargetHost           string `toml:"target_host,omitempty"`
 	// ProxyV2Ports limits PROXY v2 to these target ports (default: all).
 	ProxyV2Ports []uint16 `toml:"proxy_v2_ports,omitempty"`
+	// Targets delivers a target port to any of several "host:port"
+	// servers instead of target_host. A user stays on one server while it
+	// accepts connections.
+	Targets map[string][]string `toml:"targets,omitempty"`
+}
+
+// Alerts sends notices about links that go down to Telegram, to a webhook,
+// or both.
+type Alerts struct {
+	TelegramTokenFile string `toml:"telegram_token_file,omitempty"`
+	TelegramChatID    int64  `toml:"telegram_chat_id,omitempty"`
+	// TelegramAPI replaces https://api.telegram.org, e.g. by a mirror.
+	TelegramAPI string `toml:"telegram_api,omitempty"`
+	// TelegramCommands lets the chat ask for /status.
+	TelegramCommands bool   `toml:"telegram_commands,omitempty"`
+	WebhookURL       string `toml:"webhook_url,omitempty"`
+	// Proxy is an http:// or socks5:// URL that the requests go through.
+	Proxy string `toml:"proxy,omitempty"`
+	// After is how long a peer must be down before anyone is told.
+	After Duration `toml:"after,omitempty"`
+}
+
+// Enabled reports whether any destination is set.
+func (a Alerts) Enabled() bool { return a.TelegramTokenFile != "" || a.WebhookURL != "" }
+
+// EntryFailover keeps one DNS name on an entry server that works. It belongs
+// on a single node that every listed entry tunnels to.
+type EntryFailover struct {
+	Name string `toml:"name"`
+	// The record is changed at Cloudflare, announced to a webhook, or both.
+	CloudflareZone      string `toml:"cloudflare_zone,omitempty"`
+	CloudflareTokenFile string `toml:"cloudflare_token_file,omitempty"`
+	CloudflareAPI       string `toml:"cloudflare_api,omitempty"` // replaces the official address
+	WebhookURL          string `toml:"webhook_url,omitempty"`
+	Proxy               string `toml:"proxy,omitempty"` // http:// or socks5:// URL
+	// After is how long the current entry must fail before the name moves,
+	// Back how long a preferred one must work before it moves back.
+	After   Duration        `toml:"after,omitempty"`
+	Back    Duration        `toml:"back,omitempty"`
+	Entries []FailoverEntry `toml:"entries"` // in order of preference
+}
+
+// FailoverEntry is one server the name may point at.
+type FailoverEntry struct {
+	PeerID  string `toml:"peer_id"`
+	Address string `toml:"address"`
+	// CheckPort is a TCP port that must also answer at Address, 0 for none.
+	CheckPort uint16 `toml:"check_port,omitempty"`
 }
 
 // SOCKS5 is the local inbound used in exit mode.

@@ -126,7 +126,7 @@ func TestSecondGenerationLayouts(t *testing.T) {
 	d.Plan.Entries = d.Plan.Entries[:1]
 	for _, m := range Modes() {
 		d.Plan.Mode = m
-		if m == "ip6gre" {
+		if v6Only(m) {
 			d.Plan.Entries[0].IP = "2001:db8::1"
 			d.Plan.Exits[0].IP = "2001:db8::2"
 		} else {
@@ -142,10 +142,10 @@ func TestSecondGenerationLayouts(t *testing.T) {
 func TestKernelInterfaceStableAcrossSlots(t *testing.T) {
 	p := genDeployment(t).Plan
 	p.Entries, p.Exits = p.Entries[:1], p.Exits[:1]
-	for _, m := range []string{"gre", "ip6gre", "xgre", "fou-gre", "gue-ipip", "ipip", "sit"} {
+	for _, m := range kernelNames() {
 		p.Mode = m
 		p.Entries[0].IP, p.Exits[0].IP = "192.0.2.1", "192.0.2.2"
-		if m == "ip6gre" {
+		if v6Only(m) {
 			p.Entries[0].IP, p.Exits[0].IP = "2001:db8::1", "2001:db8::2"
 		}
 		original, err := p.compileSlot(0)
@@ -198,7 +198,7 @@ func TestDynamicSlots(t *testing.T) {
 func TestExtendedProfiles(t *testing.T) {
 	p := genDeployment(t).Plan
 	for _, mode := range Modes() {
-		if mode == "ip6gre" {
+		if v6Only(mode) {
 			continue
 		}
 		p.Mode = mode

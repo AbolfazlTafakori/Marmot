@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"marmot/internal/controller"
@@ -213,6 +215,7 @@ func (n *Node) openStream(ctx context.Context, allowed []core.NodeID, h frame.St
 		}
 
 		var scoped session.Stream
+		silent := false
 		if a, ok := st.(awaiter); ok {
 			// After OPEN a timeout is ambiguous. Reserving time for an
 			// illegal replay would abort a slow but successful target dial.
@@ -233,7 +236,16 @@ func (n *Node) openStream(ctx context.Context, allowed []core.NodeID, h frame.St
 				}
 			}
 			if err == nil {
+				// Nothing of the client's was sent yet, so an exit that went
+				// silent under the OPEN costs at most an empty connection
+				// there. Waiting out the caller's deadline would cost the
+				// client its connection.
+				stop := func() bool { return false }
+				if opts.retryOnTargetErr && scoped == nil && i < len(candidates)-1 {
+					replyCtx, stop = untilStalled(replyCtx, s, cand.rtt)
+				}
 				err = a.AwaitReply(replyCtx)
+				silent = stop() && err != nil && ctx.Err() == nil
 			}
 		}
 		cancel()
@@ -297,6 +309,14 @@ func (n *Node) openStream(ctx context.Context, allowed []core.NodeID, h frame.St
 			}
 		}
 
+		if silent {
+			attempts = append(attempts, AttemptOutcome{
+				Peer: peer, Stage: StageAwaitReply, Duration: time.Since(start),
+				Err: errExitSilent, Retryable: true, Committed: true, Ambiguous: true,
+			})
+			continue
+		}
+
 		// Non-ReplyError after OpenStream succeeded (e.g. reply lost, stream
 		// closed before reply, or sub-deadline expired): remote forwarder may
 		// have already connected to backend and written PROXY v2 (Section 4.1.1).
@@ -317,6 +337,48 @@ func (n *Node) openStream(ctx context.Context, allowed []core.NodeID, h frame.St
 		lastErr = attempts[len(attempts)-1].Err
 	}
 	return nil, &OpenError{Attempts: attempts, LastErr: lastErr}
+}
+
+var errExitSilent = errors.New("node: exit went silent before answering")
+
+// untilStalled returns a context that ends when s has stopped hearing from
+// its peer, and a function that releases it and reports whether that
+// happened. A slow target is not a stall: its node still acknowledges.
+func untilStalled(ctx context.Context, s session.PeerSession, rtt time.Duration) (context.Context, func() bool) {
+	mp, ok := s.(*session.MPSession)
+	if !ok {
+		return ctx, func() bool { return false }
+	}
+	// A busy exit is late by a few hundred milliseconds now and then. Trying
+	// another one for that would only add connections to its load.
+	const every = 50 * time.Millisecond
+	ctx, cancel := context.WithCancel(ctx)
+	var stalled atomic.Bool
+	seen := 0 // checks in a row without an answer
+	var t *time.Timer
+	var mu sync.Mutex // t is assigned before its first run may reset it
+	mu.Lock()
+	t = time.AfterFunc(max(8*every, 4*rtt), func() {
+		if ctx.Err() != nil {
+			return
+		}
+		if !mp.Unanswered() {
+			seen = 0
+		} else if seen++; seen >= 2 {
+			stalled.Store(true)
+			cancel()
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		t.Reset(every)
+	})
+	mu.Unlock()
+	return ctx, func() bool {
+		t.Stop()
+		cancel()
+		return stalled.Load()
+	}
 }
 
 // subDeadline derives a per-attempt deadline from the caller's remaining
@@ -383,7 +445,7 @@ func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, 
 		weights = tr.memberWeights
 		priorities = tr.memberPriorities
 		switch tr.cfg.Policy.Routing {
-		case "standby", "failover":
+		case "standby":
 			policy = scheduler.PolicyFailover
 		case "low_latency":
 			policy = scheduler.PolicyLowLatency
@@ -438,6 +500,7 @@ func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, 
 	groups := make([]peerGroup, 0, len(byPeer))
 	cands := make([]scheduler.Candidate, 0, len(byPeer))
 	var probing time.Duration
+	now := time.Now()
 	for id, ss := range byPeer {
 		ranked, bestCand, ok, suspect := rankPeerSessions(ss, proto, minimum[id])
 		probing = max(probing, suspect)
@@ -449,6 +512,7 @@ func (n *Node) routeSessionsScoped(tunnelID core.NodeID, allowed []core.NodeID, 
 		bestCand.Weight = healthWeight(weights[id], h, known)
 		if priorities != nil {
 			bestCand.Priority = priorities[id]
+			bestCand.Demoted = policy == scheduler.PolicyFailover && n.demoted(tunnelID, id, now)
 		}
 		bestCand.OverCap = n.tunnelOverQuota(tunnelID, id)
 		if svcName != "" && n.svcHealth != nil {

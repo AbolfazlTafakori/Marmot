@@ -26,9 +26,9 @@ var families = []struct {
 }{
 	{Carrier, []string{"xhttp", "vision"}},
 	{Tunnel, []string{"tun", "direct-tls", "direct-masque"}},
-	{Kernel, []string{"gre", "ip6gre", "xgre", "fou-gre", "gue-ipip", "ipip", "sit"}},
+	{Kernel, []string{"gre", "ip6gre", "xgre", "fou-gre", "gue-ipip", "ipip", "sit", "isatap", "ip4ip6", "ip6ip6", "gretap", "ip6gretap", "erspan", "vxlan", "geneve", "l2tpv3"}},
 	{Datagram, []string{"shabdiz-udp", "shabdiz-tcp"}},
-	{AWG, []string{"awg"}},
+	{AWG, []string{"awg", "wireguard"}},
 	{OpenVPN, []string{"openvpn-udp", "openvpn-tcp"}},
 }
 

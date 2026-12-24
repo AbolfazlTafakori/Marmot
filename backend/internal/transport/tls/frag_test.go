@@ -111,7 +111,7 @@ func TestTLSHandshakeWithFragmentation(t *testing.T) {
 
 	c, err := Transport{}.Dial(ctx, transport.Endpoint{
 		Addr:    netip.MustParseAddrPort(l.Addr().String()),
-		Options: map[string]any{"sni": "example.com", "frag_bytes": int64(24), "frag_delay": "1ms"},
+		Options: map[string]any{"sni": "example.com", "frag_bytes": int64(24), "frag_delay": "1ms", "frag_sni": true},
 	}, netip.Addr{})
 	if err != nil {
 		t.Fatal(err)
@@ -126,5 +126,30 @@ func TestTLSHandshakeWithFragmentation(t *testing.T) {
 	}
 	if res.err != nil {
 		t.Fatalf("server: %v", res.err)
+	}
+}
+
+func TestSplitHelloHidesTheName(t *testing.T) {
+	const sni = "secret.example.com"
+	body := append(bytes.Repeat([]byte{1}, 100), sni+"tail"...)
+	hello := append([]byte{22, 3, 1, 0, byte(len(body))}, body...)
+	parts := splitHello(hello, sni)
+	if len(parts) != 2 {
+		t.Fatalf("%d parts", len(parts))
+	}
+	var joined []byte
+	for _, p := range parts {
+		if bytes.Contains(p, []byte(sni)) || p[0] != 22 || int(p[3])<<8|int(p[4]) != len(p)-5 {
+			t.Fatalf("bad record %x", p)
+		}
+		joined = append(joined, p[5:]...)
+	}
+	if !bytes.Equal(joined, body) {
+		t.Fatal("the message changed")
+	}
+	for _, p := range [][]byte{nil, hello[:20], body} {
+		if got := splitHello(p, sni); len(got) != 1 {
+			t.Fatalf("split %x", p)
+		}
 	}
 }

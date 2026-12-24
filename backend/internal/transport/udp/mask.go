@@ -2,6 +2,7 @@ package udp
 
 import (
 	"crypto/rand"
+	"errors"
 	"fmt"
 
 	"golang.org/x/crypto/blake2s"
@@ -24,6 +25,8 @@ const (
 type masker struct {
 	key    [32]byte
 	padMax int
+	look   *look // nil for none
+	head   int   // its size
 }
 
 func maskerFromOptions(opts map[string]any) (*masker, error) {
@@ -35,7 +38,19 @@ func maskerFromOptions(opts map[string]any) (*masker, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newMasker(secret, padMax)
+	l, err := lookFromOptions(opts)
+	if err != nil {
+		return nil, err
+	}
+	m, err := newMasker(secret, padMax)
+	if err != nil || l == nil {
+		return m, err
+	}
+	if m == nil {
+		return nil, errors.New("udp: look needs mask")
+	}
+	m.look, m.head = l, l.size
+	return m, nil
 }
 
 func newMasker(secret string, padMax int) (*masker, error) {
@@ -60,13 +75,17 @@ func newMasker(secret string, padMax int) (*masker, error) {
 // maxPayload returns the largest unmasked datagram (kind + body) that still
 // fits in maxDatagram when masked with up to padMax bytes of padding.
 func (m *masker) maxPayload() int {
-	return maxDatagram - maskHeaderLen - m.padMax
+	n := maxDatagram - m.head - maskHeaderLen - m.padMax
+	if m.look != nil && m.look.align > 0 {
+		n -= m.look.align - 1
+	}
+	return n
 }
 
 // seal writes salt | ChaCha20(key, salt) XOR (pad_len | payload | zeros) into
-// dst and returns the resulting slice.
-func (m *masker) seal(dst, payload []byte) ([]byte, error) {
-	avail := maxDatagram - maskHeaderLen - len(payload)
+// dst and returns the resulting slice. With a look its header comes first.
+func (m *masker) seal(dst, payload []byte, st *lookState) ([]byte, error) {
+	avail := maxDatagram - m.head - maskHeaderLen - len(payload)
 	if avail < 0 {
 		return nil, errTooLarge
 	}
@@ -87,31 +106,42 @@ func (m *masker) seal(dst, payload []byte) ([]byte, error) {
 		padLen = minPad
 	}
 
-	total := maskHeaderLen + len(payload) + padLen
+	total := m.head + maskHeaderLen + len(payload) + padLen
+	if m.look != nil && m.look.align > 0 {
+		more := (m.look.align - total%m.look.align) % m.look.align
+		if padLen+more <= min(avail, maxPadLimit) {
+			total, padLen = total+more, padLen+more
+		}
+	}
 	if cap(dst) < total {
 		dst = make([]byte, total)
 	} else {
 		dst = dst[:total]
 	}
-	copy(dst[:maskSaltSize], rnd[:maskSaltSize])
-	dst[maskSaltSize] = byte(padLen)
-	copy(dst[maskHeaderLen:], payload)
-	clear(dst[maskHeaderLen+len(payload):])
+	b := dst[m.head:]
+	copy(b[:maskSaltSize], rnd[:maskSaltSize])
+	b[maskSaltSize] = byte(padLen)
+	copy(b[maskHeaderLen:], payload)
+	clear(b[maskHeaderLen+len(payload):])
 
-	c, err := chacha20.NewUnauthenticatedCipher(m.key[:], dst[:maskSaltSize])
+	c, err := chacha20.NewUnauthenticatedCipher(m.key[:], b[:maskSaltSize])
 	if err != nil {
 		return nil, err
 	}
-	c.XORKeyStream(dst[maskSaltSize:], dst[maskSaltSize:])
+	c.XORKeyStream(b[maskSaltSize:], b[maskSaltSize:])
+	if m.look != nil {
+		m.look.put(dst, st, st.seq.Add(1))
+	}
 	return dst, nil
 }
 
 // open unmasks pkt into dst and returns the inner payload, or false if pkt is
 // malformed or too short.
 func (m *masker) open(dst, pkt []byte) ([]byte, bool) {
-	if len(pkt) < maskHeaderLen+1 {
+	if len(pkt) < m.head+maskHeaderLen+1 || m.look != nil && !m.look.first(pkt[0]) {
 		return nil, false
 	}
+	pkt = pkt[m.head:]
 	plainLen := len(pkt) - maskSaltSize
 	if cap(dst) < plainLen {
 		dst = make([]byte, plainLen)

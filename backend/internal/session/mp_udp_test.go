@@ -53,6 +53,11 @@ func lossyUDP(t *testing.T, server netip.AddrPort, loss float64) netip.AddrPort 
 
 func udpServer(t *testing.T, caps uint32, fecParity int) (*Acceptor, netip.AddrPort, chan PeerSession) {
 	t.Helper()
+	return laneServer(t, udp.Transport{}, caps, fecParity)
+}
+
+func laneServer(t *testing.T, tr transport.Transport, caps uint32, fecParity int) (*Acceptor, netip.AddrPort, chan PeerSession) {
+	t.Helper()
 	keys, _ := NewPeerKeys(map[core.NodeID]ed25519.PublicKey{"a": idA.PublicKey()})
 	sessions := make(chan PeerSession, 1)
 	cfg := testConnConfig(Responder)
@@ -63,7 +68,7 @@ func udpServer(t *testing.T, caps uint32, fecParity int) (*Acceptor, netip.AddrP
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = acc.Close() })
-	l, err := udp.Transport{}.Listen(context.Background(), transport.ListenConfig{Addr: netip.MustParseAddrPort("127.0.0.1:0")})
+	l, err := tr.Listen(context.Background(), transport.ListenConfig{Addr: netip.MustParseAddrPort("127.0.0.1:0")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +79,7 @@ func udpServer(t *testing.T, caps uint32, fecParity int) (*Acceptor, netip.AddrP
 			if err != nil {
 				return
 			}
-			go func() { _ = acc.Handle(context.Background(), c, PathMeta{Transport: "udp"}) }()
+			go func() { _ = acc.Handle(context.Background(), c, PathMeta{Transport: tr.Name()}) }()
 		}
 	}()
 	return acc, netip.MustParseAddrPort(l.Addr().String()), sessions

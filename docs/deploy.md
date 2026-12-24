@@ -78,6 +78,9 @@ sudo bash deploy/install.sh update /path/to/new/marmot
 | Apply an edited file without a restart | `systemctl reload marmot` (SIGHUP), or the panel's *Re-read the file* |
 | Health (exit code) | `marmot health -config /etc/marmot/marmot.toml` |
 | Locked out of the panel | `marmot admin passwd -username admin` or `marmot admin reset-totp -username admin` |
+| Back up config, identity, panel data, certificates and tokens | `marmot backup -out /root/marmot.backup` (password from stdin or `MARMOT_BACKUP_PASSWORD`; works while the node runs) |
+| Restore on an empty host | `marmot restore -in marmot.backup`, then give the files to the service's user |
+| Rehearse a restore | `marmot restore -in marmot.backup -root /tmp/check` |
 | Metrics | `telemetry.metrics_listen`, Prometheus format at `/metrics` |
 
 A config that fails validation is never applied: the running one stays.

@@ -19,13 +19,15 @@ const (
 	ackEveryDatagram = 2
 	initialRTT       = 300 * time.Millisecond
 	maxAckDelay      = 25 * time.Millisecond
+	ackSpacing       = 2 * time.Millisecond // between ACKs of a busy datagram path
 	initialCwnd      = 1 << 20
 	minCwnd          = 256 << 10
 	maxCwnd          = 32 << 20
 	rateWindow       = 5 * time.Second
-	lossFactorMin    = 0.25
+	lossFactorMin    = 0.5 // a paced lane then still keeps one path's worth in flight
 	maxPTOBackoff    = 6
 	maxRecvRanges    = 256
+	maxHeldPkts      = 64 // packets a stream's reader may wait for
 )
 
 // frameKind says what a sent frame was, so that its loss or
@@ -60,6 +62,8 @@ type sentPacket struct {
 	requeued     bool // its frames were already queued again after a PTO
 	delivered    int64
 	deliveredAt  time.Time
+	firstSent    time.Time // start of the send interval it closes
+	limited      bool      // sent while the application had nothing more
 	frames       []sentFrame
 }
 
@@ -76,6 +80,7 @@ type mpPath struct {
 	rotatePending bool
 	id            uint64
 	meta          PathMeta
+	host          string // of the remote address, to know lanes on one route
 	conn          recordConn
 	datagram      bool
 	relayed       bool
@@ -86,9 +91,11 @@ type mpPath struct {
 	readerDone chan struct{} // read loop has stopped consuming records
 	gone       chan struct{} // closed when the path is removed
 
-	pace   bool      // the transport does not pace: we do (ADR-0016)
-	tokens float64   // pacing budget in bytes
-	paceAt time.Time // last refill
+	tcp      tcpLane
+	pace     bool      // the transport does not pace: we do (ADR-0016)
+	tokens   float64   // pacing budget in bytes
+	paceAt   time.Time // last refill
+	paceHeld bool      // out of budget: waiting for a batch
 
 	dead, draining, suspect bool
 	peerRetired, retireSent bool // ordered stream rotation handshake
@@ -120,7 +127,11 @@ type mpPath struct {
 	rates           [8]rateSample
 	rateIdx         int
 	lossFactor      float64
-	recoveryPN      uint64 // losses below this were already answered
+	pacer           pacer
+	probe           rttProbe
+	queue           queueWatch
+	share           routeShare
+	epoch           lossEpoch
 
 	srtt, rttvar, minRTT, latestRTT time.Duration
 	hasRTT                          bool
@@ -134,9 +145,13 @@ type mpPath struct {
 	ackPending    int       // ack-eliciting packets since the last ACK
 	ackDue        time.Time // zero: no ACK pending
 	ackNow        bool
+	ackSentAt     time.Time
 	ackStale      bool // received something not yet acknowledged
 	lastRecv      time.Time
 	watchdogRetry time.Time
+
+	heldWakes []*mpStream // readers to wake after the packets at hand
+	heldPkts  int
 
 	// Counters.
 	pktsSent, pktsLost, recovered uint64
@@ -149,7 +164,7 @@ type mpPath struct {
 
 func newMPPath(id uint64, meta PathMeta, conn recordConn, datagram bool, maxBody int, now time.Time) *mpPath {
 	return &mpPath{
-		id: id, meta: meta, conn: conn, datagram: datagram, maxBody: maxBody,
+		id: id, meta: meta, host: hostOf(meta.Remote), conn: conn, datagram: datagram, maxBody: maxBody,
 		relayed: meta.Transport == relayTransport, created: now,
 		wake: make(chan struct{}, 1), gone: make(chan struct{}), readerDone: make(chan struct{}),
 		cwnd: initialCwnd, lossFactor: 1, lastRecv: now, lastProgress: now, deliveredAt: now,
@@ -169,7 +184,12 @@ func (p *mpPath) recvSpan() uint64 {
 func (p *mpPath) healthy() bool { return !p.dead && !p.draining && !p.suspect }
 
 // hasRoom reports whether the congestion window allows another packet.
-func (p *mpPath) hasRoom() bool { return p.inflight < p.cwnd }
+func (p *mpPath) hasRoom() bool {
+	if !p.probe.since.IsZero() && p.inflight >= p.probeWindow() {
+		return false
+	}
+	return p.inflight < p.cwnd
+}
 
 // pruneSent drops acknowledged and lost packets from the front.
 func (p *mpPath) pruneSent(free func(*sentPacket)) {

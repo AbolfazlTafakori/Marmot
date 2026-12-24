@@ -98,7 +98,13 @@ func (e *Encoder) Flush() (group uint32, k int, parity [][]byte, ok bool, err er
 	}
 	group, k = e.group, len(e.symbols)
 	e.group++
-	shards := make([][]byte, k+e.gm)
+	// A group closed early gets its share of the parity, not all of it:
+	// otherwise a sender of small bursts doubles its traffic.
+	m := e.gm
+	if k < e.gk {
+		m = max(1, (e.gm*k+e.gk-1)/e.gk)
+	}
+	shards := make([][]byte, k+m)
 	for i, s := range e.symbols {
 		shards[i] = make([]byte, e.maxLen)
 		copy(shards[i], s)
@@ -107,7 +113,7 @@ func (e *Encoder) Flush() (group uint32, k int, parity [][]byte, ok bool, err er
 		shards[i] = make([]byte, e.maxLen)
 	}
 	e.symbols = e.symbols[:0]
-	c, err := codec(k, e.gm)
+	c, err := codec(k, m)
 	if err != nil {
 		return group, k, nil, false, err
 	}

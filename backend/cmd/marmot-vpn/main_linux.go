@@ -37,12 +37,13 @@ func run(args []string) error {
 	if _, err := net.InterfaceByName(p.Device); err == nil {
 		return errors.New("interface already exists")
 	}
+	p = native.ResolveMTU(context.Background(), name, p)
 	dir := serviceprofile.Credentials(name)
 	switch p.Mode {
-	case "awg":
+	case "awg", "wireguard":
 		ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 		defer stop()
-		d, err := native.OpenAWG(name, p)
+		d, err := native.OpenVPNLink(name, p)
 		if err != nil {
 			return err
 		}

@@ -22,7 +22,7 @@ QUIC path against under 100 ms on TCP paths.
    handshake datagram arrived; one that stays silent for 10 s is dropped.
 4. **Session v2 only.** A udp path cannot carry v1's byte stream: a v1
    session over udp is refused.
-5. **Pacing.** The transport reports that it needs pacing; session v2 then
+5. **Pacing** (replaced by [ADR-0023](0023-lane-rate-model-and-batched-udp.md)). The transport reports that it needs pacing; session v2 then
    paces the path's packets at 1.25 × window / smoothed RTT with a burst
    of 10 packets, and its delivery-rate window (ADR-0013 §6) is the only
    congestion control. FEC-repaired loss does not shrink it.

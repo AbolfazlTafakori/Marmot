@@ -14,7 +14,7 @@ func (p Profile) validateVPN(name string, addr netip.AddrPort) error {
 	}
 	local, _ := netip.ParseAddr(p.Local)
 	peer, _ := netip.ParseAddr(p.Peer)
-	if err := tun.Validate(p.Device, local, peer, p.MTU); err != nil {
+	if err := tun.Validate(p.Device, local, peer, p.checkedMTU()); err != nil {
 		return err
 	}
 	if addr.Addr() == peer || addr.Addr() == local {
@@ -31,6 +31,9 @@ func (p Profile) validateVPN(name string, addr netip.AddrPort) error {
 	}
 	if p.Keepalive < 0 || p.Keepalive > 65535 || p.Keepalive != 0 && (!awg || p.Role != "client") || p.TLSCrypt && awg || p.PSK && !awg {
 		return errors.New("invalid VPN options")
+	}
+	if len(p.Obfuscation) > 64 || p.Obfuscation != "" && p.Mode != "awg" {
+		return errors.New("obfuscation is a word of up to 64 bytes for awg")
 	}
 	if p.Source != "" {
 		source, err := netip.ParseAddr(p.Source)
