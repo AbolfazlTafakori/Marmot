@@ -148,7 +148,7 @@ func wireGuardConfig(p serviceprofile.Profile, dir *os.Root, routes tun.Routes) 
 		if interval == 0 {
 			interval = 25
 		}
-		peer.AddRtAttr(wgPeerKeepalive, nl.Uint16Attr(uint16(interval))) //nolint:gosec // validated range
+		peer.AddRtAttr(wgPeerKeepalive, nl.Uint16Attr(uint16(interval)))
 	}
 	allowed := peer.AddRtAttr(unix.NLA_F_NESTED|wgPeerAllowed, nil)
 	far := netip.MustParseAddr(p.Peer)
@@ -160,7 +160,7 @@ func wireGuardConfig(p serviceprofile.Profile, dir *os.Root, routes tun.Routes) 
 		}
 		ip.AddRtAttr(wgIPFamily, nl.Uint16Attr(family))
 		ip.AddRtAttr(wgIPAddr, prefix.Addr().AsSlice())
-		ip.AddRtAttr(wgIPMask, nl.Uint8Attr(uint8(prefix.Bits()))) //nolint:gosec // at most 128
+		ip.AddRtAttr(wgIPMask, nl.Uint8Attr(uint8(prefix.Bits())))
 	}
 	return append(out, peers), nil
 }

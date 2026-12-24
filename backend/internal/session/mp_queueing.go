@@ -17,7 +17,7 @@ import (
 // only give our share away: the lane takes the round trip it sees as its new
 // base. The base falls again with the first shorter sample.
 //
-// A TCP lane takes part while its kernel retransmits little (tcpLane).
+// A TCP lane takes part with the round trip its kernel measures (tcpLane).
 const (
 	queueAimMin  = 10 * time.Millisecond
 	yieldRounds  = 3        // round trips of yielding that must show an effect
@@ -58,16 +58,17 @@ func (p *mpPath) rebase(rtt time.Duration) { p.queue.base = min(rtt, 2*p.minRTT+
 
 // watchQueue follows a round trip sample.
 func (p *mpPath) watchQueue(now time.Time) {
-	q := &p.queue
+	p.tcp.update(now)
+	q, rtt := &p.queue, p.pathRTT()
 	if now.Sub(q.seenAt) > queueStale {
-		q.low, q.lowBefore, q.lowAt = p.latestRTT, p.latestRTT, now
+		q.low, q.lowBefore, q.lowAt = rtt, rtt, now
 		q.yieldAt = time.Time{}
 	} else if now.Sub(q.lowAt) >= p.srtt/2 {
-		q.low, q.lowBefore, q.lowAt = p.latestRTT, q.low, now
+		q.low, q.lowBefore, q.lowAt = rtt, q.low, now
 	}
 	q.seenAt = now
-	q.low = min(q.low, p.latestRTT)
-	q.base = min(q.base, p.latestRTT)
+	q.low = min(q.low, rtt)
+	q.base = min(q.base, rtt)
 	low := min(q.low, q.lowBefore)
 	switch {
 	case p.queued() <= p.queueAim():
@@ -190,22 +191,69 @@ func (p *mpPath) yield(target, cwnd, acked int, bdp float64) int {
 	return min(target, cwnd+acked)
 }
 
-// tcpLane follows the retransmissions of a lane that is one TCP socket. An
-// ordered lane waits for them, so from above a lossy path looks like one with
-// a long queue, and yielding to that would starve it.
+// tcpLane reads the round trip of a lane that is one TCP socket from the
+// kernel. An ordered lane waits for retransmissions: its own round trip grows
+// on a lossy path as if there were a queue, and yielding to that would starve
+// it.
 type tcpLane struct {
-	count        *transport.TCPCounter
-	readAt       time.Time
-	sent, resent uint32
-	loss         float64 // smoothed share of segments sent again
-	lossy        bool
+	count  *transport.TCPCounter
+	readAt time.Time
+	rtt    time.Duration
+
+	// searching: the kernel's BBR has not found the path's rate yet. It
+	// sends at almost three times the rate it knows until it has, and it
+	// only learns while it always has something to send.
+	searching bool
+
+	sent, resent uint32 // segments so far
+
+	// A settled lane that has work but causes no queue may be slower than
+	// its path: then the kernel is told to search again.
+	starvedAt time.Time     // since when it looks so, zero if it does not
+	againAt   time.Time     // not before this
+	wait      time.Duration // doubles while searching finds nothing new
+	before    float64       // rate when the last search began, 0 if judged
 }
 
 const (
-	tcpReadEvery = 200 * time.Millisecond
-	tcpReadLeast = 50    // segments that say something about loss
-	tcpLossyOn   = 0.007 // above what a full queue causes now and then
-	tcpLossyOff  = 0.002
+	starvedRounds = 4
+	againFirst    = 2 * time.Second
+	againMost     = 2 * time.Minute
+	againWorth    = 1.3 // a search must have found this much more
+)
+
+// revive restarts the kernel's search if the lane is held back by what the
+// kernel believes. busy says whether the session would send more.
+func (l *tcpLane) revive(now time.Time, rate float64, rtt time.Duration, busy, queue bool) {
+	if l.before > 0 {
+		// The search is over. Was it worth it?
+		if rate >= againWorth*l.before {
+			l.wait = 0
+		} else {
+			l.wait = min(2*max(l.wait, againFirst), againMost)
+		}
+		l.before, l.againAt = 0, now.Add(max(l.wait, againFirst))
+	}
+	if !busy || queue || now.Before(l.againAt) {
+		l.starvedAt = time.Time{}
+		return
+	}
+	if l.starvedAt.IsZero() {
+		l.starvedAt = now
+		return
+	}
+	if now.Sub(l.starvedAt) < max(starvedRounds*rtt, 200*time.Millisecond) {
+		return
+	}
+	l.starvedAt, l.before, l.searching = time.Time{}, rate, true
+	if l.count != nil {
+		l.count.SearchAgain()
+	}
+}
+
+const (
+	tcpReadEvery = 5 * time.Millisecond
+	searchQueue  = 2 // queue a searching lane may cause, in queueAims
 )
 
 func (l *tcpLane) update(now time.Time) {
@@ -213,15 +261,16 @@ func (l *tcpLane) update(now time.Time) {
 		return
 	}
 	l.readAt = now
-	sent, resent, ok := l.count.Segments()
-	if !ok {
-		return
+	if st, ok := l.count.Read(); ok {
+		l.rtt, l.searching = st.RTT, st.Searching
+		l.sent, l.resent = st.Sent, st.Resent
 	}
-	n, again := sent-l.sent, resent-l.resent
-	if n < tcpReadLeast {
-		return // keep counting
+}
+
+// pathRTT is the latest round trip that says something about the queue.
+func (p *mpPath) pathRTT() time.Duration {
+	if p.tcp.rtt > 0 {
+		return p.tcp.rtt
 	}
-	l.sent, l.resent = sent, resent
-	l.loss += (min(float64(again)/float64(n), 0.1) - l.loss) / 4
-	l.lossy = l.loss > tcpLossyOn || (l.lossy && l.loss > tcpLossyOff)
+	return p.latestRTT
 }

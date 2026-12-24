@@ -52,6 +52,7 @@ type PathSample struct {
 	RTTVar    time.Duration
 	Sent      uint64 // packets sent
 	Lost      uint64 // sent packets lost and not rebuilt by FEC
+	Spilled   uint64 // of Lost, those sent into a queue: parity would only lengthen it
 	Recovered uint64 // received packets rebuilt by FEC
 	Recv      uint64 // packets received from the wire
 	RecvSpan  uint64 // packet numbers the peer used
@@ -117,8 +118,10 @@ type pathKey struct {
 
 type pathMem struct {
 	sent, lost     uint64
+	spilled        uint64
 	recv, recvSpan uint64
 	loss           float64
+	random         float64 // loss that FEC can answer
 	lossyTicks     int
 	seen           bool // counters initialised
 }
@@ -228,22 +231,27 @@ func (c *Controller) observe(k pathKey, p *PathSample) *pathMem {
 		c.paths[k] = m
 	}
 	if m.seen && p.Sent >= m.sent && p.Lost >= m.lost && p.Recv >= m.recv && p.RecvSpan >= m.recvSpan {
-		var rate float64
+		var rate, random float64
 		counted := false
 		if sent := p.Sent - m.sent; sent > 0 {
-			rate = float64(p.Lost-m.lost) / float64(sent)
+			lost := p.Lost - m.lost
+			rate = float64(lost) / float64(sent)
+			random = float64(lost-min(lost, p.Spilled-min(p.Spilled, m.spilled))) / float64(sent)
 			counted = true
 		}
 		if span := p.RecvSpan - m.recvSpan; span > 0 {
 			got := min(p.Recv-m.recv, span)
-			rate = math.Max(rate, 1-float64(got)/float64(span))
+			raw := 1 - float64(got)/float64(span)
+			rate, random = math.Max(rate, raw), math.Max(random, raw)
 			counted = true
 		}
 		if counted {
 			m.loss = (1-lossAlpha)*m.loss + lossAlpha*math.Min(rate, 1)
+			m.random = (1-lossAlpha)*m.random + lossAlpha*math.Min(random, 1)
 		}
 	}
-	m.sent, m.lost, m.recv, m.recvSpan, m.seen = p.Sent, p.Lost, p.Recv, p.RecvSpan, true
+	m.sent, m.lost, m.spilled = p.Sent, p.Lost, p.Spilled
+	m.recv, m.recvSpan, m.seen = p.Recv, p.RecvSpan, true
 	return m
 }
 

@@ -111,7 +111,7 @@ func (n *Node) controlTick(ctl *controller.Controller, now time.Time) {
 			in.Paths = append(in.Paths, controller.PathSample{
 				Tunnel: r.tunnelID, Session: key, Peer: r.s.Peer(), PathID: p.ID, Profile: p.Meta.Profile, Transport: p.Meta.Transport, Local: p.Meta.Local, Remote: p.Meta.Remote,
 				Relayed: isRelayed(p.Meta), Datagram: p.Datagram, RTT: p.RTT, RTTVar: p.RTTVar,
-				Sent: p.PacketsSent, Lost: p.PacketsLost, Recovered: p.Recovered,
+				Sent: p.PacketsSent, Lost: p.PacketsLost, Spilled: p.PacketsSpilled, Recovered: p.Recovered,
 				Recv: p.PacketsRecv, RecvSpan: p.RecvSpan,
 			})
 		}

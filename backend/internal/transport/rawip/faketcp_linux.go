@@ -43,7 +43,7 @@ func newFlow(s *rawSocket, local, remote netip.AddrPort) *flow {
 }
 
 func (f *flow) appendLocked(b []byte, flags byte, seq uint32, payload []byte) []byte {
-	ts := f.tsBase + uint32(time.Now().UnixMilli()) //nolint:gosec // wraps as TCP timestamps do
+	ts := f.tsBase + uint32(time.Now().UnixMilli())
 	return appendSegment(b, segment{src: f.local.Port(), dst: f.remote.Port(), seq: seq, ack: f.ack, flags: flags, tsVal: ts, payload: payload},
 		f.tsRecent, f.local.Addr(), f.remote.Addr())
 }
@@ -68,12 +68,12 @@ func (f *flow) send(pkts [][]byte) error {
 		if len(p)+lengthPrefix > len(body) {
 			return errors.New("rawip: packet too large")
 		}
-		binary.BigEndian.PutUint16(body[:], uint16(len(p))) //nolint:gosec // bounded above
+		binary.BigEndian.PutUint16(body[:], uint16(len(p)))
 		n := lengthPrefix + copy(body[lengthPrefix:], p)
 		if err := f.out.add(f.appendLocked(f.out.buffer(), flagPSH|flagACK, f.seq, body[:n])); err != nil {
 			return err
 		}
-		f.seq += uint32(n) //nolint:gosec // bounded above
+		f.seq += uint32(n)
 	}
 	return f.out.flush()
 }
@@ -82,11 +82,11 @@ func (f *flow) send(pkts [][]byte) error {
 // session above recovers it.
 func (f *flow) received(s *segment) {
 	f.mu.Lock()
-	n := uint32(len(s.payload)) //nolint:gosec // at most 64 KiB
+	n := uint32(len(s.payload))
 	if s.flags&(flagSYN|flagFIN) != 0 {
 		n++
 	}
-	if end := s.seq + n; int32(end-f.ack) > 0 || s.flags&flagSYN != 0 { //nolint:gosec // sequence arithmetic
+	if end := s.seq + n; int32(end-f.ack) > 0 || s.flags&flagSYN != 0 {
 		f.ack, f.tsRecent = end, s.tsVal
 	}
 	f.used = time.Now()
@@ -139,7 +139,7 @@ func dialFlow(ctx context.Context, remote netip.AddrPort, src netip.Addr) (*dial
 	if err != nil {
 		return nil, err
 	}
-	local := netip.AddrPortFrom(src, uint16(guard.Addr().(*net.TCPAddr).Port)) //nolint:gosec // a port
+	local := netip.AddrPortFrom(src, uint16(guard.Addr().(*net.TCPAddr).Port))
 	s, err := openRaw(ctx, "tcp", src.Is6(), src, flowFilter(src.Is6(), local.Port(), remote.Port()))
 	if err != nil {
 		_ = guard.Close()

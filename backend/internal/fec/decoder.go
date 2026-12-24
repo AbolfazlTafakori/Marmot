@@ -56,7 +56,7 @@ func (d *Decoder) group(id uint32) *group {
 		// are the ones that can still be completed in time to matter.
 		if len(d.groups) == 0 {
 			d.oldest = id
-		} else if int32(id-d.oldest) < 0 { //nolint:gosec // group numbers wrap
+		} else if int32(id-d.oldest) < 0 {
 			if len(d.groups) >= maxGroups {
 				return nil
 			}

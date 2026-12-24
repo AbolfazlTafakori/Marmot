@@ -49,6 +49,7 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 // transports that run over TCP use it as their base.
 func DialTCP(ctx context.Context, addr netip.AddrPort, local netip.Addr) (*net.TCPConn, error) {
 	d := net.Dialer{KeepAlive: keepAlive}
+	d.SetMultipathTCP(false)
 	if local.IsValid() {
 		d.LocalAddr = &net.TCPAddr{IP: local.AsSlice()}
 		d.Control = transport.FreebindControl // a rotating /64 source (ADR-0018)
@@ -87,6 +88,9 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 // ListenTCP opens a TCP listener with Marmot's socket settings.
 func ListenTCP(ctx context.Context, addr netip.AddrPort) (*net.TCPListener, error) {
 	lc := net.ListenConfig{KeepAlive: keepAlive}
+	// Go listens with MPTCP where it can. The kernel then takes the options
+	// of TuneLane but does not hand all of them to the sockets it accepts.
+	lc.SetMultipathTCP(false)
 	l, err := lc.Listen(ctx, "tcp", addr.String())
 	if err != nil {
 		return nil, fmt.Errorf("tcp listen %s: %w", addr, err)

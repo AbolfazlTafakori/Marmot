@@ -42,15 +42,15 @@ var looks = []look{
 	// A video stream: version 2, dynamic payload type, 90 kHz clock.
 	{name: "srtp", size: 12, first: func(b byte) bool { return b == 0x80 }, put: func(b []byte, st *lookState, seq uint64) {
 		b[0], b[1] = 0x80, 96
-		binary.BigEndian.PutUint16(b[2:], uint16(seq))                                                                                //nolint:gosec // wraps as in RTP
-		binary.BigEndian.PutUint32(b[4:], binary.BigEndian.Uint32(st.id[4:])+uint32(time.Since(st.start)/(33*time.Millisecond))*3000) //nolint:gosec // as above
+		binary.BigEndian.PutUint16(b[2:], uint16(seq))
+		binary.BigEndian.PutUint32(b[4:], binary.BigEndian.Uint32(st.id[4:])+uint32(time.Since(st.start)/(33*time.Millisecond))*3000)
 		copy(b[8:12], st.id[:4])
 	}},
 	// DTLS 1.2 application data.
 	{name: "dtls", size: 13, first: func(b byte) bool { return b == 23 }, put: func(b []byte, _ *lookState, seq uint64) {
 		b[0], b[1], b[2] = 23, 0xfe, 0xfd
 		binary.BigEndian.PutUint64(b[3:], 1<<48|seq&(1<<48-1))
-		binary.BigEndian.PutUint16(b[11:], uint16(len(b)-13)) //nolint:gosec // at most 1,200
+		binary.BigEndian.PutUint16(b[11:], uint16(len(b)-13))
 	}},
 	// WireGuard transport data.
 	{name: "wireguard", size: 16, align: 16, first: func(b byte) bool { return b == 4 }, put: func(b []byte, st *lookState, seq uint64) {
@@ -61,7 +61,7 @@ var looks = []look{
 	// TURN channel data, as calls through a relay use.
 	{name: "turn", size: 4, first: func(b byte) bool { return b == 0x40 }, put: func(b []byte, st *lookState, _ uint64) {
 		b[0], b[1] = 0x40, st.id[0]
-		binary.BigEndian.PutUint16(b[2:], uint16(len(b)-4)) //nolint:gosec // at most 1,200
+		binary.BigEndian.PutUint16(b[2:], uint16(len(b)-4))
 	}},
 	// A QUIC packet with a short header and an 8-byte connection ID.
 	{name: "quic", size: 9, first: func(b byte) bool { return b&0xC0 == 0x40 }, put: func(b []byte, st *lookState, _ uint64) {
@@ -72,12 +72,12 @@ var looks = []look{
 	{name: "openvpn", size: 8, first: func(b byte) bool { return b == 9<<3 }, put: func(b []byte, st *lookState, seq uint64) {
 		b[0] = 9 << 3
 		copy(b[1:4], []byte{0, 0, st.id[0]})
-		binary.BigEndian.PutUint32(b[4:], uint32(seq)) //nolint:gosec // wraps
+		binary.BigEndian.PutUint32(b[4:], uint32(seq))
 	}},
 	// GTP-U, the user traffic of mobile networks.
 	{name: "gtpu", size: 8, first: func(b byte) bool { return b == 0x30 }, put: func(b []byte, st *lookState, _ uint64) {
 		b[0], b[1] = 0x30, 0xff
-		binary.BigEndian.PutUint16(b[2:], uint16(len(b)-8)) //nolint:gosec // at most 1,200
+		binary.BigEndian.PutUint16(b[2:], uint16(len(b)-8))
 		copy(b[4:8], st.id[:4])
 	}},
 }

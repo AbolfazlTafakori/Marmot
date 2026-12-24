@@ -33,6 +33,9 @@ func (s *MPSession) onAckLocked(p *mpPath, f *frame.Frame, now time.Time) error 
 			if !sp.lost {
 				p.settle(sp)
 				p.onDelivered(sp, now)
+				if sp.ackEliciting {
+					p.tally.acked++
+				}
 			} else if p.epoch.lost > 0 {
 				p.epoch.lost-- // reordered, not lost
 				p.epoch.acked++
@@ -62,6 +65,7 @@ func (s *MPSession) onAckLocked(p *mpPath, f *frame.Frame, now time.Time) error 
 	p.ptoCount = 0
 	p.lastPTO = time.Time{}
 	p.lastProgress = now
+	s.lastAnswer = now
 	// A healthy lane may have been window-limited at another lane's PTO.
 	// Its first ACK that frees space is also a recovery opportunity.
 	if !p.suspect && p.healthy() && p.hasRoom() {
@@ -123,12 +127,16 @@ func (s *MPSession) detectLostLocked(p *mpPath, now time.Time) {
 		sp.lost = true
 		p.settle(sp)
 		p.pktsLost++
+		if p.queued() > p.queueAim() {
+			p.pktsSpilled++
+		}
 		if !sp.requeued && len(sp.frames) > 0 {
 			s.framesLostLocked(sp.frames, p.id)
 			requeued = true
 		}
 		if sp.ackEliciting {
 			p.epoch.lost++
+			p.tally.lost++
 			p.pacer.lost = true
 		}
 	}

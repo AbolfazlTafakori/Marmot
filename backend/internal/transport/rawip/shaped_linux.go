@@ -26,7 +26,7 @@ func shapeFilter(s *shape, v6, toServer bool, tag, id uint16) []bpf.Instruction 
 		prog = []bpf.Instruction{bpf.LoadMemShift{Off: 0}} // X = IPv4 header length
 	}
 	want := func(at, size int, v uint16) {
-		prog = append(prog, bpf.LoadIndirect{Off: uint32(at), Size: size}, //nolint:gosec // a header offset
+		prog = append(prog, bpf.LoadIndirect{Off: uint32(at), Size: size},
 			bpf.JumpIf{Cond: bpf.JumpEqual, Val: uint32(v), SkipTrue: 1}, bpf.RetConstant{Val: 0})
 	}
 	want(s.tagAt, 2, tag)
@@ -169,7 +169,7 @@ func ignorePing() (func(), error) {
 	if err := os.WriteFile(pingSysctl, []byte("1"), 0o600); err != nil {
 		return nil, errors.Join(errors.New("icmp: cannot set icmp_echo_ignore_all for ignore_ping"), err)
 	}
-	return func() { _ = os.WriteFile(pingSysctl, old, 0o600) }, nil
+	return func() { _ = os.WriteFile(pingSysctl, []byte("0"), 0o600) }, nil
 }
 
 // ReadFromUDPAddrPort implements udp.PacketSocket.

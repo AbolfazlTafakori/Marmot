@@ -32,7 +32,8 @@ import (
 
 const (
 	// Manifest names the signed file of a release.
-	Manifest  = "release.json"
+	Manifest = "release.json"
+	// Signature names the file that signs Manifest.
 	Signature = Manifest + ".sig"
 
 	signContext = "marmot release v1\n" // keeps the key's signatures apart from others

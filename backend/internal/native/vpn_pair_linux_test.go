@@ -72,7 +72,7 @@ func vpnPair(t *testing.T, mode, word string) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestVPNSide$", "-test.v") //nolint:gosec // this test binary
+		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestVPNSide$", "-test.v")
 		cmd.Env = append(os.Environ(), "MARMOT_VPN_SIDE="+string(raw), "MARMOT_VPN_UNIT="+units[1-i], fmt.Sprintf("MARMOT_VPN_DEVICE=v%d", 1-i))
 		cmd.SysProcAttr = &syscall.SysProcAttr{Cloneflags: unix.CLONE_NEWNET}
 		var out bytes.Buffer

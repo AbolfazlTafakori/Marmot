@@ -16,7 +16,7 @@ func (c *Controller) fec(mem *sessionMem, in Input, paths []PathSample) int {
 		p := &paths[i]
 		if p.Datagram {
 			any = true
-			loss = math.Max(loss, c.paths[pathKey{p.Session, p.PathID}].loss)
+			loss = math.Max(loss, c.paths[pathKey{p.Session, p.PathID}].random)
 		}
 	}
 	target := 0

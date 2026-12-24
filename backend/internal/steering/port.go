@@ -180,6 +180,7 @@ type countedConn struct {
 	ctx     context.Context
 	cancel  context.CancelFunc
 	in, out *atomic.Int64
+	idle    *core.IdleConn // set by the first ReadBuf
 }
 
 func (c *countedConn) Close() error {
@@ -193,21 +194,11 @@ func (c *countedConn) Read(b []byte) (int, error) {
 	if len(b) == 0 {
 		return 0, nil
 	}
-	if c.p.overQuota() {
-		_ = c.Close()
-		return 0, net.ErrClosed
+	limit, err := c.allowRead(len(b))
+	if err != nil {
+		return 0, err
 	}
-	maxRead := len(b)
-	if rem, limited := c.p.quota.Remaining(); limited {
-		if rem == 0 {
-			_ = c.Close()
-			return 0, net.ErrClosed
-		}
-		if int(rem) < maxRead {
-			maxRead = int(rem)
-		}
-	}
-	n, err := c.Conn.Read(b[:maxRead])
+	n, err := c.Conn.Read(b[:limit])
 	if n > 0 {
 		if err := c.chargeRead(n); err != nil {
 			return 0, err
@@ -218,6 +209,52 @@ func (c *countedConn) Read(b []byte) (int, error) {
 		}
 	}
 	return n, err
+}
+
+// ReadBuf implements core.BufReader.
+func (c *countedConn) ReadBuf(limit int) (*[]byte, error) {
+	if c.idle == nil {
+		if c.idle = core.NewIdleConn(c.Conn); c.idle == nil {
+			bp := core.GetBuf(limit)
+			n, err := c.Read(*bp)
+			if n == 0 {
+				core.PutBuf(bp)
+				return nil, err
+			}
+			*bp = (*bp)[:n]
+			return bp, err
+		}
+	}
+	limit, err := c.allowRead(limit)
+	if err != nil {
+		return nil, err
+	}
+	bp, err := c.idle.ReadBuf(limit)
+	if bp == nil {
+		return nil, err
+	}
+	if err := c.chargeRead(len(*bp)); err != nil {
+		core.PutBuf(bp)
+		return nil, err
+	}
+	if c.p.overQuota() {
+		_ = c.Close()
+		return bp, net.ErrClosed
+	}
+	return bp, err
+}
+
+// allowRead lowers n to what the port's quota still allows.
+func (c *countedConn) allowRead(n int) (int, error) {
+	rem, limited := c.p.quota.Remaining()
+	if c.p.overQuota() || (limited && rem == 0) {
+		_ = c.Close()
+		return 0, net.ErrClosed
+	}
+	if limited && rem < uint64(n) {
+		n = int(rem)
+	}
+	return n, nil
 }
 
 func (c *countedConn) chargeRead(n int) error {

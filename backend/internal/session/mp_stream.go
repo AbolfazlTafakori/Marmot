@@ -5,6 +5,8 @@ import (
 	"io"
 	"os"
 	"time"
+
+	"marmot/internal/core"
 )
 
 // Initial flow-control windows of v2 (ADR-0013 §8), the same sizes v1 gives
@@ -81,7 +83,7 @@ func newMPStream(s *MPSession, id uint32, local bool) *mpStream {
 		s: s, id: id, local: local,
 		readable: make(chan struct{}, 1), writable: make(chan struct{}, 1),
 		rdl: newDeadline(), wdl: newDeadline(),
-		sbuf:    newRing(2<<10, streamWindow),
+		sbuf:    newStreamRing(streamWindow),
 		sendMax: streamWindow, recvMax: streamWindow,
 		rbuf: recvBuf{max: streamWindow}, rwin: autoWindow{size: streamWindow},
 	}
@@ -92,6 +94,26 @@ func (st *mpStream) Read(b []byte) (int, error) {
 	if len(b) == 0 {
 		return 0, nil
 	}
+	return st.readWith(func(int) []byte { return b })
+}
+
+// ReadBuf implements core.BufReader.
+func (st *mpStream) ReadBuf(limit int) (*[]byte, error) {
+	var bp *[]byte
+	n, err := st.readWith(func(ready int) []byte {
+		bp = core.GetBuf(min(ready, limit, core.LargeBufSize))
+		return *bp
+	})
+	if n == 0 {
+		return nil, err // the buffer is asked for only when there is data
+	}
+	*bp = (*bp)[:n]
+	return bp, err
+}
+
+// readWith waits for data and reads it into what buffer returns for the
+// number of bytes that are ready.
+func (st *mpStream) readWith(buffer func(ready int) []byte) (int, error) {
 	s := st.s
 	for {
 		s.mu.Lock()
@@ -103,7 +125,8 @@ func (st *mpStream) Read(b []byte) (int, error) {
 			s.mu.Unlock()
 			return 0, ErrStreamReset
 		}
-		if n := st.rbuf.read(st.readOff, b); n > 0 {
+		if ready := st.rbuf.contiguous(st.readOff); ready > 0 {
+			n := st.rbuf.read(st.readOff, buffer(ready))
 			st.readOff += uint64(n)
 			wake := s.consumedLocked(st, n, true)
 			s.maybeFreeLocked(st)

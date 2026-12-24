@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/ed25519"
 	"errors"
 	"flag"
 	"fmt"
@@ -131,6 +130,6 @@ func cmdSignRelease(args []string, out io.Writer) error {
 	if err := update.Sign(*dir, *v, id.SigningKey()); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "signed %s; public key %s\n", *v, config.FormatPublicKey(ed25519.PublicKey(id.PublicKey())))
+	fmt.Fprintf(out, "signed %s; public key %s\n", *v, config.FormatPublicKey(id.PublicKey()))
 	return nil
 }

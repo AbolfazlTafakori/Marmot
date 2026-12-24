@@ -125,7 +125,7 @@ func echo(ctx context.Context, fd int, v6 bool, seq, size int, wait time.Duratio
 		if left <= 0 {
 			return false
 		}
-		n, err := unix.Poll([]unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}, int(left/time.Millisecond)+1) //nolint:gosec // a file descriptor
+		n, err := unix.Poll([]unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}, int(left/time.Millisecond)+1)
 		if err != nil && !errors.Is(err, unix.EINTR) {
 			return false
 		}

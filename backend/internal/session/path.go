@@ -32,14 +32,15 @@ type PathInfo struct {
 	BytesRecv  uint64
 	Registered time.Time
 
-	RTTVar       time.Duration
-	Datagram     bool      // records travel in datagrams (FEC applies)
-	SuspectSince time.Time `json:"-"` // monotonic, local maintenance only
-	Suspect      bool      // probe timeout: takes no new data until acknowledged
-	Draining     bool      // being retired after a rotation
-	PacketsSent  uint64
-	PacketsLost  uint64
-	Recovered    uint64 // packets rebuilt by FEC
+	RTTVar         time.Duration
+	Datagram       bool      // records travel in datagrams (FEC applies)
+	SuspectSince   time.Time `json:"-"` // monotonic, local maintenance only
+	Suspect        bool      // probe timeout: takes no new data until acknowledged
+	Draining       bool      // being retired after a rotation
+	PacketsSent    uint64
+	PacketsLost    uint64
+	PacketsSpilled uint64 // of those lost, how many left while the path had a queue
+	Recovered      uint64 // packets rebuilt by FEC
 	// PacketsRecv counts packets that arrived; RecvSpan is how many packet
 	// numbers the peer used. Their gap is the raw loss of the incoming
 	// direction, before FEC.

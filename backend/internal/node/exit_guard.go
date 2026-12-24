@@ -17,10 +17,10 @@ import (
 // one that keeps failing.
 const (
 	guardTick    = 250 * time.Millisecond
-	downHold     = time.Second     // a stall shorter than this is not a failure
-	badHold      = 5 * time.Second // quality must stay bad this long
-	badRTT       = time.Second     // and this slow, whatever the other exits do
-	badRTTFactor = 4               // and this much slower than the best other exit
+	downHold     = time.Second            // a stall shorter than this is not a failure
+	badHold      = 5 * time.Second        // quality must be bad for this long; good moments count half against it
+	badRTT       = 600 * time.Millisecond // and this slow, whatever the other exits do
+	badRTTFactor = 4                      // and this much slower than the best other exit
 	failbackMax  = 5 * time.Minute
 	strikeMemory = 10 * time.Minute // failures further apart than this are unrelated
 )
@@ -31,7 +31,7 @@ type memberKey struct{ tunnel, peer core.NodeID }
 type exitGuard struct {
 	wasReady  bool
 	downSince time.Time
-	badSince  time.Time
+	badFor    time.Duration
 	until     time.Time // stays behind the other exits until then
 	failedAt  time.Time
 	strikes   int
@@ -145,15 +145,17 @@ func (v *exitView) look(minimum int) {
 		if !ok || !meetsMinimum(st, minimum) || st.AwaitingProgress {
 			continue
 		}
-		if !v.ready || p.RTT < v.rtt {
-			v.rtt, v.loss = p.RTT, p.Loss
+		if loss := s.RouteLoss(); !v.ready || p.RTT < v.rtt {
+			v.rtt, v.loss = p.RTT, loss
 		}
 		v.ready = true
 	}
 }
 
 func (n *Node) guardExits(now time.Time) {
-	for _, t := range n.guardedTunnels() {
+	tunnels := n.guardedTunnels()
+	for ti := range tunnels {
+		t := &tunnels[ti]
 		after := t.policy.FailoverAfter.D()
 		for i := range t.exits {
 			v := &t.exits[i]
@@ -179,7 +181,7 @@ func (n *Node) guardExits(now time.Time) {
 }
 
 // judgeExit updates the record of one exit.
-func (n *Node) judgeExit(t guardedTunnel, v, best *exitView, now time.Time) {
+func (n *Node) judgeExit(t *guardedTunnel, v, best *exitView, now time.Time) {
 	hold := t.policy.FailbackAfter.D()
 	n.guardMu.Lock()
 	defer n.guardMu.Unlock()
@@ -201,7 +203,7 @@ func (n *Node) judgeExit(t guardedTunnel, v, best *exitView, now time.Time) {
 		} else if !g.until.IsZero() && g.until.Before(now.Add(hold)) {
 			g.until = now.Add(hold) // the proof of health starts once it is back
 		}
-		g.wasReady, g.badSince = false, time.Time{}
+		g.wasReady, g.badFor = false, 0
 		return
 	}
 	g.wasReady, g.downSince = true, time.Time{}
@@ -209,13 +211,10 @@ func (n *Node) judgeExit(t guardedTunnel, v, best *exitView, now time.Time) {
 	bad := best != nil && ((limit > 0 && v.loss >= limit && best.loss < v.loss/2) ||
 		(v.rtt >= badRTT && v.rtt >= badRTTFactor*best.rtt))
 	if !bad {
-		g.badSince = time.Time{}
+		g.badFor = max(0, g.badFor-guardTick/2)
 		return
 	}
-	if g.badSince.IsZero() {
-		g.badSince = now
-	}
-	if now.Sub(g.badSince) < badHold {
+	if g.badFor = min(g.badFor+guardTick, badHold); g.badFor < badHold {
 		return
 	}
 	if now.After(g.until) {

@@ -3,7 +3,11 @@ import type { Schemas } from '@/shared/api/client';
 type Policy = Schemas['FleetLanes'];
 import { validLanes } from './lanePolicy';
 
-export function FleetLanes({ fa, policy, onChange }: {
+export function FleetLanes({
+  fa,
+  policy,
+  onChange,
+}: {
   fa: boolean;
   policy: Policy;
   onChange: (p: Policy) => void;
@@ -19,22 +23,34 @@ export function FleetLanes({ fa, policy, onChange }: {
             {names[field]}
             <input
               className="block w-full rounded border border-zinc-400 bg-transparent p-2"
-              type="number" min={field === 'warm' ? 0 : 1} max={64} dir="ltr"
+              type="number"
+              min={field === 'warm' ? 0 : 1}
+              max={64}
+              dir="ltr"
               value={policy[field]}
-              onChange={(e) => { onChange({ ...policy, [field]: Number(e.target.value) }); }}
+              onChange={(e) => {
+                onChange({ ...policy, [field]: Number(e.target.value) });
+              }}
             />
           </label>
         ))}
       </div>
       <label className="flex items-center gap-2">
-        <input type="checkbox" checked={policy.adaptive}
-          onChange={(e) => { onChange({ ...policy, adaptive: e.target.checked }); }} />
+        <input
+          type="checkbox"
+          checked={policy.adaptive}
+          onChange={(e) => {
+            onChange({ ...policy, adaptive: e.target.checked });
+          }}
+        />
         {fa ? 'تنظیم خودکار لاین‌های TCP تا سقف فعال' : 'Adapt TCP lanes up to the active target'}
       </label>
       {!validLanes(policy) && (
-        <p role="alert">{fa
-          ? 'حداقل سالم بین ۱ و تعداد فعال، مجموع فعال و پشتیبان حداکثر ۶۴ و برای تنظیم خودکار حداقل دو لاین فعال لازم است.'
-          : 'Minimum healthy must be 1 through active. Total lanes must not exceed 64. Adaptive needs at least two active lanes.'}</p>
+        <p role="alert">
+          {fa
+            ? 'حداقل سالم بین ۱ و تعداد فعال، مجموع فعال و پشتیبان حداکثر ۶۴ و برای تنظیم خودکار حداقل دو لاین فعال لازم است.'
+            : 'Minimum healthy must be 1 through active. Total lanes must not exceed 64. Adaptive needs at least two active lanes.'}
+        </p>
       )}
     </div>
   );

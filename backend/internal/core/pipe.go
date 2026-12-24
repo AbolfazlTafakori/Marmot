@@ -64,6 +64,14 @@ func copyPooled(dst io.Writer, src io.Reader) (int64, error) {
 	if fromTCP && toTCP {
 		return io.Copy(dst, src)
 	}
+	if fromTCP {
+		if r := NewIdleConn(src.(net.Conn)); r != nil {
+			return copyBufs(dst, r)
+		}
+	}
+	if r, ok := src.(BufReader); ok {
+		return copyBufs(dst, r)
+	}
 	// TCPConn.WriteTo / ReadFrom fall back to a second 32 KiB buffer
 	// when the other end is a tunnel stream. Copy directly in that case.
 	bp := GetBuf(SmallBufSize)
@@ -93,6 +101,34 @@ func copyPooled(dst io.Writer, src io.Reader) (int64, error) {
 		if len(*bp) == SmallBufSize && n == SmallBufSize {
 			PutBuf(bp)
 			bp = GetBuf(LargeBufSize)
+		}
+	}
+}
+
+func copyBufs(dst io.Writer, src BufReader) (int64, error) {
+	var total int64
+	for {
+		bp, readErr := src.ReadBuf(LargeBufSize)
+		if bp != nil {
+			n := len(*bp)
+			m, err := dst.Write(*bp)
+			PutBuf(bp)
+			if m < 0 || m > n {
+				return total, io.ErrShortWrite
+			}
+			total += int64(m)
+			if err != nil {
+				return total, err
+			}
+			if m != n {
+				return total, io.ErrShortWrite
+			}
+		}
+		if readErr != nil {
+			if errors.Is(readErr, io.EOF) {
+				return total, nil
+			}
+			return total, readErr
 		}
 	}
 }

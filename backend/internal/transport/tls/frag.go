@@ -93,7 +93,7 @@ func splitHello(p []byte, sni string) [][]byte {
 	at += max(1, len(sni)/2)
 	record := func(body []byte) []byte {
 		r := append(make([]byte, 0, head+len(body)), p[:3]...)
-		r = binary.BigEndian.AppendUint16(r, uint16(len(body))) //nolint:gosec // part of one record
+		r = binary.BigEndian.AppendUint16(r, uint16(len(body)))
 		return append(r, body...)
 	}
 	return [][]byte{record(p[head:at]), record(p[at:])}

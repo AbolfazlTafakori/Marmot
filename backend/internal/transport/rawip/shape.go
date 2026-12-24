@@ -43,7 +43,7 @@ var shapes = map[string]*shape{
 		if h.toServer {
 			b[0] = request
 		}
-		binary.BigEndian.PutUint16(b[6:], uint16(h.seq)) //nolint:gosec // echo numbers wrap
+		binary.BigEndian.PutUint16(b[6:], uint16(h.seq))
 		copy(b[10:], b[8:10])
 		if !h.v6 { // the kernel fills in ICMPv6 checksums
 			binary.BigEndian.PutUint16(b[2:], checksum(b, 0))
@@ -71,21 +71,21 @@ var shapes = map[string]*shape{
 	// IPv4 and IPv6 in IP: an inner UDP packet between private addresses.
 	"raw-ipip": {proto: "4", head: 28, tagAt: 22, idAt: 20, put: func(b []byte, h header) {
 		b[0] = 0x45
-		binary.BigEndian.PutUint16(b[2:], uint16(len(b))) //nolint:gosec // packets are below 64 KiB
-		binary.BigEndian.PutUint16(b[4:], uint16(h.seq))  //nolint:gosec // an IP ID wraps
+		binary.BigEndian.PutUint16(b[2:], uint16(len(b)))
+		binary.BigEndian.PutUint16(b[4:], uint16(h.seq))
 		b[8], b[9] = 64, 17
 		copy(b[12:], []byte{10, 0, 0, 3 - side(h.toServer), 10, 0, 0, side(h.toServer)})
 		binary.BigEndian.PutUint16(b[10:], checksum(b[:20], 0))
-		binary.BigEndian.PutUint16(b[24:], uint16(len(b)-20)) //nolint:gosec // as above
+		binary.BigEndian.PutUint16(b[24:], uint16(len(b)-20))
 	}},
 	"raw-6in4": {proto: "41", head: 48, tagAt: 42, idAt: 40, put: func(b []byte, h header) {
 		b[0] = 0x60
-		binary.BigEndian.PutUint16(b[4:], uint16(len(b)-40)) //nolint:gosec // packets are below 64 KiB
+		binary.BigEndian.PutUint16(b[4:], uint16(len(b)-40))
 		b[6], b[7] = 17, 64
 		b[8], b[24] = 0xfd, 0xfd
 		b[23], b[39] = 3-side(h.toServer), side(h.toServer)
-		binary.BigEndian.PutUint16(b[44:], uint16(len(b)-40)) //nolint:gosec // as above
-		sum := checksum(b[8:], uint32(17+len(b)-40))          //nolint:gosec // as above
+		binary.BigEndian.PutUint16(b[44:], uint16(len(b)-40))
+		sum := checksum(b[8:], uint32(17+len(b)-40))
 		if sum == 0 {
 			sum = 0xFFFF
 		}
@@ -97,7 +97,7 @@ var shapes = map[string]*shape{
 		copy(b[4:], b[:4]) // verification tag
 		b[13] = 3          // first and last fragment
 		binary.BigEndian.PutUint32(b[16:], h.seq)
-		binary.BigEndian.PutUint16(b[22:], uint16(h.seq)) //nolint:gosec // stream numbers wrap
+		binary.BigEndian.PutUint16(b[22:], uint16(h.seq))
 		binary.LittleEndian.PutUint32(b[8:], crc32.Checksum(b, castagnoli))
 	}, trim: func(p []byte) []byte {
 		n := 12 + int(binary.BigEndian.Uint16(p[14:]))
@@ -154,7 +154,7 @@ func (s *shape) appendShaped(b []byte, tag, id uint16, h header, body []byte) []
 		for (len(b)-start)%4 != 0 {
 			b = append(b, 0)
 		}
-		binary.BigEndian.PutUint16(b[start+14:], uint16(n)) //nolint:gosec // packets are below 64 KiB
+		binary.BigEndian.PutUint16(b[start+14:], uint16(n))
 	}
 	p := b[start:]
 	binary.BigEndian.PutUint16(p[s.tagAt:], tag)

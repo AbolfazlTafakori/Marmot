@@ -111,20 +111,30 @@ it('adds a backup and persists a draft without SSH', async () => {
 
 it('edits data paths independently of SSH and saves per-server overrides', async () => {
   vi.spyOn(api, 'GET').mockResolvedValue({
-    data: { revision: 'v', plans: [{ ...plan, extraModes: ['tls'] }], editable: ['link1'],
-      modes: ['tcp+udp', 'tcp', 'udp', 'tls', 'https'], widths: { link1: 3 } },
+    data: {
+      revision: 'v',
+      plans: [{ ...plan, extraModes: ['tls'] }],
+      editable: ['link1'],
+      modes: ['tcp+udp', 'tcp', 'udp', 'tls', 'https'],
+      widths: { link1: 3 },
+    },
     response: new Response(),
   });
-  const put = vi.spyOn(api, 'PUT').mockResolvedValue({ response: new Response(null, {status: 204}), data: undefined });
+  const put = vi
+    .spyOn(api, 'PUT')
+    .mockResolvedValue({ response: new Response(null, { status: 204 }), data: undefined });
   renderWithProviders(<BootstrapPanel fa={false} />);
   fireEvent.click(screen.getByText(/Install on fresh/));
   expect(await screen.findByText('19003–19005')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: /Edit link1/ }));
   fireEvent.click(screen.getByLabelText('https'));
-  fireEvent.change(screen.getAllByLabelText(/Data IPs/)[0] as HTMLInputElement,
-    { target: { value: '192.0.2.3، 192.0.2.4' } });
+  fireEvent.change(screen.getAllByLabelText(/Data IPs/)[0] as HTMLInputElement, {
+    target: { value: '192.0.2.3، 192.0.2.4' },
+  });
   fireEvent.click(screen.getAllByLabelText('Override server lanes')[1] as HTMLInputElement);
-  fireEvent.change(screen.getAllByLabelText('Active lanes')[1] as HTMLInputElement, { target: { value: '5' } });
+  fireEvent.change(screen.getAllByLabelText('Active lanes')[1] as HTMLInputElement, {
+    target: { value: '5' },
+  });
   fireEvent.click(screen.getAllByLabelText(/Adapt TCP lanes/)[1] as HTMLInputElement);
   fireEvent.click(screen.getAllByLabelText('Restrict server transports')[0] as HTMLInputElement);
   fireEvent.click(screen.getByLabelText('udp'));
@@ -132,11 +142,25 @@ it('edits data paths independently of SSH and saves per-server overrides', async
   fireEvent.click(screen.getByLabelText('udp'));
   fireEvent.click(screen.getByText('Save without installing'));
   await waitFor(() => {
-    expect(put).toHaveBeenCalledWith('/fleet/bootstrap', { body: { revision: 'v', delete: false, plan: {
-      ...plan, mode: 'tcp+udp', extraModes: ['tls', 'https'],
-      entries: [{...plan.entries[0], dataIPs: ['192.0.2.3','192.0.2.4'], modes: ['tcp','tls','https','udp']}],
-      exits: [{...plan.exits[0], lanes: {active:5, warm:0, ready:1, adaptive:true}}],
-    } } });
+    expect(put).toHaveBeenCalledWith('/fleet/bootstrap', {
+      body: {
+        revision: 'v',
+        delete: false,
+        plan: {
+          ...plan,
+          mode: 'tcp+udp',
+          extraModes: ['tls', 'https'],
+          entries: [
+            {
+              ...plan.entries[0],
+              dataIPs: ['192.0.2.3', '192.0.2.4'],
+              modes: ['tcp', 'tls', 'https', 'udp'],
+            },
+          ],
+          exits: [{ ...plan.exits[0], lanes: { active: 5, warm: 0, ready: 1, adaptive: true } }],
+        },
+      },
+    });
   });
 });
 
@@ -173,26 +197,47 @@ it('blocks new installs and upgrades while recovery is pending', async () => {
 });
 
 it('pins installed SSH hosts and applies reviewed multi-tunnel edits with a revision', async () => {
-  vi.spyOn(api,'GET').mockResolvedValue({data:{revision:'original',plans:[plan],installed:{link1:'old'},candidate:'old'},response:new Response()});
-  const post=vi.spyOn(api,'POST').mockResolvedValue({data:{stage:'ready'},response:new Response()});
-  renderWithProviders(<BootstrapPanel fa={false}/>);
+  vi.spyOn(api, 'GET').mockResolvedValue({
+    data: { revision: 'original', plans: [plan], installed: { link1: 'old' }, candidate: 'old' },
+    response: new Response(),
+  });
+  const post = vi
+    .spyOn(api, 'POST')
+    .mockResolvedValue({ data: { stage: 'ready' }, response: new Response() });
+  renderWithProviders(<BootstrapPanel fa={false} />);
   fireEvent.click(screen.getByText(/Install on fresh/));
-  fireEvent.click(await screen.findByRole('button',{name:/Edit link1/}));
+  fireEvent.click(await screen.findByRole('button', { name: /Edit link1/ }));
   expect(screen.getByDisplayValue('192.0.2.1')).toBeDisabled();
   expect(screen.queryByText('Delete plan')).toBeNull();
   fireEvent.click(screen.getByText('Add tunnel'));
-  const change=(name:string,value:string)=>{fireEvent.change(screen.getByLabelText(name),{target:{value}});};
-  change('Tunnel ID','blue');
-  change('Service ID','web');
-  change('Service listener','9000');
-  change('Service target','8443');
+  const change = (name: string, value: string) => {
+    fireEvent.change(screen.getByLabelText(name), { target: { value } });
+  };
+  change('Tunnel ID', 'blue');
+  change('Service ID', 'web');
+  change('Service listener', '9000');
+  change('Service target', '8443');
   expect(screen.getByText('Review changes')).toBeDisabled();
-  change('Service listener','9001');
+  change('Service listener', '9001');
   fireEvent.click(screen.getByText('Review changes'));
   expect(post).not.toHaveBeenCalled();
   expect(screen.getByLabelText('Tunnel ID')).toBeDisabled();
   fireEvent.click(screen.getByText('Apply group changes'));
-  await waitFor(()=>{expect(post).toHaveBeenCalledWith('/fleet/bootstrap',{body:{
-    id:plan.id,revision:'original',reconfigure:{...plan,tunnels:[{id:'blue',services:[
-      {id:'web',listenPort:9001,targetPort:8443,protocol:'tcp+udp'}]}]}}});});
+  await waitFor(() => {
+    expect(post).toHaveBeenCalledWith('/fleet/bootstrap', {
+      body: {
+        id: plan.id,
+        revision: 'original',
+        reconfigure: {
+          ...plan,
+          tunnels: [
+            {
+              id: 'blue',
+              services: [{ id: 'web', listenPort: 9001, targetPort: 8443, protocol: 'tcp+udp' }],
+            },
+          ],
+        },
+      },
+    });
+  });
 });

@@ -141,8 +141,8 @@ func (p Plan) pair(a, b *layout, f serviceprofile.Family, link *binding, outer, 
 	loop := socket("127.0.0.1", inner)
 	left, right := fmt.Sprintf("10.%d.%d.1", 253-n/256, n%256), fmt.Sprintf("10.%d.%d.2", 253-n/256, n%256)
 	if p.Mode == "isatap" {
-		left = tun.ISATAPAddr(uint16(n), netip.MustParseAddr(in.IP)).String()   //nolint:gosec // a device index
-		right = tun.ISATAPAddr(uint16(n), netip.MustParseAddr(out.IP)).String() //nolint:gosec // a device index
+		left = tun.ISATAPAddr(uint16(n), netip.MustParseAddr(in.IP)).String()
+		right = tun.ISATAPAddr(uint16(n), netip.MustParseAddr(out.IP)).String()
 	} else if tun.KernelNeedsIPv6Link(p.Mode) {
 		left, right = fmt.Sprintf("fd73:%x::1", n), fmt.Sprintf("fd73:%x::2", n)
 	}

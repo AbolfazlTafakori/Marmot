@@ -130,6 +130,7 @@ type mpPath struct {
 	pacer           pacer
 	probe           rttProbe
 	queue           queueWatch
+	tally           pathTally
 	share           routeShare
 	epoch           lossEpoch
 
@@ -155,6 +156,7 @@ type mpPath struct {
 
 	// Counters.
 	pktsSent, pktsLost, recovered uint64
+	pktsSpilled                   uint64 // lost while the path had a queue: no FEC brings room
 	pktsRecv                      uint64 // received from the wire, not rebuilt
 	bytesSent, bytesRecv          uint64
 	usefulSent, usefulAcked       uint64
@@ -251,7 +253,7 @@ func (p *mpPath) info(first bool) PathInfo {
 		ID: p.id, Meta: p.meta, Active: first, RTT: p.srtt, RTTVar: p.rttvar,
 		LastRecv: p.lastRecv, BytesSent: p.bytesSent, BytesRecv: p.bytesRecv, Registered: p.created,
 		Datagram: p.datagram, Suspect: p.suspect, SuspectSince: p.suspectAt, Draining: p.draining,
-		PacketsSent: p.pktsSent, PacketsLost: p.pktsLost, Recovered: p.recovered,
+		PacketsSent: p.pktsSent, PacketsLost: p.pktsLost, PacketsSpilled: p.pktsSpilled, Recovered: p.recovered,
 		PacketsRecv: p.pktsRecv, RecvSpan: p.recvSpan(),
 		Loss: p.lossEWMA, Cwnd: p.cwnd, InFlight: p.inflight,
 		UsefulBytesSent: p.usefulSent, UsefulBytesAcked: p.usefulAcked,

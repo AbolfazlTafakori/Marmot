@@ -1,5 +1,7 @@
 package session
 
+import "marmot/internal/core"
+
 // recvBuf holds the received bytes of one v2 stream from the reader's
 // offset upward, in or out of order. Positions are offsets relative to
 // the read offset; the buffer grows on demand up to max, which flow
@@ -52,11 +54,17 @@ func (r *recvBuf) read(readOff uint64, p []byte) int {
 	copy(p[c:k], r.buf)
 	r.start = (r.start + k) % n
 	r.have.trimBelow(readOff + uint64(k))
+	if r.have.empty() && n <= core.MaxBlock {
+		// Between two answers a stream needs no memory.
+		core.PutBlock(r.buf)
+		r.buf, r.start = nil, 0
+	}
 	return k
 }
 
 // discard drops everything held.
 func (r *recvBuf) discard() {
+	core.PutBlock(r.buf)
 	r.buf, r.start = nil, 0
 	r.have = rangeSet{}
 }
@@ -70,10 +78,11 @@ func (r *recvBuf) ensure(need int) {
 	if r.max > 0 {
 		size = min(size, max(r.max, need))
 	}
-	nb := make([]byte, size)
+	nb := core.GetBlock(size)
 	if n := len(r.buf); n > 0 && !r.have.empty() {
 		c := copy(nb, r.buf[r.start:])
 		copy(nb[c:], r.buf[:r.start])
 	}
+	core.PutBlock(r.buf)
 	r.buf, r.start = nb, 0
 }

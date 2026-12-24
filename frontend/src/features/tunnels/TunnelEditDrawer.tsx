@@ -162,7 +162,9 @@ export function TunnelEditDrawer({ tunnel, locale, pending, error, onClose, onSa
                 <option value="">{locale === 'fa' ? 'هیچ‌وقت' : 'Never'}</option>
                 <option value="daily">{locale === 'fa' ? 'هر روز' : 'Daily'}</option>
                 <option value="weekly">{locale === 'fa' ? 'هر هفته (شنبه)' : 'Weekly (Saturday)'}</option>
-                <option value="monthly">{locale === 'fa' ? 'هر ماه میلادی (روز اول)' : 'Monthly (the 1st)'}</option>
+                <option value="monthly">
+                  {locale === 'fa' ? 'هر ماه میلادی (روز اول)' : 'Monthly (the 1st)'}
+                </option>
               </select>
             </label>
             <label className="block space-y-1 text-xs">

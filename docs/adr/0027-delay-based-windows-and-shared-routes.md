@@ -27,22 +27,50 @@ them queued up to 400 ms. Traces and wire counters showed the causes:
    the minimum plus 50 ms.
 3. **Lanes to one address** measure the empty path together, and while there
    is a queue the sum of their estimates is held to what they deliver.
-4. **TCP lanes** do the same while the kernel retransmits little. On a lossy
-   path the round trip shows waiting for retransmissions, so the kernel
-   controls the window there. `TCP_NOTSENT_LOWAT` keeps unsent data with the
-   session.
+4. **TCP lanes** do the same with the round trip the kernel measures for
+   single segments. Their own grows while a lost segment is sent again and
+   says nothing about the queue. `TCP_NOTSENT_LOWAT` keeps unsent data with
+   the session; lanes do not use MPTCP, whose listeners do not pass that
+   option on.
+   - BBR learns the rate only while it always has data, and until then sends
+     at almost three times what it knows. The window stays open until it has
+     settled or a queue shows.
+   - BBR that settled on a quiet lane needs ten seconds and more to fill a
+     fast path. A lane with work and without a queue makes it search again,
+     less often each time that finds nothing.
 5. **FEC** groups hold 20 packets by default, so a parity packet costs 5%. A
    group closed early gets its share of the parity. Parity counts against the
-   pacing budget. The decoder drops the oldest groups.
+   pacing budget. The decoder drops the oldest groups. Packets lost into a
+   queue do not raise the parity.
 6. **Batches.** A lane out of budget waits for a millisecond's worth. ACKs of
    a fast datagram path are 2 ms apart. A busy socket is read every 0.5 ms,
    and stream readers wake once per group of packets.
+
+7. **Memory.** A connection holds a read buffer only while there is something
+   to read, and stream buffers return to a pool when they run empty.
 
 ## Consequences
 - At 10,000 packets a second and more, a packet may wait 1.5 ms longer.
 - Several `udp` lanes to one address are not faster than one unless the
   network limits each flow. Adaptive lanes find out by themselves.
 - A configured `fec.data_shards` stays as it is; 4 is no longer advisable.
+
+## Measurements
+A server with 2 ARM cores and 4 GB held both ends, the load and a path of 300
+Mbit/s and 80 ms between them, kernel 6.8, one run each.
+
+| Lanes | 8 downloads, before | after | ping beside them, before | after |
+|---|---|---|---|---|
+| tcp, 1 | - | 285 Mbit/s | - | 92 ms |
+| tcp, 4 | 263 Mbit/s | 283 Mbit/s | 151 ms, p95 311 | 92 ms, p95 106 |
+| udp, 4 | 210 Mbit/s | 253 Mbit/s | 83 ms | 86 ms |
+| udp, 4, 2% loss | 69 Mbit/s | 233 Mbit/s | 82 ms | 86 ms |
+
+20,000 connections that load a page of 24 KiB every 20 s, over 1 Gbit/s and
+80 ms: none failed, and a node used 379-535 MB instead of about 1.5 GB.
+
+Four `tcp` lanes to one address remain slower on a lossy path (98-262 Mbit/s
+at 2% loss) than one (241-265), since a stream waits for the slowest of them.
 
 ## Verification
 `TestLanesShareABottleneck` and `TestDatagramCongestionControl` run the real

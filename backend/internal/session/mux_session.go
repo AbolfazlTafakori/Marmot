@@ -264,6 +264,24 @@ type openedStream struct {
 	replyErr error
 }
 
+// ReadBuf implements core.BufReader.
+func (s *openedStream) ReadBuf(limit int) (*[]byte, error) {
+	if err := s.readReply(); err != nil {
+		return nil, err
+	}
+	if r, ok := s.st.(core.BufReader); ok {
+		return r.ReadBuf(limit)
+	}
+	bp := core.GetBuf(limit)
+	n, err := s.st.Read(*bp)
+	if n == 0 {
+		core.PutBuf(bp)
+		return nil, err
+	}
+	*bp = (*bp)[:n]
+	return bp, err
+}
+
 func (s *openedStream) Write(b []byte) (int, error)        { return s.st.Write(b) }
 func (s *openedStream) Close() error                       { return s.st.Close() }
 func (s *openedStream) SetReadDeadline(t time.Time) error  { return s.st.SetReadDeadline(t) }

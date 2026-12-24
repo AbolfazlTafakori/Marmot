@@ -17,7 +17,6 @@ package rawip
 
 import (
 	"context"
-	"errors"
 	"net/netip"
 
 	"marmot/internal/transport"
@@ -34,8 +33,6 @@ func init() {
 		transport.Register(rawTransport{name})
 	}
 }
-
-var errPlatform = errors.New("rawip: needs Linux")
 
 type rawTransport struct{ name string }
 

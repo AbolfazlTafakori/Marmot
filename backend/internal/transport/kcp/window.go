@@ -45,8 +45,8 @@ func newConn(s *wire.UDPSession) *conn {
 
 func (c *conn) set(n int) {
 	c.window = n
-	c.current.Store(int32(n)) //nolint:gosec // at most maxWindow
-	c.SetWindowSize(n, 0)     // 0 keeps the receive side
+	c.current.Store(int32(n))
+	c.SetWindowSize(n, 0) // 0 keeps the receive side
 }
 
 // Read opens the receive window once the peer has sent enough to have passed

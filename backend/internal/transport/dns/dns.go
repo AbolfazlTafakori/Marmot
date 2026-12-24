@@ -111,14 +111,14 @@ const hostChars = "abcdefghijklmnopqrstuvwxyz0123456789"
 // appendQuery wraps payload in a query. The bytes go in an EDNS option.
 func appendQuery(b, zone, payload []byte) []byte {
 	b = binary.BigEndian.AppendUint16(b, uint16(rand.Uint32())) //nolint:gosec // a message id, not a secret
-	b = append(b, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1)                 // recursion desired, one question, one additional
-	b = append(b, nameHost)
+	// Recursion desired, one question, one additional; then the host label.
+	b = append(b, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, nameHost)
 	for range nameHost {
 		b = append(b, hostChars[rand.IntN(len(hostChars))]) //nolint:gosec // cover name
 	}
 	b = append(b, zone...)
-	b = append(b, 0, typeNULL, 0, 1)
-	b = append(b, 0, 0, typeOPT, 0x05, 0xC0, 0, 0, 0, 0) // root, OPT, 1472-byte answers
+	b = append(b, 0, typeNULL, 0, 1,
+		0, 0, typeOPT, 0x05, 0xC0, 0, 0, 0, 0) // root, OPT, 1472-byte answers
 	b = binary.BigEndian.AppendUint16(b, uint16(len(payload)+4))
 	b = binary.BigEndian.AppendUint16(b, optLocal)
 	b = binary.BigEndian.AppendUint16(b, uint16(len(payload)))

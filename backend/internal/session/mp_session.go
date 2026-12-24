@@ -33,6 +33,7 @@ var errDuplicatePath = errors.New("session: duplicate path id")
 // frames are resent on another path; datagram paths add FEC.
 type MPSession struct {
 	trial    laneTrial
+	quality  routeQuality
 	id       crypto.SessionID
 	peer     core.NodeID
 	tunnelID core.NodeID
@@ -114,6 +115,7 @@ type MPSession struct {
 	brokenAt     time.Time
 	lastJoin     time.Time
 	lastHeard    time.Time // last record from the peer on a path since removed
+	lastAnswer   time.Time // last acknowledgement of anything new, on any path
 
 	done chan struct{}
 	wg   sync.WaitGroup

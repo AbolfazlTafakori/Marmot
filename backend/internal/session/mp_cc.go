@@ -170,13 +170,17 @@ func (p *mpPath) updateCwnd(now time.Time, delivered int) {
 	case p.pace:
 		w := int(math.Min(2*bdp*p.lossFactor+float64(floor), maxCwnd))
 		p.cwnd = p.yield(w, p.cwnd, delivered, bdp)
-	case p.tcp.count != nil && p.tcp.lossy:
-		// Keep the kernel busy while the peer waits for a retransmission.
-		w := min(1.5*rate*p.srtt.Seconds(), 3*rate*p.minRTT.Seconds()) + 2*float64(floor)
-		p.cwnd = min(int(math.Min(w, maxCwnd)), p.cwnd+delivered)
-	case p.tcp.count != nil:
-		w := int(math.Min(2*bdp+float64(floor), maxCwnd))
-		p.cwnd = p.yield(w, p.cwnd, delivered, bdp)
+	case p.tcp.searching && p.queued() <= searchQueue*p.queueAim():
+		// Until the queue shows that the path is full: by this lane, or by
+		// others that found the rate already.
+		w := 4*rate*max(p.baseRTT(), p.srtt).Seconds() + float64(initialCwnd)
+		p.cwnd = min(int(math.Min(w, maxCwnd)), p.cwnd+2*delivered)
+	case p.tcp.rtt > 0:
+		// What waits behind a lost segment is in flight for us but not for
+		// the kernel, so leave room for the round trip as we see it.
+		w := 2*rate*max(p.baseRTT(), p.srtt).Seconds() + float64(floor)
+		p.cwnd = p.yield(int(math.Min(w, maxCwnd)), p.cwnd, delivered, bdp)
+		p.tcp.revive(now, rate, p.baseRTT(), p.inflight+delivered >= p.cwnd/2, p.queued() > p.queueAim()/2)
 	default:
 		p.cwnd = p.nestedCwnd(bdp, floor, delivered)
 	}

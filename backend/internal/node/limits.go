@@ -59,6 +59,35 @@ func (s *shapedStream) Read(b []byte) (int, error) {
 	return s.readPayload(len(b), func(raw session.Stream, limit int) (int, error) { return raw.Read(b[:limit]) })
 }
 
+// ReadBuf implements core.BufReader.
+func (s *shapedStream) ReadBuf(limit int) (*[]byte, error) {
+	var bp *[]byte
+	n, err := s.readPayload(limit, func(raw session.Stream, limit int) (int, error) {
+		var err error
+		if r, ok := raw.(core.BufReader); ok {
+			bp, err = r.ReadBuf(limit)
+		} else {
+			b := core.GetBuf(limit)
+			var n int
+			if n, err = raw.Read(*b); n > 0 {
+				*b = (*b)[:n]
+				bp = b
+			} else {
+				core.PutBuf(b)
+			}
+		}
+		if bp == nil {
+			return 0, err
+		}
+		return len(*bp), err
+	})
+	if n == 0 { // nothing came, or the quota refuses what did
+		core.PutBuf(bp)
+		bp = nil
+	}
+	return bp, err
+}
+
 // Read before reserving so an idle socket cannot monopolize credit. All
 // scopes admit the same payload or none of it, even on concurrent reads.
 // limit is the most bytes read may return, 0 for an indivisible datagram.

@@ -46,6 +46,15 @@ func TestLaneUsesBBR(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
+	raw, err := s.SyscallConn()
+	if err != nil {
+		t.Fatal(err)
+	}
+	unsent := 0
+	_ = raw.Control(func(fd uintptr) { unsent, err = unix.GetsockoptInt(int(fd), unix.IPPROTO_TCP, unix.TCP_NOTSENT_LOWAT) })
+	if err != nil || unsent != laneUnsent {
+		t.Fatalf("the accepted end may hold %d unsent bytes, %v", unsent, err)
+	}
 	if a, b := congestion(t, c), congestion(t, s); a != "bbr" || b != "bbr" {
 		t.Fatalf("dialed %q accepted %q", a, b)
 	}

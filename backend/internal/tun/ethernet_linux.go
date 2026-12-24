@@ -68,7 +68,7 @@ func setLinkID(link netlink.Link, key uint32, port int) {
 	case *netlink.Vxlan:
 		l.VxlanId, l.Port = int(key), port
 	case *netlink.Geneve:
-		l.ID, l.Dport = key, uint16(port) //nolint:gosec // validated range
+		l.ID, l.Dport = key, uint16(port)
 	case *rawLink:
 		l.key, l.port = key, port
 	}
@@ -176,7 +176,7 @@ func addL2TP(l *rawLink) (func() error, error) {
 		_, err := req.Execute(unix.NETLINK_GENERIC, 0)
 		return err
 	}
-	id, port := nl.Uint32Attr(l.key), nl.Uint16Attr(uint16(l.port)) //nolint:gosec // validated range
+	id, port := nl.Uint32Attr(l.key), nl.Uint16Attr(uint16(l.port))
 	from, to := l2tpIPSource, l2tpIPDest
 	if l.src.Is6() {
 		from, to = l2tpIP6Source, l2tpIP6Dest

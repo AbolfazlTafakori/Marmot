@@ -8,7 +8,9 @@ import (
 
 // Silence is how long the peer has not been heard on any path, including
 // paths that are gone. An idle peer is heard at every probe interval, so
-// several of those without a word mean it is unreachable.
+// several of those without a word mean it is unreachable. So does a peer that
+// talks but acknowledges nothing: the route is cut one way, and a stream needs
+// both.
 func (s *MPSession) Silence(now time.Time) time.Duration {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -25,7 +27,20 @@ func (s *MPSession) silenceLocked(now time.Time) time.Duration {
 	if last.IsZero() {
 		return 0
 	}
-	return max(0, now.Sub(last))
+	silence := now.Sub(last)
+	if s.lastAnswer.IsZero() {
+		return max(0, silence)
+	}
+	answer := s.lastAnswer
+	for _, p := range s.paths {
+		if p.elicitCount == 0 {
+			return max(0, silence) // nothing is owed on this path
+		}
+		if p.lastProgress.After(answer) { // a new path proves both ways
+			answer = p.lastProgress
+		}
+	}
+	return max(0, silence, now.Sub(answer))
 }
 
 // Unanswered reports whether no path answers although data is outstanding.

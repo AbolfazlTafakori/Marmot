@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"sync"
 	"testing"
@@ -309,5 +310,32 @@ func TestExitGuardHoldGrowsAndForgets(t *testing.T) {
 	g.fail(now, hold)
 	if got := g.until.Sub(now); got != hold {
 		t.Fatalf("old failures still count: %v", got)
+	}
+}
+
+// An exit whose quality swings is as bad for users as one that stays bad.
+func TestExitGuardAddsUpBadMoments(t *testing.T) {
+	n := &Node{guards: map[memberKey]*exitGuard{}, log: slog.New(slog.DiscardHandler), events: newEventBus()}
+	tun := &guardedTunnel{id: "t"}
+	tun.policy.FailbackAfter, tun.policy.FailoverLoss = config.Duration(10*time.Second), 20
+	best := &exitView{peer: "b", ready: true, rtt: 80 * time.Millisecond}
+	now, key := time.Now(), memberKey{"t", "a"}
+	run := func(ticks int, slow func(i int) bool) {
+		for i := range ticks {
+			v := &exitView{peer: "a", ready: true, rtt: 90 * time.Millisecond}
+			if slow(i) {
+				v.rtt = 900 * time.Millisecond
+			}
+			now = now.Add(guardTick)
+			n.judgeExit(tun, v, best, now)
+		}
+	}
+	run(200, func(i int) bool { return i%4 == 0 })
+	if g := n.guards[key]; !g.until.IsZero() {
+		t.Fatal("a slow moment now and then demoted the exit")
+	}
+	run(80, func(i int) bool { return i%3 != 0 })
+	if g := n.guards[key]; !g.until.After(now) {
+		t.Fatal("an exit that is slow two thirds of the time still leads")
 	}
 }

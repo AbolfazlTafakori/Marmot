@@ -77,7 +77,7 @@ func (n *Node) serveSpeedTest(ctx context.Context, st session.Stream) {
 		sendFor(st, length)
 	case speedUp:
 		n, _ := io.Copy(io.Discard, st)
-		_, _ = st.Write(binary.BigEndian.AppendUint64(nil, uint64(n))) //nolint:gosec // a byte count
+		_, _ = st.Write(binary.BigEndian.AppendUint64(nil, uint64(n)))
 	case speedPing:
 		var b [8]byte
 		for {
@@ -177,7 +177,7 @@ func (n *Node) openSpeed(ctx context.Context, tunnel, peer core.NodeID, kind byt
 		}
 		return nil, err
 	}
-	req := binary.BigEndian.AppendUint32([]byte{kind}, uint32(d.Milliseconds())) //nolint:gosec // at most maxSpeedTime
+	req := binary.BigEndian.AppendUint32([]byte{kind}, uint32(d.Milliseconds()))
 	if _, err := st.Write(req); err != nil {
 		_ = st.Close()
 		return nil, err
@@ -229,7 +229,7 @@ func (n *Node) speedDirection(ctx context.Context, tunnel, peer core.NodeID, kin
 				failed.Add(1)
 				return
 			}
-			total.Add(int64(binary.BigEndian.Uint64(got[:]))) //nolint:gosec // a byte count
+			total.Add(int64(binary.BigEndian.Uint64(got[:])))
 		}()
 	}
 	wg.Wait()

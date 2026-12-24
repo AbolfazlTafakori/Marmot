@@ -14,11 +14,14 @@ flapping one was chosen again at once.
 1. A stream whose exit goes silent before it answered is opened again through
    the next exit. Nothing the client sent was delivered before, so this
    repeats no request.
-2. If an exit was silent for `failover_after` and another one answers, its
+2. If an exit was silent for `failover_after`, or talks but acknowledges
+   nothing because the route is cut one way, and another one answers, its
    session ends. Its clients reconnect and reach the standby. Without a
    working standby the session waits, as before.
-3. Sustained loss above `failover_loss`, or a round trip of over a second and
-   four times that of the standby, for 5 s demotes an exit.
+3. Loss above `failover_loss`, or a round trip of over 600 ms and four times
+   that of the standby, for 5 s demotes an exit. Good moments count half
+   against bad ones. Loss is counted over all lanes of the session, since a
+   bad lane is soon replaced by one without a record.
 4. A failed exit leads again after `failback_after` of health. Each further
    failure within 10 minutes doubles that, up to 5 minutes. A demoted exit is
    still used if no other works.
@@ -42,3 +45,8 @@ flapping one was chosen again at once.
 `TestExitGuardBlackhole` on loopback with `failover_after` 2 s: the first new
 stream answered through the standby after 0.5 s, stuck streams were released
 after 2 s, and the primary led again after the 3 s of `failback_after`.
+
+With three virtual machines and 80 ms between them: a primary that went
+silent cost new connections 0.4 s at worst and released stuck ones after
+6.2 s; one that lost 30% of its packets both ways was left after 8 s (`udp`)
+or 12 s (`tcp`).

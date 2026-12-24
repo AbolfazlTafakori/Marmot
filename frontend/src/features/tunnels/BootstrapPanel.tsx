@@ -7,8 +7,8 @@ import { api, call, type Schemas } from '@/shared/api/client';
 import { Button, ErrorMessage, Loading } from '@/shared/ui';
 
 const steps: Record<Schemas['BootstrapResult']['stage'], [string, string]> = {
-  stage: ['آماده‌سازی تنظیمات','Stage configuration'],
-  activate: ['فعال‌سازی تنظیمات','Activate configuration'],
+  stage: ['آماده‌سازی تنظیمات', 'Stage configuration'],
+  activate: ['فعال‌سازی تنظیمات', 'Activate configuration'],
   binary: ['بررسی فایل هسته', 'Binary verification'],
   preflight: ['بررسی میزبان‌ها', 'Host checks'],
   identity: ['ساخت هویت', 'Identity creation'],
@@ -88,15 +88,20 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
             </p>
           )}
           {data?.plans.map((p) => {
-            const width = data.widths?.[p.id] ?? (
-              !p.mode || p.mode === 'tcp+udp'
+            const width =
+              data.widths?.[p.id] ??
+              (!p.mode || p.mode === 'tcp+udp'
                 ? 2
                 : data.managed?.includes(p.mode)
                   ? 2 * p.entries.length * p.exits.length
                   : 1);
             const reserved = [
-              7443, p.listenPort, p.targetPort, ...extraServices(p).flatMap(s => [s.listenPort,s.targetPort]),
-              ...p.entries.map((h) => h.sshPort), ...p.exits.map((h) => h.sshPort),
+              7443,
+              p.listenPort,
+              p.targetPort,
+              ...extraServices(p).flatMap((s) => [s.listenPort, s.targetPort]),
+              ...p.entries.map((h) => h.sshPort),
+              ...p.exits.map((h) => h.sshPort),
             ];
             const capacity = Math.floor((65536 - p.transportPort) / width);
             const ranges = Array.from({ length: Math.min(5, Math.max(0, capacity - 1)) }, (_, i) => {
@@ -130,7 +135,10 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
                 </p>
                 <p dir="ltr">
                   {p.extraModes?.length || width > 2 ? (
-                    <>{[p.mode ?? 'tcp+udp', ...(p.extraModes ?? [])].join(' + ')} · {p.transportPort}–{p.transportPort + width - 1}</>
+                    <>
+                      {[p.mode ?? 'tcp+udp', ...(p.extraModes ?? [])].join(' + ')} · {p.transportPort}–
+                      {p.transportPort + width - 1}
+                    </>
                   ) : !p.mode || p.mode === 'tcp+udp' ? (
                     <>
                       TCP {p.transportPort} + UDP {p.transportPort + 1}
@@ -143,13 +151,28 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
                         : ''}
                     </>
                   )}{' '}
-                  · {p.routing ?? 'standby'} · {p.lanes?.active ?? 2} {fa ? 'لاین فعال' : 'active lanes'} + {p.lanes?.warm ?? 0} {fa ? 'پشتیبان' : 'warm'} · {fa ? 'حداقل سالم' : 'minimum healthy'} {p.lanes?.ready ?? 1} {p.lanes?.adaptive && (fa ? ' · خودکار' : ' · adaptive')} · {p.listenPort} → {p.targetPort}
+                  · {p.routing ?? 'standby'} · {p.lanes?.active ?? 2} {fa ? 'لاین فعال' : 'active lanes'} +{' '}
+                  {p.lanes?.warm ?? 0} {fa ? 'پشتیبان' : 'warm'} · {fa ? 'حداقل سالم' : 'minimum healthy'}{' '}
+                  {p.lanes?.ready ?? 1} {p.lanes?.adaptive && (fa ? ' · خودکار' : ' · adaptive')} ·{' '}
+                  {p.listenPort} → {p.targetPort}
                 </p>
-                {[{id:p.id,services:p.services??[],routing:p.routing,lanes:p.lanes},...(p.tunnels??[])].map(t=>t.services.map(s=>
-                  <p key={t.id+'/'+s.id} dir="ltr">{t.id} / {s.id} · {s.protocol??'tcp+udp'} · {s.listenPort} → {s.targetPort} · {t.routing??p.routing??'standby'} · {(t.lanes??p.lanes)?.active??2} + {(t.lanes??p.lanes)?.warm??0}</p>))}
+                {[
+                  { id: p.id, services: p.services ?? [], routing: p.routing, lanes: p.lanes },
+                  ...(p.tunnels ?? []),
+                ].map((t) =>
+                  t.services.map((s) => (
+                    <p key={t.id + '/' + s.id} dir="ltr">
+                      {t.id} / {s.id} · {s.protocol ?? 'tcp+udp'} · {s.listenPort} → {s.targetPort} ·{' '}
+                      {t.routing ?? p.routing ?? 'standby'} · {(t.lanes ?? p.lanes)?.active ?? 2} +{' '}
+                      {(t.lanes ?? p.lanes)?.warm ?? 0}
+                    </p>
+                  )),
+                )}
                 <p>
                   {fa ? 'بازه‌های رزرو برای ارتقاهای پیاپی' : 'Reserve ranges for successive upgrades'}
-                  {capacity < 2 && <strong>{fa ? ' بدون ظرفیت ارتقای زنده' : ' No live upgrade capacity'}</strong>}
+                  {capacity < 2 && (
+                    <strong>{fa ? ' بدون ظرفیت ارتقای زنده' : ' No live upgrade capacity'}</strong>
+                  )}
                   {ranges.map(({ slot, conflict, label }) => (
                     <span key={slot}>
                       {' · '}

@@ -48,7 +48,7 @@ func pathMTU(narrow int) error {
 		}
 		attrs := netlink.NewLinkAttrs()
 		attrs.Name, attrs.MTU = nameA, mtu
-		if err := netlink.LinkAdd(&netlink.Veth{LinkAttrs: attrs, PeerName: nameB, PeerMTU: uint32(mtu)}); err != nil { //nolint:gosec // small
+		if err := netlink.LinkAdd(&netlink.Veth{LinkAttrs: attrs, PeerName: nameB, PeerMTU: uint32(mtu)}); err != nil {
 			return err
 		}
 		l, err := netlink.LinkByName(nameB)
