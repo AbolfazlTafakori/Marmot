@@ -76,3 +76,48 @@ func exchange(t *testing.T, name string, addr netip.AddrPort) {
 		}
 	}
 }
+
+// TestFakeTCPDecoySNI runs faketcp with a decoy ClientHello and checks data
+// flows both ways; the hello format is covered by the unit tests.
+func TestFakeTCPDecoySNI(t *testing.T) {
+	if os.Getenv("MARMOT_TEST_RAW") != "1" {
+		t.Skip("set MARMOT_TEST_RAW=1 with CAP_NET_RAW")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	tr, err := transport.Get(FakeTCP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := map[string]any{"mask": "secret", "decoy_sni": "www.wikipedia.org"}
+	addr := netip.MustParseAddrPort("127.0.0.1:18444")
+	l, err := tr.Listen(ctx, transport.ListenConfig{Addr: addr, Options: opts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	c, err := tr.Dial(ctx, transport.Endpoint{Addr: addr, Options: opts}, netip.Addr{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = c.Close() }()
+	if _, err := c.Write([]byte("after the hello")); err != nil {
+		t.Fatal(err)
+	}
+	s, err := l.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	buf := make([]byte, 64)
+	n, err := s.Read(buf)
+	if err != nil || string(buf[:n]) != "after the hello" {
+		t.Fatalf("%q %v", buf[:n], err)
+	}
+	if _, err := s.Write([]byte("reply")); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := c.Read(buf); err != nil || string(buf[:n]) != "reply" {
+		t.Fatalf("%q %v", buf[:n], err)
+	}
+}

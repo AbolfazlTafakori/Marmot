@@ -16,11 +16,21 @@ func dial(ctx context.Context, name string, ep transport.Endpoint, local netip.A
 	if err != nil {
 		return nil, err
 	}
+	var hello []byte
+	if name == FakeTCP {
+		if sni, e := transport.StringOption(ep.Options, "decoy_sni", ""); e != nil {
+			return nil, e
+		} else if sni != "" {
+			if hello, err = clientHello(sni); err != nil {
+				return nil, err
+			}
+		}
+	}
 	var sock udp.PacketSocket
 	if sh := shapes[name]; sh != nil {
 		sock, err = dialShaped(ctx, name, sh, ep.Addr, src)
 	} else {
-		sock, err = dialFlow(ctx, ep.Addr, src)
+		sock, err = dialFlow(ctx, ep.Addr, src, hello)
 	}
 	if err != nil {
 		return nil, err
@@ -46,7 +56,13 @@ func listen(ctx context.Context, name string, cfg transport.ListenConfig) (trans
 		local = addr
 	}
 	l := &listener{addr: rawAddr{name, cfg.Addr}, accept: make(chan transport.Conn), done: make(chan struct{})}
+	decoy := false
 	if name == FakeTCP {
+		if sni, err := transport.StringOption(cfg.Options, "decoy_sni", ""); err != nil {
+			return nil, err
+		} else {
+			decoy = sni != ""
+		}
 		guard, err := guardPort(ctx, "tcp", cfg.Addr.String())
 		if err != nil {
 			return nil, err
@@ -60,7 +76,7 @@ func listen(ctx context.Context, name string, cfg transport.ListenConfig) (trans
 		if sh := shapes[name]; sh != nil {
 			sock, err = listenShaped(ctx, name, sh, v6, local, cfg.Addr.Port(), cfg.Options)
 		} else {
-			sock, err = listenFlows(ctx, v6, local, cfg.Addr.Port())
+			sock, err = listenFlows(ctx, v6, local, cfg.Addr.Port(), decoy)
 		}
 		if err == nil {
 			var part transport.Listener

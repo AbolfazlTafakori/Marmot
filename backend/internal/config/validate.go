@@ -634,6 +634,11 @@ func validateWireOptions(is *issues, path, name string, opts map[string]any) {
 			is.errf(path+".options.tls_record", "requires a boolean on a masked tcp")
 		}
 	}
+	if v, ok := opts["decoy_sni"]; ok {
+		if s, _ := v.(string); name != "faketcp" || !validZone(s) {
+			is.errf(path+".options.decoy_sni", "requires a domain name on faketcp")
+		}
+	}
 }
 
 // UDPLooks are the protocols the udp transport can look like.

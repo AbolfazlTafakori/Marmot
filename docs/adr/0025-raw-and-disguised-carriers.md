@@ -14,7 +14,9 @@ per method, each with its own loss recovery, keys and defects.
    transport and the session, so every carrier can be a lane beside others.
 2. **faketcp** sends segments of one plausible TCP flow without its loss
    recovery. A filtered listening socket stops the kernel from answering with
-   RST; no firewall rule is installed.
+   RST; no firewall rule is installed. A decoy_sni option starts the flow
+   with a TLS ClientHello that names an allowed domain, for a path that blocks
+   by the server name in the first bytes; the record is cover, thrown away.
 3. **icmp, raw-gre, raw-esp, raw-l2tp, raw-etherip, raw-ipip, raw-6in4,
    raw-sctp, raw-mpls, raw-dccp and raw-udplite** use one implementation and a
    table of header shapes. The last three are one MPLS-in-IP packet of two

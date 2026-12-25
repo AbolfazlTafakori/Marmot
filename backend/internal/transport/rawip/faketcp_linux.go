@@ -35,6 +35,8 @@ type flow struct {
 	tsBase        uint32
 	used          time.Time
 	confirmed     bool // the peer answered our SYN-ACK
+	preludeDone   bool // the decoy ClientHello has been stripped
+	preludeBuf    []byte
 }
 
 func newFlow(s *rawSocket, local, remote netip.AddrPort) *flow {
@@ -55,6 +57,18 @@ func (f *flow) control(flags byte, seq uint32) error {
 	if err := f.out.add(f.appendLocked(f.out.buffer(), flags, seq, nil)); err != nil {
 		return err
 	}
+	return f.out.flush()
+}
+
+// sendRaw sends payload in one segment without the length prefix, for the
+// decoy ClientHello that precedes the framed stream.
+func (f *flow) sendRaw(payload []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.out.add(f.appendLocked(f.out.buffer(), flagPSH|flagACK, f.seq, payload)); err != nil {
+		return err
+	}
+	f.seq += uint32(len(payload))
 	return f.out.flush()
 }
 
@@ -134,7 +148,7 @@ type dialedFlow struct {
 	once  sync.Once
 }
 
-func dialFlow(ctx context.Context, remote netip.AddrPort, src netip.Addr) (*dialedFlow, error) {
+func dialFlow(ctx context.Context, remote netip.AddrPort, src netip.Addr, hello []byte) (*dialedFlow, error) {
 	guard, err := guardPort(ctx, "tcp", netip.AddrPortFrom(src, 0).String())
 	if err != nil {
 		return nil, err
@@ -149,6 +163,12 @@ func dialFlow(ctx context.Context, remote netip.AddrPort, src netip.Addr) (*dial
 	if err := d.connect(ctx); err != nil {
 		_ = d.Close()
 		return nil, err
+	}
+	if len(hello) > 0 {
+		if err := d.f.sendRaw(hello); err != nil {
+			_ = d.Close()
+			return nil, err
+		}
 	}
 	return d, nil
 }
@@ -256,14 +276,15 @@ type flowTable struct {
 	from  netip.AddrPort
 	rest  frames
 	swept time.Time
+	decoy bool
 }
 
-func listenFlows(ctx context.Context, v6 bool, local netip.Addr, port uint16) (*flowTable, error) {
+func listenFlows(ctx context.Context, v6 bool, local netip.Addr, port uint16, decoy bool) (*flowTable, error) {
 	s, err := openRaw(ctx, "tcp", v6, local, flowFilter(v6, port, 0))
 	if err != nil {
 		return nil, err
 	}
-	return &flowTable{s: s, port: port, flows: map[netip.AddrPort]*flow{}, swept: time.Now()}, nil
+	return &flowTable{s: s, port: port, flows: map[netip.AddrPort]*flow{}, swept: time.Now(), decoy: decoy}, nil
 }
 
 // ReadFromUDPAddrPort implements udp.PacketSocket.
@@ -295,8 +316,22 @@ func (t *flowTable) ReadFromUDPAddrPort(b []byte) (int, netip.AddrPort, error) {
 		f.received(&seg)
 		f.mu.Lock()
 		f.confirmed = true
+		payload := seg.payload
+		if t.decoy && !f.preludeDone {
+			f.preludeBuf = append(f.preludeBuf, payload...)
+			rest, done, bad := stripHello(f.preludeBuf)
+			switch {
+			case bad:
+				f.mu.Unlock()
+				continue
+			case !done:
+				f.mu.Unlock()
+				continue
+			}
+			f.preludeDone, f.preludeBuf, payload = true, nil, rest
+		}
 		f.mu.Unlock()
-		t.rest, t.from = seg.payload, from
+		t.rest, t.from = payload, from
 	}
 }
 
