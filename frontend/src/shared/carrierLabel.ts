@@ -48,8 +48,9 @@ export function formatCarrierStackLabel(tr: string, opts?: Record<string, unknow
   if (tr === 'ws') return opts?.tls === false ? 'WS' : 'WSS';
   if (tr === 'kcp') return opts?.kcp_obfs ? 'KCP+Obfs' : opts?.kcp_fec ? 'KCP + FEC' : 'KCP';
   if (tr === 'grpc') return 'gRPC/H2+Decoy';
-  if (tr === 'quicv2') return opts?.datagrams === false ? 'QUIC v2 (stream)' : 'QUIC v2';
-  if (tr === 'quic') return 'QUIC+FEC';
+  if (tr === 'quicv2')
+    return opts?.quic_obfs ? 'QUIC v2+Obfs' : opts?.datagrams === false ? 'QUIC v2 (stream)' : 'QUIC v2';
+  if (tr === 'quic') return opts?.quic_obfs ? 'QUIC+Obfs' : 'QUIC+FEC';
   if (tr === 'reality') return 'VLESS+Reality';
   if (tr === 'http2') return opts?.tls === false ? 'h2c' : 'HTTP/2+TLS';
   if (tr === 'https') return 'HTTPS';

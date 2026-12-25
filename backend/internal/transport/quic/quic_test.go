@@ -243,3 +243,54 @@ func TestQUICVersion2(t *testing.T) {
 		_ = rebound.Close()
 	}
 }
+
+// TestQUICObfuscated runs QUIC through the obfuscation wrapper on both ends.
+func TestQUICObfuscated(t *testing.T) {
+	opts := map[string]any{"quic_obfs": "shared-secret"}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	l, err := (Transport{}).Listen(ctx, transport.ListenConfig{Addr: netip.MustParseAddrPort("127.0.0.1:0"), Options: opts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	accepted := make(chan transport.Conn, 1)
+	go func() {
+		if c, e := l.Accept(); e == nil {
+			accepted <- c
+		}
+	}()
+	addr := netip.MustParseAddrPort(l.Addr().String())
+	c, err := (Transport{}).Dial(ctx, transport.Endpoint{Addr: addr, Options: opts}, netip.Addr{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = c.Close() }()
+	if _, err := c.Write([]byte("obfuscated quic")); err != nil {
+		t.Fatal(err)
+	}
+	var srv transport.Conn
+	select {
+	case srv = <-accepted:
+	case <-ctx.Done():
+		t.Fatal("no connection accepted through the obfuscated path")
+	}
+	defer func() { _ = srv.Close() }()
+	buf := make([]byte, 32)
+	n, err := io.ReadFull(srv, buf[:len("obfuscated quic")])
+	if err != nil || string(buf[:n]) != "obfuscated quic" {
+		t.Fatalf("%q %v", buf[:n], err)
+	}
+	// A listener without the secret cannot read the obfuscated client.
+	plain, err := (Transport{}).Listen(ctx, transport.ListenConfig{Addr: netip.MustParseAddrPort("127.0.0.1:0")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = plain.Close() }()
+	short, cancel2 := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel2()
+	if cc, e := (Transport{}).Dial(short, transport.Endpoint{Addr: netip.MustParseAddrPort(plain.Addr().String()), Options: opts}, netip.Addr{}); e == nil {
+		_ = cc.Close()
+		t.Fatal("obfuscated client reached a plain listener")
+	}
+}

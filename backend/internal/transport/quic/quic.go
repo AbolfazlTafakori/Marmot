@@ -99,7 +99,16 @@ func (t Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.
 		return nil, fmt.Errorf("quic: bind %v: %w", laddr, err)
 	}
 	udp := pc.(*net.UDPConn)
-	tr := &quicgo.Transport{Conn: udp}
+	obfs, err := transport.StringOption(ep.Options, "quic_obfs", "")
+	if err != nil {
+		_ = udp.Close()
+		return nil, err
+	}
+	var packet net.PacketConn = udp
+	if obfs != "" {
+		packet = newObfsConn(udp, obfs)
+	}
+	tr := &quicgo.Transport{Conn: packet}
 	conf := &stdtls.Config{
 		ServerName:         sni,
 		InsecureSkipVerify: true, //nolint:gosec // Noise authenticates the peer; see the package comment
@@ -139,7 +148,16 @@ func (t Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (tran
 		return nil, err
 	}
 	udp := pc.(*net.UDPConn)
-	tr := &quicgo.Transport{Conn: udp}
+	obfs, err := transport.StringOption(cfg.Options, "quic_obfs", "")
+	if err != nil {
+		_ = udp.Close()
+		return nil, err
+	}
+	var packet net.PacketConn = udp
+	if obfs != "" {
+		packet = newObfsConn(udp, obfs)
+	}
+	tr := &quicgo.Transport{Conn: packet}
 	ln, err := tr.Listen(conf, t.quicConfig(true))
 	if err != nil {
 		_ = tr.Close()

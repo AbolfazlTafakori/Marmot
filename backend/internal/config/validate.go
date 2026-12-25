@@ -648,6 +648,11 @@ func validateWireOptions(is *issues, path, name string, opts map[string]any) {
 			is.errf(path+".options.text", "requires a boolean on a masked tcp without tls_record")
 		}
 	}
+	if v, ok := opts["quic_obfs"]; ok {
+		if s, _ := v.(string); (name != "quic" && name != "quicv2") || s == "" {
+			is.errf(path+".options.quic_obfs", "requires a shared secret on quic or quicv2")
+		}
+	}
 }
 
 // UDPLooks are the protocols the udp transport can look like.
