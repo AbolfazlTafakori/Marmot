@@ -24,7 +24,7 @@ var families = []struct {
 	family Family
 	modes  []string
 }{
-	{Carrier, []string{"xhttp", "vision"}},
+	{Carrier, []string{"xhttp", "vision", "reality"}},
 	{Tunnel, []string{"tun", "direct-tls", "direct-masque"}},
 	{Kernel, []string{
 		"gre", "ip6gre", "xgre", "gre-ecmp", "xgre-ipip", "fou-gre", "fou-ipip", "gue-ipip", "bareudp",

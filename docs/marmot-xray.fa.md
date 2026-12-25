@@ -97,3 +97,7 @@ ports = [18443]
 [صد تکرار تست‌های تصمیم و مرزها](remediation-evidence/xray-lanes/after.txt) و [سه تکرار آزمایش شبکه با بار هم‌زمان](remediation-evidence/xray-lanes/adaptive.txt) گذشتند. کنترلر در هر سه بار برای مسیرهای برابر دو لاین و برای مسیرهای مشترک و نامتقارن یک لاین انتخاب کرد. این نتیجه تضمین رفتار روی هر شبکه نیست.
 
 [آزمون هسته در ویندوز](remediation-evidence/xray-lanes/winfinal.txt)، [تشخیص رقابت داده‌ای در لینوکس](remediation-evidence/xray-lanes/racefinal.txt)، [آزمون انتقال‌ها با Xray](remediation-evidence/xray-lanes/mv-wire.txt) و [آزمون‌های پنل](remediation-evidence/xray-lanes/test.txt) جداگانه ثبت شدند.
+
+## Reality
+
+روش `reality` مثل Vision است، اما به‌جای گواهی، TLS یک سایت واقعی را قرض می‌گیرد: سرور دست‌دهی را به `dest` (پیش‌فرض `serverName:443`) می‌فرستد و فقط کلاینتی که کلید عمومی و short ID را دارد تونل می‌گیرد؛ بقیه همان سایت واقعی را می‌بینند. کلید X25519 و short ID هنگام ساخت پروفایل تولید می‌شوند (`reality.key`، `reality.pub`، `reality.sid`). `serverName` باید یک سایت واقعی با TLS 1.3 باشد. مثل Vision و XHTTP فقط در باینریِ ساخته‌شده با `scripts/embedded_xray.py` اجرا می‌شود؛ تولید پیکربندی و اعتبارسنجی مستقل از آن تست شده، ولی دست‌دهی واقعی به سایت قرضی این‌جا آزموده نشده است.

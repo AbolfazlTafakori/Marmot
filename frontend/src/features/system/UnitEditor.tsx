@@ -268,6 +268,7 @@ export function Editor({
                 <>
                   <option value="xhttp">XHTTP</option>
                   <option value="vision">Vision</option>
+                  <option value="reality">Reality</option>
                 </>
               )}
             </select>

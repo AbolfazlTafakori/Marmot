@@ -171,7 +171,7 @@ func (p Profile) Validate(name string) error {
 		if len(p.Path) < 2 || p.Path[0] != '/' || strings.ContainsAny(p.Path, "?# \\%\t\r\n") || strings.Contains(p.Path, "..") {
 			return errors.New("invalid XHTTP path")
 		}
-	case "vision":
+	case "vision", "reality":
 		if p.Path != "" {
 			return errors.New("unexpected path")
 		}

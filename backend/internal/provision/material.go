@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/pem"
 	"math/big"
 	"time"
@@ -74,6 +75,19 @@ func credentials(mode string) (files, files, error) {
 			a["token"] = enc(randBytes())
 			b["token"] = a["token"]
 		}
+	case "reality":
+		priv, err := ecdh.X25519().GenerateKey(rand.Reader)
+		if err != nil {
+			return nil, nil, err
+		}
+		enc := base64.RawURLEncoding.EncodeToString
+		sid := make([]byte, 8)
+		if _, err := rand.Read(sid); err != nil {
+			return nil, nil, err
+		}
+		hexID := []byte(hex.EncodeToString(sid))
+		a["reality.key"], a["reality.sid"] = []byte(enc(priv.Bytes())), hexID
+		b["reality.pub"], b["reality.sid"] = []byte(enc(priv.PublicKey().Bytes())), hexID
 	case "handoff", "tun", "direct-tls", "direct-masque", "openvpn-tcp", "openvpn-udp", "xhttp", "vision", "https", "http2", "masque":
 		ca, root, err := issue(nil, "marmot")
 		if err != nil {
