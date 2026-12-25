@@ -30,7 +30,7 @@ func TestRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	names := transport.Names()
-	if strings.Join(names, ",") != "dns,faketcp,grpc,http2,https,icmp,kcp,quic,quicv2,raw-6in4,raw-esp,raw-etherip,raw-gre,raw-ipip,raw-l2tp,raw-sctp,ssh,tcp,tls,udp,ws" {
+	if strings.Join(names, ",") != "dns,faketcp,grpc,http2,https,icmp,kcp,quic,quicv2,raw-6in4,raw-dccp,raw-esp,raw-etherip,raw-gre,raw-ipip,raw-l2tp,raw-mpls,raw-sctp,raw-udplite,ssh,tcp,tls,udp,ws" {
 		t.Fatalf("names = %v", names)
 	}
 	if _, err := transport.Get("carrier-pigeon"); !errors.Is(err, transport.ErrUnknown) {

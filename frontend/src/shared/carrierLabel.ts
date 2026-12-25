@@ -7,10 +7,13 @@ export const RAW_CARRIERS = [
   'raw-ipip',
   'raw-6in4',
   'raw-sctp',
+  'raw-mpls',
+  'raw-dccp',
+  'raw-udplite',
 ] as const;
 
 /** UDP packets that start with the header of a well-known protocol. */
-export const UDP_LOOKS = ['srtp', 'dtls', 'wireguard', 'turn', 'quic', 'openvpn', 'gtpu'] as const;
+export const UDP_LOOKS = ['srtp', 'dtls', 'wireguard', 'turn', 'quic', 'openvpn', 'gtpu', 'ntp', 'esp'] as const;
 
 const RAW_LABELS: Record<string, string | undefined> = {
   'raw-gre': 'GRE (raw)',
@@ -20,6 +23,9 @@ const RAW_LABELS: Record<string, string | undefined> = {
   'raw-ipip': 'IPIP (raw)',
   'raw-6in4': '6in4 (raw)',
   'raw-sctp': 'SCTP (raw)',
+  'raw-mpls': 'MPLS (raw)',
+  'raw-dccp': 'DCCP (raw)',
+  'raw-udplite': 'UDP-Lite (raw)',
 };
 
 export function formatCarrierStackLabel(tr: string, opts?: Record<string, unknown>): string {

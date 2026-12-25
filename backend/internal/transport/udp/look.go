@@ -36,7 +36,7 @@ func newLookState() *lookState {
 	return st
 }
 
-const maxLook = 16
+const maxLook = 48 // an NTP header is the largest
 
 var looks = []look{
 	// A video stream: version 2, dynamic payload type, 90 kHz clock.
@@ -79,6 +79,24 @@ var looks = []look{
 		b[0], b[1] = 0x30, 0xff
 		binary.BigEndian.PutUint16(b[2:], uint16(len(b)-8))
 		copy(b[4:8], st.id[:4])
+	}},
+	// An NTPv4 server reply: stratum 2, a plausible poll and precision.
+	{name: "ntp", size: 48, first: func(b byte) bool { return b == 0x24 }, put: func(b []byte, st *lookState, _ uint64) {
+		b[0], b[1], b[2], b[3] = 0x24, 2, 6, 0xec
+		binary.BigEndian.PutUint32(b[4:], 0x0100) // root delay
+		binary.BigEndian.PutUint32(b[8:], 0x0200) // root dispersion
+		copy(b[12:16], st.id[:4])                 // reference ID
+		era := uint32(0xe9000000) + uint32(time.Since(st.start)/time.Second)
+		for _, at := range []int{16, 24, 32, 40} { // reference, origin, receive, transmit
+			binary.BigEndian.PutUint32(b[at:], era)
+			binary.BigEndian.PutUint32(b[at+4:], binary.BigEndian.Uint32(st.id[4:]))
+		}
+	}},
+	// ESP in UDP, as a NAT sends it (RFC 3948): a nonzero SPI, then a counter.
+	{name: "esp", size: 8, first: func(b byte) bool { return b != 0 }, put: func(b []byte, st *lookState, seq uint64) {
+		copy(b[:4], st.id[:4])
+		b[0] |= 1 // a zero SPI would mark an IKE packet
+		binary.BigEndian.PutUint32(b[4:], uint32(seq))
 	}},
 }
 

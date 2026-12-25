@@ -95,6 +95,24 @@ func appendSegment(dst []byte, s segment, tsEcho uint32, src, to netip.Addr) []b
 	return dst
 }
 
+// pseudoSum folds the checksum pseudo-header of either IP family: the two
+// addresses, the protocol and the upper-layer length.
+func pseudoSum(src, dst netip.Addr, proto byte, length int) uint32 {
+	var sum uint32
+	add := func(b []byte) {
+		for len(b) >= 2 {
+			sum += uint32(binary.BigEndian.Uint16(b))
+			b = b[2:]
+		}
+		if len(b) == 1 {
+			sum += uint32(b[0]) << 8
+		}
+	}
+	add(src.AsSlice())
+	add(dst.AsSlice())
+	return sum + uint32(proto) + uint32(length)
+}
+
 func pseudoHeader(src, dst netip.Addr, proto byte, n int) uint32 {
 	a, b := src.As4(), dst.As4()
 	sum := uint32(proto) + uint32(n)

@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"hash/crc32"
+	"net/netip"
 	"sort"
 )
 
@@ -28,6 +29,9 @@ type header struct {
 	seq      uint32
 	toServer bool
 	v6       bool
+	// src and dst are the real outer addresses, for shapes whose header
+	// carries a checksum over a pseudo-header (DCCP, UDP-Lite).
+	src, dst netip.Addr
 }
 
 const greProtoIPv4 = 0x0800
@@ -105,6 +109,35 @@ var shapes = map[string]*shape{
 			return nil
 		}
 		return p[:n]
+	}}, // MPLS-in-IP (RFC 4023): two label-stack entries. The top 16 bits of
+	// each 20-bit label are ours; the kernel of a filter cares only that the
+	// bottom-of-stack bit and TTL look right.
+	"raw-mpls": {proto: "137", head: 8, tagAt: 0, idAt: 4, put: func(b []byte, _ header) {
+		b[2] &^= 1 // first entry: not bottom of stack
+		b[3] = 64  // TTL
+		b[6] |= 1  // second entry: bottom of stack
+		b[7] = 64
+	}},
+	// DCCP (RFC 4340): one DCCP-Data packet. Source and destination ports
+	// are ours. The checksum covers the header only (CsCov 1).
+	"raw-dccp": {proto: "33", head: 16, tagAt: 2, idAt: 0, put: func(b []byte, h header) {
+		b[4] = 4        // data offset: four 32-bit words
+		b[5] = 1        // checksum coverage: the header
+		b[8] = 2<<1 | 1 // type DCCP-Data, extended sequence numbers
+		binary.BigEndian.PutUint32(b[12:], h.seq)
+		b[6], b[7] = 0, 0
+		binary.BigEndian.PutUint16(b[6:], checksum(b[:16], pseudoSum(h.src, h.dst, 33, len(b))))
+	}},
+	// UDP-Lite (RFC 3828): like UDP, but the length field is the checksum
+	// coverage. Eight covers the header, so the body costs no checksum.
+	"raw-udplite": {proto: "136", head: 8, tagAt: 2, idAt: 0, put: func(b []byte, h header) {
+		binary.BigEndian.PutUint16(b[4:], 8)
+		b[6], b[7] = 0, 0
+		sum := checksum(b[:8], pseudoSum(h.src, h.dst, 136, len(b)))
+		if sum == 0 {
+			sum = 0xFFFF
+		}
+		binary.BigEndian.PutUint16(b[6:], sum)
 	}},
 }
 

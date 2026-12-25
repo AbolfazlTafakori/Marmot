@@ -85,7 +85,7 @@ func dialShaped(ctx context.Context, name string, s *shape, remote netip.AddrPor
 	if err != nil {
 		return nil, err
 	}
-	p := &shapedPeer{out: sock.sender(src, remote.Addr()), s: s, h: header{toServer: true, v6: src.Is6()}, tag: toServer, id: id}
+	p := &shapedPeer{out: sock.sender(src, remote.Addr()), s: s, h: header{toServer: true, v6: src.Is6(), src: src, dst: remote.Addr()}, tag: toServer, id: id}
 	return &dialedShape{sock: sock, p: p, local: src, remote: remote}, nil
 }
 
@@ -190,7 +190,7 @@ func (e *shapeServer) ReadFromUDPAddrPort(b []byte) (int, netip.AddrPort, error)
 		p := e.peers[from]
 		e.mu.RUnlock()
 		if p == nil {
-			p = &shapedPeer{out: e.sock.sender(dst, src), s: e.s, h: header{v6: e.v6}, tag: e.toClient, id: id}
+			p = &shapedPeer{out: e.sock.sender(dst, src), s: e.s, h: header{v6: e.v6, src: dst, dst: src}, tag: e.toClient, id: id}
 			e.mu.Lock()
 			if len(e.peers) >= maxFlows {
 				e.mu.Unlock()
