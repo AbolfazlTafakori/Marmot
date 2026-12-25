@@ -54,7 +54,14 @@ export function formatCarrierStackLabel(tr: string, opts?: Record<string, unknow
   if (tr === 'http2') return opts?.tls === false ? 'h2c' : 'HTTP/2+TLS';
   if (tr === 'https') return 'HTTPS';
   if (tr === 'cover') return 'HTTP-Cover';
-  if (tr === 'tcp') return opts?.['tls_record'] ? 'TCP+TLS-rec' : opts?.['mask'] ? 'TCP+Stealth+' : 'TCP';
+  if (tr === 'tcp')
+    return opts?.['text']
+      ? 'TCP+Text'
+      : opts?.['tls_record']
+        ? 'TCP+TLS-rec'
+        : opts?.['mask']
+          ? 'TCP+Stealth+'
+          : 'TCP';
   if (tr === 'faketcp') return opts?.['decoy_sni'] ? 'FakeTCP+SNI' : 'FakeTCP';
   if (tr === 'icmp') return 'ICMP';
   if (tr === 'dns') return 'DNS/UDP';

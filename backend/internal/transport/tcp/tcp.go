@@ -31,7 +31,7 @@ func (Transport) Kind() transport.Kind { return transport.Stream }
 
 // Dial implements transport.Transport.
 func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Addr) (transport.Conn, error) {
-	key, masked, record, err := maskOptions(ep.Options)
+	key, masked, record, text, err := maskOptions(ep.Options)
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +40,7 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 		return nil, err
 	}
 	if masked {
-		return wrapMask(c, key, record), nil
+		return wrapMask(c, key, record, text), nil
 	}
 	return c, nil
 }
@@ -67,7 +67,7 @@ func DialTCP(ctx context.Context, addr netip.AddrPort, local netip.Addr) (*net.T
 
 // Listen implements transport.Transport.
 func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transport.Listener, error) {
-	key, masked, record, err := maskOptions(cfg.Options)
+	key, masked, record, text, err := maskOptions(cfg.Options)
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +82,7 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 	if err != nil {
 		return nil, err
 	}
-	return listener{TCPListener: l, key: key, masked: masked, record: record}, nil
+	return listener{TCPListener: l, key: key, masked: masked, record: record, text: text}, nil
 }
 
 // ListenTCP opens a TCP listener with Marmot's socket settings.
@@ -105,6 +105,7 @@ type listener struct {
 	key    [32]byte
 	masked bool
 	record bool
+	text   bool
 }
 
 func (l listener) Accept() (transport.Conn, error) {
@@ -114,7 +115,7 @@ func (l listener) Accept() (transport.Conn, error) {
 	}
 	_ = c.SetNoDelay(true)
 	if l.masked {
-		return wrapMask(c, l.key, l.record), nil
+		return wrapMask(c, l.key, l.record, l.text), nil
 	}
 	return c, nil
 }
