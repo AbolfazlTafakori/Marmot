@@ -121,3 +121,52 @@ func TestFakeTCPDecoySNI(t *testing.T) {
 		t.Fatalf("%q %v", buf[:n], err)
 	}
 }
+
+func TestFakeTCPDesync(t *testing.T) {
+	if os.Getenv("MARMOT_TEST_RAW") != "1" {
+		t.Skip("set MARMOT_TEST_RAW=1 with CAP_NET_RAW")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	tr, err := transport.Get(FakeTCP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The client injects a low-TTL decoy at connection start; the server must
+	// drop it and the real stream must arrive intact, even over loopback where
+	// the decoy does not expire.
+	opts := map[string]any{"mask": "secret"}
+	addr := netip.MustParseAddrPort("127.0.0.1:18446")
+	l, err := tr.Listen(ctx, transport.ListenConfig{Addr: addr, Options: opts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	dialOpts := map[string]any{"mask": "secret", "desync": "fake-ttl=3"}
+	c, err := tr.Dial(ctx, transport.Endpoint{Addr: addr, Options: dialOpts}, netip.Addr{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = c.Close() }()
+	want := bytes.Repeat([]byte("payload-not-decoy;"), 50)
+	if _, err := c.Write(want); err != nil {
+		t.Fatal(err)
+	}
+	s, err := l.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	got := make([]byte, len(want))
+	read := 0
+	for read < len(want) {
+		n, err := s.Read(got[read:])
+		if err != nil {
+			t.Fatalf("read after %d bytes: %v", read, err)
+		}
+		read += n
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatalf("stream corrupted by the decoy: got %q", got[:32])
+	}
+}

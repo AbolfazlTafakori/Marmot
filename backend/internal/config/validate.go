@@ -13,6 +13,7 @@ import (
 
 	"marmot/internal/core"
 	"marmot/internal/serviceprofile"
+	"marmot/internal/transport"
 )
 
 // Validate checks the whole configuration and returns every issue found.
@@ -628,6 +629,20 @@ func validateWireOptions(is *issues, path, name string, opts map[string]any) {
 			is.errf(path+".options.kcp_fec", "requires a boolean on kcp")
 		}
 	}
+	if v, ok := opts["desync"]; ok {
+		s, _ := v.(string)
+		mode, arg, _ := strings.Cut(s, "=")
+		n, e := strconv.Atoi(arg)
+		okArg := arg == "" || (e == nil && n >= 1 && n <= 16)
+		if name != "faketcp" || mode != "fake-ttl" || !okArg {
+			is.errf(path+".options.desync", "requires faketcp and fake-ttl or fake-ttl=N (1-16)")
+		}
+	}
+	if v, ok := opts["chameleon"]; ok {
+		if _, valid := v.(bool); !valid || name != "cover" {
+			is.errf(path+".options.chameleon", "requires a boolean on cover")
+		}
+	}
 	if v, ok := opts["kcp_obfs"]; ok {
 		if s, _ := v.(string); name != "kcp" || s == "" {
 			is.errf(path+".options.kcp_obfs", "requires a shared secret on kcp")
@@ -653,6 +668,12 @@ func validateWireOptions(is *issues, path, name string, opts map[string]any) {
 			is.errf(path+".options.quic_obfs", "requires a shared secret on quic or quicv2")
 		}
 	}
+	if v, ok := opts["dscp"]; ok {
+		s, _ := v.(string)
+		if _, okc := transport.ParseDSCP(s); name != "udp" || !okc {
+			is.errf(path+".options.dscp", "requires udp and a DSCP class (ef, cs0-cs7, af11-af43, or 0-63)")
+		}
+	}
 	if v, ok := opts["socks"]; ok {
 		s, _ := v.(string)
 		_, e := netip.ParseAddrPort(s)
@@ -663,7 +684,7 @@ func validateWireOptions(is *issues, path, name string, opts map[string]any) {
 }
 
 // UDPLooks are the protocols the udp transport can look like.
-var UDPLooks = []string{"srtp", "dtls", "wireguard", "turn", "quic", "openvpn", "gtpu", "ntp", "esp"}
+var UDPLooks = []string{"srtp", "dtls", "wireguard", "turn", "quic", "openvpn", "gtpu", "ntp", "esp", "dnscrypt"}
 
 // validZone reports whether s fits in the queries of the dns transport.
 func validZone(s string) bool {

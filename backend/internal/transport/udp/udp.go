@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/netip"
 	"sync"
+	"syscall"
 	"time"
 
 	"marmot/internal/socketbuf"
@@ -66,7 +67,11 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 	if local.IsValid() {
 		laddr = net.UDPAddrFromAddrPort(netip.AddrPortFrom(local, 0))
 	}
-	lc := net.ListenConfig{Control: transport.FreebindControl}
+	dscp, err := dscpControl(ep.Options)
+	if err != nil {
+		return nil, err
+	}
+	lc := net.ListenConfig{Control: transport.ChainControl(transport.FreebindControl, dscp)}
 	pc, err := lc.ListenPacket(ctx, "udp", laddr.String())
 	if err != nil {
 		return nil, fmt.Errorf("udp: bind %v: %w", laddr, err)
@@ -85,7 +90,11 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 	if err != nil {
 		return nil, err
 	}
-	var lc net.ListenConfig
+	dscp, err := dscpControl(cfg.Options)
+	if err != nil {
+		return nil, err
+	}
+	lc := net.ListenConfig{Control: dscp}
 	pc, err := lc.ListenPacket(ctx, "udp", cfg.Addr.String())
 	if err != nil {
 		return nil, err
@@ -238,3 +247,17 @@ type errTimeout struct{}
 func (errTimeout) Error() string   { return "udp: i/o timeout" }
 func (errTimeout) Timeout() bool   { return true }
 func (errTimeout) Temporary() bool { return true }
+
+// dscpControl reads the optional dscp option and returns a socket-control hook
+// that marks the lane's packets, or nil when the option is absent.
+func dscpControl(opts map[string]any) (func(string, string, syscall.RawConn) error, error) {
+	s, err := transport.StringOption(opts, "dscp", "")
+	if err != nil || s == "" {
+		return nil, err
+	}
+	v, ok := transport.ParseDSCP(s)
+	if !ok {
+		return nil, fmt.Errorf("udp: unknown dscp class %q", s)
+	}
+	return transport.DSCPControl(v), nil
+}

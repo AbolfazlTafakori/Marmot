@@ -17,6 +17,7 @@ func dial(ctx context.Context, name string, ep transport.Endpoint, local netip.A
 		return nil, err
 	}
 	var hello []byte
+	desyncTTL := 0
 	if name == FakeTCP {
 		if sni, e := transport.StringOption(ep.Options, "decoy_sni", ""); e != nil {
 			return nil, e
@@ -25,12 +26,15 @@ func dial(ctx context.Context, name string, ep transport.Endpoint, local netip.A
 				return nil, err
 			}
 		}
+		if desyncTTL, err = desyncOption(ep.Options); err != nil {
+			return nil, err
+		}
 	}
 	var sock udp.PacketSocket
 	if sh := shapes[name]; sh != nil {
 		sock, err = dialShaped(ctx, name, sh, ep.Addr, src)
 	} else {
-		sock, err = dialFlow(ctx, ep.Addr, src, hello)
+		sock, err = dialFlow(ctx, ep.Addr, src, hello, desyncTTL)
 	}
 	if err != nil {
 		return nil, err

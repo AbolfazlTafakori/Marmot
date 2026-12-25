@@ -32,6 +32,7 @@ type rawSocket struct {
 	n   int // messages of in still to hand out: in[at:n]
 	at  int
 	oob int
+	ttl int // IP TTL of the last packet read() returned; 0 when unknown
 }
 
 // openRaw opens a raw socket for proto ("tcp", "icmp" or a number), bound to local if
@@ -75,6 +76,7 @@ func openRaw(ctx context.Context, proto string, v6 bool, local netip.Addr, filte
 		s.oob = len(ipv6.NewControlMessage(ipv6.FlagDst))
 	} else {
 		s.p4 = ipv4.NewPacketConn(s.c)
+		_ = s.p4.SetControlMessage(ipv4.FlagTTL, true)
 	}
 	if err != nil {
 		_ = s.c.Close()
@@ -119,6 +121,7 @@ func (s *rawSocket) read() (b []byte, src, dst netip.Addr, err error) {
 				if hl < 20 || hl > len(b) {
 					continue
 				}
+				s.ttl = int(b[8])
 				return b[hl:], netip.AddrFrom4([4]byte(b[12:16])), netip.AddrFrom4([4]byte(b[16:20])), nil
 			}
 			from, ok := m.Addr.(*net.IPAddr)
@@ -151,11 +154,12 @@ type sender struct {
 	out  []ipv4.Message
 	to   *net.IPAddr
 	oob  []byte
+	src  netip.Addr
 	used int
 }
 
 func (s *rawSocket) sender(src, to netip.Addr) *sender {
-	w := &sender{s: s, to: &net.IPAddr{IP: to.AsSlice()}, out: make([]ipv4.Message, writeBatch)}
+	w := &sender{s: s, to: &net.IPAddr{IP: to.AsSlice()}, src: src, out: make([]ipv4.Message, writeBatch)}
 	if s.p4 != nil {
 		w.oob = (&ipv4.ControlMessage{Src: src.AsSlice()}).Marshal()
 	} else {
@@ -197,6 +201,21 @@ func (w *sender) flush() error {
 		ms = ms[n:]
 	}
 	return nil
+}
+
+// sendTTL writes one IPv4 packet with a chosen hop count, after flushing any
+// pending ones. A low TTL lets a desync decoy expire before the real server
+// while a nearby middlebox still reassembles it. IPv6 is left to the caller.
+func (w *sender) sendTTL(b []byte, ttl int) error {
+	if err := w.flush(); err != nil {
+		return err
+	}
+	if w.s.p4 == nil {
+		return nil
+	}
+	oob := (&ipv4.ControlMessage{Src: w.src.AsSlice(), TTL: ttl}).Marshal()
+	_, err := w.s.p4.WriteBatch([]ipv4.Message{{Buffers: [][]byte{b}, Addr: w.to, OOB: oob}}, 0)
+	return err
 }
 
 // sourceFor returns the address the kernel would use to reach remote.

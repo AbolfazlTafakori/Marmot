@@ -20,6 +20,7 @@ const (
 	halfOpenIdle  = 10 * time.Second
 	maxFlows      = 4096
 	sweepInterval = 10 * time.Second
+	desyncTTLMax  = 20 // a data segment at or below this TTL is a desync decoy
 )
 
 var errNoFlow = errors.New("rawip: no such flow")
@@ -70,6 +71,25 @@ func (f *flow) sendRaw(payload []byte) error {
 	}
 	f.seq += uint32(len(payload))
 	return f.out.flush()
+}
+
+// desyncProbe injects one decoy data segment at the current sequence with a low
+// IP TTL, so a nearby DPI box reassembles its random bytes while the segment
+// expires before the real server. The sequence does not advance: the real
+// payload reuses it, so the server's stream stays clean and the middlebox is
+// left holding content that never classifies (active TTL desync, ADR-0025).
+func (f *flow) desyncProbe(ttl int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.local.Addr().Is6() {
+		return nil // TTL desync is an IPv4 technique; v6 lanes skip it
+	}
+	decoy := make([]byte, 24+rand.IntN(40)) //nolint:gosec // cover bytes, not secrets
+	for i := range decoy {
+		decoy[i] = byte(rand.Uint32()) //nolint:gosec // cover bytes, not secrets
+	}
+	seg := f.appendLocked(f.out.buffer(), flagPSH|flagACK, f.seq, decoy)
+	return f.out.sendTTL(seg, ttl)
 }
 
 // send carries each packet in one segment. The length in front lets the
@@ -148,7 +168,7 @@ type dialedFlow struct {
 	once  sync.Once
 }
 
-func dialFlow(ctx context.Context, remote netip.AddrPort, src netip.Addr, hello []byte) (*dialedFlow, error) {
+func dialFlow(ctx context.Context, remote netip.AddrPort, src netip.Addr, hello []byte, desyncTTL int) (*dialedFlow, error) {
 	guard, err := guardPort(ctx, "tcp", netip.AddrPortFrom(src, 0).String())
 	if err != nil {
 		return nil, err
@@ -163,6 +183,12 @@ func dialFlow(ctx context.Context, remote netip.AddrPort, src netip.Addr, hello 
 	if err := d.connect(ctx); err != nil {
 		_ = d.Close()
 		return nil, err
+	}
+	if desyncTTL > 0 {
+		if err := d.f.desyncProbe(desyncTTL); err != nil {
+			_ = d.Close()
+			return nil, err
+		}
 	}
 	if len(hello) > 0 {
 		if err := d.f.sendRaw(hello); err != nil {
@@ -300,6 +326,12 @@ func (t *flowTable) ReadFromUDPAddrPort(b []byte) (int, netip.AddrPort, error) {
 		t.sweep()
 		seg, ok := parseSegment(pkt)
 		if !ok || seg.flags&flagRST != 0 {
+			continue
+		}
+		// A data segment that arrives with a low TTL is a desync decoy: a
+		// middlebox reassembled it, but it was never meant to reach us, so it
+		// never joins the stream (active TTL desync, ADR-0025).
+		if len(seg.payload) > 0 && t.s.ttl > 0 && t.s.ttl <= desyncTTLMax {
 			continue
 		}
 		from := netip.AddrPortFrom(src, seg.src)

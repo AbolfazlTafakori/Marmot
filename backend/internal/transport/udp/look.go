@@ -98,6 +98,14 @@ var looks = []look{
 		b[0] |= 1 // a zero SPI would mark an IKE packet
 		binary.BigEndian.PutUint32(b[4:], uint32(seq))
 	}},
+	// A DNSCrypt response: the fixed resolver magic, then the client and
+	// resolver nonces that precede the encrypted answer.
+	{name: "dnscrypt", size: 32, first: func(b byte) bool { return b == 'r' }, put: func(b []byte, st *lookState, seq uint64) {
+		copy(b[:8], "r6fnvWj8")                 // the resolver magic DPI keys on
+		copy(b[8:16], st.id[:])                 // the client nonce stays per-connection
+		binary.BigEndian.PutUint64(b[16:], seq) // the resolver nonce advances
+		copy(b[24:32], st.id[:])
+	}},
 }
 
 // Looks lists the values of the look option.

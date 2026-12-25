@@ -75,6 +75,15 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 	if err != nil {
 		return nil, err
 	}
+	cham, err := transport.BoolOption(ep.Options, "chameleon", false)
+	if err != nil {
+		return nil, err
+	}
+	reqUA, reqCT := userAgent, contentType
+	if cham {
+		s := pickSkin()
+		path, reqUA, reqCT = s.path, s.userAgent, s.contentType
+	}
 	host, err := httpx.Host(ep)
 	if err != nil {
 		return nil, err
@@ -102,8 +111,8 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 
 	hdr := "POST " + path + " HTTP/1.1\r\n" +
 		"Host: " + host + "\r\n" +
-		"User-Agent: " + userAgent + "\r\n" +
-		"Content-Type: " + contentType + "\r\n" +
+		"User-Agent: " + reqUA + "\r\n" +
+		"Content-Type: " + reqCT + "\r\n" +
 		"Transfer-Encoding: chunked\r\n\r\n"
 	if _, err := io.WriteString(sock, hdr); err != nil {
 		_ = sock.Close()
@@ -158,7 +167,11 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 		opts[k] = v
 	}
 	opts["tls"] = useTLS
-	h := &handler{path: path, decoy: decoy}
+	cham, err := transport.BoolOption(cfg.Options, "chameleon", false)
+	if err != nil {
+		return nil, err
+	}
+	h := &handler{path: path, decoy: decoy, chameleon: cham}
 	l, err := httpx.Listen(ctx, transport.ListenConfig{Addr: cfg.Addr, Options: opts}, h, alpn, false)
 	if err != nil {
 		return nil, err
@@ -168,13 +181,23 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 }
 
 type handler struct {
-	path  string
-	decoy *httpx.Decoy
-	l     *httpx.Listener
+	path      string
+	decoy     *httpx.Decoy
+	l         *httpx.Listener
+	chameleon bool
 }
 
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost || r.URL.Path != h.path || !strings.HasPrefix(r.Header.Get("Content-Type"), contentType) {
+	respCT := contentType
+	ok := r.Method == http.MethodPost
+	if h.chameleon {
+		s, matched := matchSkin(r.URL.Path, r.Header.Get("Content-Type"))
+		ok = ok && matched
+		respCT = s.contentType
+	} else {
+		ok = ok && r.URL.Path == h.path && strings.HasPrefix(r.Header.Get("Content-Type"), contentType)
+	}
+	if !ok {
 		h.decoy.ServeHTTP(w, r)
 		return
 	}
@@ -186,7 +209,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = sock.SetDeadline(time.Time{})
 
 	respHdr := "HTTP/1.1 200 OK\r\n" +
-		"Content-Type: " + contentType + "\r\n" +
+		"Content-Type: " + respCT + "\r\n" +
 		"Cache-Control: no-cache\r\n" +
 		"Transfer-Encoding: chunked\r\n\r\n"
 	if _, err := io.WriteString(sock, respHdr); err != nil {
