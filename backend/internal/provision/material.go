@@ -75,6 +75,9 @@ func credentials(mode string) (files, files, error) {
 			a["token"] = enc(randBytes())
 			b["token"] = a["token"]
 		}
+	case "naive-server", "naive-client":
+		a["naive.pass"] = []byte(base64.RawURLEncoding.EncodeToString(randBytes()[:18]))
+		b["naive.pass"] = a["naive.pass"]
 	case "reality":
 		priv, err := ecdh.X25519().GenerateKey(rand.Reader)
 		if err != nil {

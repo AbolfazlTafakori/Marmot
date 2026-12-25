@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"marmot/internal/config"
@@ -73,6 +74,8 @@ func runProfile(ctx context.Context, name string, p serviceprofile.Profile, read
 	case serviceprofile.Tunnel:
 		dir := serviceprofile.Credentials(name)
 		return RunTunnel(ctx, p, dir+"cert.pem", dir+"key.pem", dir+"peer.pem", ready)
+	case serviceprofile.Naive:
+		return runNaive(ctx, name, p, ready)
 	case serviceprofile.Carrier:
 		return runCarrier(ctx, name, p, ready)
 	case serviceprofile.Datagram:
@@ -129,6 +132,37 @@ func linkSecret(dir string) ([]byte, error) {
 		return nil, err
 	}
 	return id.Shared(peer, "marmot ipsec link")
+}
+
+// runNaive writes the naive configuration and supervises the external binary.
+// The administrator provides the naive executable and, on the server, the
+// certificate for its real domain.
+func runNaive(ctx context.Context, name string, p serviceprofile.Profile, ready func()) error {
+	dir := serviceprofile.Credentials(name)
+	pass, err := os.ReadFile(dir + "naive.pass")
+	if err != nil {
+		return err
+	}
+	cfg, err := serviceprofile.NaiveConfig(p, strings.TrimSpace(string(pass)))
+	if err != nil {
+		return err
+	}
+	path := dir + "naive.json"
+	if err := os.WriteFile(path, cfg, 0o600); err != nil { //nolint:gosec // Config path is the service's own validated credential directory.
+		return err
+	}
+	cmd := exec.CommandContext(ctx, "/usr/local/bin/naive", path) //nolint:gosec // Fixed executable, config is typed and validated.
+	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin"}
+	cmd.WaitDelay = time.Second
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	ready()
+	err = cmd.Wait()
+	if ctx.Err() != nil {
+		return nil
+	}
+	return errors.Join(err, errors.New("naive exited"))
 }
 
 // RunKernel serves a kernel link profile whose MTU is resolved.

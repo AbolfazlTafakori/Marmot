@@ -97,6 +97,9 @@ func (p Profile) Validate(name string) error {
 	if family == Kernel {
 		return p.validateKernel()
 	}
+	if family == Naive {
+		return p.validateNaive()
+	}
 	if p.GREKey != 0 || p.KernelPort != 0 {
 		return errors.New("unexpected kernel options")
 	}

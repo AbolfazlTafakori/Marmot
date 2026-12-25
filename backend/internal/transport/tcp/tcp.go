@@ -3,10 +3,13 @@ package tcp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/netip"
 	"time"
+
+	"golang.org/x/net/proxy"
 
 	"marmot/internal/transport"
 )
@@ -35,12 +38,40 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 	if err != nil {
 		return nil, err
 	}
-	c, err := DialTCP(ctx, ep.Addr, local)
+	socks, err := transport.StringOption(ep.Options, "socks", "")
+	if err != nil {
+		return nil, err
+	}
+	var c net.Conn
+	if socks != "" {
+		// Route through a local SOCKS5 proxy, such as the one a managed
+		// naive client exposes, so the lane rides whatever that proxy carries.
+		c, err = dialSOCKS(ctx, socks, ep.Addr)
+	} else {
+		c, err = DialTCP(ctx, ep.Addr, local)
+	}
 	if err != nil {
 		return nil, err
 	}
 	if masked {
 		return wrapMask(c, key, record, text), nil
+	}
+	return c, nil
+}
+
+// dialSOCKS connects to addr through a SOCKS5 proxy.
+func dialSOCKS(ctx context.Context, proxyAddr string, addr netip.AddrPort) (net.Conn, error) {
+	d, err := proxy.SOCKS5("tcp", proxyAddr, nil, proxy.Direct)
+	if err != nil {
+		return nil, fmt.Errorf("tcp: socks proxy %q: %w", proxyAddr, err)
+	}
+	cd, ok := d.(proxy.ContextDialer)
+	if !ok {
+		return nil, errors.New("tcp: socks dialer has no context support")
+	}
+	c, err := cd.DialContext(ctx, "tcp", addr.String())
+	if err != nil {
+		return nil, fmt.Errorf("tcp: dial %s via socks: %w", addr, err)
 	}
 	return c, nil
 }

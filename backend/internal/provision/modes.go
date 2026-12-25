@@ -44,7 +44,14 @@ func Modes() []string {
 			modes = append(modes, name)
 		}
 	}
-	return append(modes, serviceprofile.Modes()...)
+	for _, m := range serviceprofile.Modes() {
+		// naive is an administrator-run external proxy, configured by hand
+		// with a real domain and the binary, not auto-provisioned in a fleet.
+		if serviceprofile.FamilyFor(m) != serviceprofile.Naive {
+			modes = append(modes, m)
+		}
+	}
+	return modes
 }
 
 // PortWidth includes private ports allocated to managed links.

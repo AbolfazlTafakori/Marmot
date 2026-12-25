@@ -90,20 +90,23 @@ export function Editor({
   const kernel = name.startsWith('marmot-kernel@');
   const awg = name.startsWith('marmot-awg@');
   const openvpn = name.startsWith('marmot-openvpn@');
+  const naive = name.startsWith('marmot-naive@');
   const vpn = awg || openvpn;
   const tun = kernel || vpn || name.startsWith('marmot-tun@');
   const blank: Fields = {
     mode: datagram
       ? 'shabdiz-udp'
-      : kernel
-        ? 'gre'
-        : awg
-          ? 'awg'
-          : openvpn
-            ? 'openvpn-udp'
-            : tun
-              ? 'tun'
-              : 'xhttp',
+      : naive
+        ? 'naive-server'
+        : kernel
+          ? 'gre'
+          : awg
+            ? 'awg'
+            : openvpn
+              ? 'openvpn-udp'
+              : tun
+                ? 'tun'
+                : 'xhttp',
     role: 'client',
     addr: '',
     ...(tun && !vpn && !kernel ? { mtu: 1400 } : {}),
@@ -267,9 +270,18 @@ export function Editor({
                 </>
               ) : (
                 <>
-                  <option value="xhttp">XHTTP</option>
-                  <option value="vision">Vision</option>
-                  <option value="reality">Reality</option>
+                  {naive ? (
+                    <>
+                      <option value="naive-server">Naive server</option>
+                      <option value="naive-client">Naive client</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="xhttp">XHTTP</option>
+                      <option value="vision">Vision</option>
+                      <option value="reality">Reality</option>
+                    </>
+                  )}
                 </>
               )}
             </select>
@@ -429,12 +441,13 @@ export function Editor({
         ) : (
           <>
             {field('addr', 'Listen', 'شنود', server ? '0.0.0.0:443' : '127.0.0.1:9000')}
-            {field(
-              'peer',
-              server ? 'Local backend' : 'Remote endpoint',
-              server ? 'سرویس محلی' : 'مقصد',
-              server ? '127.0.0.1:9000' : '192.0.2.1:443',
-            )}
+            {!naive &&
+              field(
+                'peer',
+                server ? 'Local backend' : 'Remote endpoint',
+                server ? 'سرویس محلی' : 'مقصد',
+                server ? '127.0.0.1:9000' : '192.0.2.1:443',
+              )}
             {field('serverName', 'TLS name', 'نام TLS', 'example.org')}
             {form.mode === 'xhttp' && field('path', 'Path', 'مسیر', '/link')}
             {!server && field('source', 'Source IP', 'آدرس مبدأ', '', false)}

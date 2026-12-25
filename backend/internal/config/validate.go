@@ -653,6 +653,13 @@ func validateWireOptions(is *issues, path, name string, opts map[string]any) {
 			is.errf(path+".options.quic_obfs", "requires a shared secret on quic or quicv2")
 		}
 	}
+	if v, ok := opts["socks"]; ok {
+		s, _ := v.(string)
+		_, e := netip.ParseAddrPort(s)
+		if name != "tcp" || e != nil || !strings.HasPrefix(path, "peers[") {
+			is.errf(path+".options.socks", "requires host:port on a tcp dialer")
+		}
+	}
 }
 
 // UDPLooks are the protocols the udp transport can look like.

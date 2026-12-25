@@ -40,7 +40,7 @@ var errBadToken = errors.New("join token is malformed or its signature does not 
 // exportedOptions are the listener options a dialer needs to match: the
 // TLS server name, the WebSocket path, the gRPC service, whether TLS is on
 // and the QUIC ALPN. Certificate paths stay private.
-var exportedOptions = []string{"sni", "host", "path", "service", "tls", "alpn", "mask", "pad_max", "look", "frag_bytes", "frag_sni", "ech", "kcp_obfs", "tls_record", "decoy_sni", "text", "quic_obfs"}
+var exportedOptions = []string{"sni", "host", "path", "service", "tls", "alpn", "mask", "pad_max", "look", "frag_bytes", "frag_sni", "ech", "kcp_obfs", "tls_record", "decoy_sni", "text", "quic_obfs", "socks"}
 
 // makeJoinToken describes this node from its configuration.
 func makeJoinToken(c *config.Config, pub ed25519.PublicKey, sign func([]byte) []byte, now time.Time) (string, error) {

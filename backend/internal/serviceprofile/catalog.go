@@ -16,6 +16,7 @@ const (
 	Datagram Family = "shabdiz"
 	AWG      Family = "awg"
 	OpenVPN  Family = "openvpn"
+	Naive    Family = "naive"
 )
 
 // The profile validator, managed transport and engine launcher share this
@@ -35,6 +36,7 @@ var families = []struct {
 	{Datagram, []string{"shabdiz-udp", "shabdiz-tcp"}},
 	{AWG, []string{"awg", "wireguard"}},
 	{OpenVPN, []string{"openvpn-udp", "openvpn-tcp"}},
+	{Naive, []string{"naive-server", "naive-client"}},
 }
 
 // Name limits systemd instances to fixed families and safe file names.
