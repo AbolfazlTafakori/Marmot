@@ -98,6 +98,26 @@ func (w *wire) joined() bool {
 	return ab != 0 && ba != 0 && w.a.k.out[ab] != "" && w.a.k.out[ab] == w.b.k.in[ab] && w.b.k.out[ba] != "" && w.b.k.out[ba] == w.a.k.in[ba]
 }
 
+func TestValidateConfig(t *testing.T) {
+	good := Config{Local: netip.MustParseAddr("192.0.2.1"), Peer: netip.MustParseAddr("192.0.2.2"), Key: 7, Secret: bytes.Repeat([]byte{1}, SecretSize)}
+	if err := good.validate(); err != nil {
+		t.Fatal(err)
+	}
+	for name, change := range map[string]func(*Config){
+		"short secret": func(c *Config) { c.Secret = c.Secret[:8] },
+		"no key":       func(c *Config) { c.Key = 0 },
+		"mixed family": func(c *Config) { c.Peer = netip.MustParseAddr("fd00::1") },
+		"no address":   func(c *Config) { c.Local = netip.Addr{} },
+	} {
+		bad := good
+		bad.Secret = bytes.Clone(good.Secret)
+		change(&bad)
+		if bad.validate() == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+}
+
 func TestExchange(t *testing.T) {
 	w := newWire(t)
 	w.run(tick)
