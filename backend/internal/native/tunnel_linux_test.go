@@ -135,3 +135,71 @@ func TestReverseConnector(t *testing.T) {
 		t.Fatalf("%q %v", buf, err)
 	}
 }
+
+// TestDirectWS checks a direct-ws link: pinned TLS, then a WebSocket upgrade,
+// carrying data both ways.
+func TestDirectWS(t *testing.T) {
+	a, ak := identity(t)
+	b, bk := identity(t)
+	clientCfg, err := credentials(a, ak, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serverCfg, err := credentials(b, bk, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	probe, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := probe.Addr().String()
+	_ = probe.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	server := serviceprofile.Profile{Mode: "direct-ws", Role: "server", Addr: addr, ServerName: "cdn.example", Path: "/stream", Local: "10.0.0.1", Peer: "10.0.0.2", Device: "mt0", MTU: 1400}
+	client := serviceprofile.Profile{Mode: "direct-ws", Role: "client", Addr: addr, ServerName: "cdn.example", Path: "/stream", Local: "10.0.0.2", Peer: "10.0.0.1", Device: "mt0", MTU: 1400}
+	if err := server.Validate("marmot-tun@x"); err != nil {
+		t.Fatal("server profile:", err)
+	}
+	accept, lc, err := connector(ctx, server, serverCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lc != nil {
+		defer func() { _ = lc.Close() }()
+	}
+	dial, _, err := connector(ctx, client, clientCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type res struct {
+		c   io.ReadWriteCloser
+		err error
+	}
+	got := make(chan res, 1)
+	go func() { c, e := accept(); got <- res{c, e} }()
+	time.Sleep(50 * time.Millisecond)
+	cc, err := dial()
+	if err != nil {
+		t.Fatalf("ws dial: %v", err)
+	}
+	defer func() { _ = cc.Close() }()
+	sr := <-got
+	if sr.err != nil {
+		t.Fatalf("ws accept: %v", sr.err)
+	}
+	defer func() { _ = sr.c.Close() }()
+	// Both directions, including a frame over the 125-byte short-length edge.
+	big := make([]byte, 4000)
+	for i := range big {
+		big[i] = byte(i)
+	}
+	for _, d := range [][2]io.ReadWriteCloser{{cc, sr.c}, {sr.c, cc}} {
+		go func() { _, _ = d[0].Write(big) }()
+		buf := make([]byte, len(big))
+		if _, err := io.ReadFull(d[1], buf); err != nil || string(buf) != string(big) {
+			t.Fatalf("ws data: %v", err)
+		}
+	}
+}

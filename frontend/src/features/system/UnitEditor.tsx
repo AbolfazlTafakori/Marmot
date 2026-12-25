@@ -240,6 +240,7 @@ export function Editor({
               }}
             >
               <option value="tun">Local TCP</option>
+              <option value="direct-ws">Direct WebSocket</option>
               <option value="direct-tls">Direct TLS</option>
               <option value="direct-masque">Direct MASQUE (IPv4 / IPv6)</option>
             </select>
@@ -395,7 +396,7 @@ export function Editor({
                 PSK (preshared.key)
               </label>
             )}
-            {form.mode === 'direct-tls' && (
+            {(form.mode === 'direct-tls' || form.mode === 'direct-ws') && (
               <label>
                 <input
                   type="checkbox"

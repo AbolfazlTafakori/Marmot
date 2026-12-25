@@ -100,8 +100,8 @@ func (p Profile) Validate(name string) error {
 	if p.GREKey != 0 || p.KernelPort != 0 {
 		return errors.New("unexpected kernel options")
 	}
-	if p.Reverse && p.Mode != "direct-tls" {
-		return errors.New("reverse is only for direct-tls")
+	if p.Reverse && p.Mode != "direct-tls" && p.Mode != "direct-ws" {
+		return errors.New("reverse is only for a direct-tls or direct-ws link")
 	}
 	addr, ok := endpoint(p.Addr)
 	if !ok {
@@ -124,16 +124,19 @@ func (p Profile) Validate(name string) error {
 		return nil
 	}
 	if family == Tunnel {
-		if p.Source != "" || p.Path != "" || p.ID != "" || p.ServerName != "" {
+		if p.Source != "" || p.ID != "" || (p.Path != "" && p.Mode != "direct-ws") {
 			return errors.New("unexpected carrier fields")
+		}
+		if p.ServerName != "" && p.Mode != "direct-ws" {
+			return errors.New("unexpected server name")
 		}
 		switch p.Mode {
 		case "tun":
 			if !addr.Addr().IsLoopback() {
 				return errors.New("TUN requires loopback")
 			}
-		case "direct-masque", "direct-tls":
-			if p.Reverse && p.Mode != "direct-tls" {
+		case "direct-masque", "direct-tls", "direct-ws":
+			if p.Reverse && p.Mode != "direct-tls" && p.Mode != "direct-ws" {
 				return errors.New("reverse is only for direct-tls")
 			}
 			// The dialing end needs a reachable unicast address: the client

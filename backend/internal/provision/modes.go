@@ -179,7 +179,7 @@ func (p Plan) pair(a, b *layout, f serviceprofile.Family, link *binding, outer, 
 		if p.Mode == "tun" {
 			x.Mode, y.Mode = "direct-tls", "direct-tls"
 		}
-		if x.Mode == "direct-tls" {
+		if x.Mode == "direct-tls" || x.Mode == "direct-ws" {
 			// This private point-to-point link carries managed TCP only.
 			// TLS frames a byte stream, so the outer TCP stack segments
 			// to its own MSS. Avoid a TUN syscall and a TLS record per

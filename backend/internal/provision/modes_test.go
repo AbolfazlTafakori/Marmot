@@ -36,7 +36,7 @@ func kernelNames() []string {
 }
 
 func TestEveryFleetMode(t *testing.T) {
-	if len(Modes()) != 67 {
+	if len(Modes()) != 68 {
 		t.Fatal(Modes())
 	}
 	for _, mode := range Modes() {

@@ -156,6 +156,22 @@ func connector(ctx context.Context, p serviceprofile.Profile, cfg *tls.Config) (
 			_ = c.Close()
 			return nil, err
 		}
+		if p.Mode == "direct-ws" {
+			host := p.ServerName
+			if host == "" {
+				host = ep.Addr().String()
+			}
+			path := "/"
+			if p.Path != "" {
+				path = p.Path
+			}
+			ws, err := newWSConn(secure, !listens, host, path)
+			if err != nil {
+				_ = c.Close()
+				return nil, err
+			}
+			return ws, nil
+		}
 		return secure, nil
 	}, listener, nil
 }

@@ -88,7 +88,7 @@ func credentials(mode string) (files, files, error) {
 		hexID := []byte(hex.EncodeToString(sid))
 		a["reality.key"], a["reality.sid"] = []byte(enc(priv.Bytes())), hexID
 		b["reality.pub"], b["reality.sid"] = []byte(enc(priv.PublicKey().Bytes())), hexID
-	case "handoff", "tun", "direct-tls", "direct-masque", "openvpn-tcp", "openvpn-udp", "xhttp", "vision", "https", "http2", "masque":
+	case "handoff", "tun", "direct-tls", "direct-ws", "direct-masque", "openvpn-tcp", "openvpn-udp", "xhttp", "vision", "https", "http2", "masque":
 		ca, root, err := issue(nil, "marmot")
 		if err != nil {
 			return nil, nil, err
