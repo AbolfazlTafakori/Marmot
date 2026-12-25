@@ -48,10 +48,6 @@ func (carrier Transport) alpn() string {
 func (Transport) Kind() transport.Kind { return transport.Stream }
 
 func pathFor(opts map[string]any) (string, error) {
-	secure, err := httpx.UseTLS(opts)
-	if err != nil || !secure {
-		return "", errors.New("https: TLS required")
-	}
 	path, err := transport.StringOption(opts, "path", "/marmot")
 	if err != nil || !strings.HasPrefix(path, "/") || strings.ContainsAny(path, "?#\\ \r\n") {
 		return "", errors.New("https: invalid path")
@@ -59,9 +55,26 @@ func pathFor(opts map[string]any) (string, error) {
 	return path, nil
 }
 
+// secureFor reports whether this carrier runs over TLS. Only http2 may run
+// in the clear (h2c); plain HTTP/1.1 (https) always uses TLS.
+func (carrier Transport) secureFor(opts map[string]any) (bool, error) {
+	useTLS, err := httpx.UseTLS(opts)
+	if err != nil {
+		return false, err
+	}
+	if !useTLS && !carrier.h2 {
+		return false, errors.New("https: TLS required (use http2 for cleartext h2c)")
+	}
+	return useTLS, nil
+}
+
 // Dial opens a stream using the requested source address.
 func (carrier Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Addr) (transport.Conn, error) {
 	path, err := pathFor(ep.Options)
+	if err != nil {
+		return nil, err
+	}
+	secure, err := carrier.secureFor(ep.Options)
 	if err != nil {
 		return nil, err
 	}
@@ -79,6 +92,14 @@ func (carrier Transport) Dial(ctx context.Context, ep transport.Endpoint, local 
 	authority := name
 	if front != "" {
 		authority = front
+	}
+	host := net.JoinHostPort(authority, fmt.Sprint(ep.Addr.Port()))
+	if !secure { // h2c: cleartext HTTP/2 over plain TCP
+		raw, err := tcp.DialTCP(ctx, ep.Addr, local)
+		if err != nil {
+			return nil, err
+		}
+		return dialH2(ctx, raw, false, host, path)
 	}
 	cfg := &tls.Config{ServerName: name, MinVersion: tls.VersionTLS12, NextProtos: []string{carrier.alpn()}}
 	ca, err := transport.StringOption(ep.Options, "ca_pem", "")
@@ -105,7 +126,7 @@ func (carrier Transport) Dial(ctx context.Context, ep transport.Endpoint, local 
 			_ = sock.Close()
 			return nil, errors.New("http2: ALPN negotiation failed")
 		}
-		return dialH2(ctx, sock, net.JoinHostPort(authority, fmt.Sprint(ep.Addr.Port())), path)
+		return dialH2(ctx, sock, true, host, path)
 	}
 	once := httpx.NewOnceDialer(sock)
 	tr := &http.Transport{DialTLSContext: once.DialContext, MaxResponseHeaderBytes: 16384, ResponseHeaderTimeout: httpx.HeaderTimeout, DisableCompression: true}
@@ -146,9 +167,15 @@ func (carrier Transport) Listen(ctx context.Context, cfg transport.ListenConfig)
 	if err != nil {
 		return nil, err
 	}
-	for _, key := range []string{"cert_file", "key_file"} {
-		if v, e := transport.StringOption(cfg.Options, key, ""); e != nil || v == "" {
-			return nil, fmt.Errorf("https: missing %s", key)
+	secure, err := carrier.secureFor(cfg.Options)
+	if err != nil {
+		return nil, err
+	}
+	if secure {
+		for _, key := range []string{"cert_file", "key_file"} {
+			if v, e := transport.StringOption(cfg.Options, key, ""); e != nil || v == "" {
+				return nil, fmt.Errorf("https: missing %s", key)
+			}
 		}
 	}
 	h := &handler{h2: carrier.h2, path: path, ready: make(chan struct{})}

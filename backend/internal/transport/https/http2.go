@@ -2,7 +2,6 @@ package https
 
 import (
 	"context"
-	"crypto/tls"
 	"errors"
 	"io"
 	"net"
@@ -27,15 +26,23 @@ func (c *clientStream) Close() error { return c.close() }
 
 // A single pre-dialed socket belongs to one lane. Do not retry POST or
 // follow redirects. Cancellation during setup must not cancel an active lane.
-func dialH2(ctx context.Context, sock *tls.Conn, host, path string) (transport.Conn, error) {
+func dialH2(ctx context.Context, sock net.Conn, secure bool, host, path string) (transport.Conn, error) {
 	var protocols http.Protocols
-	protocols.SetHTTP2(true)
-	tr := &http.Transport{Protocols: &protocols, DialTLSContext: httpx.NewOnceDialer(sock).DialContext, DisableCompression: true, MaxResponseHeaderBytes: 16384}
+	once := httpx.NewOnceDialer(sock)
+	tr := &http.Transport{Protocols: &protocols, DisableCompression: true, MaxResponseHeaderBytes: 16384}
+	scheme := "https"
+	if secure {
+		protocols.SetHTTP2(true)
+		tr.DialTLSContext = once.DialContext
+	} else {
+		protocols.SetUnencryptedHTTP2(true)
+		tr.DialContext, scheme = once.DialContext, "http"
+	}
 	setup, cancel := context.WithTimeout(ctx, httpx.HeaderTimeout)
 	defer cancel()
 	stop := context.AfterFunc(setup, func() { _ = sock.Close() })
 	defer stop()
-	cc, err := tr.NewClientConn(setup, "https", host)
+	cc, err := tr.NewClientConn(setup, scheme, host)
 	if err != nil {
 		_ = sock.Close()
 		return nil, err
@@ -47,7 +54,7 @@ func dialH2(ctx context.Context, sock *tls.Conn, host, path string) (transport.C
 		_ = sock.Close()
 		return cc.Close()
 	})
-	u := url.URL{Scheme: "https", Host: host, Path: path}
+	u := url.URL{Scheme: scheme, Host: host, Path: path}
 	req, err := http.NewRequestWithContext(context.WithoutCancel(ctx), http.MethodPost, u.String(), reader)
 	if err != nil {
 		_ = closeAll()

@@ -163,3 +163,40 @@ func TestHTTP2CloseUnderBackpressure(t *testing.T) {
 		t.Fatal("write after close")
 	}
 }
+
+// TestH2C runs cleartext HTTP/2 (h2c) with no TLS and no certificates.
+func TestH2C(t *testing.T) {
+	tr := Transport{h2: true}
+	opts := map[string]any{"tls": false}
+	l, err := tr.Listen(t.Context(), transport.ListenConfig{Addr: netip.MustParseAddrPort("127.0.0.1:0"), Options: opts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	// Plain HTTP/1.1 (the https carrier) refuses cleartext.
+	if _, e := (Transport{}).Listen(t.Context(), transport.ListenConfig{Addr: netip.MustParseAddrPort("127.0.0.1:0"), Options: opts}); e == nil {
+		t.Fatal("https accepted cleartext")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	ep := transport.Endpoint{Addr: netip.MustParseAddrPort(l.Addr().String()), Options: opts}
+	c, err := tr.Dial(ctx, ep, netip.Addr{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	s, err := l.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for _, conn := range []transport.Conn{s, c} {
+		_ = conn.(interface{ SetDeadline(time.Time) error }).SetDeadline(time.Now().Add(4 * time.Second))
+	}
+	msg := []byte("cleartext h2c stream")
+	go func() { _, _ = c.Write(msg) }()
+	buf := make([]byte, len(msg))
+	if _, e := io.ReadFull(s, buf); e != nil || !bytes.Equal(buf, msg) {
+		t.Fatalf("%q %v", buf, e)
+	}
+}

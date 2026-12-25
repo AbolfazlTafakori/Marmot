@@ -587,10 +587,14 @@ func validateWireOptions(is *issues, path, name string, opts map[string]any) {
 				is.errf(path+".options.ca_pem", "invalid CA certificate")
 			}
 		}
+		cleartext := false
 		if v, ok := opts["tls"]; ok && v != true {
-			is.errf(path+".options.tls", "https requires TLS")
+			if _, isBool := v.(bool); !isBool || name != "http2" {
+				is.errf(path+".options.tls", "only http2 may run cleartext (h2c)")
+			}
+			cleartext = true
 		}
-		if strings.HasPrefix(path, "transport_listen[") {
+		if strings.HasPrefix(path, "transport_listen[") && !cleartext {
 			for _, k := range []string{"cert_file", "key_file"} {
 				if v, _ := opts[k].(string); v == "" {
 					is.errf(path+".options."+k, "required for https")
