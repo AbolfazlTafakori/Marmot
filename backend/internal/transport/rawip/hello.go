@@ -52,13 +52,12 @@ func clientHello(sni string) ([]byte, error) {
 	exts := append(append(append(sniExt, sv...), groups...), sig...)
 
 	var hs []byte
-	hs = append(hs, 0x03, 0x03)     // client_version TLS 1.2
-	hs = append(hs, random[:]...)   // random
-	hs = append(hs, 32)             // session id length
-	hs = append(hs, sid...)         // session id
-	hs = append(hs, u16(nil, 8)...) // cipher suites length
-	hs = append(hs, 0x13, 0x01, 0x13, 0x02, 0x13, 0x03, 0xc0, 0x2f)
-	hs = append(hs, 1, 0) // compression: null
+	hs = append(hs, 0x03, 0x03)                                           // client_version TLS 1.2
+	hs = append(hs, random[:]...)                                         // random
+	hs = append(hs, 32)                                                   // session id length
+	hs = append(hs, sid...)                                               // session id
+	hs = append(hs, u16(nil, 8)...)                                       // cipher suites length
+	hs = append(hs, 0x13, 0x01, 0x13, 0x02, 0x13, 0x03, 0xc0, 0x2f, 1, 0) // suites, then null compression
 	hs = append(hs, u16(nil, len(exts))...)
 	hs = append(hs, exts...)
 

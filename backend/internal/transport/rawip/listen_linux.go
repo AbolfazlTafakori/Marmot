@@ -58,11 +58,11 @@ func listen(ctx context.Context, name string, cfg transport.ListenConfig) (trans
 	l := &listener{addr: rawAddr{name, cfg.Addr}, accept: make(chan transport.Conn), done: make(chan struct{})}
 	decoy := false
 	if name == FakeTCP {
-		if sni, err := transport.StringOption(cfg.Options, "decoy_sni", ""); err != nil {
+		sni, err := transport.StringOption(cfg.Options, "decoy_sni", "")
+		if err != nil {
 			return nil, err
-		} else {
-			decoy = sni != ""
 		}
+		decoy = sni != ""
 		guard, err := guardPort(ctx, "tcp", cfg.Addr.String())
 		if err != nil {
 			return nil, err
