@@ -69,6 +69,17 @@ func (carrier Transport) Dial(ctx context.Context, ep transport.Endpoint, local 
 	if err != nil || name == "" {
 		return nil, errors.New("https: invalid TLS server name")
 	}
+	// Domain fronting: the TLS SNI (name) is the front shown to the network,
+	// while the HTTP authority (host) names the covert origin the front
+	// routes to. host defaults to the SNI when unset (no fronting).
+	front, err := transport.StringOption(ep.Options, "host", "")
+	if err != nil {
+		return nil, err
+	}
+	authority := name
+	if front != "" {
+		authority = front
+	}
 	cfg := &tls.Config{ServerName: name, MinVersion: tls.VersionTLS12, NextProtos: []string{carrier.alpn()}}
 	ca, err := transport.StringOption(ep.Options, "ca_pem", "")
 	if err != nil {
@@ -94,7 +105,7 @@ func (carrier Transport) Dial(ctx context.Context, ep transport.Endpoint, local 
 			_ = sock.Close()
 			return nil, errors.New("http2: ALPN negotiation failed")
 		}
-		return dialH2(ctx, sock, net.JoinHostPort(name, fmt.Sprint(ep.Addr.Port())), path)
+		return dialH2(ctx, sock, net.JoinHostPort(authority, fmt.Sprint(ep.Addr.Port())), path)
 	}
 	once := httpx.NewOnceDialer(sock)
 	tr := &http.Transport{DialTLSContext: once.DialContext, MaxResponseHeaderBytes: 16384, ResponseHeaderTimeout: httpx.HeaderTimeout, DisableCompression: true}
@@ -107,7 +118,7 @@ func (carrier Transport) Dial(ctx context.Context, ep transport.Endpoint, local 
 		_ = sock.Close()
 		return nil, err
 	}
-	req.Host = net.JoinHostPort(name, fmt.Sprint(ep.Addr.Port()))
+	req.Host = net.JoinHostPort(authority, fmt.Sprint(ep.Addr.Port()))
 	req.Header.Set("Connection", "Upgrade")
 	req.Header.Set("Upgrade", protocol)
 	stop := context.AfterFunc(ctx, func() { _ = raw.Close() })
@@ -157,8 +168,16 @@ type handler struct {
 	listener *httpx.Listener
 }
 
+// onServeAuthority, when non-nil, reports the HTTP authority a peer sent.
+// It is nil in production and set only by tests, to observe domain fronting
+// at the wire. It never changes serving behaviour.
+var onServeAuthority func(string)
+
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	<-h.ready
+	if onServeAuthority != nil {
+		onServeAuthority(r.Host)
+	}
 	if h.h2 {
 		h.serveH2(w, r)
 		return

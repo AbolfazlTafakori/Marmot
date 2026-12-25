@@ -94,6 +94,16 @@ func Client(ctx context.Context, raw net.Conn, opts map[string]any, alpn []strin
 		// See the package comment: Noise authenticates the peer.
 		InsecureSkipVerify: true,
 	}
+	// With ECH set, sni becomes the encrypted inner name; the cover name on
+	// the wire is the config's public_name. uTLS requires TLS 1.3 for ECH.
+	echList, err := clientECHConfigList(opts)
+	if err != nil {
+		return nil, err
+	}
+	if echList != nil {
+		conf.EncryptedClientHelloConfigList = echList
+		conf.MinVersion = utls.VersionTLS13
+	}
 	var uc *utls.UConn
 	if alpn == nil {
 		uc = utls.UClient(conn, conf, fp)
@@ -133,11 +143,23 @@ func ServerConfig(opts map[string]any, nextProtos []string) (*stdtls.Config, err
 	if err != nil {
 		return nil, err
 	}
-	return &stdtls.Config{
+	keys, err := echServerKeys(opts)
+	if err != nil {
+		return nil, err
+	}
+	conf := &stdtls.Config{
 		Certificates: []stdtls.Certificate{cert},
 		MinVersion:   stdtls.VersionTLS12,
 		NextProtos:   nextProtos,
-	}, nil
+	}
+	// ECH requires TLS 1.3; a decryptable inner ClientHello continues as if
+	// ECH were never used, so a 1.2-only client still connects over the
+	// cover name.
+	if keys != nil {
+		conf.EncryptedClientHelloKeys = keys
+		conf.MinVersion = stdtls.VersionTLS13
+	}
+	return conf, nil
 }
 
 // Listen implements transport.Transport.

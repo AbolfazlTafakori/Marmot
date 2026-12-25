@@ -18,7 +18,7 @@ import (
 
 const maxConfigHistory = 15
 
-var sensitiveTransportOptions = []string{"mask", "pad_max"}
+var sensitiveTransportOptions = []string{"mask", "pad_max", "ech_key"}
 
 type configRevisionView struct {
 	Version string    `json:"version"`

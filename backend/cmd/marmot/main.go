@@ -36,6 +36,7 @@ commands:
   check   -config FILE      validate a configuration and exit
   keygen  -out FILE         create an identity key and print its public key
   pubkey  -key FILE         print the public key of an identity key
+  ech-keygen -name NAME     generate an Encrypted ClientHello key for the tls transport
   admin   SUBCOMMAND        manage panel administrators (create, passwd, list, reset-totp)
   doctor  -config FILE      probe configured peers and rank transports
   link    SUBCOMMAND        create or apply a marmot:// pairing link (create, apply)
@@ -75,6 +76,8 @@ func dispatch(args []string, out io.Writer) error {
 		return cmdKeygen(rest, out)
 	case "pubkey":
 		return cmdPubkey(rest, out)
+	case "ech-keygen":
+		return cmdECHKeygen(rest, out)
 	case "admin":
 		return cmdAdmin(rest, os.Stdin, out)
 	case "doctor":
