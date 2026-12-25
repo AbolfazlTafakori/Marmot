@@ -169,3 +169,26 @@ func TestManagedShabdiz(t *testing.T) {
 		}
 	}
 }
+
+func TestReverseDirectTLS(t *testing.T) {
+	base := Profile{Mode: "direct-tls", Role: "server", Addr: "127.0.0.1:4000", Local: "10.0.0.1", Peer: "10.0.0.2", Device: "mt0", MTU: 1400, Reverse: true}
+	// A reverse server dials, so it needs a unicast target, not a bind address.
+	if base.Validate("marmot-tun@x") == nil {
+		t.Fatal("reverse server accepted a loopback dial target")
+	}
+	base.Addr = "192.0.2.9:4000"
+	if err := base.Validate("marmot-tun@x"); err != nil {
+		t.Fatal(err)
+	}
+	// Reverse is rejected on other modes.
+	for _, m := range []string{"tun", "direct-masque"} {
+		p := base
+		p.Mode, p.Addr = m, "127.0.0.1:4000"
+		if m == "tun" {
+			p.MTU = 1400
+		}
+		if p.Validate("marmot-tun@x") == nil {
+			t.Fatalf("reverse accepted on %s", m)
+		}
+	}
+}

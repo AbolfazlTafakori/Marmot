@@ -1133,6 +1133,7 @@ components:
             keepalive: { type: integer, minimum: 0, maximum: 65535 }
             tlsCrypt: { type: boolean }
             psk: { type: boolean }
+            reverse: { type: boolean }
             obfuscation: { type: string, maxLength: 64 }
             greKey: { type: integer, minimum: 0, maximum: 4294967295 }
             kernelPort: { type: integer, minimum: 0, maximum: 65535 }

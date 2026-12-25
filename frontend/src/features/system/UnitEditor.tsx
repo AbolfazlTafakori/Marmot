@@ -145,7 +145,7 @@ export function Editor({
     stage?.(next);
   }
   const field = (
-    key: Exclude<keyof Fields, 'tlsCrypt' | 'psk'>,
+    key: Exclude<keyof Fields, 'tlsCrypt' | 'psk' | 'reverse'>,
     en: string,
     ir: string,
     hint = '',
@@ -393,6 +393,18 @@ export function Editor({
                   }}
                 />{' '}
                 PSK (preshared.key)
+              </label>
+            )}
+            {form.mode === 'direct-tls' && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={form.reverse ?? false}
+                  onChange={(e) => {
+                    update({ reverse: e.target.checked });
+                  }}
+                />{' '}
+                {fa ? 'معکوس (خارج بیرون می‌زند)' : 'Reverse (exit dials out)'}
               </label>
             )}
             {openvpn && !server && field('source', 'Source IP', 'آدرس مبدأ', '', false)}

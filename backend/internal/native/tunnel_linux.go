@@ -119,8 +119,12 @@ func connector(ctx context.Context, p serviceprofile.Profile, cfg *tls.Config) (
 			return masque.DialTLS(attempt, ep, netip.Addr{}, cfg, ep.Addr().String())
 		}, nil, nil
 	}
+	// The exit (TUN server) listens by default; a reverse link flips who
+	// dials, so an exit behind NAT can reach a listening entry. The TLS
+	// role stays with the TUN role, so certificate pinning is unchanged.
+	listens := server != p.Reverse
 	var listener net.Listener
-	if server {
+	if listens {
 		var lc net.ListenConfig
 		l, err := lc.Listen(ctx, "tcp", ep.String())
 		if err != nil {
@@ -131,7 +135,7 @@ func connector(ctx context.Context, p serviceprofile.Profile, cfg *tls.Config) (
 	return func() (io.ReadWriteCloser, error) {
 		var c net.Conn
 		var err error
-		if server {
+		if listens {
 			c, err = listener.Accept()
 		} else {
 			d := net.Dialer{Timeout: 5 * time.Second}

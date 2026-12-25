@@ -2577,6 +2577,7 @@ export interface components {
                 source?: string;
                 keepalive?: number;
                 tlsCrypt?: boolean;
+        reverse?: boolean;
                 psk?: boolean;
                 obfuscation?: string;
                 greKey?: number;

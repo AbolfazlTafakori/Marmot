@@ -40,6 +40,9 @@ type Profile struct {
 	ID         string `json:"id,omitempty"`
 	Path       string `json:"path,omitempty"`
 	Source     string `json:"source,omitempty"`
+	// Reverse makes the exit dial the entry over a direct-tls link, for an
+	// exit behind NAT; the entry then listens.
+	Reverse bool `json:"reverse,omitempty"`
 }
 
 // Managed reports whether the endpoint owns its address independently of peer pools.
@@ -97,6 +100,9 @@ func (p Profile) Validate(name string) error {
 	if p.GREKey != 0 || p.KernelPort != 0 {
 		return errors.New("unexpected kernel options")
 	}
+	if p.Reverse && p.Mode != "direct-tls" {
+		return errors.New("reverse is only for direct-tls")
+	}
 	addr, ok := endpoint(p.Addr)
 	if !ok {
 		return errors.New("invalid listen address")
@@ -127,7 +133,12 @@ func (p Profile) Validate(name string) error {
 				return errors.New("TUN requires loopback")
 			}
 		case "direct-masque", "direct-tls":
-			if p.Role == "client" && !addr.Addr().IsGlobalUnicast() {
+			if p.Reverse && p.Mode != "direct-tls" {
+				return errors.New("reverse is only for direct-tls")
+			}
+			// The dialing end needs a reachable unicast address: the client
+			// normally, or the server when the link is reversed.
+			if (p.Role == "client") != p.Reverse && !addr.Addr().IsGlobalUnicast() {
 				return errors.New("invalid direct endpoint")
 			}
 			inner, _ := netip.ParseAddr(p.Local)

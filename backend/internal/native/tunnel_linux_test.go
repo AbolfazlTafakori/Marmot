@@ -1,17 +1,21 @@
 package native
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
+	"io"
 	"math/big"
 	"net"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"marmot/internal/serviceprofile"
 )
 
 func identity(t *testing.T) (string, string) {
@@ -70,5 +74,64 @@ func TestTunnelMutualPin(t *testing.T) {
 		if (err == nil && remote == nil) != tc.ok {
 			t.Fatal(err, remote)
 		}
+	}
+}
+
+// TestReverseConnector checks a reverse direct-tls link: the server role
+// dials out and the client role listens, with mutual certificate pinning.
+func TestReverseConnector(t *testing.T) {
+	a, ak := identity(t) // client identity
+	b, bk := identity(t) // server identity
+	clientCfg, err := credentials(a, ak, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serverCfg, err := credentials(b, bk, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A free loopback port the reversed server will dial and the client binds.
+	probe, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := probe.Addr().String()
+	_ = probe.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	client := serviceprofile.Profile{Mode: "direct-tls", Role: "client", Reverse: true, Addr: addr, Local: "10.0.0.1", Peer: "10.0.0.2", Device: "mt0", MTU: 1400}
+	server := serviceprofile.Profile{Mode: "direct-tls", Role: "server", Reverse: true, Addr: addr, Local: "10.0.0.2", Peer: "10.0.0.1", Device: "mt0", MTU: 1400}
+	listen, lc, err := connector(ctx, client, clientCfg) // the client listens
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lc != nil {
+		defer func() { _ = lc.Close() }()
+	}
+	dial, _, err := connector(ctx, server, serverCfg) // the server dials
+	if err != nil {
+		t.Fatal(err)
+	}
+	type res struct {
+		c   io.ReadWriteCloser
+		err error
+	}
+	got := make(chan res, 1)
+	go func() { c, e := listen(); got <- res{c, e} }()
+	time.Sleep(50 * time.Millisecond)
+	dc, err := dial()
+	if err != nil {
+		t.Fatalf("reverse dial: %v", err)
+	}
+	defer func() { _ = dc.Close() }()
+	lr := <-got
+	if lr.err != nil {
+		t.Fatalf("reverse listen: %v", lr.err)
+	}
+	defer func() { _ = lr.c.Close() }()
+	go func() { _, _ = dc.Write([]byte("reverse")) }()
+	buf := make([]byte, 7)
+	if _, err := io.ReadFull(lr.c, buf); err != nil || string(buf) != "reverse" {
+		t.Fatalf("%q %v", buf, err)
 	}
 }
