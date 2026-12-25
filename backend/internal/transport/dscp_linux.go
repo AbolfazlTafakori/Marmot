@@ -3,6 +3,7 @@
 package transport
 
 import (
+	"strings"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -19,7 +20,9 @@ func DSCPControl(dscp int) func(network, address string, c syscall.RawConn) erro
 	tos := dscp << 2
 	return func(network, _ string, c syscall.RawConn) error {
 		return c.Control(func(fd uintptr) {
-			if network == "" || network[len(network)-1] == '6' {
+			// Mirror FreebindControl's family test; default to IPv4 when the
+			// network string carries no family suffix.
+			if strings.HasSuffix(network, "6") {
 				_ = unix.SetsockoptInt(int(fd), unix.SOL_IPV6, unix.IPV6_TCLASS, tos)
 			} else {
 				_ = unix.SetsockoptInt(int(fd), unix.SOL_IP, unix.IP_TOS, tos)

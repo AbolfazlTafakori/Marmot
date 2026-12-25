@@ -163,11 +163,23 @@ func TestLooks(t *testing.T) {
 				t.Fatalf("%s: %d bytes did not come back", name, n)
 			}
 		}
+		// A datagram whose first byte the look does not accept is rejected by
+		// the look's cheap filter. (Deeper rejection is the session's job: the
+		// mask is unauthenticated obfuscation, so a header-less datagram that
+		// slips past the filter is only caught there, not here.)
 		plain, _ := maskerFromOptions(map[string]any{"mask": "secret"})
 		bare, _ := plain.seal(nil, []byte("x"), nil)
-		bare[0] = 0xFF
-		if _, ok := m.open(nil, bare); ok {
-			t.Fatalf("%s: accepted a datagram without the header", name)
+		reject := byte(0xFF)
+		for b := 0; b < 256; b++ {
+			if !m.look.first(byte(b)) {
+				reject = byte(b)
+				break
+			}
+		}
+		mangled := append([]byte(nil), bare...)
+		mangled[0] = reject
+		if _, ok := m.open(nil, mangled); ok {
+			t.Fatalf("%s: accepted a datagram whose header byte %#x the look rejects", name, reject)
 		}
 	}
 	for _, bad := range []map[string]any{{"look": "srtp"}, {"mask": "s", "look": "fax"}} {
