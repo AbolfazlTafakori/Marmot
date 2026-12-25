@@ -1,5 +1,6 @@
 import { readOpenVPN } from './openvpn';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, call, type Schemas } from '@/shared/api/client';
 import { ErrorMessage, Loading } from '@/shared/ui';
@@ -93,6 +94,7 @@ export function Editor({
   const naive = name.startsWith('marmot-naive@');
   const vpn = awg || openvpn;
   const tun = kernel || vpn || name.startsWith('marmot-tun@');
+  const carrier = !tun && !datagram && !naive;
   const blank: Fields = {
     mode: datagram
       ? 'shabdiz-udp'
@@ -115,6 +117,11 @@ export function Editor({
     initial.revision ? initial : { revision: '', profile: blank },
   );
   const form = draft.profile;
+  const exportable =
+    (awg && form.role === 'client' && (form.mode === 'awg' || form.mode === 'wireguard')) ||
+    (carrier &&
+      form.role === 'server' &&
+      (form.mode === 'reality' || form.mode === 'vision' || form.mode === 'xhttp'));
   const [importState, setImportState] = useState<'reading' | 'ok' | 'failed'>();
   async function importSettings(file: File) {
     setImportState('reading');
@@ -182,7 +189,7 @@ export function Editor({
   );
   const server = form.role === 'server';
   const direct = form.mode.startsWith('direct-');
-  return (
+  const body = (
     <form
       className="space-y-3 rounded-lg border p-3"
       onSubmit={(e) => {
@@ -473,5 +480,103 @@ export function Editor({
       )}
       <ErrorMessage error={save.error} />
     </form>
+  );
+  return (
+    <>
+      {body}
+      {exportable && <ClientExport name={name} fa={fa} />}
+    </>
+  );
+}
+
+function ClientExport({ name, fa }: Props) {
+  const [host, setHost] = useState('');
+  const [qr, setQr] = useState('');
+  const fetchConfig = useMutation({
+    mutationFn: () =>
+      call(
+        api.GET('/system/units/{name}/client-config', {
+          params: { path: { name }, query: host.trim() ? { host: host.trim() } : {} },
+        }),
+      ),
+    onSuccess: () => setQr(''),
+  });
+  const data = fetchConfig.data;
+  useEffect(() => {
+    if (!data?.content) return;
+    let live = true;
+    void QRCode.toDataURL(data.content, { margin: 1, width: 200 }).then((u) => {
+      if (live) setQr(u);
+    });
+    return () => {
+      live = false;
+    };
+  }, [data?.content]);
+  function download() {
+    if (!data?.content || !data.filename) return;
+    const url = URL.createObjectURL(new Blob([data.content], { type: 'text/plain' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = data.filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+  return (
+    <section className="mt-3 rounded border border-slate-300 p-3 dark:border-slate-700">
+      <h3 className="mb-2 font-medium">{fa ? 'خروجی برای اپ موبایل' : 'Mobile client config'}</h3>
+      <p className="mb-2 text-sm text-slate-500">
+        {fa
+          ? 'کانفیگ یا لینک اشتراک برای اپ استاندارد (WireGuard/AmneziaWG یا v2rayNG/Hiddify).'
+          : 'A config or share link for a stock app (WireGuard/AmneziaWG or v2rayNG/Hiddify).'}
+      </p>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <input
+          value={host}
+          onChange={(e) => setHost(e.target.value)}
+          placeholder={fa ? 'آدرس عمومی سرور (اختیاری) host:port' : 'Public server host:port (optional)'}
+          className="min-w-[14rem] flex-1 rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
+        />
+        <button
+          type="button"
+          onClick={() => fetchConfig.mutate()}
+          disabled={fetchConfig.isPending}
+          className="rounded bg-emerald-700 px-3 py-2 text-white"
+        >
+          {fa ? 'ساخت خروجی' : 'Generate'}
+        </button>
+      </div>
+      {data?.content && (
+        <div className="grid gap-3 md:grid-cols-[1fr_auto]">
+          <div>
+            <textarea
+              readOnly
+              value={data.content}
+              onFocus={(e) => e.currentTarget.select()}
+              className="h-40 w-full rounded border border-slate-300 p-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
+            />
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                onClick={() => void navigator.clipboard?.writeText(data.content)}
+                className="rounded border border-slate-300 px-3 py-1 dark:border-slate-700"
+              >
+                {fa ? 'کپی' : 'Copy'}
+              </button>
+              {data.filename && (
+                <button
+                  type="button"
+                  onClick={download}
+                  className="rounded border border-slate-300 px-3 py-1 dark:border-slate-700"
+                >
+                  {fa ? 'دانلود ' + data.filename : 'Download ' + data.filename}
+                </button>
+              )}
+            </div>
+          </div>
+          {qr && <img src={qr} alt="client config QR" className="h-48 w-48 self-start" />}
+        </div>
+      )}
+      <ErrorMessage error={fetchConfig.error} />
+    </section>
   );
 }

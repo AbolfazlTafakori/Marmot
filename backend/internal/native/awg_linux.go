@@ -3,9 +3,7 @@ package native
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -88,16 +86,9 @@ func writeConfig(dst *bytes.Buffer, p serviceprofile.Profile, dir *os.Root, rout
 // writeObfuscation derives AmneziaWG's parameters from the shared word. The
 // two ends must agree on all of them but the junk packets.
 func writeObfuscation(dst *bytes.Buffer, word string) {
-	h := sha256.Sum256([]byte("marmot-awg " + word))
-	s1, s2 := 15+int(h[0])%64, 15+int(h[1])%64
-	if s1+56 == s2 { // would make the padded handshake messages equally long
-		s2++
-	}
-	fmt.Fprintf(dst, "jc=%d\njmin=%d\njmax=%d\ns1=%d\ns2=%d\n", 3+int(h[2])%6, 40, 40+int(h[3])%64+30, s1, s2)
-	for i := range uint32(4) {
-		// One quarter of the range each keeps the four distinct, and
-		// clear of WireGuard's own 1 to 4.
-		v := binary.BigEndian.Uint32(h[4+4*i:])%(1<<30-8) + 8 + i<<30
+	a := serviceprofile.DeriveAWG(word)
+	fmt.Fprintf(dst, "jc=%d\njmin=%d\njmax=%d\ns1=%d\ns2=%d\n", a.Jc, a.Jmin, a.Jmax, a.S1, a.S2)
+	for i, v := range a.H {
 		fmt.Fprintf(dst, "h%d=%d\n", i+1, v)
 	}
 }

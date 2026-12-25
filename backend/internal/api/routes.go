@@ -43,6 +43,7 @@ func (s *Server) routes() http.Handler {
 	authed("GET "+v1+"/system/profile-groups", store.RoleOwner, s.groupProfiles)
 	authed("POST "+v1+"/system/profile-groups", store.RoleOwner, s.groupProfiles)
 	authed("GET "+v1+"/system/units/{name}/profile", store.RoleOwner, s.unitProfile)
+	authed("GET "+v1+"/system/units/{name}/client-config", store.RoleOwner, s.unitClientConfig)
 	authed("POST "+v1+"/system/units/{name}/profile", store.RoleOwner, s.unitProfile)
 	authed("PUT "+v1+"/system/units/{name}/profile", store.RoleOwner, s.unitProfile)
 	authed("GET "+v1+"/system/units", store.RoleOwner, s.listUnits)

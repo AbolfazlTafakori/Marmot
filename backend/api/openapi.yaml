@@ -181,6 +181,27 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/UnitProfile' }
         '409': { description: Profile changed or busy }
+  /system/units/{name}/client-config:
+    parameters:
+      - in: path
+        name: name
+        required: true
+        schema: { type: string }
+      - in: query
+        name: host
+        required: false
+        description: Public host:port the client should dial; defaults to the endpoint or TLS name
+        schema: { type: string }
+    get:
+      summary: Render a managed endpoint as a stock-client config or share link
+      responses:
+        '200':
+          description: WireGuard/AmneziaWG config or VLESS share link
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientConfig' }
+        '400': { description: Unit has no stock-client config }
+        '404': { description: Unknown unit }
   /system/units:
     get:
       summary: List locally registered service instances (owner)
@@ -1108,6 +1129,13 @@ components:
         side: { type: integer }
         unit: { type: string }
         value: { $ref: '#/components/schemas/UnitProfile' }
+    ClientConfig:
+      type: object
+      required: [kind, content]
+      properties:
+        kind: { type: string, enum: [wireguard, vless] }
+        filename: { type: string }
+        content: { type: string }
     UnitProfile:
       type: object
       required: [revision, profile]

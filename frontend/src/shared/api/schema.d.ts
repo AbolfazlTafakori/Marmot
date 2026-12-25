@@ -419,6 +419,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/units/{name}/client-config": {
+        parameters: {
+            query?: {
+                /** @description Public host:port the client should dial; defaults to the endpoint or TLS name */
+                host?: string;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        /** Render a managed endpoint as a stock-client config or share link */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Public host:port the client should dial; defaults to the endpoint or TLS name */
+                    host?: string;
+                };
+                header?: never;
+                path: {
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description WireGuard/AmneziaWG config or VLESS share link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClientConfig"];
+                    };
+                };
+                /** @description Unit has no stock-client config */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unknown unit */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/units": {
         parameters: {
             query?: never;
@@ -2559,6 +2619,12 @@ export interface components {
             unit: string;
             value: components["schemas"]["UnitProfile"];
         };
+        ClientConfig: {
+            /** @enum {string} */
+            kind: "wireguard" | "vless";
+            filename?: string;
+            content: string;
+        };
         UnitProfile: {
             revision: string;
             profile: {
@@ -2577,8 +2643,8 @@ export interface components {
                 source?: string;
                 keepalive?: number;
                 tlsCrypt?: boolean;
-        reverse?: boolean;
                 psk?: boolean;
+                reverse?: boolean;
                 obfuscation?: string;
                 greKey?: number;
                 kernelPort?: number;
