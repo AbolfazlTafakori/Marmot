@@ -176,3 +176,28 @@ func FuzzHelloUnmarshal(f *testing.F) {
 		_ = w.UnmarshalBinary(b)
 	})
 }
+
+func TestSharedSecret(t *testing.T) {
+	var ids [3]*Identity
+	for i := range ids {
+		id, err := GenerateIdentity()
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids[i] = id
+	}
+	secret := func(a, b *Identity, label string) string {
+		s, err := a.Shared(b.PublicKey(), label)
+		if err != nil || len(s) != 32 {
+			t.Fatal(len(s), err)
+		}
+		return string(s)
+	}
+	ab := secret(ids[0], ids[1], "x")
+	if ab != secret(ids[1], ids[0], "x") {
+		t.Fatal("the two nodes disagree")
+	}
+	if ab == secret(ids[0], ids[1], "y") || ab == secret(ids[0], ids[2], "x") {
+		t.Fatal("the secret depends on neither the label nor the peer")
+	}
+}

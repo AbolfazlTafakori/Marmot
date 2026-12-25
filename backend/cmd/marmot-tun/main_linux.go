@@ -37,9 +37,10 @@ func run() error {
 	pin := flag.String("peer-cert", "", "peer public leaf PEM")
 	near := flag.String("local-nets", "", "comma-separated private local prefixes")
 	far := flag.String("remote-nets", "", "comma-separated private peer prefixes")
-	mode := flag.String("kernel", "", "unencrypted kernel link on trusted underlay: gre, xgre, ip6gre, ipip, sit, isatap, ip4ip6, ip6ip6, fou-gre, gue-ipip, gretap, ip6gretap, erspan, vxlan, geneve, l2tpv3")
-	keyID := flag.Uint64("gre-key", 0, "link identifier: GRE key, VXLAN or GENEVE VNI, ERSPAN or L2TPv3 session")
-	port := flag.Int("kernel-port", 0, "shared UDP port for FOU, GUE, VXLAN, GENEVE and L2TPv3 (1024..65535)")
+	mode := flag.String("kernel", "", "link without TLS, encrypted only by ipsec: "+strings.Join(serviceprofile.KernelModes(), ", "))
+	keyID := flag.Uint64("gre-key", 0, "link identifier: GRE key, VXLAN or GENEVE VNI, ERSPAN or L2TPv3 session, EoIP tunnel ID")
+	secret := flag.String("secret", "", "file with the 32-byte base64 secret of an ipsec link")
+	port := flag.Int("kernel-port", 0, "shared UDP port for FOU, GUE, VXLAN, GENEVE, L2TPv3, bareudp and the key exchange of ipsec (1024..65535)")
 	outer := flag.String("outer-local", "", "local underlay address")
 	target := flag.String("outer-peer", "", "remote underlay address")
 	managed := flag.String("profile", "", "registered TUN service name")
@@ -60,7 +61,7 @@ func run() error {
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
 			p = native.ResolveMTU(ctx, *managed, p)
-			return tun.KernelKeyed(ctx, p.Mode, p.Device, netip.MustParseAddr(p.Source), netip.MustParseAddr(p.Addr), netip.MustParseAddr(p.Local), netip.MustParseAddr(p.Peer), p.MTU, p.KernelPort, p.GREKey)
+			return native.RunKernel(ctx, *managed, p, func() {})
 		}
 		if p.Mode == "direct-tls" || p.Mode == "direct-masque" {
 			direct = p.Mode
@@ -83,8 +84,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if err := tun.Validate(*name, a, b, *mtu); err != nil {
-		return err
+	if *mode == "" { // a kernel link has rules of its own
+		if err := tun.Validate(*name, a, b, *mtu); err != nil {
+			return err
+		}
 	}
 	_, err = tun.ParseRoutes(a, b, *near, *far)
 	if err != nil {
@@ -107,7 +110,13 @@ func run() error {
 		if *keyID > 0xffffffff {
 			return errors.New("GRE key exceeds 32 bits")
 		}
-		return tun.KernelKeyed(ctx, *mode, *name, src, dst, a, b, *mtu, *port, uint32(*keyID))
+		link := tun.Link{Mode: *mode, Name: *name, Src: src, Dst: dst, Local: a, Peer: b, MTU: *mtu, Port: *port, Key: uint32(*keyID), Client: src.Less(dst)}
+		if tun.KernelSecret(*mode) {
+			if link.Secret, err = native.ReadSecret(*secret); err != nil {
+				return err
+			}
+		}
+		return link.Run(ctx, func() {})
 	}
 	if *keyID != 0 || *port != 0 || *outer != "" || *target != "" {
 		return errors.New("underlay flags require -kernel")

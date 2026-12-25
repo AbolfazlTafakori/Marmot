@@ -36,7 +36,7 @@ func kernelNames() []string {
 }
 
 func TestEveryFleetMode(t *testing.T) {
-	if len(Modes()) != 51 {
+	if len(Modes()) != 63 {
 		t.Fatal(Modes())
 	}
 	for _, mode := range Modes() {
@@ -90,8 +90,15 @@ func TestEveryFleetMode(t *testing.T) {
 					if len(l.units) != 2 || l.admin != p.RequiresDevice() {
 						t.Fatal(l.units)
 					}
-					if _, err = l.assets(); err != nil {
+					if _, err = l.assets(keys); err != nil {
 						t.Fatal(err)
+					}
+					if tun.KernelSecret(mode) {
+						for _, unit := range l.units {
+							if peer := string(l.files[unit+"/peer"]); peer == "" || peer == keys[h.ID] {
+								t.Fatalf("%s: %s names %q as the far node", h.ID, unit, peer)
+							}
+						}
 					}
 				}
 			}
@@ -112,5 +119,18 @@ func TestInvalidFleetMode(t *testing.T) {
 	p.TransportPort = 65534
 	if p.Validate("test") == nil {
 		t.Fatal("port wrap")
+	}
+}
+
+func TestClashingKernelModes(t *testing.T) {
+	p := example()
+	p.Exits[1].IP = "198.51.100.2"
+	p.Mode, p.ExtraModes = "sit", []string{"6to4-gre"}
+	if p.Validate("controller") == nil {
+		t.Fatal("two SIT devices between the same servers accepted")
+	}
+	p.ExtraModes = []string{"ipsec", "eoip", "6to4"}
+	if err := p.Validate("controller"); err != nil {
+		t.Fatal(err)
 	}
 }

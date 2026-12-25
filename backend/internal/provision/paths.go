@@ -190,6 +190,12 @@ func (p Plan) topology() (topology, error) {
 					for _, src := range a.addresses() {
 						for _, dst := range b.addresses() {
 							if compatible(src, dst) && tun.KernelUnderlay(mode, strings.Contains(src, ":")) {
+								for i := range t.managed {
+									other := &t.managed[i]
+									if other.in.IP == src && other.out.IP == dst && tun.KernelClash(mode, other.mode) {
+										return t, fmt.Errorf("%s and %s cannot join the same two servers", other.mode, mode)
+									}
+								}
 								if e := add(src, dst); e != nil {
 									return t, e
 								}

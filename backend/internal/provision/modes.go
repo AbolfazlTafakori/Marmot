@@ -28,6 +28,9 @@ type layout struct {
 	units  []string
 	admin  bool
 	raw    bool // a carrier here opens raw sockets
+	// peers names the far host of each link whose secret both ends compute
+	// from their identities.
+	peers map[string]string
 }
 
 // rawCarrier reports the transports that need CAP_NET_RAW and CAP_NET_ADMIN.
@@ -140,10 +143,14 @@ func (p Plan) pair(a, b *layout, f serviceprofile.Family, link *binding, outer, 
 	}
 	loop := socket("127.0.0.1", inner)
 	left, right := fmt.Sprintf("10.%d.%d.1", 253-n/256, n%256), fmt.Sprintf("10.%d.%d.2", 253-n/256, n%256)
-	if p.Mode == "isatap" {
+	switch {
+	case p.Mode == "isatap":
 		left = tun.ISATAPAddr(uint16(n), netip.MustParseAddr(in.IP)).String()
 		right = tun.ISATAPAddr(uint16(n), netip.MustParseAddr(out.IP)).String()
-	} else if tun.KernelNeedsIPv6Link(p.Mode) {
+	case p.Mode == "6to4":
+		left = tun.SixToFour(netip.MustParseAddr(in.IP)).String()
+		right = tun.SixToFour(netip.MustParseAddr(out.IP)).String()
+	case tun.KernelNeedsIPv6Link(p.Mode):
 		left, right = fmt.Sprintf("fd73:%x::1", n), fmt.Sprintf("fd73:%x::2", n)
 	}
 	if slices.Contains([]string{in.IP, out.IP}, left) || slices.Contains([]string{in.IP, out.IP}, right) {
@@ -164,10 +171,7 @@ func (p Plan) pair(a, b *layout, f serviceprofile.Family, link *binding, outer, 
 			y.KernelPort = outer
 		}
 		if tun.KernelKey(p.Mode) {
-			x.GREKey = uint32(n + 1)
-			if p.Mode == "erspan" { // has only ten bits
-				x.GREKey = uint32(n%1023 + 1)
-			}
+			x.GREKey = tun.KernelID(p.Mode, n)
 			y.GREKey = x.GREKey
 		}
 	case serviceprofile.Tunnel:
@@ -223,23 +227,33 @@ func (p Plan) pair(a, b *layout, f serviceprofile.Family, link *binding, outer, 
 	if err != nil {
 		return err
 	}
-	add := func(l *layout, v serviceprofile.Profile, data files) {
+	add := func(l *layout, v serviceprofile.Profile, data files, far Host) {
+		if tun.KernelSecret(p.Mode) {
+			if l.peers == nil {
+				l.peers = map[string]string{}
+			}
+			l.peers[name] = far.ID
+		}
 		raw, _ := json.Marshal(v)
 		l.files[name+".json"] = raw
 		for file, content := range data {
 			l.files[name+"/"+file] = content
 		}
 		l.units = append(l.units, name)
+		l.raw = l.raw || tun.KernelRaw(p.Mode)
 		l.admin = l.admin || f != serviceprofile.Carrier && f != serviceprofile.Datagram
 	}
-	add(a, x, first)
-	add(b, y, second)
+	add(a, x, first, out)
+	add(b, y, second, in)
 	a.dial[out.ID] = append(a.dial[out.ID], endpoint{wire, inner, fmt.Sprintf("options = { profile = %q, target = %q }\n", name, target)})
 	b.listen = append(b.listen, endpoint{wire, inner, fmt.Sprintf("options = { profile = %q }\n", name)})
 	return nil
 }
 
-func (l *layout) assets() ([]byte, error) {
+func (l *layout) assets(keys map[string]string) ([]byte, error) {
+	for name, peer := range l.peers {
+		l.files[name+"/peer"] = []byte(keys[peer])
+	}
 	if len(l.units) > 0 {
 		l.files["units"] = []byte(strings.Join(l.units, " "))
 		if l.admin {

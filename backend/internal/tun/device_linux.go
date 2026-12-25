@@ -39,6 +39,14 @@ func OpenRoutes(name string, local, peer netip.Addr, mtu int, routes Routes) (*o
 // CreateExclusive attaches a new queue. Only consumers supporting virtio
 // headers may request offloads. A pre-existing interface is never adopted.
 func CreateExclusive(name string, offload bool) (*os.File, error) {
+	if offload {
+		return openDevice(name, unix.IFF_TUN|unix.IFF_VNET_HDR)
+	}
+	return openDevice(name, unix.IFF_TUN)
+}
+
+// openDevice creates a TUN or TAP device, as kind says.
+func openDevice(name string, kind uint16) (*os.File, error) {
 	if !validName.MatchString(name) {
 		return nil, fmt.Errorf("invalid TUN name")
 	}
@@ -56,11 +64,7 @@ func CreateExclusive(name string, offload bool) (*os.File, error) {
 			_ = unix.Close(fd)
 		}
 	}()
-	flags := uint16(unix.IFF_TUN | unix.IFF_NO_PI | unix.IFF_TUN_EXCL)
-	if offload {
-		flags |= unix.IFF_VNET_HDR
-	}
-	req.SetUint16(flags)
+	req.SetUint16(kind | unix.IFF_NO_PI | unix.IFF_TUN_EXCL)
 	if err := unix.IoctlIfreq(fd, unix.TUNSETIFF, req); err != nil {
 		return nil, fmt.Errorf("create %s: %w", name, err)
 	}
@@ -75,6 +79,21 @@ func ConfigureLink(link netlink.Link, local, peer netip.Addr, mtu int, routes Ro
 }
 
 func configureLink(link netlink.Link, local, peer netip.Addr, bits, mtu int, routes Routes) error {
+	if err := addressLink(link, local, bits, mtu); err != nil {
+		return err
+	}
+	for _, prefix := range append([]netip.Prefix{netip.PrefixFrom(peer, peer.BitLen())}, routes.remote...) {
+		route := linkRoute(prefix, local)
+		route.LinkIndex = link.Attrs().Index
+		if err := netlink.RouteAdd(route); err != nil {
+			return fmt.Errorf("add route %s: %w", prefix, err)
+		}
+	}
+	return nil
+}
+
+// addressLink sets the MTU and address of a link and brings it up.
+func addressLink(link netlink.Link, local netip.Addr, bits, mtu int) error {
 	if err := netlink.LinkSetMTU(link, mtu); err != nil {
 		return err
 	}
@@ -85,14 +104,9 @@ func configureLink(link netlink.Link, local, peer netip.Addr, bits, mtu int, rou
 	if err := netlink.AddrAdd(link, addr); err != nil {
 		return err
 	}
-	if err := netlink.LinkSetUp(link); err != nil {
-		return err
-	}
-	for _, prefix := range append([]netip.Prefix{netip.PrefixFrom(peer, peer.BitLen())}, routes.remote...) {
-		route := &netlink.Route{LinkIndex: link.Attrs().Index, Dst: &net.IPNet{IP: prefix.Addr().AsSlice(), Mask: net.CIDRMask(prefix.Bits(), peer.BitLen())}, Src: local.AsSlice(), Scope: netlink.SCOPE_LINK}
-		if err := netlink.RouteAdd(route); err != nil {
-			return fmt.Errorf("add route %s: %w", prefix, err)
-		}
-	}
-	return nil
+	return netlink.LinkSetUp(link)
+}
+
+func linkRoute(to netip.Prefix, local netip.Addr) *netlink.Route {
+	return &netlink.Route{Dst: &net.IPNet{IP: to.Addr().AsSlice(), Mask: net.CIDRMask(to.Bits(), to.Addr().BitLen())}, Src: local.AsSlice(), Scope: netlink.SCOPE_LINK}
 }

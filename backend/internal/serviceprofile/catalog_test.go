@@ -1,6 +1,10 @@
 package serviceprofile
 
-import "testing"
+import (
+	"testing"
+
+	"marmot/internal/tun"
+)
 
 func TestUniqueProtocolOwnership(t *testing.T) {
 	seen := map[string]bool{}
@@ -20,5 +24,13 @@ func TestUniqueProtocolOwnership(t *testing.T) {
 	}
 	if Protocol("marmot-tun@../bad", "tun") != "" || Protocol("marmot-tun@a", "unknown") != "" {
 		t.Fatal("unregistered mode accepted")
+	}
+}
+
+func TestKernelModesAreKnown(t *testing.T) {
+	for _, mode := range KernelModes() {
+		if !tun.KernelUnderlay(mode, false) && !tun.KernelUnderlay(mode, true) {
+			t.Errorf("%s has no driver", mode)
+		}
 	}
 }

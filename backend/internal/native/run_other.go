@@ -8,7 +8,7 @@ import (
 	"marmot/internal/serviceprofile"
 )
 
-func kernelRunner(string, serviceprofile.Profile) (runner, error) {
+func kernelRunner(string, string, serviceprofile.Profile) (runner, error) {
 	return nil, errors.New("kernel links require Linux")
 }
 

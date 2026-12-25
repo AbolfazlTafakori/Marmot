@@ -26,7 +26,12 @@ var families = []struct {
 }{
 	{Carrier, []string{"xhttp", "vision"}},
 	{Tunnel, []string{"tun", "direct-tls", "direct-masque"}},
-	{Kernel, []string{"gre", "ip6gre", "xgre", "fou-gre", "gue-ipip", "ipip", "sit", "isatap", "ip4ip6", "ip6ip6", "gretap", "ip6gretap", "erspan", "vxlan", "geneve", "l2tpv3"}},
+	{Kernel, []string{
+		"gre", "ip6gre", "xgre", "gre-ecmp", "xgre-ipip", "fou-gre", "fou-ipip", "gue-ipip", "bareudp",
+		"ipip", "sit", "6to4", "6to4-gre", "6to4-ipip", "isatap", "ip4ip6", "ip6ip6",
+		"gretap", "ip6gretap", "erspan", "ip6erspan", "vxlan", "geneve", "l2tpv3", "eoip", "etherip",
+		"ipsec", "ipsec-udp",
+	}},
 	{Datagram, []string{"shabdiz-udp", "shabdiz-tcp"}},
 	{AWG, []string{"awg", "wireguard"}},
 	{OpenVPN, []string{"openvpn-udp", "openvpn-tcp"}},
@@ -76,6 +81,16 @@ func FamilyFor(mode string) Family {
 		}
 	}
 	return ""
+}
+
+// KernelModes lists the kernel links.
+func KernelModes() []string {
+	for _, f := range families {
+		if f.family == Kernel {
+			return f.modes
+		}
+	}
+	return nil
 }
 
 // Modes lists supported profile modes in registration order.

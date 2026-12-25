@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"net/netip"
 	"os"
@@ -188,7 +189,7 @@ func readKey(dir *os.Root, file string) ([]byte, error) {
 	}
 	key, err := base64.StdEncoding.Strict().DecodeString(strings.TrimRight(string(raw), "\r\n"))
 	if err != nil || len(key) != 32 || [32]byte(key) == [32]byte{} {
-		return nil, errors.New("invalid WireGuard key")
+		return nil, fmt.Errorf("%s: not a 32-byte base64 key", file)
 	}
 	return key, nil
 }

@@ -39,10 +39,11 @@
 - [پشتیبان‌گیری رمزنگاری‌شده](deploy.md) با `marmot backup` و `marmot restore`، همراه با تمرین بازیابی در پوشهٔ جدا.
 - سهمیهٔ روزانه، هفتگی و ماهانه برای تانل، عضوها و سرویس‌هایش.
 - [پشتیبان خودکار سرور ایران و خارج](marmot-transports.fa.md).
-- FakeTCP، ICMP، حامل‌های خام IP، DNS، SSH و ظاهرهای مختلف UDP.
+- FakeTCP، ICMP، حامل‌های خام IP، DNS، SSH و ظاهرهای مختلف UDP، و ECH و Domain Fronting.
 - روش‌های کرنل GRETAP، IP6GRETAP، ERSPAN، VXLAN، GENEVE، L2TPv3، ISATAP، IP4IP6 و IP6IP6، و WireGuard کرنل.
+- [IPsec با تعویض کلید، EoIP، EtherIP، سه شکل 6to4، FOU-IPIP، xGRE-IPIP، GRE چندراهه، ERSPAN روی IPv6 و BareUDP](adr/0029-ipsec-and-stacked-links.md).
 
-این موارد هنوز ساخته نشده‌اند: نصب راه دور، صدور و تمدید خودکار گواهی، آزمون خودکار همهٔ روش‌ها و انتخاب بهترین، تغییر پورت بر اساس تعداد بسته، SNI جعلی روی FakeTCP، ECH، IPsec با تعویض کلید، EoIP میکروتیک، راه‌اندازی مجدد زمان‌بندی‌شده و همگام‌سازی با x-ui. ارسال از IP جعلی طبق [ADR-0005](adr/0005-no-third-party-ip-spoofing.md) اضافه نمی‌شود.
+این موارد هنوز ساخته نشده‌اند: نصب راه دور، صدور و تمدید خودکار گواهی، آزمون خودکار همهٔ روش‌ها و انتخاب بهترین، تغییر پورت بر اساس تعداد بسته، SNI جعلی روی FakeTCP، راه‌اندازی مجدد زمان‌بندی‌شده و همگام‌سازی با x-ui. ارسال از IP جعلی طبق [ADR-0005](adr/0005-no-third-party-ip-spoofing.md) اضافه نمی‌شود.
 
 ## چه قابلیت‌هایی هنوز فاصله دارند؟
 

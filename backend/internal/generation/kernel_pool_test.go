@@ -24,7 +24,7 @@ func TestKernelPoolPinsProfile(t *testing.T) {
 	}
 	write("192.0.2.2")
 	starts := 0
-	p := kernelPool{links: map[string]*sharedLink{}, start: func(context.Context, string, serviceprofile.Profile) (*native.Group, error) {
+	p := kernelPool{links: map[string]*sharedLink{}, start: func(context.Context, string, string, serviceprofile.Profile) (*native.Group, error) {
 		starts++
 		return &native.Group{}, nil
 	}}

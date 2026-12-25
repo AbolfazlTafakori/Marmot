@@ -131,7 +131,7 @@ func (v *Inventory) install(ctx context.Context, p Plan, r Remote, registry Enro
 			sender, ok := r.(interface {
 				Assets(context.Context, Host, string, []byte) error
 			})
-			b, e := l.assets()
+			b, e := l.assets(keys)
 			if !ok || e != nil || sender.Assets(ctx, h, attempt, b) != nil {
 				return
 			}

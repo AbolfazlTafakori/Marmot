@@ -45,7 +45,7 @@ type sharedLink struct {
 type kernelPool struct {
 	mu    sync.Mutex
 	links map[string]*sharedLink
-	start func(context.Context, string, serviceprofile.Profile) (*native.Group, error)
+	start func(ctx context.Context, dir, name string, p serviceprofile.Profile) (*native.Group, error)
 }
 
 func (p *kernelPool) acquire(dir, units string) (func(), error) {
@@ -92,7 +92,7 @@ func (p *kernelPool) add(dir, name string) error {
 		link.refs++
 		return nil
 	}
-	group, err := p.start(context.Background(), name, cfg)
+	group, err := p.start(context.Background(), dir, name, cfg)
 	if err != nil {
 		return err
 	}

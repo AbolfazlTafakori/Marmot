@@ -4,7 +4,9 @@ package crypto
 
 import (
 	"crypto/ed25519"
+	"crypto/hkdf"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base64"
 	"errors"
@@ -14,6 +16,7 @@ import (
 
 	"filippo.io/edwards25519"
 	"github.com/flynn/noise"
+	"golang.org/x/crypto/curve25519"
 )
 
 // Identity is a node's long-term key pair: Ed25519 for identity and
@@ -62,6 +65,20 @@ func (id *Identity) Sign(msg []byte) []byte { return ed25519.Sign(id.priv, msg) 
 
 // NoiseKey returns the X25519 static key used in handshakes.
 func (id *Identity) NoiseKey() noise.DHKey { return id.noise }
+
+// Shared returns a 32-byte secret that only this identity and peer can
+// compute. label separates its uses.
+func (id *Identity) Shared(peer ed25519.PublicKey, label string) ([]byte, error) {
+	pub, err := X25519PublicFromEd25519(peer)
+	if err != nil {
+		return nil, err
+	}
+	dh, err := curve25519.X25519(id.noise.Private, pub)
+	if err != nil {
+		return nil, err
+	}
+	return hkdf.Key(sha256.New, dh, nil, label, 32)
+}
 
 // LoadIdentity reads a base64-encoded seed from path.
 func LoadIdentity(path string) (*Identity, error) {

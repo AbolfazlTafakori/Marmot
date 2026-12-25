@@ -41,9 +41,10 @@ func Start(ctx context.Context, requested, registered string) (*Group, error) {
 	return start(ctx, strings.Fields(requested), strings.Fields(registered), prepare)
 }
 
-// StartKernel owns a single validated, immutable supervisor profile.
-func StartKernel(ctx context.Context, name string, p serviceprofile.Profile) (*Group, error) {
-	return start(ctx, []string{name}, []string{name}, func(unit string) (runner, error) { return kernelRunner(unit, p) })
+// StartKernel owns a single validated, immutable supervisor profile. dir is
+// the generation it came with.
+func StartKernel(ctx context.Context, dir, name string, p serviceprofile.Profile) (*Group, error) {
+	return start(ctx, []string{name}, []string{name}, func(unit string) (runner, error) { return kernelRunner(dir, unit, p) })
 }
 
 func start(ctx context.Context, names, allowed []string, build factory) (*Group, error) {

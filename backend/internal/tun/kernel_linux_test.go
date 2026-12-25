@@ -17,7 +17,7 @@ func TestKernelModes(t *testing.T) {
 	v6, w6 := netip.MustParseAddr("2001:db8::1"), netip.MustParseAddr("2001:db8::2")
 	x, y := netip.MustParseAddr("fd44::1"), netip.MustParseAddr("fd44::2")
 	for _, m := range []string{"ipip", "sit", "gre", "ip6gre", "unknown"} {
-		if _, err := kernelLink(m, "mtk", v4, w6, a, b, 1400); err == nil {
+		if (Link{Mode: m, Name: "mtk", Src: v4, Dst: w6, Local: a, Peer: b, MTU: 1400}).Validate() == nil {
 			t.Fatal(m)
 		}
 	}
@@ -27,7 +27,8 @@ func TestKernelModes(t *testing.T) {
 	}{{"ipip", v4, w4, a, b}, {"gre", v4, w4, a, b}, {"sit", v4, w4, x, y}, {"ip6gre", v6, w6, x, y}} {
 		t.Run(tc.mode, func(t *testing.T) {
 			const name = "mtk"
-			link, err := kernelLink(tc.mode, name, tc.src, tc.dst, tc.l, tc.r, 1400)
+			l := Link{Mode: tc.mode, Name: name, Src: tc.src, Dst: tc.dst, Local: tc.l, Peer: tc.r, MTU: 1400}
+			link, err := kernelDevice(l)
 			if err != nil || link.Type() != tc.mode {
 				t.Fatal(err)
 			}
@@ -37,7 +38,7 @@ func TestKernelModes(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer cancel()
 			done := make(chan error, 1)
-			go func() { done <- Kernel(ctx, tc.mode, name, tc.src, tc.dst, tc.l, tc.r, 1400) }()
+			go func() { done <- l.Run(ctx, func() {}) }()
 			for {
 				select {
 				case err := <-done:
@@ -52,7 +53,7 @@ func TestKernelModes(t *testing.T) {
 				if err != nil || len(routes) == 0 || routes[0].LinkIndex != dev.Index {
 					continue
 				}
-				if err := Kernel(ctx, tc.mode, name, tc.src, tc.dst, tc.l, tc.r, 1400); err == nil {
+				if err := l.Run(ctx, func() {}); err == nil {
 					t.Fatal("duplicate")
 				}
 				if _, err := net.InterfaceByName(name); err != nil {
@@ -72,7 +73,7 @@ func TestKernelModes(t *testing.T) {
 }
 
 func TestEncapsulationPlan(t *testing.T) {
-	for _, mode := range []string{"fou-gre", "gue-ipip"} {
+	for _, mode := range []string{"fou-gre", "fou-ipip", "gue-ipip"} {
 		for _, bad := range []int{-1, 0, 1023, 65536} {
 			if _, _, err := encapPlan(mode, bad); err == nil {
 				t.Fatal(mode, bad)
@@ -106,7 +107,7 @@ func TestKeyedGREBounds(t *testing.T) {
 	}{
 		{"gre", 0, 1, false}, {"xgre", 0, 0, false}, {"xgre", 1234, 1, false}, {"xgre", 0, 0xffffffff, true},
 	} {
-		err := KernelKeyed(ctx, tc.mode, "mtgre", src, dst, a, b, 1400, tc.port, tc.key)
+		err := (Link{Mode: tc.mode, Name: "mtgre", Src: src, Dst: dst, Local: a, Peer: b, MTU: 1400, Port: tc.port, Key: tc.key}).Run(ctx, func() {})
 		if err == nil || errors.Is(err, context.Canceled) != tc.valid {
 			t.Fatal(tc, err)
 		}

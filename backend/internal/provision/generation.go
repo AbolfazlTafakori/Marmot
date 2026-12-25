@@ -91,7 +91,7 @@ func payloadsAt(d Deployment, slot int) (map[string][]byte, error) {
 		}
 		bundle := files{"node.toml": raw}
 		if len(l.files) > 0 {
-			data, e := l.assets()
+			data, e := l.assets(d.Keys)
 			if e != nil {
 				return nil, e
 			}

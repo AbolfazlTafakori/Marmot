@@ -1,6 +1,7 @@
 package tun
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net"
@@ -80,6 +81,9 @@ func kernelPair(t *testing.T, mode string, v6, inner6 bool) {
 	if mode == "isatap" {
 		left, right = ISATAPAddr(1, src), ISATAPAddr(1, dst)
 	}
+	if mode == "6to4" {
+		left, right = SixToFour(src), SixToFour(dst)
+	}
 	port, key := 0, kernelModes[mode].minKey
 	if KernelPort(mode) {
 		port = 41005
@@ -110,7 +114,8 @@ func kernelPair(t *testing.T, mode string, v6, inner6 bool) {
 		linkCtx, stop := context.WithCancel(ctx)
 		defer stop()
 		var failed error
-		err := KernelReady(linkCtx, mode, "mtk", from, to, local, peer, mtu, port, key, func() {
+		err := Link{Mode: mode, Name: "mtk", Src: from, Dst: to, Local: local, Peer: peer, MTU: mtu, Port: port, Key: key,
+			Secret: bytes.Repeat([]byte{7}, 32), Client: from == src}.Run(linkCtx, func() {
 			close(s.up)
 			failed = traffic()
 			stop()

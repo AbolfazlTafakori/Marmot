@@ -223,9 +223,14 @@ func (p Profile) validateKernel() error {
 	if p.ID != "" || p.Path != "" || p.ServerName != "" || p.Near != "" || p.Far != "" || p.TLSCrypt || p.PSK || p.Keepalive != 0 || p.Obfuscation != "" {
 		return errors.New("unexpected kernel fields")
 	}
+	return p.KernelLink().Validate()
+}
+
+// KernelLink returns the link a kernel profile describes, without its secret.
+func (p Profile) KernelLink() tun.Link {
 	src, _ := netip.ParseAddr(p.Source)
 	dst, _ := netip.ParseAddr(p.Addr)
 	local, _ := netip.ParseAddr(p.Local)
 	peer, _ := netip.ParseAddr(p.Peer)
-	return tun.ValidateKernel(p.Mode, p.Device, src, dst, local, peer, p.checkedMTU(), p.KernelPort, p.GREKey)
+	return tun.Link{Mode: p.Mode, Name: p.Device, Src: src, Dst: dst, Local: local, Peer: peer, MTU: p.checkedMTU(), Port: p.KernelPort, Key: p.GREKey, Client: p.Role == "client"}
 }

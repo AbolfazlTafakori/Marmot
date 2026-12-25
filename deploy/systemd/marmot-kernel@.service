@@ -8,9 +8,11 @@ Type=exec
 User=marmot
 Group=marmot
 ExecStart=/usr/local/bin/marmot-tun -profile marmot-kernel@%i
-AmbientCapabilities=CAP_NET_ADMIN
-CapabilityBoundingSet=CAP_NET_ADMIN
+# EoIP and EtherIP use a raw socket and a TAP device.
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
 DevicePolicy=closed
+DeviceAllow=/dev/net/tun rw
 Restart=on-failure
 RestartSec=5s
 KillMode=control-group

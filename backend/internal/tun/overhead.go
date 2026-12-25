@@ -12,6 +12,10 @@ var kernelOverhead = map[string]int{
 	"ipip": 0, "sit": 0, "isatap": 0, "ip4ip6": 8, "ip6ip6": 8,
 	"gretap": 22, "ip6gretap": 30, "erspan": 30,
 	"vxlan": 30, "geneve": 30, "l2tpv3": 38,
+	"6to4": 0, "6to4-gre": 44, "6to4-ipip": 40, "fou-ipip": 8, "bareudp": 8,
+	"gre-ecmp": 8, "xgre-ipip": 28, "ip6erspan": 30, "eoip": 22, "etherip": 16,
+	// GRE with a key, and ESP with its longest padding.
+	"ipsec": 45, "ipsec-udp": 53,
 }
 
 // LinkMTU returns the link MTU that fits a path of the given MTU. outer6 and
