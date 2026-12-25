@@ -56,6 +56,7 @@ export function formatCarrierStackLabel(tr: string, opts?: Record<string, unknow
   if (tr === 'https') return 'HTTPS';
   if (tr === 'direct-ws') return 'TUN/WebSocket';
   if (tr === 'cover') return 'HTTP-Cover';
+  if (tr === 'tide') return 'HTTP-Cover (split)';
   if (tr === 'tcp')
     return opts?.['text']
       ? 'TCP+Text'

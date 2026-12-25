@@ -39,7 +39,7 @@
 - [پشتیبان‌گیری رمزنگاری‌شده](deploy.md) با `marmot backup` و `marmot restore`، همراه با تمرین بازیابی در پوشهٔ جدا.
 - سهمیهٔ روزانه، هفتگی و ماهانه برای تانل، عضوها و سرویس‌هایش.
 - [پشتیبان خودکار سرور ایران و خارج](marmot-transports.fa.md).
-- FakeTCP، ICMP، حامل‌های خام IP، DNS، SSH و ظاهرهای مختلف UDP، ECH و Domain Fronting، MPLS/DCCP/UDP-Lite خام، ظاهر NTP و ESP، KCP مبهم، TCP با ظاهر TLS، SNI جعلی روی FakeTCP، و VLESS+Reality، h2c، TCP با ظاهر متن، QUIC مبهم و تانل مستقیم معکوس.
+- FakeTCP، ICMP، حامل‌های خام IP، DNS، SSH و ظاهرهای مختلف UDP، ECH و Domain Fronting، MPLS/DCCP/UDP-Lite خام، ظاهر NTP و ESP، KCP مبهم، TCP با ظاهر TLS، SNI جعلی روی FakeTCP، و VLESS+Reality، h2c، TCP با ظاهر متن، QUIC مبهم ، تانل مستقیم معکوس، تانل TUN روی WebSocket و پوشش Tide (Ledger دوجهته روی اتصال جدا).
 - روش‌های کرنل GRETAP، IP6GRETAP، ERSPAN، VXLAN، GENEVE، L2TPv3، ISATAP، IP4IP6 و IP6IP6، و WireGuard کرنل.
 - [IPsec با تعویض کلید، EoIP، EtherIP، سه شکل 6to4، FOU-IPIP، xGRE-IPIP، GRE چندراهه، ERSPAN روی IPv6 و BareUDP](adr/0029-ipsec-and-stacked-links.md).
 
