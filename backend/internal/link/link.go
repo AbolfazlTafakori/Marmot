@@ -729,7 +729,7 @@ func endpointsFromListeners(listeners []config.TransportListen, dir string) []co
 			ep.PortRange = tl.PortRange
 		}
 		opts := map[string]any{}
-		for _, k := range []string{"sni", "path", "service", "tls", "alpn", "mask", "pad_max", "look", "kcp_fec", "domain"} {
+		for _, k := range []string{"sni", "path", "service", "tls", "alpn", "mask", "pad_max", "look", "kcp_fec", "kcp_obfs", "tls_record", "domain"} {
 			if v, ok := tl.Options[k]; ok {
 				opts[k] = v
 			}

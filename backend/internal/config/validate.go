@@ -624,10 +624,20 @@ func validateWireOptions(is *issues, path, name string, opts map[string]any) {
 			is.errf(path+".options.kcp_fec", "requires a boolean on kcp")
 		}
 	}
+	if v, ok := opts["kcp_obfs"]; ok {
+		if s, _ := v.(string); name != "kcp" || s == "" {
+			is.errf(path+".options.kcp_obfs", "requires a shared secret on kcp")
+		}
+	}
+	if v, ok := opts["tls_record"]; ok {
+		if _, valid := v.(bool); !valid || name != "tcp" || opts["mask"] == nil {
+			is.errf(path+".options.tls_record", "requires a boolean on a masked tcp")
+		}
+	}
 }
 
 // UDPLooks are the protocols the udp transport can look like.
-var UDPLooks = []string{"srtp", "dtls", "wireguard", "turn", "quic", "openvpn", "gtpu"}
+var UDPLooks = []string{"srtp", "dtls", "wireguard", "turn", "quic", "openvpn", "gtpu", "ntp", "esp"}
 
 // validZone reports whether s fits in the queries of the dns transport.
 func validZone(s string) bool {

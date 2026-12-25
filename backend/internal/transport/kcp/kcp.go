@@ -11,6 +11,8 @@ import (
 	"net/netip"
 	"sync/atomic"
 
+	"golang.org/x/crypto/blake2s"
+
 	wire "github.com/xtaci/kcp-go/v5"
 
 	"marmot/internal/socketbuf"
@@ -31,6 +33,18 @@ func (Transport) Name() string { return Name }
 // Kind describes the listener socket. Session traffic uses the reliable
 // stream, without a second FEC or retransmission layer for datagrams.
 func (Transport) Kind() transport.Kind { return transport.Datagram }
+
+// block returns the cipher that hides the KCP header, or nil. It is
+// obfuscation: a network that fingerprints KCP's own header sees random
+// bytes instead. Marmot's security stays in the Noise layer above.
+func block(opts map[string]any) (wire.BlockCrypt, error) {
+	secret, err := transport.StringOption(opts, "kcp_obfs", "")
+	if err != nil || secret == "" {
+		return nil, err
+	}
+	key := blake2s.Sum256([]byte("marmot-kcp-obfs-v1\x00" + secret))
+	return wire.NewSalsa20BlockCrypt(key[:])
+}
 
 func shards(opts map[string]any) (int, int, error) {
 	enabled, err := transport.BoolOption(opts, "kcp_fec", false)
@@ -64,6 +78,10 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 	if err != nil {
 		return nil, err
 	}
+	blk, err := block(ep.Options)
+	if err != nil {
+		return nil, err
+	}
 	dst := ep.Addr.Addr().Unmap()
 	if !dst.IsValid() || ep.Addr.Port() == 0 {
 		return nil, fmt.Errorf("kcp: invalid remote address")
@@ -90,7 +108,7 @@ func (Transport) Dial(ctx context.Context, ep transport.Endpoint, local netip.Ad
 		return nil, err
 	}
 	remote := net.UDPAddrFromAddrPort(netip.AddrPortFrom(dst, ep.Addr.Port()))
-	s, err := wire.NewConn4(binary.LittleEndian.Uint32(id[:]), remote, nil, data, parity, true, pc)
+	s, err := wire.NewConn4(binary.LittleEndian.Uint32(id[:]), remote, blk, data, parity, true, pc)
 	if err != nil {
 		_ = pc.Close()
 		return nil, err
@@ -140,7 +158,11 @@ func (Transport) Listen(ctx context.Context, cfg transport.ListenConfig) (transp
 	if err != nil {
 		return nil, err
 	}
-	l, err := wire.ListenWithOptions(cfg.Addr.String(), nil, data, parity)
+	blk, err := block(cfg.Options)
+	if err != nil {
+		return nil, err
+	}
+	l, err := wire.ListenWithOptions(cfg.Addr.String(), blk, data, parity)
 	if err != nil {
 		return nil, err
 	}

@@ -11,8 +11,11 @@ import (
 	"marmot/internal/transport"
 )
 
-func TestMaskedTCPRoundtrip(t *testing.T) {
-	opts := map[string]any{"mask": "stealth-plus-secret"}
+func TestMaskedTCPRoundtrip(t *testing.T)    { testMasked(t, false) }
+func TestMaskedTCPAsTLSRecords(t *testing.T) { testMasked(t, true) }
+
+func testMasked(t *testing.T, record bool) {
+	opts := map[string]any{"mask": "stealth-plus-secret", "tls_record": record}
 	l, err := Transport{}.Listen(context.Background(), transport.ListenConfig{
 		Addr:    netip.MustParseAddrPort("127.0.0.1:0"),
 		Options: opts,

@@ -46,3 +46,35 @@ func TestKCPShutdown(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestKCPObfuscated(t *testing.T) {
+	tr := Transport{}
+	opts := map[string]any{"kcp_obfs": "shared"}
+	l, err := tr.Listen(t.Context(), transport.ListenConfig{Addr: netip.MustParseAddrPort("127.0.0.1:0"), Options: opts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	addr := netip.MustParseAddrPort(l.Addr().String())
+	done := make(chan transport.Conn, 1)
+	go func() { c, _ := l.Accept(); done <- c }()
+	c, err := tr.Dial(t.Context(), transport.Endpoint{Addr: addr, Options: opts}, netip.Addr{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = c.Close() }()
+	if _, err := c.Write([]byte("hidden")); err != nil {
+		t.Fatal(err)
+	}
+	s := <-done
+	if s == nil {
+		t.Fatal("no connection")
+	}
+	defer func() { _ = s.Close() }()
+	buf := make([]byte, 16)
+	_ = s.(interface{ SetReadDeadline(time.Time) error }).SetReadDeadline(time.Now().Add(3 * time.Second))
+	n, err := s.Read(buf)
+	if err != nil || string(buf[:n]) != "hidden" {
+		t.Fatalf("%q %v", buf[:n], err)
+	}
+}

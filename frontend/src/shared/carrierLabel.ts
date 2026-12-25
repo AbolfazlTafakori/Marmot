@@ -13,7 +13,17 @@ export const RAW_CARRIERS = [
 ] as const;
 
 /** UDP packets that start with the header of a well-known protocol. */
-export const UDP_LOOKS = ['srtp', 'dtls', 'wireguard', 'turn', 'quic', 'openvpn', 'gtpu', 'ntp', 'esp'] as const;
+export const UDP_LOOKS = [
+  'srtp',
+  'dtls',
+  'wireguard',
+  'turn',
+  'quic',
+  'openvpn',
+  'gtpu',
+  'ntp',
+  'esp',
+] as const;
 
 const RAW_LABELS: Record<string, string | undefined> = {
   'raw-gre': 'GRE (raw)',
@@ -36,12 +46,12 @@ export function formatCarrierStackLabel(tr: string, opts?: Record<string, unknow
   if (tr === 'udp') return opts?.['mask'] ? 'UDP+Mask+FEC' : 'UDP+FEC';
   if (tr === 'tls') return opts?.['frag_bytes'] ? 'TLS+Frag+Splash' : 'TLS 1.3+uTLS';
   if (tr === 'ws') return opts?.tls === false ? 'WS' : 'WSS';
-  if (tr === 'kcp') return opts?.kcp_fec ? 'KCP + FEC' : 'KCP';
+  if (tr === 'kcp') return opts?.kcp_obfs ? 'KCP+Obfs' : opts?.kcp_fec ? 'KCP + FEC' : 'KCP';
   if (tr === 'grpc') return 'gRPC/H2+Decoy';
   if (tr === 'quicv2') return opts?.datagrams === false ? 'QUIC v2 (stream)' : 'QUIC v2';
   if (tr === 'quic') return 'QUIC+FEC';
   if (tr === 'cover') return 'HTTP-Cover';
-  if (tr === 'tcp') return opts?.['mask'] ? 'TCP+Stealth+' : 'TCP';
+  if (tr === 'tcp') return opts?.['tls_record'] ? 'TCP+TLS-rec' : opts?.['mask'] ? 'TCP+Stealth+' : 'TCP';
   if (tr === 'faketcp') return 'FakeTCP';
   if (tr === 'icmp') return 'ICMP';
   if (tr === 'dns') return 'DNS/UDP';

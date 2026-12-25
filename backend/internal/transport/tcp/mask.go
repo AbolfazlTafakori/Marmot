@@ -38,6 +38,16 @@ type maskConn struct {
 	winit bool
 }
 
+// maskOptions reads the mask secret and whether to frame as TLS records.
+func maskOptions(opts map[string]any) (key [32]byte, masked, record bool, err error) {
+	key, masked, err = maskKeyFromOptions(opts)
+	if err != nil || !masked {
+		return key, masked, false, err
+	}
+	record, err = transport.BoolOption(opts, "tls_record", false)
+	return key, masked, record, err
+}
+
 func maskKeyFromOptions(opts map[string]any) ([32]byte, bool, error) {
 	var zero [32]byte
 	secret, err := transport.StringOption(opts, "mask", "")
@@ -55,7 +65,10 @@ func maskKeyFromOptions(opts map[string]any) ([32]byte, bool, error) {
 	return key, true, nil
 }
 
-func wrapMask(c net.Conn, key [32]byte) transport.Conn {
+func wrapMask(c net.Conn, key [32]byte, record bool) transport.Conn {
+	if record {
+		c = &recordConn{Conn: c}
+	}
 	return &maskConn{Conn: c, key: key}
 }
 
