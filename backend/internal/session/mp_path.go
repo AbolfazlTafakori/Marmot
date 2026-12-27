@@ -114,6 +114,7 @@ type mpPath struct {
 	anyAcked        bool
 	ptoCount        int
 	lastPTO         time.Time
+	writeSince      time.Time // when the batch now inside the carrier was handed over; zero between writes
 	fallbackPending bool      // carried frames while all lanes were suspect
 	flushedElicit   time.Time // last eliciting batch successfully written by the path writer
 	lastElicit      time.Time // last ack-eliciting packet sent
