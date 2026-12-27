@@ -14,7 +14,8 @@ import (
 type sharedBook struct {
 	previews map[sharedOwner]sharedChange
 	rates    map[string][]time.Time
-	settle   time.Duration // how long to ask for a lost commit answer; zero means sharedSettle
+	noted    map[string]time.Time // last audit row per peer and refusal
+	settle   time.Duration        // how long to ask for a lost commit answer; zero means sharedSettle
 }
 
 // sharedSettle, the 18 s of readiness checks and one last exchange stay
@@ -62,6 +63,10 @@ func (s *Server) sharedIncoming(id, key string, raw []byte) []byte {
 	if sharedDecode(raw, &m) {
 		r = s.sharedStep(sharedOwner{id, key, true}, m)
 	}
+	if !s.sharedNoted(id, r.Code) {
+		out, _ := json.Marshal(r)
+		return out
+	}
 	stage := "invalid"
 	switch m.Action {
 	case "probe", "preview", "prepare", "check", "commit", "abort":
@@ -70,6 +75,28 @@ func (s *Server) sharedIncoming(id, key string, raw []byte) []byte {
 	_ = s.cfg.Store.AddAudit(context.Background(), store.AuditEntry{Admin: "peer/" + id, Target: id, Action: "shared." + stage + "." + r.Code})
 	out, _ := json.Marshal(r)
 	return out
+}
+
+// sharedNoted reports whether an answer to a peer belongs in the audit log.
+// Any paired peer can send requests that are refused, as fast as it likes,
+// so one row a minute stands for each kind of refusal.
+func (s *Server) sharedNoted(id, code string) bool {
+	switch code {
+	case "invalid", "limited", "denied", "identity":
+	default:
+		return true
+	}
+	s.cfgMu.Lock()
+	defer s.cfgMu.Unlock()
+	if s.shared.noted == nil {
+		s.shared.noted = map[string]time.Time{}
+	}
+	kind, now := id+"/"+code, time.Now()
+	if last, ok := s.shared.noted[kind]; ok && now.Sub(last) < time.Minute {
+		return false
+	}
+	s.shared.noted[kind] = now
+	return true
 }
 func (s *Server) sharedRollback(b *sharedState) string {
 	err := b.undo(s.cfg.ConfigPath, func(data []byte) error { _, _, err := s.applyFile(data); return err })
