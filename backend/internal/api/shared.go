@@ -14,7 +14,13 @@ import (
 type sharedBook struct {
 	previews map[sharedOwner]sharedChange
 	rates    map[string][]time.Time
+	settle   time.Duration // how long to ask for a lost commit answer; zero means sharedSettle
 }
+
+// sharedSettle, the 18 s of readiness checks and one last exchange stay
+// below the 45 s after which either side reverts on its own.
+const sharedSettle = 12 * time.Second
+
 type sharedRequest struct {
 	sharedMsg
 	RemotePort uint16 `json:"remotePort,omitempty"`
@@ -363,15 +369,7 @@ func (s *Server) sharedRun(ctx context.Context, o sharedOwner, m sharedMsg, _ ..
 				break
 			}
 			if out.Local.Code == "ready" && out.Remote.Code == "ready" {
-				m.Action = "commit"
-				out.Remote = s.sharedRemote(ctx, o, m)
-				if out.Remote.Code == "committed" {
-					out.Local = s.sharedStep(o, m)
-					if out.Local.Code == "committed" {
-						return out, 200
-					}
-				}
-				break
+				return s.sharedCommit(ctx, o, m, out)
 			}
 			select {
 			case <-ctx.Done():
@@ -379,14 +377,49 @@ func (s *Server) sharedRun(ctx context.Context, o sharedOwner, m sharedMsg, _ ..
 			}
 		}
 	}
+	return s.sharedAbort(o, m, out)
+}
+
+// sharedCommit decides the change on both sides. The peer goes first; from
+// then on the outcome must not depend on this browser staying connected. A
+// commit without an answer may have been applied, and repeating it is safe.
+func (s *Server) sharedCommit(ctx context.Context, o sharedOwner, m sharedMsg, out sharedReport) (sharedReport, int) {
+	ctx = context.WithoutCancel(ctx)
+	settle := s.shared.settle
+	if settle <= 0 {
+		settle = sharedSettle
+	}
+	m.Action = "commit"
+	for until := time.Now().Add(settle); ; time.Sleep(500 * time.Millisecond) {
+		out.Remote = s.sharedRemote(ctx, o, m)
+		if c := out.Remote.Code; c != "unknown" && c != "offline" && c != "unsupported" || time.Now().After(until) {
+			break
+		}
+	}
+	if out.Remote.Code == "committed" {
+		if out.Local = s.sharedStep(o, m); out.Local.Code == "committed" {
+			return out, 200
+		}
+	}
+	return s.sharedAbort(o, m, out)
+}
+
+// sharedAbort reverts both sides, unless the peer reports that the commit
+// did reach it: then this side follows.
+func (s *Server) sharedAbort(o sharedOwner, m sharedMsg, out sharedReport) (sharedReport, int) {
 	m.Action = "abort"
 	if out.Remote.Code != "committed" {
 		result := s.sharedRemote(context.Background(), o, m)
 		if result.Code != "unchanged" && result.Code != "denied" && result.Code != "busy" {
 			out.Remote = result
 		}
+		if result.Code == "committed" {
+			m.Action = "commit"
+		}
 	}
-	out.Local = s.sharedStep(o, m)
+	if out.Local = s.sharedStep(o, m); out.Local.Code == "committed" && out.Remote.Code == "committed" {
+		return out, 200
+	}
 	return out, 409
 }
 func (s *Server) sharedPanel(w http.ResponseWriter, r *http.Request, a *authCtx) {
