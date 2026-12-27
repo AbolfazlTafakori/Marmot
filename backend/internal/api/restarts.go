@@ -161,7 +161,7 @@ func (s *Server) preflight(r *http.Request) (string, error) {
 		}
 	}()
 	for _, p := range []struct{ name, old, next string }{{"listen", b.running.Listen, y.Listen}, {"metrics_listen", b.metrics, cfg.Telemetry.MetricsListen}} {
-		if p.next == "" || p.old == p.next {
+		if p.next == "" || p.old == p.next || heldByPanel(p.old, p.next) {
 			continue
 		}
 		ln, e := net.Listen("tcp", p.next)

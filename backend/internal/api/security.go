@@ -108,7 +108,7 @@ func checkAccess(r *http.Request, a *authCtx, old, next *config.Config, previews
 				}
 			}
 		}
-		if y.Listen != x.Listen {
+		if y.Listen != x.Listen && !heldByPanel(x.Listen, y.Listen) {
 			ln, err := net.Listen("tcp", y.Listen)
 			if err != nil {
 				return badSetting("panel address unavailable")
@@ -117,6 +117,18 @@ func checkAccess(r *http.Request, a *authCtx, old, next *config.Config, previews
 		}
 	}
 	return nil
+}
+
+// heldByPanel reports whether the running panel itself keeps next from being
+// bound: the same port, where one of the two addresses covers the other. The
+// restart frees it, so a trial bind would refuse a valid change.
+func heldByPanel(running, next string) bool {
+	a, err := netip.ParseAddrPort(running)
+	if err != nil {
+		return false
+	}
+	b, err := netip.ParseAddrPort(next)
+	return err == nil && a.Port() == b.Port() && (a.Addr().IsUnspecified() || b.Addr().IsUnspecified())
 }
 func accessHint(old, next config.API) string {
 	if !accessChanged(old, next) {
