@@ -1,0 +1,2 @@
+# ADR 0034 · Member lane policy
+Expose the core LaneOverride as lanePolicy for a member in tunnel requests and views. The existing lanes count remains live status. Omission preserves an existing policy. Explicit inheritLanes clears it. Configuration validation applies the same bounds to preview and write. Service class already accepts vip. Endpoint transport options use the existing typed envelope and a shared carrier catalog.

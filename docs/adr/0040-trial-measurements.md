@@ -1,0 +1,7 @@
+# ADR 0040 · Trial measurement v2 and completion
+
+The responder advertises version 2 on the same authenticated control stream. A new requester declines a v1 responder. An older requester keeps the legacy measurement on a new responder. No additional target address or route can be supplied. A finish command shuts the last listener and releases the pair reservation before the responder acknowledges completion. A lost session still triggers independent cleanup.
+
+Each side enforces a six minute hard limit, 64 checks, three speed stages, one listener per pair, two runs per node and a 64 MiB total metered budget. The requester reserves five seconds per eligible direction, a separate 18 seconds for throughput and five seconds for setup and finalization. A missing measurement is distinct from a failed connection. A v2 probe echoes eight bytes over a dedicated stream. Use the median RTT, successive differences and measured path loss. The throughput test ends at two seconds or 16 MiB per sample. Count acknowledged bytes and elapsed time. The score continues to use the normalized 256 KiB transfer cost of ADR 0039, independent of sample length. A lead below 2 ms or within ten percent of the faster score is inconclusive.
+
+The GET permission resource exposes a snapshot of in-progress results to operators. Progress is process-local and cleared at the end. POST remains the definitive result. Local tunnel restart jobs serialize in due-time and ID order. Hold the queue until a ready member returns or 60 seconds elapse.
