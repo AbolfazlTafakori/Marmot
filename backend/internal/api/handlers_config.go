@@ -20,7 +20,7 @@ func (s *Server) handleConfigGet(w http.ResponseWriter, r *http.Request, a *auth
 	}
 	redacted := a.admin.Role == store.RoleViewer
 	if redacted {
-		data = redactConfigSecrets(data)
+		data = viewerDocument(data)
 		if len(data) == 0 {
 			writeError(w, 500, "redaction_failed", "unable to produce a safe configuration view")
 			return

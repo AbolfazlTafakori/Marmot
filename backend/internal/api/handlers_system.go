@@ -77,6 +77,32 @@ func redactConfigSecrets(data []byte) []byte {
 	return out
 }
 
+// viewerDocument is the configuration as a viewer may read it. Unlike a
+// history snapshot it also loses the notification addresses: those are not
+// restored by a rollback, so a snapshot has to keep them.
+func viewerDocument(data []byte) []byte {
+	loaded, err := config.Parse(redactConfigSecrets(data))
+	if err != nil {
+		return nil
+	}
+	hideNotificationSecrets(loaded.Config)
+	out, err := config.Marshal(loaded.Config)
+	if err != nil {
+		return nil
+	}
+	return out
+}
+
+// hideNotificationSecrets clears addresses whose path or user info is
+// usually the credential. The endpoints that serve them need operator.
+func hideNotificationSecrets(c *config.Config) {
+	c.Alerts.WebhookURL, c.Alerts.Proxy, c.Alerts.TelegramAPI = "", "", ""
+	for i := range c.EntryFailover {
+		e := &c.EntryFailover[i]
+		e.WebhookURL, e.Proxy, e.CloudflareAPI = "", "", ""
+	}
+}
+
 func stripSecretOpts(opts map[string]any) map[string]any {
 	if len(opts) == 0 {
 		return opts
