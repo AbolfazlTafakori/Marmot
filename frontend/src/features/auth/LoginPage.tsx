@@ -1,3 +1,4 @@
+import { Brand, Mirror, command } from '@/console/kit';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api, ApiError, call } from '@/shared/api/client';
@@ -39,7 +40,8 @@ export function LoginPage() {
         className="w-full max-w-sm space-y-4 rounded-lg border border-stone-200 bg-white p-6 shadow-sm dark:border-stone-800 dark:bg-stone-900"
       >
         <div>
-          <p className="text-2xl font-bold">{m.app.name}</p>
+          <Brand />
+          <Mirror text={command('/auth/login', 'POST')} mini />
           <h1 className="text-sm text-stone-500">{m.login.title}</h1>
         </div>
         <Field label={m.login.username}>

@@ -23,6 +23,7 @@ export const UDP_LOOKS = [
   'gtpu',
   'ntp',
   'esp',
+  'dnscrypt',
 ] as const;
 
 const RAW_LABELS: Record<string, string | undefined> = {

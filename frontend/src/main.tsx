@@ -6,6 +6,7 @@ import { ApiError } from './shared/api/client';
 import { AuthProvider } from './shared/auth/AuthProvider';
 import { I18nProvider } from './shared/i18n/I18nProvider';
 import './styles.css';
+import './console/style.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -1,3 +1,4 @@
+import { Mirror, command } from '@/console/kit';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, call, type Schemas } from '@/shared/api/client';
@@ -138,6 +139,15 @@ export function DeploymentEditor({
   return (
     <fieldset disabled={disabled || save.isPending} className="space-y-3 rounded border p-3">
       <ErrorMessage error={save.error} />
+      <Mirror
+        text={command(
+          '/fleet/bootstrap',
+          deployed ? 'POST' : 'PUT',
+          deployed
+            ? { revision: base, id: draft.id, reconfigure: draft }
+            : { revision: base, plan: draft, delete: remove },
+        )}
+      />
       {deployed && (
         <p>
           {label(

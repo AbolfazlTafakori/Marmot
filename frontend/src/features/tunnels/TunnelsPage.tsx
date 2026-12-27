@@ -1,3 +1,4 @@
+import { panelDate } from '@/shared/i18n/display';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import { Fragment, useState, type FormEvent } from 'react';
@@ -690,7 +691,7 @@ export function TunnelsPage() {
                           : 'text-zinc-300'
                     }
                   >
-                    [{new Date(ev.at).toLocaleTimeString('en-GB')}] {ev.type.toUpperCase()}{' '}
+                    [{panelDate(ev.at, locale === 'fa', { timeStyle: 'medium' })}] {ev.type.toUpperCase()}{' '}
                     {ev.data ? JSON.stringify(ev.data) : ''}
                   </div>
                 ))

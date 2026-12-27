@@ -8,7 +8,9 @@ const catalogs: Record<Locale, Messages> = { en, fa };
 
 /** Persian is the default; the choice is remembered per browser. */
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(() => (readPref('locale') === 'en' ? 'en' : 'fa'));
+  const [locale, setLocaleState] = useState<Locale>(() =>
+    (readPref('locale') ?? (import.meta.env.MODE === 'demo' ? 'en' : 'fa')) === 'en' ? 'en' : 'fa',
+  );
 
   useEffect(() => {
     const root = document.documentElement;

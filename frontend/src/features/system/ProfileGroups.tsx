@@ -1,3 +1,4 @@
+import { useDraft } from '@/shared/drafts';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, call, type Schemas } from '@/shared/api/client';
@@ -7,6 +8,7 @@ type Item = Schemas['GroupProfile'];
 type Action = 'load' | 'preview' | 'apply';
 const path = '/system/profile-groups';
 export function ProfileGroups({ fa }: { fa: boolean }) {
+  const guard = useDraft();
   const [open, setOpen] = useState(false);
   const [groups, setGroups] = useState<string[]>([]);
   const [items, setItems] = useState<Item[]>([]);
@@ -21,6 +23,7 @@ export function ProfileGroups({ fa }: { fa: boolean }) {
     mutationFn: (action: Action) =>
       call(api.POST(path, { body: { action, groups, ...(action === 'load' ? {} : { items }) } })),
     onSuccess: (rows, action) => {
+      if (action === 'apply') guard.clear();
       setItems(rows);
       if (action !== 'preview') setOriginal(rows);
     },
@@ -42,6 +45,11 @@ export function ProfileGroups({ fa }: { fa: boolean }) {
         type="button"
         aria-expanded={open}
         onClick={() => {
+          if (open && !guard.leave()) return;
+          if (open) {
+            setItems([]);
+            setOriginal([]);
+          }
           setOpen(!open);
         }}
       >
@@ -96,6 +104,7 @@ export function ProfileGroups({ fa }: { fa: boolean }) {
                   type="button"
                   className="rounded border px-3 py-2"
                   onClick={() => {
+                    if (!guard.leave()) return;
                     batch.reset();
                     setItems([]);
                     setOriginal([]);
@@ -114,6 +123,7 @@ export function ProfileGroups({ fa }: { fa: boolean }) {
                         fa={fa}
                         initial={it.value}
                         stage={(value) => {
+                          guard.mark();
                           batch.reset();
                           setItems((rows) => rows.map((r, j) => (i === j ? { ...r, value } : r)));
                         }}

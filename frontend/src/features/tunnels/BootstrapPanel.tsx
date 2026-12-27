@@ -1,3 +1,4 @@
+import { Mirror, command } from '@/console/kit';
 import { HostSummary } from './FleetHostPaths';
 import { extraServices } from './fleetRoutes';
 import { DeploymentEditor } from './DeploymentEditor';
@@ -25,9 +26,9 @@ const steps: Record<Schemas['BootstrapResult']['stage'], [string, string]> = {
   ready: ['گروه نصب و اتصال ورودی‌ها تأیید شد', 'Group installed and entry tunnels verified'],
 };
 
-export function BootstrapPanel({ fa }: { fa: boolean }) {
+export function BootstrapPanel({ fa, initiallyOpen = false }: { fa: boolean; initiallyOpen?: boolean }) {
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const [review, setReview] = useState<{ id: string; revision: string } | null>(null);
   const plans = useQuery({
     queryKey: ['bootstrap-plans'],
@@ -224,6 +225,13 @@ export function BootstrapPanel({ fa }: { fa: boolean }) {
                   </Button>
                 ) : (
                   <div className="space-y-2">
+                    <Mirror
+                      text={command('/fleet/bootstrap', 'POST', {
+                        id: p.id,
+                        revision: data.revision,
+                        ...(installed ? { upgrade: true } : {}),
+                      })}
+                    />
                     <p>
                       {installed
                         ? fa

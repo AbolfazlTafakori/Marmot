@@ -1,3 +1,4 @@
+import { panelDate } from './display';
 import type { Messages } from './messages';
 
 export interface Format {
@@ -20,8 +21,6 @@ export interface Format {
 export function makeFormat(locale: 'fa' | 'en', m: Messages): Format {
   const tag = locale === 'fa' ? 'fa-IR' : 'en-GB';
   const numFmt = (max: number) => new Intl.NumberFormat(tag, { maximumFractionDigits: max });
-  const dtFmt = new Intl.DateTimeFormat(tag, { dateStyle: 'medium', timeStyle: 'short' });
-  const tFmt = new Intl.DateTimeFormat(tag, { hour: '2-digit', minute: '2-digit' });
   const num = (n: number, maxFraction = 0) => numFmt(maxFraction).format(n);
   const pctFmt = new Intl.NumberFormat(tag, { style: 'percent', maximumFractionDigits: 1 });
 
@@ -52,7 +51,7 @@ export function makeFormat(locale: 'fa' | 'en', m: Messages): Format {
       if (!d && !h) parts.push(`${num(Math.floor(sec % 60))} ${m.units.s}`);
       return parts.join(' ');
     },
-    dateTime: (iso) => dtFmt.format(new Date(iso)),
-    time: (iso) => tFmt.format(new Date(iso)),
+    dateTime: (iso) => panelDate(iso, locale === 'fa'),
+    time: (iso) => panelDate(iso, locale === 'fa', { hour: '2-digit', minute: '2-digit' }),
   };
 }

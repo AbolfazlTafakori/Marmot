@@ -1,3 +1,4 @@
+import { displayLabel } from '@/shared/i18n/display';
 import { useState, type FormEvent } from 'react';
 import type { Schemas } from '@/shared/api/client';
 import { ErrorMessage } from '@/shared/ui';
@@ -284,7 +285,7 @@ export function TunnelEditDrawer({ tunnel, locale, pending, error, onClose, onSa
           {draft.members.map((member, index) => (
             <fieldset key={member.peerId} className="grid grid-cols-2 gap-2">
               <legend dir="ltr">
-                {member.peerId} · {member.role}
+                {member.peerId} · {displayLabel(member.role, locale === 'fa')}
               </legend>
               <label className="col-span-full">
                 {locale === 'fa'

@@ -1,3 +1,5 @@
+import { validId, idHint, requestKey } from '@/shared/drafts';
+import { useState } from 'react';
 import { useEffect, useRef, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, call, type Schemas } from '@/shared/api/client';
@@ -14,9 +16,17 @@ export function CloneTunnel({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const qc = useQueryClient();
+  const [keyFor] = useState(() => requestKey());
+  const [value, setValue] = useState(tunnel.id + '-copy');
   const clone = useMutation({
     mutationFn: (body: { newId: string; newPorts: number[]; newName: string }) =>
-      call(api.POST('/tunnels/{tunnelId}/clone', { params: { path: { tunnelId: tunnel.id } }, body })),
+      call(
+        api.POST('/tunnels/{tunnelId}/clone', {
+          params: { path: { tunnelId: tunnel.id } },
+          headers: { 'X-Idempotency-Key': keyFor(body) },
+          body,
+        }),
+      ),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['tunnels'] });
       close();
@@ -34,9 +44,9 @@ export function CloneTunnel({
     if (clone.isPending) return;
     const data = new FormData(e.currentTarget);
     const id = data.get('id');
-    if (typeof id !== 'string') return;
+    if (typeof id !== 'string' || !validId(id)) return;
     clone.mutate({
-      newId: id.trim(),
+      newId: id,
       newName: (tunnel.name || tunnel.id) + (fa ? ' (کپی)' : ' (Copy)'),
       newPorts: data.getAll('port').map(Number),
     });
@@ -59,7 +69,21 @@ export function CloneTunnel({
         </h2>
         <label className="block">
           {fa ? 'شناسه جدید' : 'New ID'}
-          <input className={field} name="id" required dir="ltr" defaultValue={tunnel.id + '-copy'} />
+          <input
+            className={field}
+            name="id"
+            required
+            dir="ltr"
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+            }}
+          />
+          {!validId(value) && (
+            <small className="red" role="alert">
+              {idHint(fa)}
+            </small>
+          )}
         </label>
         {tunnel.services.map((s, i) => (
           <label className="block" key={i}>
@@ -71,7 +95,7 @@ export function CloneTunnel({
         <div className="flex gap-3">
           <button
             className="rounded bg-emerald-700 px-3 py-2 text-white"
-            disabled={clone.isPending}
+            disabled={clone.isPending || !validId(value)}
             type="submit"
           >
             {fa ? 'تکثیر' : 'Clone'}

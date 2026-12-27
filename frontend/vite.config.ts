@@ -8,12 +8,27 @@ import { defineConfig } from 'vitest/config';
 const api = process.env.MARMOT_API ?? 'http://127.0.0.1:7443';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    {
+      name: 'stable-panel-color',
+      apply: 'build',
+      enforce: 'pre',
+      transform(css, id) {
+        if (!id.endsWith('/src/styles.css')) return;
+        // The native color conversion rounds this 90% background differently on Linux.
+        // Match the approved stylesheet before Vite hashes the asset.
+        const linux = 'oklab(14.0765% .00119585 -.00421971/.9)';
+        if (css.includes(linux)) return css.replace(linux, 'oklab(14.0765% .00119591 -.00421972/.9)');
+      },
+    },
+  ],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
     proxy: { '/api': { target: api, ws: true, changeOrigin: false } },
   },
-  build: { outDir: 'dist', sourcemap: false, chunkSizeWarningLimit: 700 },
+  build: { assetsInlineLimit: 0, outDir: 'dist', sourcemap: false, chunkSizeWarningLimit: 700 },
   test: {
     environment: 'jsdom',
     globals: true,

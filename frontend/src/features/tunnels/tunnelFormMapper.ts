@@ -33,12 +33,13 @@ export function draftFromTunnel(tun: TunnelView): TunnelEditDraft {
   const routing: TunnelRouting =
     tun.routing === 'low_latency' || tun.routing === 'balanced' ? tun.routing : 'standby';
   return {
-    members: tun.members.map(({ peerId, role, weight, priority, sourceIPs }) => ({
+    members: tun.members.map(({ peerId, role, weight, priority, lanePolicy, sourceIPs }) => ({
       peerId,
       role,
       weight,
       priority,
       sourceIPs,
+      ...(lanePolicy ? { lanePolicy } : {}),
     })),
     name: tun.name,
     profile,
@@ -123,6 +124,7 @@ export function buildTunnelPatch(initial: TunnelEditDraft, draft: TunnelEditDraf
         prev.role !== m.role ||
         prev.weight !== m.weight ||
         prev.priority !== m.priority ||
+        JSON.stringify(prev.lanePolicy) !== JSON.stringify(m.lanePolicy) ||
         (prev.sourceIPs ?? []).join(',') !== (m.sourceIPs ?? []).join(',')
       );
     })

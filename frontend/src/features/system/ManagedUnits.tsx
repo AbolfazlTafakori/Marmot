@@ -62,7 +62,7 @@ export function ManagedUnits({ fa }: { fa: boolean }) {
             .map((action) => (
               <button
                 type="button"
-                className="rounded border px-3 py-1"
+                className="btn rounded border px-3 py-1"
                 key={action}
                 disabled={!!pending || change.isPending}
                 onClick={() => {
@@ -83,6 +83,7 @@ export function ManagedUnits({ fa }: { fa: boolean }) {
           </p>
           <button
             type="button"
+            className="btn"
             disabled={change.isPending}
             onClick={() => {
               change.mutate(pending);
@@ -92,6 +93,7 @@ export function ManagedUnits({ fa }: { fa: boolean }) {
           </button>
           <button
             type="button"
+            className="btn"
             disabled={change.isPending}
             onClick={() => {
               setPending(undefined);

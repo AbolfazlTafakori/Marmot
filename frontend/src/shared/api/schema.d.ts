@@ -4,6 +4,1473 @@
  */
 
 export interface paths {
+    "/recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Auxiliary files requiring review */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Fixed warning identifiers */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string[];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Owner acknowledges one warning after reviewing current settings */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        file: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Remaining warnings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string[];
+                    };
+                };
+                /** @description Review unavailable */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/peers/{peerId}/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                peerId: string;
+            };
+            cookie?: never;
+        };
+        /** Check shared permission (operator) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    peerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Local and remote state */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SharedReport"];
+                    };
+                };
+                /** @description Insufficient role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unknown peer */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not committed on both sides */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SharedReport"];
+                    };
+                };
+                /** @description Invalid operation */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Set local consent for this peer key (owner) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    peerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SharedGrant"];
+                };
+            };
+            responses: {
+                /** @description Local and remote state */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SharedReport"];
+                    };
+                };
+                /** @description Insufficient role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unknown peer */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not committed on both sides */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SharedReport"];
+                    };
+                };
+                /** @description Invalid operation */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Preview or confirm a two-node change (operator) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    peerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SharedStep"];
+                };
+            };
+            responses: {
+                /** @description Local and remote state */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SharedReport"];
+                    };
+                };
+                /** @description Insufficient role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unknown peer */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not committed on both sides */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SharedReport"];
+                    };
+                };
+                /** @description Invalid operation */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/peers/{peerId}/trials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                peerId: string;
+            };
+            cookie?: never;
+        };
+        /** Operator reads peer permission and compiled carriers */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    peerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Trial information */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TrialGrant"];
+                    };
+                };
+                /** @description Insufficient role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Permission */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Owner sets incoming permission for a single peer */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    peerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TrialGrant"];
+                };
+            };
+            responses: {
+                /** @description Trial information */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TrialGrant"];
+                    };
+                };
+                /** @description Insufficient role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Permission */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Operator tests carriers on an authenticated session */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    peerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CarrierTrial"];
+                };
+            };
+            responses: {
+                /** @description Trial information */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TrialResults"];
+                    };
+                };
+                /** @description Insufficient role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Permission */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Operator stops the active trial */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    peerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Stopped */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Insufficient role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Permission */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/alerts/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read local alert rules and the latest measurements as operator or owner */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Local settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AlertReadings"];
+                    };
+                };
+                /** @description Operator required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Owner replaces opt-in local alert rules */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AlertRules"];
+                };
+            };
+            responses: {
+                /** @description Updated settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AlertReadings"];
+                    };
+                };
+                /** @description Owner required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid settings */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/node/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check signed release or prepare a local encrypted backup and request a supervised update (owner) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Local operation status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            current?: string;
+                            latest?: string;
+                            reason?: string;
+                            newer?: boolean;
+                            backup?: string;
+                            queued?: boolean;
+                            helperTimeout?: boolean;
+                            result?: {
+                                generation?: number;
+                                state?: string;
+                                from?: string;
+                                target?: string;
+                                previous?: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Insufficient role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description State changed or not available */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid operation */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Upstream unavailable */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        /** Check signed release or prepare a local encrypted backup and request a supervised update (owner) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        action?: "check" | "backup" | "install" | "rollback";
+                        /** Format: password */
+                        password?: string;
+                        version?: string;
+                        confirm?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Local operation status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            current?: string;
+                            latest?: string;
+                            reason?: string;
+                            newer?: boolean;
+                            backup?: string;
+                            queued?: boolean;
+                            helperTimeout?: boolean;
+                            result?: {
+                                generation?: number;
+                                state?: string;
+                                from?: string;
+                                target?: string;
+                                previous?: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Insufficient role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description State changed or not available */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid operation */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Upstream unavailable */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/node/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Manage certificates and renewal (owner) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Local operation status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            plans?: {
+                                [key: string]: {
+                                    domain?: string;
+                                    method?: string;
+                                    zone?: string;
+                                    error?: string;
+                                    file?: string;
+                                    enabled?: boolean;
+                                    /** Format: date-time */
+                                    next?: string;
+                                    /** Format: date-time */
+                                    expires?: string;
+                                    attempts?: number;
+                                    staged?: string;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Insufficient role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description State changed or not available */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid operation */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Upstream unavailable */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        /** Manage certificates and renewal (owner) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        action?: "stage" | "issue" | "disable";
+                        domain?: string;
+                        /** @enum {string} */
+                        method?: "http-01" | "dns-01";
+                        zone?: string;
+                        consent?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Local operation status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            plans?: {
+                                [key: string]: {
+                                    domain?: string;
+                                    method?: string;
+                                    zone?: string;
+                                    error?: string;
+                                    file?: string;
+                                    enabled?: boolean;
+                                    /** Format: date-time */
+                                    next?: string;
+                                    /** Format: date-time */
+                                    expires?: string;
+                                    attempts?: number;
+                                    staged?: string;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Insufficient role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description State changed or not available */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid operation */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Upstream unavailable */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/node/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Owner supervision status */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Process identity and supervision */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RestartStatus"];
+                    };
+                };
+                /** @description Owner required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        /** Validate disk settings and restart only with explicit owner confirmation */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        confirm?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Preview or confirmed exit */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RestartStatus"];
+                    };
+                };
+                /** @description Owner required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Pending access or missing supervisor */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid server configuration */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tunnels/{tunnelId}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tunnelId: string;
+            };
+            cookie?: never;
+        };
+        /** Read schedule */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tunnelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Schedule and latest result */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RestartStatus"];
+                    };
+                };
+                /** @description Insufficient role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Disabled tunnel or pending recovery */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid schedule or confirmation missing */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Operator sets schedule */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tunnelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RestartRequest"];
+                };
+            };
+            responses: {
+                /** @description Schedule and latest result */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RestartStatus"];
+                    };
+                };
+                /** @description Insufficient role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Disabled tunnel or pending recovery */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid schedule or confirmation missing */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Operator restarts an enabled tunnel */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tunnelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RestartRequest"];
+                };
+            };
+            responses: {
+                /** @description Schedule and latest result */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RestartStatus"];
+                    };
+                };
+                /** @description Insufficient role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Disabled tunnel or pending recovery */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid schedule or confirmation missing */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current local history for operators and owners */
+        get: operations["readPanelLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/logs/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Same-origin WebSocket sending LogBatch frames for operators and owners */
+        get: operations["streamPanelLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/config/sections/{section}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                section: "listeners" | "session" | "fec" | "relay" | "local" | "panel_integration" | "socks5" | "telemetry" | "security";
+            };
+            cookie?: never;
+        };
+        /** Read this server's settings and current revision */
+        get: operations["localSection"];
+        /** Commit the validated edit */
+        put: operations["saveLocalSection"];
+        /** Validate without writing */
+        post: operations["previewLocalSection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/console/resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Host resources and traffic counters */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Resources"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/console/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Minute observations aggregated by range. Select up to one tunnel or fleet node. */
+        get: {
+            parameters: {
+                query: {
+                    range: "1h" | "24h" | "7d" | "30d";
+                    tunnel?: string;
+                    node?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["History"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/console/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List own active sessions */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Session"][];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/console/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** End another session of the current principal */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/console/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List grants as owner */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Grant"][];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        /** Issue a read-only grant as owner. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["GrantInput"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Issued"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/console/grants/{id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change grant as owner. Only rotation returns a replacement secret. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    id: string;
+                    action: "enable" | "disable" | "rotate" | "revoke";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Issued"];
+                    };
+                };
+                /** @description Enabled, disabled or revoked */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/console/read/{scope}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the matching original status, traffic or tunnels response over direct HTTPS */
+        get: {
+            parameters: {
+                query?: {
+                    range?: "1h" | "24h" | "7d" | "30d";
+                };
+                header?: never;
+                path: {
+                    scope: "status" | "traffic" | "tunnels";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -958,7 +2425,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Public key and a join token other nodes can import */
+        /** Public identity. Only operators and owners receive a signed join token. */
         get: {
             parameters: {
                 query?: never;
@@ -1277,7 +2744,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Full configuration as TOML text plus a version for optimistic locking */
+        /** Configuration and original revision. Viewer receives read-only redacted TOML. Operators and owners receive the source. */
         get: {
             parameters: {
                 query?: never;
@@ -1302,7 +2769,10 @@ export interface paths {
         put: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Defaults to the body version */
+                    "If-Match"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -1323,6 +2793,13 @@ export interface paths {
                 };
                 409: components["responses"]["Conflict"];
                 422: components["responses"]["InvalidConfig"];
+                /** @description Missing revision */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
         };
         post?: never;
@@ -1420,8 +2897,12 @@ export interface paths {
         /** Restore and apply a saved configuration snapshot */
         post: {
             parameters: {
-                query?: never;
-                header?: never;
+                query?: {
+                    preview?: boolean;
+                };
+                header: {
+                    "If-Match": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -1543,7 +3024,13 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "If-Match"?: string;
+                    /** @description Stable retry key for the same body */
+                    "X-Idempotency-Key"?: string;
+                    /** @description Alias when X-Idempotency-Key is absent */
+                    "Idempotency-Key"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -1744,7 +3231,12 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Stable retry key for the same body */
+                    "X-Idempotency-Key"?: string;
+                    /** @description Alias when X-Idempotency-Key is absent */
+                    "Idempotency-Key"?: string;
+                };
                 path: {
                     tunnelId: string;
                 };
@@ -1794,7 +3286,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Update an existing tunnel with optional If-Match concurrency check */
+        /** Patch a tunnel. If-Match is mandatory for durable enabled changes. */
         put: {
             parameters: {
                 query?: never;
@@ -1808,7 +3300,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["TunnelCreateRequest"];
+                    "application/json": components["schemas"]["TunnelUpdateRequest"];
                 };
             };
             responses: {
@@ -1830,6 +3322,13 @@ export interface paths {
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["BadRequest"];
                 422: components["responses"]["InvalidConfig"];
+                /** @description If-Match required for enabled */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
         };
         post?: never;
@@ -1867,6 +3366,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tunnels/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Certificate-backed pairing carriers available to operators */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Available listeners */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            listeners: string[];
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tunnels/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Validate one operator mutation on a private configuration copy */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "If-Match": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        peer?: components["schemas"]["Peer"];
+                        create?: components["schemas"]["TunnelCreateRequest"];
+                        tunnelId?: string;
+                        update?: components["schemas"]["TunnelUpdateRequest"];
+                        wizard?: components["schemas"]["TunnelWizardRequest"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Validation only. No configuration or runtime changes. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationResult"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+                /** @description Revision required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tunnels/wizard": {
         parameters: {
             query?: never;
@@ -1876,11 +3471,20 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Configure a new multi-layer tunnel and generate a marmot:// pairing link */
+        /**
+         * Configure a new multi-layer tunnel and generate a marmot:// pairing link
+         * @description Signed pairing responses can be replayed for up to 15 minutes within this process. They are never cached on disk.
+         */
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "If-Match"?: string;
+                    /** @description Stable retry key for the same body */
+                    "X-Idempotency-Key"?: string;
+                    /** @description Alias when X-Idempotency-Key is absent */
+                    "Idempotency-Key"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -1957,7 +3561,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Export a signed marmot:// setup link for an existing peer */
+        /** Export a signed marmot:// setup link for an existing peer (operator or owner, shared masks included, private ECH key excluded) */
         get: {
             parameters: {
                 query?: never;
@@ -1978,6 +3582,7 @@ export interface paths {
                         "application/json": components["schemas"]["TunnelWizardResponse"];
                     };
                 };
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
             };
         };
@@ -2057,7 +3662,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List peers with live health */
+        /**
+         * List peers with live health
+         * @description Viewer responses omit mask, pad_max and ech_key.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -2121,7 +3729,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One peer */
+        /**
+         * One peer
+         * @description Viewer responses omit mask, pad_max and ech_key.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -2149,7 +3760,9 @@ export interface paths {
         put: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "If-Match"?: string;
+                };
                 path: {
                     peerId: components["parameters"]["PeerId"];
                 };
@@ -2164,6 +3777,8 @@ export interface paths {
                 /** @description OK */
                 200: {
                     headers: {
+                        /** @description Committed configuration revision in quotes */
+                        ETag?: string;
                         [name: string]: unknown;
                     };
                     content: {
@@ -2613,6 +4228,251 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        SharedSpec: {
+            id: string;
+            /** @enum {string} */
+            op: "create" | "edit" | "delete";
+            /** @enum {string} */
+            role?: "entry" | "exit";
+            /** @enum {string} */
+            bind?: "127.0.0.1" | "0.0.0.0";
+            port: number;
+            target: number;
+            /** @enum {string} */
+            protocol: "tcp" | "udp" | "tcp+udp";
+        };
+        SharedGrant: {
+            enabled: boolean;
+            id?: string;
+            /**
+             * @default exit
+             * @enum {string}
+             */
+            role: "entry" | "exit";
+            /** @default false */
+            public: boolean;
+            /** @default false */
+            privileged: boolean;
+            low?: number;
+            high?: number;
+            target?: number;
+        };
+        SharedStep: {
+            /** @enum {string} */
+            action: "preview" | "apply";
+            token?: string;
+            remotePort?: number;
+            spec?: components["schemas"]["SharedSpec"];
+        };
+        SharedResult: {
+            code?: string;
+            before?: Record<string, never>;
+            after?: components["schemas"]["SharedSpec"];
+        };
+        SharedReport: {
+            local?: components["schemas"]["SharedResult"];
+            remote?: components["schemas"]["SharedResult"];
+            grant?: components["schemas"]["SharedGrant"];
+            token?: string;
+        };
+        TrialGrant: {
+            progress?: components["schemas"]["TrialResults"];
+            low?: number;
+            high?: number;
+            enabled?: boolean;
+            readonly carriers?: string[];
+        };
+        CarrierTrial: {
+            low: number;
+            high: number;
+            carriers: string[];
+            /** @enum {string} */
+            direction: "forward" | "reverse" | "both";
+        };
+        TrialResults: {
+            total?: number;
+            stage?: string;
+            tied?: boolean;
+            rows?: {
+                carrier?: string;
+                direction?: string;
+                /** @enum {string} */
+                status?: "ok" | "unstable" | "failed" | "skipped" | "unsupported" | "unmeasured";
+                reason?: string;
+                port?: number;
+                rttMs?: number;
+                jitterMs?: number;
+                loss?: number;
+                score?: number;
+                bps?: number;
+            }[];
+        };
+        AlertReadings: {
+            rules?: components["schemas"]["AlertRules"];
+            values?: {
+                [key: string]: number | null;
+            };
+        };
+        Threshold: {
+            enabled?: boolean;
+            percent?: number;
+            seconds?: number;
+        };
+        AlertRules: {
+            quota?: boolean;
+            certificates?: boolean;
+            failover?: boolean;
+            restart?: boolean;
+            cpu?: components["schemas"]["Threshold"];
+            ram?: components["schemas"]["Threshold"];
+            disk?: components["schemas"]["Threshold"];
+            loss?: components["schemas"]["Threshold"];
+        };
+        RestartRequest: {
+            confirm: boolean;
+            hours?: number;
+            daily?: string;
+            zone?: string;
+        };
+        RestartStatus: {
+            insecure?: boolean;
+            supervised?: boolean;
+            /** Format: date-time */
+            started?: string;
+            confirmed?: boolean;
+            panelURL?: string;
+            enabled?: boolean;
+            otherHealthy?: boolean;
+            schedule?: {
+                hours?: number;
+                daily?: string;
+                zone?: string;
+                /** Format: date-time */
+                next?: string;
+                /** Format: date-time */
+                last?: string;
+                result?: string;
+                retry?: number;
+                /** Format: date-time */
+                retryAt?: string;
+            };
+        };
+        LogBatch: {
+            epoch: string;
+            through: number;
+            lost: number;
+            records: {
+                seq: number;
+                /** Format: date-time */
+                at: string;
+                level: string;
+                message: string;
+                attrs?: {
+                    [key: string]: unknown;
+                };
+            }[];
+        };
+        LocalEdit: {
+            /** @enum {string} */
+            operation?: "create" | "update" | "delete" | "confirm";
+            /** @description Previous transport and port or range */
+            identity?: string;
+            transport?: string;
+            port?: number;
+            portRange?: string;
+            confirmProxy?: boolean;
+            confirmPublic?: boolean;
+            /** @description Generate ECH for this public name on the server */
+            echName?: string;
+            /** @description Allowed section fields. Null restores an implicit default. */
+            values?: {
+                [key: string]: unknown;
+            };
+        };
+        LocalSection: {
+            version: string;
+            remoteIP?: string;
+            loopback?: boolean;
+            enrolled?: boolean;
+            missing?: string[];
+            /** Format: date-time */
+            pendingUntil?: string;
+            explicit?: string[];
+            hostnameMismatch?: boolean;
+            certificateNames?: string[];
+            panelURL?: string;
+            accessPath?: string;
+            comments?: boolean;
+            values?: {
+                [key: string]: unknown;
+            };
+            defaults?: {
+                [key: string]: unknown;
+            };
+            warnings?: string[];
+            affected?: string[];
+            onlyRoute?: string[];
+            listeners?: {
+                identity?: string;
+                transport?: string;
+                port?: number;
+                portRange?: string;
+                listening?: boolean;
+                options?: {
+                    [key: string]: unknown;
+                };
+                peers?: string[];
+                onlyRoute?: string[];
+            }[];
+        };
+        Grant: {
+            id: string;
+            name: string;
+            /** @description Unsupported legacy scopes can only be revoked. */
+            scope: string;
+            created: number;
+            expires: number;
+            first: number;
+            days: number;
+            enabled: boolean;
+        };
+        Issued: {
+            id: string;
+            secret: string;
+        };
+        GrantInput: {
+            name: string;
+            /** @enum {string} */
+            scope: "status" | "traffic" | "tunnels";
+            ttl: number;
+            days?: number;
+        };
+        Session: {
+            id: string;
+            source: string;
+            created: number;
+            expires: number;
+            current: boolean;
+        };
+        Resources: {
+            cpuPct: number;
+            memPct: number;
+            diskPct?: number;
+            role: string;
+            bytesIn: number;
+            bytesOut: number;
+        };
+        History: {
+            ready: number;
+            samples: number;
+            stepSec: number;
+            points: {
+                /** Format: date-time */
+                t: string;
+                bytesIn: number;
+                bytesOut: number;
+            }[];
+        };
         GroupProfile: {
             group: string;
             side: number;
@@ -2862,7 +4722,7 @@ export interface components {
             nodeId: string;
             /** @example ed25519:BASE64... */
             publicKey: string;
-            /** @description Opaque, signed blob containing node id, public key and reachable endpoints */
+            /** @description Empty for viewers. Otherwise signed node identity and reachable endpoints. */
             joinToken: string;
         };
         JoinRequest: {
@@ -2871,6 +4731,9 @@ export interface components {
             weight: number;
         };
         ConfigDocument: {
+            accessPath?: string;
+            /** @description Viewer projection only. Never save or restore this text. */
+            readonly redacted?: boolean;
             toml: string;
             /** @description Hash of the current file; PUT fails with 409 if it changed meanwhile */
             version: string;
@@ -2879,6 +4742,7 @@ export interface components {
         /** @description Parts of a valid configuration that could not be applied (for example a port held by another process). The file is saved and everything else is applied (ADR-0009). */
         ApplyWarnings: string[];
         ValidationResult: {
+            accessPath?: string;
             valid: boolean;
             issues: {
                 /** @enum {string} */
@@ -3044,6 +4908,7 @@ export interface components {
             streams: number;
             tunnels: number;
             ready: number;
+            resources?: components["schemas"]["Resources"];
         };
         FleetNode: components["schemas"]["FleetIdentity"] & {
             /** @enum {string} */
@@ -3107,6 +4972,12 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        MemberLanePolicy: {
+            active: number;
+            warm: number;
+            ready: number;
+            adaptive: boolean;
+        };
         TunnelMemberView: {
             peerId: string;
             /** @enum {string} */
@@ -3114,6 +4985,7 @@ export interface components {
             weight: number;
             priority: number;
             sourceIPs?: string[];
+            lanePolicy?: components["schemas"]["MemberLanePolicy"];
             enabled: boolean;
             ready: boolean;
             lanes: number;
@@ -3144,6 +5016,8 @@ export interface components {
             protocol: "tcp" | "udp" | "both";
         };
         TunnelServiceView: {
+            /** @enum {string} */
+            direction?: "entry" | "exit";
             id: string;
             /** @enum {string} */
             kind: "port" | "socks5" | "http_connect" | "mixed" | "split_dns";
@@ -3246,6 +5120,8 @@ export interface components {
                 weight?: number;
                 priority?: number;
                 sourceIPs?: string[];
+                lanePolicy?: components["schemas"]["MemberLanePolicy"];
+                inheritLanes?: boolean;
             }[];
             services: {
                 id: string;
@@ -3254,6 +5130,77 @@ export interface components {
                  * @enum {string}
                  */
                 kind: "port" | "socks5" | "http_connect" | "mixed" | "split_dns";
+                /** @enum {string} */
+                direction?: "entry" | "exit";
+                bind?: string;
+                port: number;
+                targetPort?: number;
+                protocols?: ("tcp" | "udp")[];
+                /**
+                 * @default tunneled
+                 * @enum {string}
+                 */
+                class: "tunneled" | "vip";
+            }[];
+        };
+        TunnelUpdateRequest: {
+            /** @description Persistent state. Supply If-Match. */
+            enabled?: boolean;
+            name?: string;
+            /**
+             * @default relay
+             * @enum {string}
+             */
+            mode: "relay" | "exit" | "hybrid";
+            /**
+             * @default stable
+             * @enum {string}
+             */
+            profile: "stable" | "low_latency" | "bulk";
+            /** @enum {string} */
+            routing?: "standby" | "balanced" | "low_latency";
+            minReadyLanes?: number;
+            /** @description Adapt stream lanes up to targetActiveLanes using measured ACK rate and RTT. */
+            adaptiveLanes?: boolean;
+            targetActiveLanes?: number;
+            warmStandbyLanes?: number;
+            maxTotalLanes?: number;
+            /** @description How long an exit may be silent before its open streams move to a backup exit. */
+            failoverAfterSeconds?: number;
+            /** @description How long a failed exit must stay healthy before it leads again; doubles when it keeps failing. */
+            failbackAfterSeconds?: number;
+            /** @description Sustained packet loss that counts as a failing exit; 100 turns this off. */
+            failoverLossPercent?: number;
+            /**
+             * @description When used quota starts again at zero, server time; empty means never. Weeks begin on Saturday.
+             * @enum {string}
+             */
+            quotaReset?: "" | "daily" | "weekly" | "monthly";
+            allowAmbiguousRetry?: boolean;
+            quotaBytes?: number;
+            rateBps?: number;
+            members?: {
+                peerId: string;
+                /**
+                 * @default exit
+                 * @enum {string}
+                 */
+                role: "exit" | "entry" | "relay";
+                weight?: number;
+                priority?: number;
+                sourceIPs?: string[];
+                lanePolicy?: components["schemas"]["MemberLanePolicy"];
+                inheritLanes?: boolean;
+            }[];
+            services?: {
+                id: string;
+                /**
+                 * @default port
+                 * @enum {string}
+                 */
+                kind: "port" | "socks5" | "http_connect" | "mixed" | "split_dns";
+                /** @enum {string} */
+                direction?: "entry" | "exit";
                 bind?: string;
                 port: number;
                 targetPort?: number;
@@ -3348,4 +5295,211 @@ export interface components {
     pathItems: never;
 }
 export type $defs = Record<string, never>;
-export type operations = Record<string, never>;
+export interface operations {
+    readPanelLogs: {
+        parameters: {
+            query?: {
+                after?: number;
+                epoch?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Local records */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogBatch"];
+                };
+            };
+            /** @description Operator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Log hub unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    streamPanelLogs: {
+        parameters: {
+            query?: {
+                after?: number;
+                epoch?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description WebSocket upgraded */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Operator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Log hub unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    localSection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                section: "listeners" | "session" | "fec" | "relay" | "local" | "panel_integration" | "socks5" | "telemetry" | "security";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Safe view */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalSection"];
+                };
+            };
+        };
+    };
+    saveLocalSection: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                section: "listeners" | "session" | "fec" | "relay" | "local" | "panel_integration" | "socks5" | "telemetry" | "security";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalEdit"];
+            };
+        };
+        responses: {
+            /** @description Validated section with impact information */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalSection"];
+                };
+            };
+            /** @description Insufficient role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Version or identity mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid field */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    previewLocalSection: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                section: "listeners" | "session" | "fec" | "relay" | "local" | "panel_integration" | "socks5" | "telemetry" | "security";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalEdit"];
+            };
+        };
+        responses: {
+            /** @description Validated section with impact information */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalSection"];
+                };
+            };
+            /** @description Insufficient role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Version or identity mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid field */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+}

@@ -64,7 +64,12 @@ export function ConfigPage() {
   });
   const save = useMutation({
     mutationFn: (toml: string) =>
-      call(api.PUT('/config', { body: { toml, version: doc.data?.version ?? '' } })),
+      call(
+        api.PUT('/config', {
+          params: { header: { 'If-Match': doc.data?.version ?? '' } },
+          body: { toml, version: doc.data?.version ?? '' },
+        }),
+      ),
     onSuccess: (d) => {
       setWarnings(d.warnings ?? null);
       setSaved(true);

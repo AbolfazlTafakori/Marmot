@@ -1,3 +1,4 @@
+import { displayLabel } from '@/shared/i18n/display';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, call, type Schemas } from '@/shared/api/client';
@@ -128,7 +129,7 @@ export function ServerMemberships({
                 {t.name} ({t.id})
               </bdi>
               <span>
-                {m.role} · {state} · {m.lanes} {fa ? 'لاین' : 'lanes'}
+                {displayLabel(m.role, fa)} · {state} · {m.lanes} {fa ? 'لاین' : 'lanes'}
               </span>
               {!safe && m.enabled && writable && (
                 <span className="text-amber-600">

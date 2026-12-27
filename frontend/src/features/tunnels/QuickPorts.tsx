@@ -13,11 +13,13 @@ export function QuickPorts({
   revision,
   fa,
   busy,
+  onEdit,
 }: {
   tunnel: Tunnel;
   revision: string;
   fa: boolean;
   busy: boolean;
+  onEdit?: () => void;
 }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -83,7 +85,12 @@ export function QuickPorts({
           <p>
             {fa
               ? 'ورودی فقط روی 127.0.0.1 است. پورت مقصد باید در خروجی مجاز باشد.'
-              : 'Listens on 127.0.0.1 only. Allow the destination port on the exit.'}
+              : 'Listens on 127.0.0.1 only. Allow the destination port on the exit.'}{' '}
+            {onEdit && (
+              <button type="button" className="btn" onClick={onEdit}>
+                {fa ? 'ویرایش کامل' : 'Full edit'}
+              </button>
+            )}
           </p>
           <Input
             ltr

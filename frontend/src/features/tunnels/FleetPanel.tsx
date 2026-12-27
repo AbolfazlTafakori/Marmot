@@ -1,3 +1,4 @@
+import { panelDate } from '@/shared/i18n/display';
 import { BootstrapPanel } from './BootstrapPanel';
 import { fleetAlert } from './fleetAlert';
 import { useState } from 'react';
@@ -46,7 +47,7 @@ export function FleetPanel({ fa, owner }: { fa: boolean; owner: boolean }) {
   const data = fleet.data;
   const recent = data?.nodes.filter((n) => n.state === 'fresh' && n.report) ?? [];
   const alerts = (data?.nodes ?? []).filter((n) => fleetAlert(n, onDemand.includes(n.publicKey)));
-  const date = (seconds: number) => new Date(seconds * 1000).toLocaleString(fa ? 'fa-IR' : 'en-GB');
+  const date = (seconds: number) => panelDate(seconds * 1000, fa);
   return (
     <section className="rounded-xl border border-zinc-300 p-4 text-sm dark:border-zinc-700">
       <button

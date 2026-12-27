@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { RAW_CARRIERS } from '@/shared/carrierLabel';
+import { validId, idHint, newMask } from '@/shared/drafts';
+import { fields, fingerprints, looks, peerCarrier, peerModes as transports } from '@/shared/catalog';
 import type { Schemas } from '@/shared/api/client';
 import { usePanelText } from '@/shared/i18n/panelText';
 import { useI18n } from '@/shared/i18n/useI18n';
@@ -10,7 +11,11 @@ type Endpoint = Schemas['Endpoint'];
 
 interface EndpointDraft {
   base?: Endpoint;
+  family?: Endpoint['family'];
+  hopInterval?: string;
   ca?: string;
+  options?: Record<string, unknown>;
+  reveal?: boolean;
   transport: string;
   /** A list ("9443, 2083") or a range ("40000-40099"). */
   ports: string;
@@ -23,41 +28,12 @@ interface EndpointDraft {
 type Direction = 'outbound' | 'inbound' | 'both';
 const directions: Direction[] = ['outbound', 'inbound', 'both'];
 
-const transports = [
-  'tls',
-  'tcp',
-  'ws',
-  'ws-plain',
-  'https',
-  'http2',
-  'masque',
-  'kcp',
-  'kcp-fec',
-  'grpc',
-  'quic',
-  'quicv2',
-  'udp',
-  'faketcp',
-  'icmp',
-  ...RAW_CARRIERS,
-  'dns',
-  'ssh',
-  'cover',
-];
-
-/** The option each transport keeps in the extra field. */
-const extraOption: Record<string, string | undefined> = {
-  ws: 'path',
-  'ws-plain': 'path',
-  https: 'path',
-  http2: 'path',
-  cover: 'path',
-  grpc: 'service',
-  quic: 'alpn',
-  quicv2: 'alpn',
-  dns: 'domain',
-  udp: 'look',
-};
+const extraOption: Record<string, string | undefined> = Object.fromEntries(
+  transports.map((id) => [
+    id,
+    fields[peerCarrier(id)]?.find((k) => ['path', 'domain', 'service', 'alpn', 'look'].includes(k)),
+  ]),
+);
 const extraKeys = new Set(Object.values(extraOption));
 
 const extraPlaceholder: Record<string, string | undefined> = {
@@ -70,9 +46,7 @@ const extraPlaceholder: Record<string, string | undefined> = {
   udp: 'srtp',
 };
 
-const usesTLS = (t: string) =>
-  !t.startsWith('raw-') &&
-  !['tcp', 'udp', 'kcp', 'kcp-fec', 'ws-plain', 'faketcp', 'icmp', 'dns', 'ssh'].includes(t);
+const usesTLS = (t: string) => fields[peerCarrier(t)]?.includes('sni') ?? false;
 
 function optionString(e: Endpoint, key: string | undefined): string {
   const v = key ? e.options?.[key] : undefined;
@@ -82,13 +56,17 @@ function optionString(e: Endpoint, key: string | undefined): string {
 function toDraft(e: Endpoint): EndpointDraft {
   return {
     base: e,
+    family: e.family,
+    hopInterval: e.hopInterval,
     ca: optionString(e, 'ca_pem'),
     transport:
-      e.transport === 'ws' && e.options?.tls === false
-        ? 'ws-plain'
-        : e.transport === 'kcp' && e.options?.kcp_fec === true
-          ? 'kcp-fec'
-          : e.transport,
+      e.transport === 'http2' && e.options?.tls === false
+        ? 'h2c'
+        : e.transport === 'ws' && e.options?.tls === false
+          ? 'ws-plain'
+          : e.transport === 'kcp' && e.options?.kcp_fec === true
+            ? 'kcp-fec'
+            : e.transport,
     ports: e.portRange ?? (e.ports ?? []).join(', '),
     sni: optionString(e, 'sni'),
     extra: optionString(e, extraOption[e.transport]),
@@ -98,17 +76,33 @@ function toDraft(e: Endpoint): EndpointDraft {
 
 function fromDraft(d: EndpointDraft): Endpoint {
   const base = d.base;
-  const transport = d.transport === 'ws-plain' ? 'ws' : d.transport === 'kcp-fec' ? 'kcp' : d.transport;
+  if (base && !d.options && JSON.stringify({ ...d, reveal: undefined }) === JSON.stringify(toDraft(base)))
+    return base;
+  const transport =
+    d.transport === 'h2c'
+      ? 'http2'
+      : d.transport === 'ws-plain'
+        ? 'ws'
+        : d.transport === 'kcp-fec'
+          ? 'kcp'
+          : d.transport;
   // Keep options this form does not edit; drop path/service/alpn of
   // another transport so a changed transport carries none of them.
   const options: Record<string, unknown> = Object.fromEntries(
-    Object.entries(transport === base?.transport ? (base.options ?? {}) : {}).filter(
+    Object.entries(base && toDraft(base).transport === d.transport ? (base.options ?? {}) : {}).filter(
       ([k]) => !extraKeys.has(k),
     ),
   );
+  if (transport === 'http2') {
+    if (d.transport === 'h2c') options.tls = false;
+    else if (options.tls === false) delete options.tls;
+  }
+  Object.assign(options, d.options);
+  for (const k of Object.keys(options))
+    if (options[k] === '' || options[k] === undefined) Reflect.deleteProperty(options, k);
   if (transport === 'ws') options.tls = d.transport === 'ws';
   if (transport === 'kcp') options.kcp_fec = d.transport === 'kcp-fec';
-  if (transport === 'https' || transport === 'http2' || transport === 'masque') {
+  if (fields[peerCarrier(d.transport)]?.includes('ca_pem')) {
     if (d.ca?.trim()) options.ca_pem = d.ca.trim();
     else delete options.ca_pem;
   }
@@ -120,11 +114,11 @@ function fromDraft(d: EndpointDraft): Endpoint {
   return {
     transport,
     direction: d.direction,
-    family: base?.family ?? 'any',
+    family: d.family ?? base?.family ?? 'any',
     ...(range
       ? {
           portRange: `${range[1]}-${range[2]}`,
-          ...(base?.hopInterval ? { hopInterval: base.hopInterval } : {}),
+          ...(d.hopInterval ? { hopInterval: d.hopInterval } : {}),
         }
       : {
           ports: d.ports
@@ -142,11 +136,13 @@ export function PeerForm({
   busy,
   onSubmit,
   onCancel,
+  mark,
 }: {
   initial?: Peer;
   busy: boolean;
   onSubmit: (p: Peer) => void;
   onCancel: () => void;
+  mark?: () => void;
 }) {
   const { m, locale } = useI18n();
   const pt = usePanelText(locale);
@@ -166,17 +162,32 @@ export function PeerForm({
   const [pool6, setPool6] = useState((initial?.ipv6Pool ?? []).join(', '));
   const [endpoints, setEndpoints] = useState<EndpointDraft[]>((initial?.endpoints ?? []).map(toDraft));
 
+  const [capsChanged, setCapsChanged] = useState({ quota: false, rate: false });
+  const [touched, touch] = useState(false);
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (!validId(id)) return;
+    if (!touched && initial) {
+      onSubmit(initial);
+      return;
+    }
     const ipv6Pool = pool6.split(/[,\s]+/).filter(Boolean);
     const parsedQuota = Number(quotaGb);
     const parsedRate = Number(rateMbps);
     onSubmit({
-      id: id.trim(),
+      id,
       publicKey: publicKey.trim(),
       weight: Number(weight) || 1,
-      ...(parsedQuota > 0 ? { quotaBytes: Math.round(parsedQuota * 1e9) } : {}),
-      ...(parsedRate > 0 ? { rateBps: Math.round((parsedRate * 1e6) / 8) } : {}),
+      ...(!capsChanged.quota && initial?.quotaBytes
+        ? { quotaBytes: initial.quotaBytes }
+        : parsedQuota > 0
+          ? { quotaBytes: Math.round(parsedQuota * 1e9) }
+          : {}),
+      ...(!capsChanged.rate && initial?.rateBps
+        ? { rateBps: initial.rateBps }
+        : parsedRate > 0
+          ? { rateBps: Math.round((parsedRate * 1e6) / 8) }
+          : {}),
       sourceIPs: sources.split(/[,،\s]+/).filter(Boolean),
       ipv4Pool: pool.split(/[,\s]+/).filter(Boolean),
       ...(ipv6Pool.length ? { ipv6Pool } : {}),
@@ -185,11 +196,20 @@ export function PeerForm({
     });
   };
   const setEp = (i: number, patch: Partial<EndpointDraft>) => {
+    touch(true);
+    mark?.();
     setEndpoints(endpoints.map((d, n) => (n === i ? { ...d, ...patch } : d)));
   };
 
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form
+      onSubmit={submit}
+      onChangeCapture={() => {
+        touch(true);
+        mark?.();
+      }}
+      className="space-y-3"
+    >
       <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
         <Field label={m.peers.id}>
           <Input
@@ -198,11 +218,13 @@ export function PeerForm({
             pattern="[a-z0-9][a-z0-9\-]{0,62}"
             disabled={!!initial}
             name="peer-id"
+            aria-invalid={!!id && !validId(id)}
             value={id}
             onChange={(e) => {
               setId(e.target.value);
             }}
           />
+          {id && !validId(id) && <small className="red">{idHint(locale === 'fa')}</small>}
         </Field>
         <Field label={m.peers.weight}>
           <Input
@@ -277,6 +299,7 @@ export function PeerForm({
             placeholder="0 (Unlimited)"
             value={quotaGb}
             onChange={(e) => {
+              setCapsChanged({ ...capsChanged, quota: true });
               setQuotaGb(e.target.value);
             }}
           />
@@ -290,6 +313,7 @@ export function PeerForm({
             placeholder="0 (Unlimited)"
             value={rateMbps}
             onChange={(e) => {
+              setCapsChanged({ ...capsChanged, rate: true });
               setRateMbps(e.target.value);
             }}
           />
@@ -308,6 +332,9 @@ export function PeerForm({
                   const next = e.target.value;
                   setEp(i, {
                     transport: next,
+                    ca: '',
+                    sni: '',
+                    options: undefined,
                     extra: extraOption[next] === extraOption[d.transport] ? d.extra : '',
                   });
                 }}
@@ -315,20 +342,6 @@ export function PeerForm({
                 {transports.map((t) => (
                   <option key={t} value={t}>
                     {t === 'ws' ? 'WSS' : t === 'ws-plain' ? 'WS' : t === 'kcp-fec' ? 'KCP + FEC' : t}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={m.peers.direction}>
-              <Select
-                value={d.direction}
-                onChange={(e) => {
-                  setEp(i, { direction: e.target.value as Direction });
-                }}
-              >
-                {directions.map((v) => (
-                  <option key={v} value={v}>
-                    {m.peers.directions[v]}
                   </option>
                 ))}
               </Select>
@@ -355,44 +368,187 @@ export function PeerForm({
                 }}
               />
             </Field>
-            <Field label={extraLabel(d.transport)}>
-              <Input
-                ltr
-                disabled={!extraOption[d.transport]}
-                placeholder={extraPlaceholder[d.transport] ?? '/'}
-                value={d.extra}
-                onChange={(e) => {
-                  setEp(i, { extra: e.target.value });
-                }}
-              />
+            <Field label={d.transport === 'udp' ? 'UDP look' : extraLabel(d.transport)}>
+              {d.transport === 'udp' ? (
+                <Select
+                  value={d.extra}
+                  onChange={(e) => {
+                    setEp(i, { extra: e.target.value });
+                  }}
+                >
+                  {looks.map((v) => (
+                    <option key={v} value={v}>
+                      {v || '—'}
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <Input
+                  ltr
+                  disabled={!extraOption[d.transport]}
+                  placeholder={extraPlaceholder[d.transport] ?? '/'}
+                  value={d.extra}
+                  onChange={(e) => {
+                    setEp(i, { extra: e.target.value });
+                  }}
+                />
+              )}
             </Field>
+            <details className="record">
+              <summary>{locale === 'fa' ? 'گزینه‌های بیشتر' : 'More options'}</summary>
+              <Field label={m.peers.direction}>
+                <Select
+                  value={d.direction}
+                  onChange={(e) => {
+                    setEp(i, { direction: e.target.value as Direction });
+                  }}
+                >
+                  {directions.map((v) => (
+                    <option key={v} value={v}>
+                      {m.peers.directions[v]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+
+              <Field label={locale === 'fa' ? 'خانوادهٔ آدرس' : 'Address family'}>
+                <Select
+                  value={d.family ?? 'any'}
+                  onChange={(e) => {
+                    setEp(i, { family: e.target.value as Endpoint['family'] });
+                  }}
+                >
+                  {['any', 'ipv4', 'ipv6'].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </Select>
+              </Field>
+              {d.ports.includes('-') && (
+                <Field label={locale === 'fa' ? 'فاصلهٔ پرش' : 'Hop interval'}>
+                  <Input
+                    ltr
+                    placeholder="30s"
+                    value={d.hopInterval ?? ''}
+                    onChange={(e) => {
+                      setEp(i, { hopInterval: e.target.value });
+                    }}
+                  />
+                </Field>
+              )}
+              {(fields[peerCarrier(d.transport)] || [])
+                .filter((k) => !extraKeys.has(k) && !['sni', 'ca_pem', 'kcp_fec'].includes(k))
+                .map((k) => {
+                  const value =
+                    d.options && k in d.options
+                      ? d.options[k]
+                      : d.base && toDraft(d.base).transport === d.transport
+                        ? d.base.options?.[k]
+                        : undefined;
+                  const set = (v: unknown) => {
+                    setEp(i, { options: { ...d.options, [k]: v } });
+                  };
+                  const bool = ['tls', 'datagrams', 'text', 'tls_record', 'chameleon', 'frag_sni'].includes(
+                    k,
+                  );
+                  const num = ['pad_max', 'frag_bytes'].includes(k);
+                  const fa = locale === 'fa';
+                  return (
+                    <div key={k}>
+                      <Field label={k}>
+                        {k === 'fingerprint' ? (
+                          <Select
+                            value={typeof value === 'string' ? value : ''}
+                            onChange={(e) => {
+                              set(e.target.value);
+                            }}
+                          >
+                            {['', ...fingerprints].map((fp) => (
+                              <option key={fp}>{fp}</option>
+                            ))}
+                          </Select>
+                        ) : bool ? (
+                          <input
+                            type="checkbox"
+                            checked={value == null ? k === 'datagrams' : !!value}
+                            onChange={(e) => {
+                              set(e.target.checked);
+                            }}
+                          />
+                        ) : (
+                          <Input
+                            ltr
+                            autoComplete="new-password"
+                            type={k === 'mask' && !d.reveal ? 'password' : num ? 'number' : 'text'}
+                            value={
+                              typeof value === 'number' || typeof value === 'string' ? String(value) : ''
+                            }
+                            onChange={(e) => {
+                              set(num && e.target.value ? Number(e.target.value) : e.target.value);
+                            }}
+                          />
+                        )}
+                      </Field>
+                      {k === 'mask' && (
+                        <>
+                          <small>{fa ? 'در دو سمت یکسان' : 'Use the same value at both ends'}</small>
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={() => {
+                              setEndpoints(
+                                endpoints.map((v, j) => (i === j ? { ...d, reveal: !d.reveal } : v)),
+                              );
+                            }}
+                          >
+                            {d.reveal ? (fa ? 'پنهان' : 'Hide') : fa ? 'نمایش' : 'Show'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={() => {
+                              set(newMask());
+                            }}
+                          >
+                            {fa ? 'ساخت تصادفی' : 'Generate'}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+
+              {fields[peerCarrier(d.transport)]?.includes('ca_pem') && (
+                <label className="sm:col-span-full">
+                  CA (PEM)
+                  <textarea
+                    dir="ltr"
+                    className="w-full font-mono text-xs"
+                    value={d.ca ?? ''}
+                    onChange={(e) => {
+                      setEp(i, { ca: e.target.value });
+                    }}
+                  />
+                </label>
+              )}
+            </details>{' '}
             <Button
               variant="ghost"
               onClick={() => {
+                touch(true);
+                mark?.();
                 setEndpoints(endpoints.filter((_, n) => n !== i));
               }}
             >
               {m.common.delete}
             </Button>
-            {(d.transport === 'https' || d.transport === 'http2' || d.transport === 'masque') && (
-              <label className="sm:col-span-full">
-                CA (PEM)
-                <textarea
-                  dir="ltr"
-                  className="w-full font-mono text-xs"
-                  value={d.ca ?? ''}
-                  onChange={(e) => {
-                    setEp(i, { ca: e.target.value });
-                  }}
-                />
-              </label>
-            )}
           </div>
         ))}
         <Button
           data-testid="add-endpoint"
           variant="secondary"
           onClick={() => {
+            touch(true);
+            mark?.();
             setEndpoints([
               ...endpoints,
               { transport: 'tls', ports: '', sni: '', extra: '', direction: 'outbound' },

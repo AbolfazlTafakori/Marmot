@@ -1,3 +1,4 @@
+import { panelDate } from '@/shared/i18n/display';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ManagedUnits } from './ManagedUnits';
@@ -43,7 +44,13 @@ export function SystemPage({ initialTab = 'config' }: { initialTab?: Tab }) {
   });
 
   const rollbackMut = useMutation({
-    mutationFn: (version: string) => call(api.POST('/config/rollback', { body: { version } })),
+    mutationFn: (version: string) =>
+      call(
+        api.POST('/config/rollback', {
+          params: { header: { 'If-Match': history.data?.find((r) => r.active)?.version ?? '' } },
+          body: { version },
+        }),
+      ),
     onSuccess: () => {
       void qc.invalidateQueries();
     },
@@ -163,7 +170,7 @@ export function SystemPage({ initialTab = 'config' }: { initialTab?: Tab }) {
                       <div>
                         <LtrMetric className="text-xs font-semibold">{rev.version}</LtrMetric>
                         <div className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                          <LtrMetric>{new Date(rev.at).toLocaleString('en-GB')}</LtrMetric>
+                          <LtrMetric>{panelDate(rev.at, locale === 'fa')}</LtrMetric>
                         </div>
                       </div>
                       {rev.active ? (

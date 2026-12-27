@@ -1,3 +1,4 @@
+import { displayLabel } from '@/shared/i18n/display';
 import type { Schemas } from '@/shared/api/client';
 import { ErrorMessage } from '@/shared/ui';
 import { TrashIcon } from '@/shared/ui/icons';
@@ -94,7 +95,7 @@ export function IndependentTunnelList({
                             : 'bg-rose-500/15 text-rose-500'
                     }`}
                   >
-                    {tun.state}
+                    {displayLabel(tun.state, locale === 'fa')}
                   </span>
                 </div>
                 <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-zinc-500 dark:text-zinc-400">
@@ -128,7 +129,7 @@ export function IndependentTunnelList({
                       : 'Share of acknowledged bytes across live paths in each session'}
                   </p>
                   {tun.members.map((m) => (
-                    <MemberLanes key={m.peerId} member={m} />
+                    <MemberLanes fa={locale === 'fa'} key={m.peerId} member={m} />
                   ))}
                 </details>
               )}
@@ -201,7 +202,7 @@ export function IndependentTunnelList({
   );
 }
 
-function MemberLanes({ member }: { member: TunnelView['members'][number] }) {
+function MemberLanes({ member, fa }: { fa: boolean; member: TunnelView['members'][number] }) {
   const totals = new Map<string, number>();
   const paths = member.paths ?? [];
   for (const path of paths) {
@@ -217,7 +218,7 @@ function MemberLanes({ member }: { member: TunnelView['members'][number] }) {
         const id = p.idText ?? String(p.id);
         return (
           <div key={p.session + '-' + id} className="mt-2 break-all font-mono" dir="ltr">
-            {member.peerId} · {p.session} · {p.transport} #{id} · {p.state} · RTT{' '}
+            {member.peerId} · {p.session} · {p.transport} #{id} · {displayLabel(p.state, fa)} · RTT{' '}
             {p.rttMs === undefined ? '—' : p.rttMs.toFixed(2) + ' ms'} · ACK{' '}
             {p.ackedBytes === undefined ? '—' : p.ackedBytes.toLocaleString('en-US') + ' B'} · {share}
             {p.profile && ' · ' + p.profile}
