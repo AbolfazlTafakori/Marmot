@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/netip"
 	"strings"
@@ -151,12 +152,38 @@ func safeMethod(m string) bool {
 func (s *Server) allowIPs(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		allow := s.cfg.Node.Config().API.AllowIPs
-		if len(allow) > 0 && !ipAllowed(clientIP(r), allow) {
+		if len(allow) > 0 && !ipAllowed(clientIP(r), allow) && !s.ownReadyz(r) {
 			writeError(w, http.StatusForbidden, "forbidden", "address not allowed")
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// fromThisHost reports whether the client is the server itself: over
+// loopback, or over the address the panel is bound to, which is what a local
+// connection to a public address uses as its source.
+func fromThisHost(r *http.Request) bool {
+	client, err := netip.ParseAddr(clientIP(r))
+	if err != nil {
+		return false
+	}
+	if client.IsLoopback() {
+		return true
+	}
+	local, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
+	if !ok {
+		return false
+	}
+	ap, err := netip.ParseAddrPort(local.String())
+	return err == nil && ap.Addr().Unmap().WithZone("") == client.WithZone("")
+}
+
+// ownReadyz lets the updater and the container health check see readiness
+// whatever the access policy says. Behind the allow list a healthy new
+// version would look broken and be rolled back.
+func (s *Server) ownReadyz(r *http.Request) bool {
+	return safeMethod(r.Method) && r.URL.Path == s.normalizedBasePath()+"/readyz" && fromThisHost(r)
 }
 
 func ipAllowed(ip string, allow []string) bool {

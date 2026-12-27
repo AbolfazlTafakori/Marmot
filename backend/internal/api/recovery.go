@@ -6,7 +6,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -80,8 +79,9 @@ func inspectFiles(path, dir string) {
 func (s *Server) recoveryGate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if needsReview(s.cfg.ConfigPath + ".access-revert") {
-			addr, err := netip.ParseAddr(clientIP(r))
-			if err != nil || !addr.IsLoopback() {
+			// A panel bound to one public address is reached from that
+			// address locally and through an SSH forward.
+			if !fromThisHost(r) {
 				writeError(w, http.StatusForbidden, "access_review", "local owner review required")
 				return
 			}
