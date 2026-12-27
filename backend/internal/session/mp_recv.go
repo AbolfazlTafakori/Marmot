@@ -92,7 +92,7 @@ func (s *MPSession) onRecord(p *mpPath, typ frame.Type, body []byte) error {
 		}
 		p.pktsRecv++
 		s.fecSym = frame.AppendFECSymbol(s.fecSym[:0], p.id, h.PN, frames)
-		return s.recoveredLocked(s.fecDec.AddSource(h.Group, h.Index, s.fecSym), now)
+		return s.recoveredLocked(p, s.fecDec.AddSource(h.Group, h.Index, s.fecSym), now)
 	case frame.TypeRepair:
 		h, parity, err := frame.ParseFECRepair(body)
 		if err != nil {
@@ -106,7 +106,7 @@ func (s *MPSession) onRecord(p *mpPath, typ frame.Type, body []byte) error {
 			return nil
 		}
 		p.pktsRecv++
-		return s.recoveredLocked(s.fecDec.AddParity(h.Group, h.K, h.M, h.Index, parity), now)
+		return s.recoveredLocked(p, s.fecDec.AddParity(h.Group, h.K, h.M, h.Index, parity), now)
 	case frame.TypeClose:
 		cb, err := frame.ParseClose(body)
 		if err != nil {
@@ -207,8 +207,10 @@ func (p *mpPath) planAck(now time.Time) {
 }
 
 // recoveredLocked processes packets FEC rebuilt, each as if it had
-// arrived on its own path (ADR-0014 §4).
-func (s *MPSession) recoveredLocked(recs []fec.Recovered, now time.Time) error {
+// arrived on its own path (ADR-0014 §4). p delivered the symbol that
+// completed the group, so p's reader also wakes the streams: the path a
+// packet was sent on may be silent, and its reader would never get there.
+func (s *MPSession) recoveredLocked(p *mpPath, recs []fec.Recovered, now time.Time) error {
 	for _, r := range recs {
 		id, pn, frames, err := frame.ParseFECSymbol(r.Symbol)
 		if err != nil {
@@ -219,6 +221,9 @@ func (s *MPSession) recoveredLocked(recs []fec.Recovered, now time.Time) error {
 			continue // its frames are resent anyway
 		}
 		fresh, err := s.onPacketLocked(q, pn, frames, now)
+		if q != p {
+			p.adoptWakesLocked(q)
+		}
 		if err != nil {
 			return err
 		}
@@ -371,6 +376,13 @@ func (s *MPSession) wakeReaderLocked(p *mpPath, st *mpStream) {
 	if p.heldPkts++; p.heldPkts >= maxHeldPkts {
 		p.releaseWakesLocked()
 	}
+}
+
+// adoptWakesLocked moves the wake-ups held on q to p.
+func (p *mpPath) adoptWakesLocked(q *mpPath) {
+	p.heldWakes, p.heldPkts = append(p.heldWakes, q.heldWakes...), p.heldPkts+q.heldPkts
+	clear(q.heldWakes)
+	q.heldWakes, q.heldPkts = q.heldWakes[:0], 0
 }
 
 func (p *mpPath) releaseWakesLocked() {
