@@ -185,8 +185,6 @@ func loopbackListen(addr string) bool {
 	return err == nil && a.Addr().Unmap().IsLoopback()
 }
 func (s *Server) serviceRestart(w http.ResponseWriter, r *http.Request, a *authCtx) {
-	s.cfgMu.Lock()
-	defer s.cfgMu.Unlock()
 	available := s.cfg.Restart != nil
 	if r.Method == "GET" {
 		writeJSON(w, 200, map[string]any{"supervised": available, "started": s.restarts.started})
@@ -202,6 +200,8 @@ func (s *Server) serviceRestart(w http.ResponseWriter, r *http.Request, a *authC
 	if !decodeJSON(w, r, &input) {
 		return
 	}
+	s.cfgMu.Lock() // only once the body is complete
+	defer s.cfgMu.Unlock()
 	url, err := s.preflight(r)
 	if err != nil {
 		s.writeConfigError(w, err)
@@ -244,7 +244,16 @@ func (s *Server) jobState(id string) (exists, on, other bool) {
 func (s *Server) restartTunnel(w http.ResponseWriter, r *http.Request, a *authCtx) {
 	b := &s.restarts
 	id := r.PathValue("tunnelId")
-	b.mu.Lock()
+	var p struct {
+		Hours   int    `json:"hours"`
+		Daily   string `json:"daily"`
+		Zone    string `json:"zone"`
+		Confirm bool   `json:"confirm"`
+	}
+	if r.Method != "GET" && !decodeJSON(w, r, &p) {
+		return
+	}
+	b.mu.Lock() // only once the body is complete
 	defer b.mu.Unlock()
 	exists, on, other := s.jobState(id)
 	if !exists {
@@ -253,15 +262,6 @@ func (s *Server) restartTunnel(w http.ResponseWriter, r *http.Request, a *authCt
 	}
 	j := b.jobs[id]
 	if r.Method != "GET" {
-		var p struct {
-			Hours   int    `json:"hours"`
-			Daily   string `json:"daily"`
-			Zone    string `json:"zone"`
-			Confirm bool   `json:"confirm"`
-		}
-		if !decodeJSON(w, r, &p) {
-			return
-		}
 		if !p.Confirm {
 			writeError(w, 422, "confirm", "confirm connection interruption")
 			return

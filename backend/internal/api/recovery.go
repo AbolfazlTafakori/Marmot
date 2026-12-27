@@ -90,12 +90,18 @@ func (s *Server) recoveryGate(next http.Handler) http.Handler {
 	})
 }
 func (s *Server) recoveryPanel(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	// Read the whole request before locking: a client that stalls halfway
+	// must not hold back the automatic access revert.
+	var raw []byte
+	var err error
+	if r.Method == http.MethodPost {
+		raw, err = io.ReadAll(io.LimitReader(r.Body, 1024))
+	}
 	s.cfgMu.Lock()
 	defer s.cfgMu.Unlock()
 	files := reviewPaths(s.cfg.ConfigPath, s.restarts.running.DataDir)
 	if r.Method == http.MethodPost {
 		var input struct{ File string }
-		raw, err := io.ReadAll(io.LimitReader(r.Body, 1024))
 		if err != nil || !sharedDecode(raw, &input) || files[input.File] == "" {
 			writeError(w, 422, "invalid", "unknown warning")
 			return
