@@ -15,7 +15,20 @@ import (
 const (
 	statusTickEvery = 2 * time.Second
 	wsWriteTimeout  = 10 * time.Second
+	// streamRecheck is how soon an open stream notices that its session was
+	// revoked or its administrator lost the role.
+	streamRecheck = 5 * time.Second
 )
+
+// streamAllowed repeats the checks of authenticate for an open stream.
+func (s *Server) streamAllowed(ctx context.Context, a *authCtx, min store.Role) bool {
+	sess, err := s.cfg.Store.SessionByToken(ctx, a.session.TokenHash)
+	if err != nil {
+		return false
+	}
+	admin, err := s.cfg.Store.AdminByID(ctx, sess.AdminID)
+	return err == nil && !admin.MustChangePassword && roleRank[admin.Role] >= roleRank[min]
+}
 
 // handleWS streams events as JSON messages: status ticks, node events
 // (path state, failover, rotation, peer state, config applied) and
@@ -39,6 +52,8 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request, a *authCtx) {
 	}
 	tick := time.NewTicker(statusTickEvery)
 	defer tick.Stop()
+	recheck := time.NewTicker(streamRecheck)
+	defer recheck.Stop()
 
 	send := func(e eventView) bool {
 		b, err := json.Marshal(e)
@@ -64,6 +79,12 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request, a *authCtx) {
 		case <-ctx.Done():
 			_ = c.Close(websocket.StatusNormalClosure, "")
 			return
+		case <-recheck.C:
+			// The role the stream was opened with decided what it carries.
+			if !s.streamAllowed(ctx, a, a.admin.Role) {
+				_ = c.Close(websocket.StatusPolicyViolation, "session ended")
+				return
+			}
 		case <-tick.C:
 			if !send(tickEvent()) {
 				return

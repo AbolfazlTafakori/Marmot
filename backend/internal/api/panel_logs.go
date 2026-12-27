@@ -10,6 +10,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"marmot/internal/store"
 	"marmot/internal/telemetry"
 )
 
@@ -33,6 +34,8 @@ func (s *Server) panelLogs(w http.ResponseWriter, r *http.Request, a *authCtx) {
 	ctx := c.CloseRead(r.Context())
 	tick := time.NewTicker(400 * time.Millisecond)
 	defer tick.Stop()
+	recheck := time.NewTicker(streamRecheck)
+	defer recheck.Stop()
 	send := func(batch telemetry.LogBatch) error {
 		data, e := json.Marshal(batch)
 		if e != nil {
@@ -55,6 +58,11 @@ func (s *Server) panelLogs(w http.ResponseWriter, r *http.Request, a *authCtx) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-recheck.C:
+			if !s.streamAllowed(ctx, a, store.RoleOperator) {
+				_ = c.Close(websocket.StatusPolicyViolation, "session ended")
+				return
+			}
 		case <-tick.C:
 		}
 	}
