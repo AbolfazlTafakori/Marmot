@@ -128,6 +128,20 @@ func (s *Server) basePathGate(next http.Handler) http.Handler {
 	})
 }
 
+// headIsRead hands an API HEAD request to its handler as the GET it stands
+// for. The mux already routes it by the GET pattern, with that route's role
+// and without a CSRF token, so no handler may mistake it for a change. The
+// server still drops the body of the reply.
+func headIsRead(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead && strings.HasPrefix(r.URL.Path, "/api/") {
+			r = r.Clone(r.Context())
+			r.Method = http.MethodGet
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func safeMethod(m string) bool {
 	return m == http.MethodGet || m == http.MethodHead || m == http.MethodOptions
 }

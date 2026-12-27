@@ -151,5 +151,5 @@ func (s *Server) routes() http.Handler {
 	})
 	mux.Handle("/", s.staticHandler())
 
-	return s.recoveryGate(s.allowIPs(s.basePathGate(s.securityHeaders(mux))))
+	return s.recoveryGate(s.allowIPs(s.basePathGate(s.securityHeaders(headIsRead(mux)))))
 }
