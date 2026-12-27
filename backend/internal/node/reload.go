@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/netip"
 	"reflect"
+	"time"
 
 	"marmot/internal/config"
 	"marmot/internal/core"
@@ -23,7 +24,9 @@ import (
 // file needs a restart. Ports or listeners that cannot be bound are
 // reported in the error; everything else is applied.
 func (n *Node) Reload(next *config.Config) error {
-	n.lifecycle.Lock()
+	if !n.lockUnlessStopping() {
+		return ErrNotRunning
+	}
 	defer n.lifecycle.Unlock()
 	n.mu.RLock()
 	running, prev := n.running, n.cfg
@@ -72,6 +75,19 @@ func (n *Node) Reload(next *config.Config) error {
 	n.events.publish(EventConfigApplied, data)
 	n.log.Info("config reloaded", "err", err)
 	return err
+}
+
+// lockUnlessStopping takes lifecycle, or gives up once the node is being
+// stopped. A peer's shared operation reloads the node from one of the
+// goroutines Stop waits for while it holds lifecycle.
+func (n *Node) lockUnlessStopping() bool {
+	for !n.lifecycle.TryLock() {
+		if n.stopping.Load() {
+			return false
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	return true
 }
 
 // applyLinks starts, keeps or restarts one link per peer. prev is nil on

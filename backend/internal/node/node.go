@@ -64,6 +64,7 @@ type Node struct {
 	reserved         bool
 	admission        sync.RWMutex // Held across incoming flows and outbound OPEN, exclusive for idle maintenance.
 	lifecycle        sync.Mutex   // serialises Start, Reload and Stop
+	stopping         atomic.Bool  // stopLocked waits for goroutines that may want lifecycle
 
 	mu              sync.RWMutex // guards the fields below
 	cfg             *config.Config
@@ -244,6 +245,8 @@ func (n *Node) Stop() error {
 
 // stopLocked tears everything down; the caller holds lifecycle.
 func (n *Node) stopLocked() {
+	n.stopping.Store(true)
+	defer n.stopping.Store(false)
 	n.mu.Lock()
 	n.running = false
 	links, tunnels, listeners := n.links, n.tunnels, n.listeners
