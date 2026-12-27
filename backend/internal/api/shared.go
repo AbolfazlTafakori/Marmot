@@ -99,7 +99,7 @@ func (s *Server) sharedNoted(id, code string) bool {
 	return true
 }
 func (s *Server) sharedRollback(b *sharedState) string {
-	err := b.undo(s.cfg.ConfigPath, func(data []byte) error { _, _, err := s.applyFile(data); return err })
+	err := b.undo(s.cfg.ConfigPath, func(data []byte) error { _, _, err := s.applyFile(data, false); return err })
 	if err != nil {
 		isolate(s.cfg.ConfigPath+".shared", "shared")
 		s.shared.previews = nil
@@ -226,7 +226,7 @@ func (s *Server) sharedStep(o sharedOwner, m sharedMsg) (reply sharedResult) {
 		}
 		delete(s.shared.previews, o)
 		time.AfterFunc(time.Until(next.Deadline), func() { s.sharedExpire(next.Token) })
-		if _, _, err = s.applyFile(out); err != nil {
+		if _, _, err = s.applyFile(out, false); err != nil {
 			if s.sharedRollback(&b) == "conflict" {
 				return fail("conflict")
 			}
@@ -275,6 +275,9 @@ func (s *Server) sharedStep(o sharedOwner, m sharedMsg) (reply sharedResult) {
 		b.Last[o.index()] = m.Token
 		if b.save(path) != nil {
 			return fail("storage")
+		}
+		if !o.Remote {
+			s.saveHistorySnapshot(data)
 		}
 		return fail("committed")
 	case "abort":

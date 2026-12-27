@@ -55,7 +55,11 @@ func (s *Server) readConfigFile() ([]byte, string, error) {
 // return 409 reload_failed rather than silently downgrading to 200 warnings.
 // Security revocations (removed or re-keyed peers, removed or disabled
 // tunnels) are never undone by a rollback.
-func (s *Server) applyFile(data []byte) (*config.Loaded, []string, error) {
+//
+// record adds the old and new text to the rollback history. A change that a
+// peer can start and abandon does not: the history is short, and it would
+// push the owner's own revisions out.
+func (s *Server) applyFile(data []byte, record bool) (*config.Loaded, []string, error) {
 	loaded, err := config.Parse(data)
 	if err != nil {
 		return nil, nil, &invalidConfig{resultFrom(err)}
@@ -98,7 +102,7 @@ func (s *Server) applyFile(data []byte) (*config.Loaded, []string, error) {
 		}
 	}
 
-	if prevErr == nil {
+	if prevErr == nil && record {
 		s.saveHistorySnapshot(prev)
 	}
 	if err := writeFileAtomic(s.cfg.ConfigPath, data); err != nil {
@@ -108,7 +112,9 @@ func (s *Server) applyFile(data []byte) (*config.Loaded, []string, error) {
 		return nil, nil, err
 	}
 	_ = os.Remove(pendingPath)
-	s.saveHistorySnapshot(data)
+	if record {
+		s.saveHistorySnapshot(data)
+	}
 	warnings := restartOnlyWarnings(running, loaded.Config)
 	return loaded, warnings, nil
 }

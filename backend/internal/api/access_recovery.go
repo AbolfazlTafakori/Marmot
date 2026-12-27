@@ -97,14 +97,14 @@ func (s *Server) applyConfig(data []byte) (*config.Loaded, []string, error) {
 	}
 	old := s.cfg.Node.Config().API
 	if !accessChanged(old, next.Config.API) {
-		return s.applyFile(data)
+		return s.applyFile(data, true)
 	}
 	journal := s.cfg.ConfigPath + ".access-revert"
 	b, _ := json.Marshal(accessBackup{old.BasePath, old.AllowIPs})
 	if err := writeFileAtomic(journal, b); err != nil {
 		return nil, nil, err
 	}
-	loaded, warnings, err := s.applyFile(data)
+	loaded, warnings, err := s.applyFile(data, true)
 	if err != nil {
 		_ = os.Remove(journal)
 		return nil, nil, err
