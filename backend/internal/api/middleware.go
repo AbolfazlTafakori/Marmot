@@ -219,6 +219,12 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
+// ifMatch is the revision a change is based on. Clients may send it bare or
+// as the quoted ETag they received.
+func ifMatch(r *http.Request) string {
+	return strings.Trim(strings.TrimSpace(r.Header.Get("If-Match")), "\"")
+}
+
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")

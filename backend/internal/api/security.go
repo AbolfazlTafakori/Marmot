@@ -137,7 +137,7 @@ func accessHint(old, next config.API) string {
 	return strings.TrimSuffix(next.BasePath, "/") + "/settings"
 }
 func (s *Server) rawChange(w http.ResponseWriter, r *http.Request, a *authCtx, data []byte, docVersion string, rollback bool) {
-	expected := strings.Trim(strings.TrimSpace(r.Header.Get("If-Match")), "\"")
+	expected := ifMatch(r)
 	if expected == "" && !rollback {
 		expected = docVersion
 	}

@@ -25,7 +25,7 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request, _ *authCt
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	expected := r.Header.Get("If-Match")
+	expected := ifMatch(r)
 	if expected == "" {
 		writeError(w, http.StatusPreconditionRequired, "precondition_required", "reload the tunnel list first")
 		return

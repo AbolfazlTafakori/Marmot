@@ -277,7 +277,7 @@ func (s *Server) handleTunnelCreate(w http.ResponseWriter, r *http.Request, a *a
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	loaded, warnings, err := s.mutateConfigIfMatch(r.Header.Get("If-Match"), func(c *config.Config) error { return createCandidate(c, req) })
+	loaded, warnings, err := s.mutateConfigIfMatch(ifMatch(r), func(c *config.Config) error { return createCandidate(c, req) })
 	if err != nil {
 		s.writeConfigError(w, err)
 		return
@@ -410,11 +410,11 @@ func (s *Server) handleTunnelUpdate(w http.ResponseWriter, r *http.Request, a *a
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	if req.Enabled != nil && r.Header.Get("If-Match") == "" {
+	if req.Enabled != nil && ifMatch(r) == "" {
 		writeError(w, 428, "precondition_required", "If-Match is required for enabled")
 		return
 	}
-	loaded, warnings, err := s.mutateConfigIfMatch(r.Header.Get("If-Match"), func(c *config.Config) error { return updateCandidate(c, id, req) })
+	loaded, warnings, err := s.mutateConfigIfMatch(ifMatch(r), func(c *config.Config) error { return updateCandidate(c, id, req) })
 	if err != nil {
 		s.writeConfigError(w, err)
 		return

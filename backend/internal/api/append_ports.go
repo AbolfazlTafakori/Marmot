@@ -66,7 +66,7 @@ func appendPorts(c *config.Config, id string, items []portAddition) error {
 
 func (s *Server) handleAppendPorts(w http.ResponseWriter, r *http.Request, a *authCtx) {
 	id := r.PathValue("tunnelId")
-	rev := r.Header.Get("If-Match")
+	rev := ifMatch(r)
 	if rev == "" {
 		writeError(w, 428, "revision_required", "send the reviewed revision")
 		return

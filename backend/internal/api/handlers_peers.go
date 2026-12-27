@@ -222,7 +222,7 @@ func (s *Server) handlePeerUpdate(w http.ResponseWriter, r *http.Request, a *aut
 		writeError(w, http.StatusBadRequest, "bad_request", "the id in the body differs from the URL; delete and re-add to rename")
 		return
 	}
-	loaded, warnings, err := s.mutateConfigIfMatch(r.Header.Get("If-Match"), func(c *config.Config) error { return editPeer(c, v) })
+	loaded, warnings, err := s.mutateConfigIfMatch(ifMatch(r), func(c *config.Config) error { return editPeer(c, v) })
 	if err != nil {
 		s.writeConfigError(w, err)
 		return

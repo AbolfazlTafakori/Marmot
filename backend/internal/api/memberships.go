@@ -15,7 +15,7 @@ type membershipRequest struct {
 
 func (s *Server) handlePeerMemberships(w http.ResponseWriter, r *http.Request, a *authCtx) {
 	id := r.PathValue("peerId")
-	version := r.Header.Get("If-Match")
+	version := ifMatch(r)
 	if version == "" {
 		writeError(w, http.StatusPreconditionRequired, "revision_required", "send the tunnel list revision")
 		return

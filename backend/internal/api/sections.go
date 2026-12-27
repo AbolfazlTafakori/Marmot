@@ -119,7 +119,7 @@ func (s *Server) localSection(w http.ResponseWriter, r *http.Request, a *authCtx
 		writeJSON(w, 200, res)
 		return
 	}
-	expected := strings.Trim(strings.TrimSpace(r.Header.Get("If-Match")), "\"")
+	expected := ifMatch(r)
 	if expected == "" {
 		writeError(w, 428, "precondition_required", "reload settings first")
 		return

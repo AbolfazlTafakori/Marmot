@@ -172,7 +172,7 @@ func (s *Server) forgetFleet(w http.ResponseWriter, r *http.Request, a *authCtx)
 	}
 	defer s.bootstrap.busy.Store(false)
 	id := r.PathValue("nodeId")
-	key := r.Header.Get("If-Match")
+	key := ifMatch(r)
 	if key == "" {
 		writeError(w, 428, "key_required", "expected pinned public key")
 		return
