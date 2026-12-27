@@ -8,6 +8,7 @@ import (
 
 	"marmot/internal/config"
 	"marmot/internal/node"
+	"marmot/internal/store"
 	"marmot/internal/telemetry"
 )
 
@@ -128,6 +129,11 @@ func lossOf(pi *sessionPath) float64 {
 
 func (s *Server) handleIdentity(w http.ResponseWriter, r *http.Request, a *authCtx) {
 	c := s.cfg.Node.Config()
+	// The signed token includes shared listener secrets. Only the identity is public.
+	if a.admin.Role == store.RoleViewer {
+		writeJSON(w, http.StatusOK, identityView{NodeID: c.Node.ID, PublicKey: config.FormatPublicKey(s.cfg.Node.PublicKey())})
+		return
+	}
 	tok, err := makeJoinToken(c, s.cfg.Node.PublicKey(), s.cfg.Node.Sign, s.now())
 	if err != nil {
 		s.internal(w, err)

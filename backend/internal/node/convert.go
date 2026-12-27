@@ -85,7 +85,7 @@ func (n *Node) forwarderPolicy(c *config.Config) forwarder.Policy {
 			}
 			for j := range t.Services {
 				sv := &t.Services[j]
-				if sv.Kind == "port" && sv.TargetPort > 0 {
+				if sv.Kind == "port" && sv.TargetPort > 0 && sv.Direction() != "entry" {
 					rule.AllowedPorts[sv.TargetPort] = true
 				}
 			}

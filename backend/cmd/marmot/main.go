@@ -2,6 +2,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -52,6 +53,9 @@ commands:
 
 func main() {
 	if err := dispatch(os.Args[1:], os.Stdout); err != nil {
+		if errors.Is(err, errRestartRequested) {
+			os.Exit(75)
+		}
 		fmt.Fprintln(os.Stderr, "marmot:", err)
 		os.Exit(1)
 	}
@@ -96,6 +100,11 @@ func dispatch(args []string, out io.Writer) error {
 		return cmdDrain(rest)
 	case "health":
 		return cmdHealth(rest, out)
+	case "panel-update":
+		if len(rest) != 0 {
+			return errors.New("invalid request")
+		}
+		return panelHelper()
 	case "update":
 		return cmdUpdate(rest, out)
 	case "sign-release":

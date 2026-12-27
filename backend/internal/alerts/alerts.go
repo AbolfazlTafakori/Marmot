@@ -39,8 +39,11 @@ type Source interface {
 }
 
 // Run watches src until ctx ends. It follows configuration changes.
-func Run(ctx context.Context, src Source, log *slog.Logger) {
+func Run(ctx context.Context, src Source, log *slog.Logger, extra ...*Monitor) {
 	w := &watcher{src: src, log: log, peers: map[string]*peerState{}}
+	if len(extra) > 0 {
+		w.monitor = extra[0]
+	}
 	t := time.NewTicker(checkEvery)
 	defer t.Stop()
 	for {
@@ -61,11 +64,12 @@ type peerState struct {
 }
 
 type watcher struct {
-	src   Source
-	log   *slog.Logger
-	peers map[string]*peerState
-	queue []Notice
-	next  time.Time // no sending before this, after a failure
+	monitor *Monitor
+	src     Source
+	log     *slog.Logger
+	peers   map[string]*peerState
+	queue   []Notice
+	next    time.Time // no sending before this, after a failure
 
 	conf config.Alerts
 	send *sender
@@ -99,9 +103,12 @@ func (w *watcher) step(ctx context.Context, now time.Time) {
 			}
 		}
 	}
-	w.queue = append(w.queue, w.observe(w.src.Snapshot(), c.Node.ID, now)...)
-	if len(w.queue) > maxQueued {
-		w.queue = w.queue[len(w.queue)-maxQueued:]
+	st := w.src.Snapshot()
+	for _, n := range w.observe(st, c.Node.ID, now) {
+		w.queue = enqueue(w.queue, n)
+	}
+	if w.monitor != nil && w.send != nil {
+		w.monitor.sample(c, st, now)
 	}
 	if w.send == nil {
 		w.queue = nil
@@ -114,6 +121,18 @@ func (w *watcher) step(ctx context.Context, now time.Time) {
 			return
 		}
 		w.queue = w.queue[1:]
+	}
+	for w.monitor != nil && !now.Before(w.next) && ctx.Err() == nil {
+		notice, ok := w.monitor.front()
+		if !ok {
+			break
+		}
+		if err := w.send.deliver(ctx, notice); err != nil {
+			w.log.Warn("alert delivery failed")
+			w.next = now.Add(retryAfter)
+			return
+		}
+		w.monitor.ack(notice)
 	}
 }
 

@@ -53,6 +53,7 @@ func (g *exitGuard) fail(now time.Time, hold time.Duration) {
 // exitView is what the guard sees of one exit member at a tick.
 type exitView struct {
 	peer     core.NodeID
+	priority int
 	sessions []*session.MPSession
 	ready    bool
 	loss     float64
@@ -102,7 +103,7 @@ func (n *Node) guardedTunnels() []guardedTunnel {
 			if !m.IsEnabled() || m.Role != "exit" {
 				continue
 			}
-			v := exitView{peer: core.NodeID(m.PeerID)}
+			v := exitView{peer: core.NodeID(m.PeerID), priority: m.Priority}
 			if l := tr.links[v.peer]; l != nil {
 				if s, ok := l.session().(*session.MPSession); ok && s != nil {
 					v.sessions = append(v.sessions, s)
@@ -199,6 +200,11 @@ func (n *Node) judgeExit(t *guardedTunnel, v, best *exitView, now time.Time) {
 			return
 		}
 		if g.wasReady {
+			// A clean disconnect can remove the session before EndIfSilent
+			// sees it. Report the standby once, after the same down hold.
+			if now.After(g.until) && t.policy.Routing == "standby" && best != nil {
+				n.reportDisconnected(t, v)
+			}
 			g.fail(now, hold)
 		} else if !g.until.IsZero() && g.until.Before(now.Add(hold)) {
 			g.until = now.Add(hold) // the proof of health starts once it is back
@@ -223,6 +229,33 @@ func (n *Node) judgeExit(t *guardedTunnel, v, best *exitView, now time.Time) {
 		g.fail(now, hold)
 	} else if u := now.Add(hold); g.until.Before(u) {
 		g.until = u
+	}
+}
+
+func (n *Node) reportDisconnected(t *guardedTunnel, lost *exitView) {
+	for _, s := range lost.sessions {
+		if live(s) {
+			return
+		}
+	}
+	var target *exitView
+	for i := range t.exits {
+		other := &t.exits[i]
+		if other.peer == lost.peer {
+			continue
+		}
+		if other.priority <= lost.priority {
+			return
+		}
+		if !other.ready {
+			continue
+		}
+		if target == nil || other.priority < target.priority || other.priority == target.priority && other.rtt < target.rtt {
+			target = other
+		}
+	}
+	if target != nil {
+		n.events.publish(EventFailover, map[string]any{"tunnel": string(t.id), "peer": string(lost.peer), "to": string(target.peer), "reason": "unreachable"})
 	}
 }
 

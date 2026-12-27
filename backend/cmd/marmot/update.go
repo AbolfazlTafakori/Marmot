@@ -19,11 +19,17 @@ import (
 // Set at build time with -ldflags "-X main.releaseKey=ed25519:... -X main.releaseURL=...".
 var (
 	releaseKey string
-	releaseURL = "https://github.com/marmot-tunnel/marmot/releases/latest/download"
+	releaseURL = "https://github.com/AbolfazlTafakori/Marmot/releases/latest/download"
 )
 
 // cmdUpdate installs a newer signed release over the running binary.
 func cmdUpdate(args []string, out io.Writer) error {
+	return runUpdate(args, out, "", restart)
+}
+
+type restartCheck func(context.Context, string, string, string, io.Writer) error
+
+func runUpdate(args []string, out io.Writer, pin string, checkHealth restartCheck) error {
 	fs := flag.NewFlagSet("update", flag.ContinueOnError)
 	from := fs.String("from", releaseURL, "https URL or directory of the release")
 	keyText := fs.String("key", releaseKey, "public key that must have signed it")
@@ -45,11 +51,7 @@ func cmdUpdate(args []string, out io.Writer) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
 	if *rollback {
-		if err := update.Rollback(exe); err != nil {
-			return err
-		}
-		fmt.Fprintln(out, "the previous binary is back")
-		return restart(ctx, *service, exe, *path, out)
+		return rollbackChecked(ctx, *service, exe, *path, out, checkHealth)
 	}
 	if *keyText == "" {
 		return errors.New("this build has no release key; give the publisher's key with -key")
@@ -62,6 +64,9 @@ func cmdUpdate(args []string, out io.Writer) error {
 	r, err := src.Latest(ctx, key)
 	if err != nil {
 		return err
+	}
+	if pin != "" && (pin != r.Version || !update.Newer(r.Version, version)) {
+		return errReleaseChanged
 	}
 	if !update.Newer(r.Version, version) && !*force {
 		fmt.Fprintf(out, "%s is up to date (the release is %s)\n", version, r.Version)
@@ -83,11 +88,29 @@ func cmdUpdate(args []string, out io.Writer) error {
 		fmt.Fprintln(out, "restart marmot to use it")
 		return nil
 	}
-	if err := restart(ctx, *service, exe, *path, out); err != nil {
-		if rerr := update.Rollback(exe); rerr != nil {
-			return errors.Join(err, rerr)
+	return finalizeUpdate(ctx, *service, exe, *path, out, r.Version, checkHealth)
+}
+func rollbackChecked(ctx context.Context, service, exe, path string, out io.Writer, checkHealth restartCheck) error {
+	if err := update.Rollback(exe); err != nil {
+		return err
+	}
+	if service != "" {
+		if err := finalizeUpdate(ctx, service, exe, path, out, "previous version", checkHealth); err != nil {
+			return err
 		}
-		return errors.Join(fmt.Errorf("%s was not healthy and the old binary is back: %w", r.Version, err), restart(ctx, *service, exe, *path, out))
+	}
+	_, err := fmt.Fprintln(out, "the previous binary is back")
+	return err
+}
+func finalizeUpdate(ctx context.Context, service, exe, path string, out io.Writer, v string, checkHealth restartCheck) error {
+	if err := checkHealth(ctx, service, exe, path, out); err != nil {
+		if rerr := update.Rollback(exe); rerr != nil {
+			return errors.Join(errFailedRecovery, err, rerr)
+		}
+		if again := checkHealth(ctx, service, exe, path, out); again != nil {
+			return errors.Join(errFailedRecovery, err, again)
+		}
+		return errors.Join(errRestoredHealthy, fmt.Errorf("%s was not healthy and the old binary is back: %w", v, err))
 	}
 	return nil
 }

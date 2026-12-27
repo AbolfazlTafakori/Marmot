@@ -59,6 +59,9 @@ func compileRoutes(c *config.Config) (*routeTable, error) {
 		slices.Sort(peers)
 		for j := range tun.Services {
 			sv := &tun.Services[j]
+			if sv.Direction() == "exit" {
+				continue
+			}
 			k := serviceKey{core.NodeID(tun.ID), sv.ID}
 			if _, exists := byID[k]; exists || sv.Kind != "port" || len(sv.Protocols) == 0 {
 				return nil, errUnavailable

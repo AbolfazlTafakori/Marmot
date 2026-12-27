@@ -49,9 +49,11 @@ type Options struct {
 
 // Node is one running Marmot instance.
 type Node struct {
-	credit   quotaRegistry
-	identity *crypto.Identity
-	version  string
+	sharedHandler SharedHandler
+	trials        trialManager
+	credit        quotaRegistry
+	identity      *crypto.Identity
+	version       string
 	// exitDestinations: see Options; nil means the ADR-0010 rule.
 	exitDestinations func(netip.Addr) bool
 	log              *slog.Logger
@@ -326,6 +328,14 @@ func (n *Node) serveSession(s session.PeerSession) {
 				defer n.admission.RUnlock()
 				if h.Path {
 					n.servePath(ctx, s, st, h)
+					return
+				}
+				if h.Dest.Host == sharedHost {
+					n.serveShared(s, st)
+					return
+				}
+				if isTrial(h) {
+					n.serveTrial(ctx, s, st)
 					return
 				}
 				if isSpeedTest(h) {

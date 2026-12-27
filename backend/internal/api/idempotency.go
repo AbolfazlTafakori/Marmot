@@ -138,7 +138,14 @@ func (s *idempotencyStore) complete(key string, op *inflightOp, rec idempotencyR
 //   - Replays cached responses (surviving restart when persisted) and returns
 //     409 Conflict when the same key is reused with a different payload.
 func (s *Server) withIdempotency(w http.ResponseWriter, r *http.Request, a *authCtx, next func(http.ResponseWriter, *http.Request, *authCtx)) {
+	s.idemp.serve(w, r, a, s.now(), next)
+}
+
+func (s *idempotencyStore) serve(w http.ResponseWriter, r *http.Request, a *authCtx, now time.Time, next func(http.ResponseWriter, *http.Request, *authCtx)) {
 	rawKey := strings.TrimSpace(r.Header.Get(idempotencyHeader))
+	if rawKey == "" {
+		rawKey = strings.TrimSpace(r.Header.Get("Idempotency-Key"))
+	}
 	if rawKey == "" {
 		next(w, r, a)
 		return
@@ -161,9 +168,7 @@ func (s *Server) withIdempotency(w http.ResponseWriter, r *http.Request, a *auth
 		adminID = a.admin.ID
 	}
 	scopeKey := fmt.Sprintf("%s|%s|%s|%s", adminID, r.Method, r.URL.Path, rawKey)
-	now := s.now()
-
-	rec, replayed, conflict, op := s.idemp.acquire(scopeKey, bodyHash, now)
+	rec, replayed, conflict, op := s.acquire(scopeKey, bodyHash, now)
 	if conflict {
 		writeError(w, http.StatusConflict, "idempotency_conflict", "idempotency key already used with a different request payload")
 		return
@@ -180,7 +185,7 @@ func (s *Server) withIdempotency(w http.ResponseWriter, r *http.Request, a *auth
 	next(rr, r, a)
 	respBody := append([]byte(nil), rr.Body.Bytes()...)
 	save := rr.Code >= 200 && rr.Code < 300
-	s.idemp.complete(scopeKey, op, idempotencyRecord{
+	s.complete(scopeKey, op, idempotencyRecord{
 		BodyHash: bodyHash,
 		Status:   rr.Code,
 		Body:     respBody,

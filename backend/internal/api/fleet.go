@@ -27,16 +27,17 @@ type fleetIdentity struct {
 }
 
 type fleetReport struct {
-	ID        string `json:"id"`
-	Challenge string `json:"challenge"`
-	At        int64  `json:"at"`
-	Version   string `json:"version"`
-	Running   bool   `json:"running"`
-	Sessions  int    `json:"sessions"`
-	Connected int    `json:"connected,omitempty"`
-	Streams   int    `json:"streams"`
-	Tunnels   int    `json:"tunnels"`
-	Ready     int    `json:"ready"`
+	Resources *consoleResources `json:"resources,omitempty"`
+	ID        string            `json:"id"`
+	Challenge string            `json:"challenge"`
+	At        int64             `json:"at"`
+	Version   string            `json:"version"`
+	Running   bool              `json:"running"`
+	Sessions  int               `json:"sessions"`
+	Connected int               `json:"connected,omitempty"`
+	Streams   int               `json:"streams"`
+	Tunnels   int               `json:"tunnels"`
+	Ready     int               `json:"ready"`
 }
 
 type signedReport struct {
@@ -200,6 +201,7 @@ func (s *Server) fleetChallenge(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	w.Header().Set("Marmot-Fleet-Metrics", "v1")
 	nonce := rand.Text()
 	s.fleet.mu.RLock()
 	if n := s.fleet.entries[r.PathValue("nodeId")]; n != nil {

@@ -27,7 +27,7 @@ func (s *Server) handleTunnelWizard(w http.ResponseWriter, r *http.Request, a *a
 	}
 	now := s.now()
 	var uri string
-	_, warnings, err := s.mutateConfig(func(c *config.Config) error {
+	_, warnings, err := s.mutateConfigIfMatch(r.Header.Get("If-Match"), func(c *config.Config) error {
 		u, err := link.BuildTunnelAt(c, s.cfg.Node.PublicKey(), s.cfg.Node.Sign, spec, now)
 		if err != nil {
 			return &apiError{http.StatusBadRequest, "bad_request", err.Error()}

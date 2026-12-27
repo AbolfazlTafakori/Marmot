@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
 	"sort"
 	"strconv"
@@ -8,6 +9,7 @@ import (
 	"marmot/internal/config"
 	"marmot/internal/core"
 	"marmot/internal/steering"
+	"marmot/internal/store"
 )
 
 func (s *Server) handleConfigGet(w http.ResponseWriter, r *http.Request, a *authCtx) {
@@ -16,7 +18,15 @@ func (s *Server) handleConfigGet(w http.ResponseWriter, r *http.Request, a *auth
 		s.internal(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, configDocument{TOML: string(data), Version: version})
+	redacted := a.admin.Role == store.RoleViewer
+	if redacted {
+		data = redactConfigSecrets(data)
+		if len(data) == 0 {
+			writeError(w, 500, "redaction_failed", "unable to produce a safe configuration view")
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, configDocument{TOML: string(privateView(data)), Version: version, Redacted: redacted})
 }
 
 // handleConfigPut replaces the file with the text as sent (comments kept),
@@ -26,24 +36,11 @@ func (s *Server) handleConfigPut(w http.ResponseWriter, r *http.Request, a *auth
 	if !decodeJSON(w, r, &doc) {
 		return
 	}
-	s.cfgMu.Lock()
-	defer s.cfgMu.Unlock()
-	_, version, err := s.readConfigFile()
-	if err != nil {
-		s.internal(w, err)
+	if doc.Redacted {
+		writeError(w, http.StatusBadRequest, "redacted", "a redacted view cannot be saved")
 		return
 	}
-	if doc.Version != version {
-		writeError(w, http.StatusConflict, "conflict", "the configuration changed since you loaded it; reload and try again")
-		return
-	}
-	loaded, warnings, err := s.applyConfig([]byte(doc.TOML))
-	if err != nil {
-		s.writeConfigError(w, err)
-		return
-	}
-	s.audit(r, a, "config.update", "marmot.toml")
-	writeJSON(w, http.StatusOK, configDocument{TOML: doc.TOML, Version: loaded.Version, Warnings: warnings})
+	s.rawChange(w, r, a, []byte(doc.TOML), doc.Version, false)
 }
 
 func (s *Server) handleConfigValidate(w http.ResponseWriter, r *http.Request, a *authCtx) {
@@ -51,7 +48,8 @@ func (s *Server) handleConfigValidate(w http.ResponseWriter, r *http.Request, a 
 	if !decodeJSON(w, r, &doc) {
 		return
 	}
-	loaded, err := config.Parse([]byte(doc.TOML))
+	old := s.cfg.Node.Config()
+	loaded, err := config.Parse(hydrateECH([]byte(doc.TOML), old))
 	if err != nil {
 		writeJSON(w, http.StatusOK, resultFrom(err))
 		return
@@ -60,12 +58,29 @@ func (s *Server) handleConfigValidate(w http.ResponseWriter, r *http.Request, a 
 	for _, is := range loaded.Warnings {
 		res.Issues = append(res.Issues, issueView{Severity: string(is.Severity), Path: is.Path, Message: is.Message})
 	}
-	writeJSON(w, http.StatusOK, res)
+	if a.admin.Role != store.RoleViewer {
+		hints := map[string]any{}
+		if err := checkAccess(r, a, old, loaded.Config, hints); err != nil {
+			s.writeConfigError(w, err)
+			return
+		}
+		if hints["hostnameMismatch"] == true {
+			res.Issues = append(res.Issues, issueView{Severity: "warning", Path: "api.tls_cert", Message: fmt.Sprintf("Current hostname differs. Certificate names %v. After restart use %v", hints["certificateNames"], hints["panelURL"])})
+		}
+	}
+	writeJSON(w, 200, struct {
+		validationResult
+		Path string `json:"accessPath,omitempty"`
+	}{res, accessHint(old.API, loaded.Config.API)})
 }
 
 func (s *Server) handleReload(w http.ResponseWriter, r *http.Request, a *authCtx) {
 	s.cfgMu.Lock()
 	defer s.cfgMu.Unlock()
+	if err := s.accessBlocked(); err != nil {
+		s.writeConfigError(w, err)
+		return
+	}
 	data, _, err := s.readConfigFile()
 	if err != nil {
 		s.internal(w, err)

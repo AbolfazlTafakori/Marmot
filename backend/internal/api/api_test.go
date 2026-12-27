@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
@@ -47,7 +48,7 @@ func freePort(t *testing.T) uint16       { t.Helper(); return testports.Availabl
 func freeTCPUDPPort(t *testing.T) uint16 { t.Helper(); return testports.Available(t) }
 
 func newFixture(t *testing.T) *fixture { return namedFixture(t, "iran-01") }
-func namedFixture(t *testing.T, nodeID string) *fixture {
+func namedFixture(t *testing.T, nodeID string, capture ...*syncBuf) *fixture {
 	t.Helper()
 	f := &fixture{t: t, dir: t.TempDir()}
 	web := filepath.Join(f.dir, "web")
@@ -89,7 +90,11 @@ web_root = %q
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.node, err = node.New(loaded.Config, id, node.Options{Version: "test"})
+	options := node.Options{Version: "test"}
+	if len(capture) > 0 {
+		options.Logger = slog.New(slog.NewJSONHandler(capture[0], nil))
+	}
+	f.node, err = node.New(loaded.Config, id, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,6 +164,15 @@ func (c *client) do(method, path string, body, out any) int {
 	}
 	req, _ := http.NewRequest(method, c.f.ts.URL+path, rd)
 	req.Header.Set("Content-Type", "application/json")
+	if method == "PUT" && path == "/api/v1/config" {
+		switch v := body.(type) {
+		case configDocument:
+			req.Header.Set("If-Match", v.Version)
+		case map[string]any:
+			rev, _ := v["version"].(string)
+			req.Header.Set("If-Match", rev)
+		}
+	}
 	if c.csrf != "" {
 		req.Header.Set(csrfHeader, c.csrf)
 	}
@@ -746,8 +760,16 @@ func TestAllowIPs(t *testing.T) {
 	var doc configDocument
 	c.do("GET", "/api/v1/config", nil, &doc)
 	locked := strings.Replace(doc.TOML, "[api]", "[api]\nallow_ips = [\"10.9.9.0/24\"]", 1)
-	if code := c.do("PUT", "/api/v1/config", configDocument{TOML: locked, Version: doc.Version}, nil); code != 200 {
+	if code := c.do("PUT", "/api/v1/config", configDocument{TOML: locked, Version: doc.Version}, nil); code != 422 {
 		t.Fatalf("put: %d", code)
+	}
+	// Panel self-lockout must fail. Exercise the original gate with an external file change.
+	denied, err := config.Parse([]byte(locked))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = f.node.Reload(denied.Config); err != nil {
+		t.Fatal(err)
 	}
 	var e errorView
 	if code := c.do("GET", "/api/v1/node/status", nil, &e); code != 403 || e.Code != "forbidden" {

@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"strings"
 
 	"marmot/internal/config"
 	"marmot/internal/core"
 	"marmot/internal/node"
+	"marmot/internal/store"
 )
 
 // sessionPath is the status type of one path, named here for brevity.
@@ -25,7 +27,8 @@ func peerViewOf(p config.Peer, health map[string]node.PeerStatus) peerView {
 		v.RateBps = int64(p.RateBps)
 	}
 	for _, e := range p.Endpoints {
-		ev := endpointView{Transport: e.Transport, Direction: e.Direction, Family: e.Family, Options: e.Options}
+		ev := endpointView{Transport: e.Transport, Direction: e.Direction, Family: e.Family, Options: maps.Clone(e.Options)}
+		delete(ev.Options, "ech_key")
 		if ev.Direction == "" {
 			ev.Direction = "outbound"
 		}
@@ -55,12 +58,20 @@ func (s *Server) healthByPeer() map[string]node.PeerStatus {
 	return m
 }
 
+func visiblePeer(a *authCtx, v peerView) peerView {
+	if a.admin.Role == store.RoleViewer {
+		for i := range v.Endpoints {
+			v.Endpoints[i].Options = stripSecretOpts(v.Endpoints[i].Options)
+		}
+	}
+	return v
+}
 func (s *Server) handlePeersList(w http.ResponseWriter, r *http.Request, a *authCtx) {
 	health := s.healthByPeer()
 	out := []peerView{}
 	peers := s.cfg.Node.Config().Peers
 	for i := range peers {
-		out = append(out, peerViewOf(peers[i], health))
+		out = append(out, visiblePeer(a, peerViewOf(peers[i], health)))
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -70,7 +81,7 @@ func (s *Server) handlePeerGet(w http.ResponseWriter, r *http.Request, a *authCt
 	peers := s.cfg.Node.Config().Peers
 	for i := range peers {
 		if peers[i].ID == id {
-			writeJSON(w, http.StatusOK, peerViewOf(peers[i], s.healthByPeer()))
+			writeJSON(w, http.StatusOK, visiblePeer(a, peerViewOf(peers[i], s.healthByPeer())))
 			return
 		}
 	}
@@ -181,6 +192,23 @@ func (s *Server) writePeer(w http.ResponseWriter, status int, c *config.Config, 
 	writeError(w, http.StatusNotFound, "not_found", "no such peer")
 }
 
+func editPeer(c *config.Config, v peerView) error {
+	id := v.ID
+	peer, err := peerFromView(v)
+	if err != nil {
+		return err
+	}
+	for i := range c.Peers {
+		if c.Peers[i].ID == id {
+			if v.SourceIPs == nil {
+				peer.SourceIPs = c.Peers[i].SourceIPs
+			}
+			c.Peers[i] = peer
+			return nil
+		}
+	}
+	return &apiError{http.StatusNotFound, "not_found", "no such peer"}
+}
 func (s *Server) handlePeerUpdate(w http.ResponseWriter, r *http.Request, a *authCtx) {
 	id := r.PathValue("peerId")
 	var v peerView
@@ -194,27 +222,12 @@ func (s *Server) handlePeerUpdate(w http.ResponseWriter, r *http.Request, a *aut
 		writeError(w, http.StatusBadRequest, "bad_request", "the id in the body differs from the URL; delete and re-add to rename")
 		return
 	}
-	peer, err := peerFromView(v)
+	loaded, warnings, err := s.mutateConfigIfMatch(r.Header.Get("If-Match"), func(c *config.Config) error { return editPeer(c, v) })
 	if err != nil {
 		s.writeConfigError(w, err)
 		return
 	}
-	loaded, warnings, err := s.mutateConfig(func(c *config.Config) error {
-		for i := range c.Peers {
-			if c.Peers[i].ID == id {
-				if v.SourceIPs == nil {
-					peer.SourceIPs = c.Peers[i].SourceIPs
-				}
-				c.Peers[i] = peer
-				return nil
-			}
-		}
-		return &apiError{http.StatusNotFound, "not_found", "no such peer"}
-	})
-	if err != nil {
-		s.writeConfigError(w, err)
-		return
-	}
+	w.Header().Set("ETag", `"`+loaded.Version+`"`)
 	s.audit(r, a, "peer.update", id)
 	s.writePeer(w, http.StatusOK, loaded.Config, id, warnings)
 }

@@ -8,7 +8,7 @@ WEB_DIR="/usr/share/marmot/web"
 SERVICE_FILE="/etc/systemd/system/marmot.service"
 CFG_FILE="${ETC_DIR}/marmot.toml"
 KEY_FILE="${ETC_DIR}/identity.key"
-MARMOT_REPO="${MARMOT_REPO:-marmot-tunnel/marmot}"
+MARMOT_REPO="${MARMOT_REPO:-AbolfazlTafakori/Marmot}"
 
 detect_arch() {
   case "$(uname -m)" in
@@ -37,17 +37,72 @@ User=marmot
 ExecStart=/usr/local/bin/marmot run -config /etc/marmot/marmot.toml
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
+Environment=MARMOT_RESTART_SUPERVISED=on-failure
+Environment=MARMOT_UPDATE_HELPER=1
+Environment=MARMOT_BUNDLED_PANEL=1
 RestartSec=2s
 AmbientCapabilities=CAP_NET_BIND_SERVICE CAP_NET_ADMIN CAP_NET_RAW
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=/etc/marmot /var/lib/marmot
+ReadWritePaths=/etc/marmot /var/lib/marmot /var/lib/marmot-update/incoming
 LimitNOFILE=1048576
 
 [Install]
 WantedBy=multi-user.target
 EOF
+  install -d -o root -g root -m 0755 /var/lib/marmot-update
+  install -d -o root -g marmot -m 0730 /var/lib/marmot-update/incoming
+  if [[ ! -e /var/lib/marmot-update/result ]]; then
+    printf '%s\n' '{"generation":1,"state":"idle"}' > /var/lib/marmot-update/result
+    chmod 0644 /var/lib/marmot-update/result
+  fi
+  cat >/etc/systemd/system/marmot-update.path <<'EOF'
+[Unit]
+Description=Watch for a local signed update request
+[Path]
+# Edge-triggered. An unclaimable entry must not re-trigger without a change.
+PathChanged=/var/lib/marmot-update/incoming
+Unit=marmot-update.service
+[Install]
+WantedBy=multi-user.target
+EOF
+  cat >/etc/systemd/system/marmot-update.service <<'EOF'
+[Unit]
+Description=Consume one signed Marmot update request
+StartLimitIntervalSec=10
+StartLimitBurst=6
+[Service]
+Type=oneshot
+User=root
+# Bound the activation rate even when a bad client keeps writing.
+ExecStartPre=/usr/bin/sleep 3
+ExecStart=/usr/local/bin/marmot panel-update
+TimeoutStartSec=17min
+Environment=PATH=/usr/bin:/bin
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/usr/local/bin /var/lib/marmot-update
+UMask=0077
+[Install]
+WantedBy=multi-user.target
+EOF
   systemctl daemon-reload
+  systemctl enable marmot-update.service marmot-update.path
+  systemctl reset-failed marmot-update.path marmot-update.service 2>/dev/null || true
+  systemctl restart marmot-update.path
+  if [[ -e /var/lib/marmot-update/incoming/request || -L /var/lib/marmot-update/incoming/request ]]; then
+    systemctl start --no-block marmot-update.service
+  fi
 }
 
 build_or_copy() {
@@ -123,30 +178,41 @@ cmd_update() {
     echo "usage: $0 update /path/to/new/marmot" >&2
     exit 1
   fi
+  # Check the candidate before replacing any installed file. Keep the
+  # existing identity, TOML and data directory on upgrades.
+  "${new_bin}" check -config "${CFG_FILE}"
   local bak_bin
   bak_bin="${BIN_PATH}.bak.$(date +%s)"
   cp -a "${BIN_PATH}" "${bak_bin}"
+  # Inherit the rollback trap inside install_service.
+  set -E
+  trap 'mv -f "${bak_bin}" "${BIN_PATH}"' ERR
   install -m 0755 "${new_bin}" "${BIN_PATH}"
   setcap cap_net_bind_service,cap_net_admin,cap_net_raw=+ep "${BIN_PATH}" 2>/dev/null || true
 
-  systemctl restart marmot
-  for _ in $(seq 1 15); do
-    if "${BIN_PATH}" health -config "${CFG_FILE}" >/dev/null 2>&1; then
-      echo "Update healthy; removing backup ${bak_bin}"
-      rm -f "${bak_bin}"
-      exit 0
-    fi
-    sleep 1
-  done
+  # Older installations have neither the watcher nor the helper units.
+  install_service
+  trap - ERR
+  set +E
+  if systemctl restart marmot; then
+    for _ in $(seq 1 15); do
+      if "${BIN_PATH}" health -config "${CFG_FILE}" >/dev/null 2>&1; then
+        echo "Update healthy; removing backup ${bak_bin}"
+        rm -f "${bak_bin}"
+        exit 0
+      fi
+      sleep 1
+    done
+  fi
 
   echo "ERROR: new binary failed health check; rolling back to ${bak_bin}" >&2
-  cp -a "${bak_bin}" "${BIN_PATH}"
+  mv -f "${bak_bin}" "${BIN_PATH}"
   systemctl restart marmot
   exit 1
 }
 
 case "${1:-install}" in
-  install) shift; cmd_install "${1:-}" ;;
+  install) if (( $# )); then shift; fi; cmd_install "${1:-}" ;;
   update)  shift; cmd_update "${1:-}" ;;
   *) echo "usage: $0 [install [binary] | update <binary>]" >&2; exit 1 ;;
 esac

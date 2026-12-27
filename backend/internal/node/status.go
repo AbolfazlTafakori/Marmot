@@ -48,6 +48,7 @@ type PeerStatus struct {
 	Sessions      []SessionStatus
 	BytesSent     uint64
 	BytesRecv     uint64
+	QuotaUsed     uint64
 	QuotaBytes    uint64
 	RateBps       int64
 	QuotaExceeded bool
@@ -143,6 +144,7 @@ func (n *Node) LocalSnapshot() Status {
 		}
 		if pol := n.policies[id]; pol != nil {
 			ps.QuotaExceeded = pol.quota.Exceeded()
+			ps.QuotaUsed = pol.quota.Used()
 		}
 		ps.State = peerState(ps.Sessions)
 		st.Peers = append(st.Peers, ps)
@@ -222,4 +224,16 @@ func sessionStatus(s session.PeerSession, outbound bool, scores map[string]map[u
 		FECParity: cs.FECParity,
 		Paths:     paths,
 	}
+}
+
+// PrimaryReady reports whether the primary member is ready to carry traffic.
+func (n *Node) PrimaryReady(t TunnelStatus, now time.Time) bool {
+	var best *TunnelMemberStatus
+	for i := range t.Members {
+		m := &t.Members[i]
+		if m.Role == "exit" && m.Enabled && (best == nil || m.Priority < best.Priority) {
+			best = m
+		}
+	}
+	return best != nil && best.Ready && !n.demoted(core.NodeID(t.ID), core.NodeID(best.PeerID), now)
 }

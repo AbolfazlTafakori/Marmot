@@ -14,6 +14,7 @@ type handlerFunc func(w http.ResponseWriter, r *http.Request, a *authCtx)
 // managing administrators needs owner.
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
+	s.consoleRoutes(mux)
 	public := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, h) }
 	authed := func(pattern string, min store.Role, h handlerFunc) {
 		mux.Handle(pattern, s.authenticate(min, false, h))
@@ -67,6 +68,9 @@ func (s *Server) routes() http.Handler {
 	authed("GET "+v1+"/entry-failover", store.RoleOperator, s.handleEntryFailoverGet)
 	authed("PUT "+v1+"/entry-failover", store.RoleOwner, s.handleEntryFailoverPut)
 
+	authed("GET "+v1+"/config/sections/{section}", store.RoleViewer, s.localSection)
+	authed("POST "+v1+"/config/sections/{section}", store.RoleOperator, s.localSection)
+	authed("PUT "+v1+"/config/sections/{section}", store.RoleOperator, s.localSection)
 	authed("GET "+v1+"/config", store.RoleViewer, s.handleConfigGet)
 	authed("PUT "+v1+"/config", store.RoleOperator, s.handleConfigPut)
 	authed("POST "+v1+"/config/validate", store.RoleViewer, s.handleConfigValidate)
@@ -89,9 +93,15 @@ func (s *Server) routes() http.Handler {
 	authed("PUT "+v1+"/tunnels/{tunnelId}", store.RoleOperator, s.handleTunnelUpdate)
 	authed("DELETE "+v1+"/tunnels/{tunnelId}", store.RoleOperator, s.handleTunnelDelete)
 
-	authed("POST "+v1+"/tunnels/wizard", store.RoleOperator, s.handleTunnelWizard)
+	authed("GET "+v1+"/tunnels/capabilities", store.RoleOperator, s.handleCapabilities)
+	authed("POST "+v1+"/tunnels/preview", store.RoleOperator, s.handlePreview)
+	// Pairing replies contain shared secrets. Never put them in the persistent cache.
+	pairingRetries := newIdempotencyStore("")
+	authed("POST "+v1+"/tunnels/wizard", store.RoleOperator, func(w http.ResponseWriter, r *http.Request, a *authCtx) {
+		pairingRetries.serve(w, r, a, s.now(), s.handleTunnelWizard)
+	})
 	authed("POST "+v1+"/tunnels/join", store.RoleOperator, s.handleTunnelJoin)
-	authed("GET "+v1+"/tunnels/{peerId}/link", store.RoleViewer, s.handleTunnelLink)
+	authed("GET "+v1+"/tunnels/{peerId}/link", store.RoleOperator, s.handleTunnelLink)
 
 	authed("GET "+v1+"/steering", store.RoleViewer, s.handleSteeringGet)
 	authed("PUT "+v1+"/steering", store.RoleOperator, s.handleSteeringPut)
@@ -111,6 +121,28 @@ func (s *Server) routes() http.Handler {
 	authed("DELETE "+v1+"/admins/{adminId}", store.RoleOwner, s.handleAdminDelete)
 
 	authed("GET "+v1+"/audit", store.RoleOperator, s.handleAudit)
+	authed("GET "+v1+"/logs", store.RoleOperator, s.panelLogs)
+	authed("GET "+v1+"/logs/live", store.RoleOperator, s.panelLogs)
+	authed("GET "+v1+"/node/restart", store.RoleOwner, s.serviceRestart)
+	authed("POST "+v1+"/node/restart", store.RoleOwner, s.serviceRestart)
+	authed("GET "+v1+"/tunnels/{tunnelId}/restart", store.RoleViewer, s.restartTunnel)
+	authed("POST "+v1+"/tunnels/{tunnelId}/restart", store.RoleOperator, s.restartTunnel)
+	authed("PUT "+v1+"/tunnels/{tunnelId}/restart", store.RoleOperator, s.restartTunnel)
+	authed("GET "+v1+"/alerts/rules", store.RoleOperator, s.alertRules)
+	authed("PUT "+v1+"/alerts/rules", store.RoleOwner, s.alertRules)
+	authed("GET "+v1+"/peers/{peerId}/trials", store.RoleOperator, s.trialPermission)
+	authed("PUT "+v1+"/peers/{peerId}/trials", store.RoleOwner, s.trialPermission)
+	authed("POST "+v1+"/peers/{peerId}/trials", store.RoleOperator, s.trial)
+	authed("DELETE "+v1+"/peers/{peerId}/trials", store.RoleOperator, s.trial)
+	authed("GET "+v1+"/node/update", store.RoleOwner, s.updatePanel)
+	authed("POST "+v1+"/node/update", store.RoleOwner, s.updatePanel)
+	authed("GET "+v1+"/node/certificates", store.RoleOwner, s.certificatePanel)
+	authed("POST "+v1+"/node/certificates", store.RoleOwner, s.certificatePanel)
+	authed("GET "+v1+"/recovery", store.RoleViewer, s.recoveryPanel)
+	authed("POST "+v1+"/recovery", store.RoleOwner, s.recoveryPanel)
+	authed("GET "+v1+"/peers/{peerId}/shared", store.RoleOperator, s.sharedPanel)
+	authed("PUT "+v1+"/peers/{peerId}/shared", store.RoleOwner, s.sharedPanel)
+	authed("POST "+v1+"/peers/{peerId}/shared", store.RoleOperator, s.sharedPanel)
 	authed("GET "+v1+"/ws", store.RoleViewer, s.handleWS)
 
 	// Anything else under the API prefix is a 404 in JSON, not the panel.
@@ -119,5 +151,5 @@ func (s *Server) routes() http.Handler {
 	})
 	mux.Handle("/", s.staticHandler())
 
-	return s.allowIPs(s.basePathGate(s.securityHeaders(mux)))
+	return s.recoveryGate(s.allowIPs(s.basePathGate(s.securityHeaders(mux))))
 }

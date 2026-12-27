@@ -668,7 +668,7 @@ func (n *Node) activeSteeringRulesLocked(c *config.Config) []steering.Rule {
 		sort.Slice(members, func(i, j int) bool { return members[i] < members[j] })
 		for i := range tr.cfg.Services {
 			sv := &tr.cfg.Services[i]
-			if sv.Kind != "port" {
+			if sv.Kind != "port" || sv.Direction() == "exit" {
 				continue
 			}
 			out = append(out, PortRule(tr.id, members, sv, tr.serviceQuotas[sv.ID]))

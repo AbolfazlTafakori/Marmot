@@ -25,8 +25,9 @@ const logSubscriberBuffer = 64
 
 // LogHub fans log records at or above a level out to subscribers.
 type LogHub struct {
-	mu   sync.Mutex
-	subs map[chan LogRecord]struct{}
+	history history
+	mu      sync.Mutex
+	subs    map[chan LogRecord]struct{}
 }
 
 // Subscribe returns a channel of records and a function to stop.
@@ -64,6 +65,7 @@ func (h *LogHub) publish(r LogRecord) {
 // hub that receives every record at forwardMin or above.
 func NewLogger(w io.Writer, lv *slog.LevelVar, forwardMin slog.Level) (*slog.Logger, *LogHub) {
 	hub := &LogHub{}
+	hub.history.epoch = time.Now().UTC().Format(time.RFC3339Nano)
 	base := slog.NewJSONHandler(w, &slog.HandlerOptions{Level: lv})
 	return slog.New(&teeHandler{next: base, hub: hub, min: forwardMin}), hub
 }
@@ -83,16 +85,19 @@ func (t *teeHandler) Enabled(ctx context.Context, l slog.Level) bool {
 
 func (t *teeHandler) Handle(ctx context.Context, r slog.Record) error {
 	err := t.next.Handle(ctx, r)
-	if r.Level >= t.min {
+	{
 		rec := LogRecord{At: r.Time, Level: r.Level.String(), Message: r.Message, Attrs: map[string]any{}}
 		for _, a := range t.attrs {
 			rec.Attrs[a.Key] = a.Value.Resolve().Any()
 		}
 		r.Attrs(func(a slog.Attr) bool {
+			if len(rec.Attrs) >= 32 {
+				return false
+			}
 			rec.Attrs[t.prefix()+a.Key] = attrValue(a.Value)
 			return true
 		})
-		t.hub.publish(rec)
+		t.hub.record(rec, r.Level >= t.min)
 	}
 	return err
 }

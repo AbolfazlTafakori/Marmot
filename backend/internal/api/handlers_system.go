@@ -267,9 +267,6 @@ func (s *Server) handleConfigRollback(w http.ResponseWriter, r *http.Request, a 
 		return
 	}
 
-	s.cfgMu.Lock()
-	defer s.cfgMu.Unlock()
-
 	dir := s.historyDir()
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -292,15 +289,5 @@ func (s *Server) handleConfigRollback(w http.ResponseWriter, r *http.Request, a 
 		s.internal(w, err)
 		return
 	}
-	if cur, _, err := s.readConfigFile(); err == nil {
-		s.saveHistorySnapshot(cur)
-	}
-	hydrated := restoreSecretOpts(sanitizedRaw, s.cfg.Node.Config())
-	loaded, warnings, err := s.applyConfig(hydrated)
-	if err != nil {
-		s.writeConfigError(w, err)
-		return
-	}
-	s.audit(r, a, "config.rollback", req.Version)
-	writeJSON(w, http.StatusOK, configDocument{TOML: string(sanitizedRaw), Version: loaded.Version, Warnings: warnings})
+	s.rawChange(w, r, a, sanitizedRaw, req.Version, true)
 }

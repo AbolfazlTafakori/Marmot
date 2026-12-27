@@ -12,13 +12,24 @@ import (
 	"strings"
 )
 
+// A managed binary upgrade also upgrades the panel. Keep an explicitly
+// configured custom directory and never select an incomplete embed.
+func (s *Server) panelRoot(root string) string {
+	if root == "/usr/share/marmot/web" && os.Getenv("MARMOT_BUNDLED_PANEL") == "1" && s.cfg.WebFS != nil {
+		if _, err := fs.Stat(s.cfg.WebFS, "boot.js"); err == nil {
+			return ""
+		}
+	}
+	return root
+}
+
 // staticHandler serves the built panel from api.web_root when configured, or
 // from the embedded single-binary WebFS fallback. Paths that are not files get
 // index.html (with any active api.base_path injected into relative asset URLs
 // and window.__MARMOT_BASE__ via boot.js) so client-side routes survive reload.
 func (s *Server) staticHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		root := s.cfg.Node.Config().API.WebRoot
+		root := s.panelRoot(s.cfg.Node.Config().API.WebRoot)
 		if root == "" && s.cfg.WebFS == nil {
 			writeError(w, http.StatusNotFound, "not_found", "the panel is not installed (api.web_root is empty)")
 			return
@@ -44,6 +55,21 @@ func (s *Server) staticHandler() http.Handler {
 				}
 				if strings.HasPrefix(clean, "/assets/") {
 					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+				}
+				if scopedStylesheet(clean, base) {
+					directory, err := os.OpenRoot(root)
+					if err != nil {
+						http.NotFound(w, r)
+						return
+					}
+					defer func() { _ = directory.Close() }()
+					data, err := directory.ReadFile(filepath.FromSlash(strings.TrimPrefix(clean, "/")))
+					if err != nil {
+						http.NotFound(w, r)
+						return
+					}
+					http.ServeContent(w, r, path.Base(clean), st.ModTime(), bytes.NewReader(relativeAssets(data)))
+					return
 				}
 				http.ServeFile(w, r, file) //nolint:gosec // clean stays under root
 				return
@@ -107,6 +133,9 @@ func (s *Server) serveEmbedded(w http.ResponseWriter, r *http.Request, clean, ba
 			if ct := mime.TypeByExtension(path.Ext(rel)); ct != "" {
 				w.Header().Set("Content-Type", ct)
 			}
+			if scopedStylesheet(clean, base) {
+				data = relativeAssets(data)
+			}
 			http.ServeContent(w, r, path.Base(rel), st.ModTime(), bytes.NewReader(data))
 			return
 		}
@@ -122,6 +151,16 @@ func (s *Server) serveEmbedded(w http.ResponseWriter, r *http.Request, clean, ba
 	}
 	w.Header().Set("Cache-Control", "no-cache")
 	writeRewrittenIndex(w, r, raw, base)
+}
+
+// Vite places the stylesheet and fonts in the same directory. Resolve its
+// root-relative references next to that file when the panel has a prefix.
+func scopedStylesheet(clean, base string) bool {
+	return base != "" && path.Dir(clean) == "/assets" && path.Ext(clean) == ".css"
+}
+
+func relativeAssets(data []byte) []byte {
+	return bytes.ReplaceAll(data, []byte("url(/assets/"), []byte("url(./"))
 }
 
 func writeRewrittenIndex(w http.ResponseWriter, r *http.Request, raw []byte, base string) {

@@ -313,3 +313,19 @@ func classifyNoiseErr(res Result, err error) Result {
 	}
 	return res
 }
+
+// TrialStats describes observed carrier performance.
+func TrialStats(ctx context.Context, s session.PeerSession, handshake time.Duration) Result {
+	r := Result{NoiseMS: ms(handshake)}
+	measureSession(ctx, s, 800*time.Millisecond, &r)
+	return r
+}
+
+// TrialError identifies a carrier trial failure.
+func TrialError(name string, err error, handshake bool) string {
+	r := Result{Transport: name}
+	if handshake {
+		return classifyNoiseErr(r, err).Status
+	}
+	return classifyDialErr(r, err).Status
+}

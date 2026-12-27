@@ -7,6 +7,7 @@ import (
 	"syscall"
 )
 
+// TuneFanIn leaves the UDP socket unchanged on non-Linux platforms.
 func TuneFanIn(_ *net.UDPConn) {}
 
 // TuneReceive increases the burst budget for a UDP receive queue.

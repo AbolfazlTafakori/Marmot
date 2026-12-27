@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -87,6 +88,29 @@ type TunnelService struct {
 	Quota          ByteSize `toml:"quota,omitempty"`
 	RateBps        ByteSize `toml:"rate_bps,omitempty"`
 	AllowedTargets []string `toml:"allowed_targets,omitempty"`
+}
+
+// RelayTarget encodes a one-way loopback destination in the existing port policy.
+func RelayTarget(direction string, port uint16) string {
+	scheme := "peer"
+	if direction == "exit" {
+		scheme = "local"
+	}
+	return fmt.Sprintf("%s://127.0.0.1:%d", scheme, port)
+}
+
+// Direction is empty for a traditional bidirectional service.
+func (sv *TunnelService) Direction() string {
+	if sv.Kind != "port" || len(sv.AllowedTargets) != 1 {
+		return ""
+	}
+	switch sv.AllowedTargets[0] {
+	case RelayTarget("entry", sv.TargetPort):
+		return "entry"
+	case RelayTarget("exit", sv.TargetPort):
+		return "exit"
+	}
+	return ""
 }
 
 func (c *Config) applyTunnelDefaults() {
@@ -391,7 +415,35 @@ func (c *Config) validateTunnels(is *issues, legacyUser map[uint16]bool) {
 			if sv.Port == 0 {
 				is.errf(sp+".port", "port 0 is not allowed")
 			}
-			if protected[sv.Port] {
+			direction := sv.Direction()
+			if sv.Kind == "port" {
+				for _, target := range sv.AllowedTargets {
+					if (strings.HasPrefix(target, "peer://") || strings.HasPrefix(target, "local://")) && direction == "" {
+						is.errf(sp+".allowed_targets", "invalid relay destination")
+					}
+				}
+			}
+			if direction != "" {
+				if t.Mode != "relay" {
+					is.errf(sp+".kind", "one-way services require relay mode")
+				}
+				for _, m := range t.Members {
+					if m.Role == direction || m.Role == "relay" {
+						is.errf(sp+".kind", "member role must be opposite the local service")
+					}
+				}
+			}
+			if direction == "exit" {
+				if sv.Bind != "127.0.0.1" || protected[sv.TargetPort] || c.PanelIntegration.TargetHost != "127.0.0.1" && c.PanelIntegration.TargetHost != "" {
+					is.errf(sp+".target_port", "local relay requires an unprotected loopback target")
+				}
+				for key := range c.PanelIntegration.Targets {
+					if n, e := strconv.ParseUint(key, 10, 16); e == nil && n == uint64(sv.TargetPort) {
+						is.errf(sp+".target_port", "redirected relay destination")
+					}
+				}
+			}
+			if direction != "exit" && protected[sv.Port] {
 				is.errf(sp+".port", "port %d is protected (SSH or management) and can never be bound by a tunnel", sv.Port)
 			}
 			if sv.Kind == "port" && sv.TargetPort == 0 {
@@ -419,7 +471,7 @@ func (c *Config) validateTunnels(is *issues, legacyUser map[uint16]bool) {
 				is.errf(sp+".rate_bps", "must be non-negative")
 			}
 
-			if !t.IsEnabled() || sv.Port == 0 {
+			if !t.IsEnabled() || sv.Port == 0 || direction == "exit" {
 				continue
 			}
 			for _, pr := range sv.Protocols {

@@ -55,7 +55,7 @@ func (s *Server) readConfigFile() ([]byte, string, error) {
 // return 409 reload_failed rather than silently downgrading to 200 warnings.
 // Security revocations (removed or re-keyed peers, removed or disabled
 // tunnels) are never undone by a rollback.
-func (s *Server) applyConfig(data []byte) (*config.Loaded, []string, error) {
+func (s *Server) applyFile(data []byte) (*config.Loaded, []string, error) {
 	loaded, err := config.Parse(data)
 	if err != nil {
 		return nil, nil, &invalidConfig{resultFrom(err)}
@@ -188,6 +188,25 @@ func buildSafeRollbackConfig(prev, next *config.Config) (*config.Config, bool) {
 // startup. If configPath is valid, any stale .pending journal is cleaned up.
 // If configPath is missing or corrupted, it is atomically restored from .lkg.
 func RecoverConfigFile(configPath string) (bool, error) {
+	restored, err := recoverPrimary(configPath)
+	if err != nil {
+		return false, err
+	}
+	changed, err := recoverShared(configPath)
+	if err != nil {
+		isolate(configPath+".shared", "shared")
+	}
+	access, err := recoverAccess(configPath)
+	if err != nil {
+		isolate(configPath+".access-revert", "access")
+	}
+	if loaded, loadErr := config.LoadFile(configPath); loadErr == nil {
+		inspectFiles(configPath, loaded.Config.API.DataDir)
+	}
+	return restored || changed || access, nil
+}
+
+func recoverPrimary(configPath string) (bool, error) {
 	pendingPath := configPath + ".pending"
 	lkgPath := configPath + ".lkg"
 
@@ -215,7 +234,7 @@ func RecoverConfigFile(configPath string) (bool, error) {
 // after a restart.
 func restartOnlyWarnings(old, next *config.Config) []string {
 	var w []string
-	if !reflect.DeepEqual(old.API, next.API) {
+	if old.API.Listen != next.API.Listen || old.API.TLSCert != next.API.TLSCert || old.API.TLSKey != next.API.TLSKey || old.API.DataDir != next.API.DataDir {
 		w = append(w, "api settings are saved and take effect after a restart")
 	}
 	if old.Telemetry.MetricsListen != next.Telemetry.MetricsListen {
@@ -235,9 +254,12 @@ func (s *Server) mutateConfig(fn func(*config.Config) error) (*config.Loaded, []
 
 // mutateConfigIfMatch atomically verifies ifMatch (when non-empty) against the
 // on-disk configuration version under cfgMu before applying fn and saving.
-func (s *Server) mutateConfigIfMatch(ifMatch string, fn func(*config.Config) error) (*config.Loaded, []string, error) {
+func (s *Server) mutateConfigIfMatch(ifMatch string, fn func(*config.Config) error, edits ...*fileEdit) (*config.Loaded, []string, error) {
 	s.cfgMu.Lock()
 	defer s.cfgMu.Unlock()
+	if err := s.accessBlocked(); err != nil {
+		return nil, nil, err
+	}
 	data, version, err := s.readConfigFile()
 	if err != nil {
 		return nil, nil, err
@@ -250,6 +272,26 @@ func (s *Server) mutateConfigIfMatch(ifMatch string, fn func(*config.Config) err
 	if err != nil {
 		return nil, nil, &apiError{http.StatusConflict, "conflict",
 			"marmot.toml on disk is invalid; fix it with PUT /config first: " + err.Error()}
+	}
+	if len(edits) > 0 {
+		edit := edits[0]
+		out, err := edit.patch(data, cur.Config)
+		if err != nil {
+			return nil, nil, err
+		}
+		next, err := config.Parse(out)
+		if err != nil {
+			return nil, nil, &invalidConfig{resultFrom(err)}
+		}
+		if edit.check != nil {
+			if err := edit.check(cur.Config, next.Config); err != nil {
+				return nil, nil, err
+			}
+		}
+		if edit.preview {
+			return next, restartOnlyWarnings(cur.Config, next.Config), nil
+		}
+		return s.applyConfig(out)
 	}
 	if err := fn(cur.Config); err != nil {
 		return nil, nil, err

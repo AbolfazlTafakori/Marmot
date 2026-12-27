@@ -27,6 +27,8 @@ import (
 	"marmot/internal/webui"
 )
 
+var errRestartRequested = errors.New("supervised panel restart")
+
 // cmdRun runs the node, the panel API and the metrics endpoint until
 // SIGINT or SIGTERM. SIGHUP re-reads the configuration file.
 func cmdRun(args []string) error {
@@ -37,7 +39,9 @@ func cmdRun(args []string) error {
 	if err := transport.Check(); err != nil {
 		return err
 	}
-	_, _ = api.RecoverConfigFile(path)
+	if _, recoveryErr := api.RecoverConfigFile(path); recoveryErr != nil {
+		slog.Warn("config recovery incomplete, checking primary configuration")
+	}
 	loaded, err := config.LoadFile(path)
 	if err != nil {
 		return err
@@ -46,6 +50,18 @@ func cmdRun(args []string) error {
 	level := new(slog.LevelVar)
 	setLevel(level, cfg.Telemetry.LogLevel)
 	log, logs := telemetry.NewLogger(os.Stderr, level, slog.LevelWarn)
+	track := func(c *config.Config) {
+		var ips []string
+		ips = append(ips, c.Local.IPv4Pool...)
+		ips = append(ips, c.Local.IPv6Pool...)
+		for peerIndex := range c.Peers {
+			peer := &c.Peers[peerIndex]
+			ips = append(ips, peer.IPv4Pool...)
+			ips = append(ips, peer.IPv6Pool...)
+		}
+		logs.SetNodeIPs(ips)
+	}
+	track(cfg)
 	for _, w := range loaded.Warnings {
 		log.Warn("config warning", "path", w.Path, "detail", w.Message)
 	}
@@ -102,7 +118,17 @@ func cmdRun(args []string) error {
 		}
 		defer func() { _ = closer.Close() }()
 	}
-	srv, err := api.New(api.Config{ExternalTraffic: aggregate != nil, Native: generation.Links{Group: links, Shared: os.Getenv("MARMOT_SHARED_KERNEL")}, FleetURL: os.Getenv("MARMOT_FLEET_URL"), Node: n, Store: st, ConfigPath: path, WebFS: webui.DistFS(), Logs: logs,
+	restart := make(chan struct{}, 1)
+	var request func()
+	if !worker && os.Getenv("MARMOT_RESTART_SUPERVISED") == "on-failure" {
+		request = func() {
+			select {
+			case restart <- struct{}{}:
+			default:
+			}
+		}
+	}
+	srv, err := api.New(api.Config{SignedUpdates: releaseKey != "" && !worker, UpdateCheck: releaseCheck, UpdateBackup: updateBackup, Restart: request, ExternalTraffic: aggregate != nil, Native: generation.Links{Group: links, Shared: os.Getenv("MARMOT_SHARED_KERNEL")}, FleetURL: os.Getenv("MARMOT_FLEET_URL"), Node: n, Store: st, ConfigPath: path, WebFS: webui.DistFS(), Logs: logs,
 		Logger: log.With("component", "api"), Version: version})
 	if err != nil {
 		_ = n.Stop()
@@ -150,13 +176,19 @@ loop:
 		select {
 		case <-ctx.Done():
 			break loop
+		case <-restart:
+			runErr = errRestartRequested
+			stop()
+			break loop
 		case runErr = <-errc:
 			stop()
 			break loop
 		case e := <-events:
+			srv.AlertMonitor.Switch(e)
 			// The panel can change the log level; follow it.
 			if e.Type == node.EventConfigApplied {
 				setLevel(level, n.Config().Telemetry.LogLevel)
+				track(n.Config())
 			}
 		case <-reload:
 			l, err := config.LoadFile(path)

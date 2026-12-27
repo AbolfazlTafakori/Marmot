@@ -24,19 +24,21 @@ type laneView struct {
 	Acked        *uint64 `json:"ackedBytes,omitempty"`
 }
 type tunnelMemberView struct {
-	SourceIPs []string   `json:"sourceIPs,omitempty"`
-	Paths     []laneView `json:"paths,omitempty"`
-	PeerID    string     `json:"peerId"`
-	Role      string     `json:"role"`
-	Weight    int        `json:"weight"`
-	Priority  int        `json:"priority"`
-	Enabled   bool       `json:"enabled"`
-	Ready     bool       `json:"ready"`
-	Lanes     int        `json:"lanes"`
-	BytesUsed uint64     `json:"bytesUsed"`
+	LanePolicy *config.LaneOverride `json:"lanePolicy,omitempty"`
+	SourceIPs  []string             `json:"sourceIPs,omitempty"`
+	Paths      []laneView           `json:"paths,omitempty"`
+	PeerID     string               `json:"peerId"`
+	Role       string               `json:"role"`
+	Weight     int                  `json:"weight"`
+	Priority   int                  `json:"priority"`
+	Enabled    bool                 `json:"enabled"`
+	Ready      bool                 `json:"ready"`
+	Lanes      int                  `json:"lanes"`
+	BytesUsed  uint64               `json:"bytesUsed"`
 }
 
 type tunnelServiceView struct {
+	Direction  string   `json:"direction,omitempty"`
 	ID         string   `json:"id"`
 	Kind       string   `json:"kind"`
 	Bind       string   `json:"bind,omitempty"`
@@ -82,14 +84,17 @@ type tunnelView struct {
 }
 
 type tunnelMemberReq struct {
-	SourceIPs []string `json:"sourceIPs,omitempty"`
-	PeerID    string   `json:"peerId"`
-	Role      string   `json:"role"`
-	Weight    int      `json:"weight"`
-	Priority  int      `json:"priority"`
+	LanePolicy   *config.LaneOverride `json:"lanePolicy,omitempty"`
+	InheritLanes bool                 `json:"inheritLanes,omitempty"`
+	SourceIPs    []string             `json:"sourceIPs,omitempty"`
+	PeerID       string               `json:"peerId"`
+	Role         string               `json:"role"`
+	Weight       int                  `json:"weight"`
+	Priority     int                  `json:"priority"`
 }
 
 type tunnelServiceReq struct {
+	Direction  string   `json:"direction,omitempty"`
 	ID         string   `json:"id"`
 	Kind       string   `json:"kind"`
 	Bind       string   `json:"bind"`
@@ -124,6 +129,7 @@ type tunnelCreateReq struct {
 // tunnelUpdateReq uses pointer fields so omitted fields (nil) are strictly
 // distinguished from explicit zero/false/empty values on partial updates (R01).
 type tunnelUpdateReq struct {
+	Enabled             *bool               `json:"enabled"`
 	Name                *string             `json:"name"`
 	Mode                *string             `json:"mode"`
 	Profile             *string             `json:"profile"`
@@ -151,7 +157,18 @@ type tunnelCloneReq struct {
 	NewPorts []uint16 `json:"newPorts"`
 }
 
-func toTunnelView(t *node.TunnelStatus) tunnelView {
+func (s *Server) toTunnelView(t *node.TunnelStatus) tunnelView {
+	overrides := map[string]*config.LaneOverride{}
+	tunRows := s.cfg.Node.Config().Tunnels
+	for tunIndex := range tunRows {
+		tun := &tunRows[tunIndex]
+		if tun.ID == t.ID {
+			for _, member := range tun.Members {
+				overrides[member.PeerID] = member.Lanes
+			}
+			break
+		}
+	}
 	members := make([]tunnelMemberView, 0, len(t.Members))
 	for _, m := range t.Members {
 		paths := make([]laneView, 0, len(m.Paths))
@@ -173,7 +190,7 @@ func toTunnelView(t *node.TunnelStatus) tunnelView {
 			}
 			paths = append(paths, v)
 		}
-		members = append(members, tunnelMemberView{SourceIPs: m.SourceIPs, Paths: paths,
+		members = append(members, tunnelMemberView{LanePolicy: overrides[m.PeerID], SourceIPs: m.SourceIPs, Paths: paths,
 			PeerID:    m.PeerID,
 			Role:      m.Role,
 			Weight:    m.Weight,
@@ -188,6 +205,7 @@ func toTunnelView(t *node.TunnelStatus) tunnelView {
 	for i := range t.Services {
 		sv := &t.Services[i]
 		services = append(services, tunnelServiceView{
+			Direction:  sv.Direction(),
 			ID:         sv.ID,
 			Kind:       sv.Kind,
 			Bind:       sv.Bind,
@@ -244,7 +262,7 @@ func (s *Server) handleTunnelsList(w http.ResponseWriter, _ *http.Request, _ *au
 	list := s.cfg.Node.Tunnels()
 	views := make([]tunnelView, 0, len(list))
 	for i := range list {
-		views = append(views, toTunnelView(&list[i]))
+		views = append(views, s.toTunnelView(&list[i]))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"tunnels": views, "version": version})
 }
@@ -259,54 +277,7 @@ func (s *Server) handleTunnelCreate(w http.ResponseWriter, r *http.Request, a *a
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	enabled := true
-	tun := config.Tunnel{
-		ID:      req.ID,
-		Name:    req.Name,
-		Enabled: &enabled,
-		Mode:    req.Mode,
-		Profile: req.Profile,
-		Policy: config.TunnelPolicy{
-			Routing:             req.Routing,
-			MinReadyLanes:       req.MinReadyLanes,
-			AdaptiveLanes:       req.AdaptiveLanes,
-			TargetActiveLanes:   req.TargetActiveLanes,
-			WarmStandbyLanes:    req.WarmStandbyLanes,
-			MaxTotalLanes:       req.MaxTotalLanes,
-			FailoverAfter:       seconds(req.FailoverAfterSec),
-			FailbackAfter:       seconds(req.FailbackAfterSec),
-			FailoverLoss:        req.FailoverLoss,
-			AllowAmbiguousRetry: req.AllowAmbiguousRetry,
-			Quota:               config.ByteSize(req.QuotaBytes),
-			QuotaReset:          req.QuotaReset,
-			RateBps:             config.ByteSize(req.RateBps),
-		},
-	}
-	for _, m := range req.Members {
-		tun.Members = append(tun.Members, config.TunnelMember{SourceIPs: m.SourceIPs,
-			PeerID:   m.PeerID,
-			Role:     m.Role,
-			Weight:   m.Weight,
-			Priority: m.Priority,
-		})
-	}
-	for _, sv := range req.Services {
-		tun.Services = append(tun.Services, config.TunnelService{
-			ID:         sv.ID,
-			Kind:       sv.Kind,
-			Bind:       sv.Bind,
-			Port:       sv.Port,
-			TargetPort: sv.TargetPort,
-			Protocols:  sv.Protocols,
-			Class:      sv.Class,
-		})
-	}
-
-	loaded, warnings, err := s.mutateConfig(func(c *config.Config) error {
-		c.SchemaVersion = 2
-		c.Tunnels = append(c.Tunnels, tun)
-		return nil
-	})
+	loaded, warnings, err := s.mutateConfigIfMatch(r.Header.Get("If-Match"), func(c *config.Config) error { return createCandidate(c, req) })
 	if err != nil {
 		s.writeConfigError(w, err)
 		return
@@ -316,7 +287,7 @@ func (s *Server) handleTunnelCreate(w http.ResponseWriter, r *http.Request, a *a
 	list := s.cfg.Node.Tunnels()
 	for i := range list {
 		if list[i].ID == req.ID {
-			created = toTunnelView(&list[i])
+			created = s.toTunnelView(&list[i])
 			break
 		}
 	}
@@ -328,6 +299,8 @@ func (s *Server) handleTunnelCreate(w http.ResponseWriter, r *http.Request, a *a
 }
 
 func (s *Server) handleTunnelStart(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	s.restarts.mu.Lock()
+	defer s.restarts.mu.Unlock()
 	id := r.PathValue("tunnelId")
 	if err := s.cfg.Node.StartTunnel(id); err != nil {
 		if errors.Is(err, node.ErrTunnelNotFound) {
@@ -341,7 +314,7 @@ func (s *Server) handleTunnelStart(w http.ResponseWriter, r *http.Request, a *au
 	list := s.cfg.Node.Tunnels()
 	for i := range list {
 		if list[i].ID == id {
-			writeJSON(w, http.StatusOK, toTunnelView(&list[i]))
+			writeJSON(w, http.StatusOK, s.toTunnelView(&list[i]))
 			return
 		}
 	}
@@ -349,6 +322,8 @@ func (s *Server) handleTunnelStart(w http.ResponseWriter, r *http.Request, a *au
 }
 
 func (s *Server) handleTunnelStop(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	s.restarts.mu.Lock()
+	defer s.restarts.mu.Unlock()
 	id := r.PathValue("tunnelId")
 	if err := s.cfg.Node.StopTunnel(id); err != nil {
 		if errors.Is(err, node.ErrTunnelNotFound) {
@@ -358,11 +333,17 @@ func (s *Server) handleTunnelStop(w http.ResponseWriter, r *http.Request, a *aut
 		s.internal(w, err)
 		return
 	}
+	if j, ok := s.restarts.jobs[id]; ok {
+		j.Retry = 0
+		j.RetryAt = time.Time{}
+		s.restarts.jobs[id] = j
+		_ = s.restarts.save()
+	}
 	s.audit(r, a, "tunnel.stop", id)
 	list := s.cfg.Node.Tunnels()
 	for i := range list {
 		if list[i].ID == id {
-			writeJSON(w, http.StatusOK, toTunnelView(&list[i]))
+			writeJSON(w, http.StatusOK, s.toTunnelView(&list[i]))
 			return
 		}
 	}
@@ -429,74 +410,11 @@ func (s *Server) handleTunnelUpdate(w http.ResponseWriter, r *http.Request, a *a
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	if err := validateTunnelUpdateReq(&req); err != nil {
-		writeError(w, http.StatusUnprocessableEntity, "invalid_config", err.Error())
+	if req.Enabled != nil && r.Header.Get("If-Match") == "" {
+		writeError(w, 428, "precondition_required", "If-Match is required for enabled")
 		return
 	}
-	loaded, warnings, err := s.mutateConfigIfMatch(r.Header.Get("If-Match"), func(c *config.Config) error {
-		idx := -1
-		for i := range c.Tunnels {
-			if c.Tunnels[i].ID == id {
-				idx = i
-				break
-			}
-		}
-		if idx < 0 {
-			return &apiError{http.StatusNotFound, "not_found", "tunnel not found"}
-		}
-		cur := c.Tunnels[idx]
-		if req.Name != nil {
-			cur.Name = *req.Name
-		}
-		if req.Mode != nil {
-			cur.Mode = *req.Mode
-		}
-		if req.Profile != nil {
-			cur.Profile = *req.Profile
-		}
-		if req.Routing != nil {
-			cur.Policy.Routing = *req.Routing
-		}
-		if req.MinReadyLanes != nil {
-			cur.Policy.MinReadyLanes = *req.MinReadyLanes
-		}
-		if req.AdaptiveLanes != nil {
-			cur.Policy.AdaptiveLanes = *req.AdaptiveLanes
-		}
-		if req.TargetActiveLanes != nil {
-			cur.Policy.TargetActiveLanes = *req.TargetActiveLanes
-		}
-		if req.WarmStandbyLanes != nil {
-			cur.Policy.WarmStandbyLanes = *req.WarmStandbyLanes
-		}
-		if req.MaxTotalLanes != nil {
-			cur.Policy.MaxTotalLanes = *req.MaxTotalLanes
-		}
-		if req.FailoverAfterSec != nil {
-			cur.Policy.FailoverAfter = seconds(*req.FailoverAfterSec)
-		}
-		if req.FailbackAfterSec != nil {
-			cur.Policy.FailbackAfter = seconds(*req.FailbackAfterSec)
-		}
-		if req.FailoverLoss != nil {
-			cur.Policy.FailoverLoss = *req.FailoverLoss
-		}
-		if req.AllowAmbiguousRetry != nil {
-			cur.Policy.AllowAmbiguousRetry = *req.AllowAmbiguousRetry
-		}
-		if req.QuotaReset != nil {
-			cur.Policy.QuotaReset = *req.QuotaReset
-		}
-		if req.QuotaBytes != nil {
-			cur.Policy.Quota = config.ByteSize(*req.QuotaBytes)
-		}
-		if req.RateBps != nil {
-			cur.Policy.RateBps = config.ByteSize(*req.RateBps)
-		}
-		mergeTunnelLists(&cur, &req)
-		c.Tunnels[idx] = cur
-		return nil
-	})
+	loaded, warnings, err := s.mutateConfigIfMatch(r.Header.Get("If-Match"), func(c *config.Config) error { return updateCandidate(c, id, req) })
 	if err != nil {
 		s.writeConfigError(w, err)
 		return
@@ -506,7 +424,7 @@ func (s *Server) handleTunnelUpdate(w http.ResponseWriter, r *http.Request, a *a
 	list := s.cfg.Node.Tunnels()
 	for i := range list {
 		if list[i].ID == id {
-			updated = toTunnelView(&list[i])
+			updated = s.toTunnelView(&list[i])
 			break
 		}
 	}
@@ -587,7 +505,7 @@ func (s *Server) handleTunnelClone(w http.ResponseWriter, r *http.Request, a *au
 	list := s.cfg.Node.Tunnels()
 	for i := range list {
 		if list[i].ID == req.NewID {
-			created = toTunnelView(&list[i])
+			created = s.toTunnelView(&list[i])
 			break
 		}
 	}
@@ -609,6 +527,11 @@ func mergeTunnelLists(cur *config.Tunnel, req *tunnelUpdateReq) {
 		cur.Members = make([]config.TunnelMember, 0, len(*req.Members))
 		for _, m := range *req.Members {
 			next := old[m.PeerID]
+			if m.InheritLanes {
+				next.Lanes = nil
+			} else if m.LanePolicy != nil {
+				next.Lanes = m.LanePolicy
+			}
 			if m.SourceIPs != nil {
 				next.SourceIPs = m.SourceIPs
 			}
@@ -625,9 +548,141 @@ func mergeTunnelLists(cur *config.Tunnel, req *tunnelUpdateReq) {
 		cur.Services = make([]config.TunnelService, 0, len(*req.Services))
 		for _, sv := range *req.Services {
 			next := old[sv.ID]
+			if sv.Direction != "" || next.Direction() != "" {
+				next.AllowedTargets = serviceTargets(sv)
+			}
 			next.ID, next.Kind, next.Bind, next.Port, next.TargetPort, next.Class = sv.ID, sv.Kind, sv.Bind, sv.Port, sv.TargetPort, sv.Class
 			next.Protocols = append([]string(nil), sv.Protocols...)
 			cur.Services = append(cur.Services, next)
 		}
 	}
+}
+
+func serviceTargets(sv tunnelServiceReq) []string {
+	if sv.Direction == "" {
+		return nil
+	}
+	if sv.Direction != "entry" && sv.Direction != "exit" || sv.Kind != "port" {
+		return []string{"local://invalid"}
+	}
+	return []string{config.RelayTarget(sv.Direction, sv.TargetPort)}
+}
+func createCandidate(c *config.Config, req tunnelCreateReq) error {
+	enabled := true
+	tun := config.Tunnel{
+		ID:      req.ID,
+		Name:    req.Name,
+		Enabled: &enabled,
+		Mode:    req.Mode,
+		Profile: req.Profile,
+		Policy: config.TunnelPolicy{
+			Routing:             req.Routing,
+			MinReadyLanes:       req.MinReadyLanes,
+			AdaptiveLanes:       req.AdaptiveLanes,
+			TargetActiveLanes:   req.TargetActiveLanes,
+			WarmStandbyLanes:    req.WarmStandbyLanes,
+			MaxTotalLanes:       req.MaxTotalLanes,
+			FailoverAfter:       seconds(req.FailoverAfterSec),
+			FailbackAfter:       seconds(req.FailbackAfterSec),
+			FailoverLoss:        req.FailoverLoss,
+			AllowAmbiguousRetry: req.AllowAmbiguousRetry,
+			Quota:               config.ByteSize(req.QuotaBytes),
+			QuotaReset:          req.QuotaReset,
+			RateBps:             config.ByteSize(req.RateBps),
+		},
+	}
+	for _, m := range req.Members {
+		tun.Members = append(tun.Members, config.TunnelMember{Lanes: m.LanePolicy, SourceIPs: m.SourceIPs,
+			PeerID:   m.PeerID,
+			Role:     m.Role,
+			Weight:   m.Weight,
+			Priority: m.Priority,
+		})
+	}
+	for _, sv := range req.Services {
+		tun.Services = append(tun.Services, config.TunnelService{
+			AllowedTargets: serviceTargets(sv),
+			ID:             sv.ID,
+			Kind:           sv.Kind,
+			Bind:           sv.Bind,
+			Port:           sv.Port,
+			TargetPort:     sv.TargetPort,
+			Protocols:      sv.Protocols,
+			Class:          sv.Class,
+		})
+	}
+
+	c.SchemaVersion = 2
+	c.Tunnels = append(c.Tunnels, tun)
+	return nil
+}
+func updateCandidate(c *config.Config, id string, req tunnelUpdateReq) error {
+	if err := validateTunnelUpdateReq(&req); err != nil {
+		return &apiError{http.StatusUnprocessableEntity, "invalid_config", err.Error()}
+	}
+	idx := -1
+	for i := range c.Tunnels {
+		if c.Tunnels[i].ID == id {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		return &apiError{http.StatusNotFound, "not_found", "tunnel not found"}
+	}
+	cur := c.Tunnels[idx]
+	if req.Enabled != nil {
+		cur.Enabled = req.Enabled
+	}
+	if req.Name != nil {
+		cur.Name = *req.Name
+	}
+	if req.Mode != nil {
+		cur.Mode = *req.Mode
+	}
+	if req.Profile != nil {
+		cur.Profile = *req.Profile
+	}
+	if req.Routing != nil {
+		cur.Policy.Routing = *req.Routing
+	}
+	if req.MinReadyLanes != nil {
+		cur.Policy.MinReadyLanes = *req.MinReadyLanes
+	}
+	if req.AdaptiveLanes != nil {
+		cur.Policy.AdaptiveLanes = *req.AdaptiveLanes
+	}
+	if req.TargetActiveLanes != nil {
+		cur.Policy.TargetActiveLanes = *req.TargetActiveLanes
+	}
+	if req.WarmStandbyLanes != nil {
+		cur.Policy.WarmStandbyLanes = *req.WarmStandbyLanes
+	}
+	if req.MaxTotalLanes != nil {
+		cur.Policy.MaxTotalLanes = *req.MaxTotalLanes
+	}
+	if req.FailoverAfterSec != nil {
+		cur.Policy.FailoverAfter = seconds(*req.FailoverAfterSec)
+	}
+	if req.FailbackAfterSec != nil {
+		cur.Policy.FailbackAfter = seconds(*req.FailbackAfterSec)
+	}
+	if req.FailoverLoss != nil {
+		cur.Policy.FailoverLoss = *req.FailoverLoss
+	}
+	if req.AllowAmbiguousRetry != nil {
+		cur.Policy.AllowAmbiguousRetry = *req.AllowAmbiguousRetry
+	}
+	if req.QuotaReset != nil {
+		cur.Policy.QuotaReset = *req.QuotaReset
+	}
+	if req.QuotaBytes != nil {
+		cur.Policy.Quota = config.ByteSize(*req.QuotaBytes)
+	}
+	if req.RateBps != nil {
+		cur.Policy.RateBps = config.ByteSize(*req.RateBps)
+	}
+	mergeTunnelLists(&cur, &req)
+	c.Tunnels[idx] = cur
+	return nil
 }

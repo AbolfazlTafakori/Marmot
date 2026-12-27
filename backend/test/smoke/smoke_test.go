@@ -458,6 +458,7 @@ data_dir = %q
 		}
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-CSRF-Token", loginResp.CSRF)
+		req.Header.Set("If-Match", ver)
 		r, err := apiClient.Do(req)
 		if err != nil {
 			t.Fatalf("put config: %v", err)

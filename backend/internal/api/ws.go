@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"marmot/internal/store"
 )
 
 // statusTickEvery is how often a status.tick event is pushed.
@@ -30,7 +32,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request, a *authCtx) {
 	events, stopEvents := s.cfg.Node.Subscribe()
 	defer stopEvents()
 	var logs <-chan logRecord
-	if s.cfg.Logs != nil {
+	if s.cfg.Logs != nil && a.admin.Role != store.RoleViewer {
 		ch, stop := s.cfg.Logs.Subscribe()
 		defer stop()
 		logs = ch

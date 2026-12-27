@@ -5,7 +5,8 @@ info:
   description: |
     Control-plane API for one Marmot node. Panel-agnostic: it manages tunnels,
     ports and peers only; it knows nothing about proxy users or proxy panels.
-    All endpoints except /auth/login and /healthz require a session cookie.
+    Console grant reads require direct TLS and a bearer token. Other console operations require a session cookie.
+    Fleet agents send signed resources only after Marmot-Fleet-Metrics v1 negotiation.
     State-changing requests also require the `X-CSRF-Token` header.
 servers:
   - url: /api/v1
@@ -24,6 +25,532 @@ security:
   - session: []
 
 paths:
+  /recovery:
+    get:
+      summary: Auxiliary files requiring review
+      responses:
+        '200': {description: Fixed warning identifiers, content: {application/json: {schema: {type: array, items: {type: string}}}}}
+    post:
+      summary: Owner acknowledges one warning after reviewing current settings
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [file], properties: {file: {type: string}}}}}
+      responses:
+        '200': {description: Remaining warnings, content: {application/json: {schema: {type: array, items: {type: string}}}}}
+        '409': {description: Review unavailable}
+  /peers/{peerId}/shared:
+    parameters:
+      - {name: peerId, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Check shared permission (operator)
+      responses:
+        '200': {description: Local and remote state, content: {application/json: {schema: {$ref: '#/components/schemas/SharedReport'}}}}
+        '403': {description: Insufficient role}
+        '404': {description: Unknown peer}
+        '409': {description: Not committed on both sides, content: {application/json: {schema: {$ref: '#/components/schemas/SharedReport'}}}}
+        '422': {description: Invalid operation}
+    put:
+      summary: Set local consent for this peer key (owner)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SharedGrant'}}}
+      responses:
+        '200': {description: Local and remote state, content: {application/json: {schema: {$ref: '#/components/schemas/SharedReport'}}}}
+        '403': {description: Insufficient role}
+        '404': {description: Unknown peer}
+        '409': {description: Not committed on both sides, content: {application/json: {schema: {$ref: '#/components/schemas/SharedReport'}}}}
+        '422': {description: Invalid operation}
+    post:
+      summary: Preview or confirm a two-node change (operator)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SharedStep'}}}
+      responses:
+        '200': {description: Local and remote state, content: {application/json: {schema: {$ref: '#/components/schemas/SharedReport'}}}}
+        '403': {description: Insufficient role}
+        '404': {description: Unknown peer}
+        '409': {description: Not committed on both sides, content: {application/json: {schema: {$ref: '#/components/schemas/SharedReport'}}}}
+        '422': {description: Invalid operation}
+  /peers/{peerId}/trials:
+    parameters:
+      - {name: peerId, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Operator reads peer permission and compiled carriers
+      responses:
+        '200': {description: Trial information, content: {application/json: {schema: {$ref: '#/components/schemas/TrialGrant'}}}}
+        '403': {description: Insufficient role}
+        '422': {description: Permission, range, version, resource or session error}
+    put:
+      summary: Owner sets incoming permission for a single peer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrialGrant'}
+      responses:
+        '200': {description: Trial information, content: {application/json: {schema: {$ref: '#/components/schemas/TrialGrant'}}}}
+        '403': {description: Insufficient role}
+        '422': {description: Permission, range, version, resource or session error}
+    post:
+      summary: Operator tests carriers on an authenticated session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CarrierTrial'}
+      responses:
+        '200': {description: Trial information, content: {application/json: {schema: {$ref: '#/components/schemas/TrialResults'}}}}
+        '403': {description: Insufficient role}
+        '422': {description: Permission, range, version, resource or session error}
+    delete:
+      summary: Operator stops the active trial
+      responses:
+        '204': {description: Stopped}
+        '403': {description: Insufficient role}
+        '422': {description: Permission, range, version, resource or session error}
+  /alerts/rules:
+    get:
+      summary: Read local alert rules and the latest measurements as operator or owner
+      responses:
+        '200': {description: Local settings, content: {application/json: {schema: {$ref: '#/components/schemas/AlertReadings'}}}}
+        '403': {description: Operator required}
+    put:
+      summary: Owner replaces opt-in local alert rules
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AlertRules'}
+      responses:
+        '200': {description: Updated settings, content: {application/json: {schema: {$ref: '#/components/schemas/AlertReadings'}}}}
+        '403': {description: Owner required}
+        '422': {description: Invalid settings}
+  /node/update:
+    get:
+      summary: Check signed release or prepare a local encrypted backup and request a supervised update (owner)
+      responses:
+        '200':
+          description: Local operation status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  current: {type: string}
+                  latest: {type: string}
+                  reason: {type: string}
+                  newer: {type: boolean}
+                  backup: {type: string}
+                  queued: {type: boolean}
+                  helperTimeout: {type: boolean}
+                  result: {type: object, properties: {generation: {type: integer}, state: {type: string}, from: {type: string}, target: {type: string}, previous: {type: string}}}
+        '403': {description: Insufficient role}
+        '409': {description: State changed or not available}
+        '422': {description: Invalid operation}
+        '502': {description: Upstream unavailable}
+    post:
+      summary: Check signed release or prepare a local encrypted backup and request a supervised update (owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                action: {type: string, enum: [check, backup, install, rollback]}
+                password: {type: string, format: password, writeOnly: true}
+                version: {type: string}
+                confirm: {type: boolean}
+      responses:
+        '200':
+          description: Local operation status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  current: {type: string}
+                  latest: {type: string}
+                  reason: {type: string}
+                  newer: {type: boolean}
+                  backup: {type: string}
+                  queued: {type: boolean}
+                  helperTimeout: {type: boolean}
+                  result: {type: object, properties: {generation: {type: integer}, state: {type: string}, from: {type: string}, target: {type: string}, previous: {type: string}}}
+        '403': {description: Insufficient role}
+        '409': {description: State changed or not available}
+        '422': {description: Invalid operation}
+        '502': {description: Upstream unavailable}
+  /node/certificates:
+    get:
+      summary: Manage certificates and renewal (owner)
+      responses:
+        '200':
+          description: Local operation status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  plans: {type: object, additionalProperties: {type: object, properties: {domain: {type: string}, method: {type: string}, zone: {type: string}, error: {type: string}, file: {type: string}, enabled: {type: boolean}, next: {type: string, format: date-time}, expires: {type: string, format: date-time}, attempts: {type: integer}, staged: {type: string}}}}
+        '403': {description: Insufficient role}
+        '409': {description: State changed or not available}
+        '422': {description: Invalid operation}
+        '502': {description: Upstream unavailable}
+    post:
+      summary: Manage certificates and renewal (owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                action: {type: string, enum: [stage, issue, disable]}
+                domain: {type: string}
+                method: {type: string, enum: [http-01, dns-01]}
+                zone: {type: string}
+                consent: {type: boolean}
+      responses:
+        '200':
+          description: Local operation status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  plans: {type: object, additionalProperties: {type: object, properties: {domain: {type: string}, method: {type: string}, zone: {type: string}, error: {type: string}, file: {type: string}, enabled: {type: boolean}, next: {type: string, format: date-time}, expires: {type: string, format: date-time}, attempts: {type: integer}, staged: {type: string}}}}
+        '403': {description: Insufficient role}
+        '409': {description: State changed or not available}
+        '422': {description: Invalid operation}
+        '502': {description: Upstream unavailable}
+  /node/restart:
+    get:
+      summary: Owner supervision status
+      responses:
+        '200': {description: Process identity and supervision, content: {application/json: {schema: {$ref: '#/components/schemas/RestartStatus'}}}}
+        '403': {description: Owner required}
+    post:
+      summary: Validate disk settings and restart only with explicit owner confirmation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {confirm: {type: boolean}}}
+      responses:
+        '200': {description: Preview or confirmed exit, content: {application/json: {schema: {$ref: '#/components/schemas/RestartStatus'}}}}
+        '403': {description: Owner required}
+        '409': {description: Pending access or missing supervisor}
+        '422': {description: Invalid server configuration}
+  /tunnels/{tunnelId}/restart:
+    parameters:
+      - {name: tunnelId, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Read schedule
+      responses:
+        '200': {description: Schedule and latest result, content: {application/json: {schema: {$ref: '#/components/schemas/RestartStatus'}}}}
+        '403': {description: Insufficient role}
+        '409': {description: Disabled tunnel or pending recovery}
+        '422': {description: Invalid schedule or confirmation missing}
+    put:
+      summary: Operator sets schedule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RestartRequest'}
+      responses:
+        '200': {description: Schedule and latest result, content: {application/json: {schema: {$ref: '#/components/schemas/RestartStatus'}}}}
+        '403': {description: Insufficient role}
+        '409': {description: Disabled tunnel or pending recovery}
+        '422': {description: Invalid schedule or confirmation missing}
+    post:
+      summary: Operator restarts an enabled tunnel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RestartRequest'}
+      responses:
+        '200': {description: Schedule and latest result, content: {application/json: {schema: {$ref: '#/components/schemas/RestartStatus'}}}}
+        '403': {description: Insufficient role}
+        '409': {description: Disabled tunnel or pending recovery}
+        '422': {description: Invalid schedule or confirmation missing}
+  /logs:
+    get:
+      operationId: readPanelLogs
+      summary: Current local history for operators and owners
+      parameters:
+        - {name: after, in: query, schema: {type: integer, minimum: 0}}
+        - {name: epoch, in: query, schema: {type: string}}
+      responses:
+        '200': {description: Local records, content: {application/json: {schema: {$ref: '#/components/schemas/LogBatch'}}}}
+        '403': {description: Operator required}
+        '503': {description: Log hub unavailable}
+  /logs/live:
+    get:
+      operationId: streamPanelLogs
+      summary: Same-origin WebSocket sending LogBatch frames for operators and owners
+      parameters:
+        - {name: after, in: query, schema: {type: integer, minimum: 0}}
+        - {name: epoch, in: query, schema: {type: string}}
+      responses:
+        '101': {description: WebSocket upgraded}
+        '403': {description: Operator required}
+        '503': {description: Log hub unavailable}
+  /config/sections/{section}:
+    parameters:
+      - name: section
+        in: path
+        required: true
+        schema: {type: string, enum: [listeners, session, fec, relay, local, panel_integration, socks5, telemetry, security]}
+    get:
+      operationId: localSection
+      tags: [config]
+      summary: Read this server's settings and current revision
+      responses:
+        '200':
+          description: Safe view
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LocalSection'}
+    post:
+      operationId: previewLocalSection
+      tags: [config]
+      summary: Validate without writing
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LocalEdit'}
+      responses:
+        '200':
+          description: Validated section with impact information
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LocalSection'}
+        '403': {description: Insufficient role}
+        '409': {description: Version or identity mismatch, pending transaction or failed reload}
+        '422': {description: Invalid field, transport or certificate pair}
+        '428': {description: Missing If-Match}
+    put:
+      operationId: saveLocalSection
+      tags: [config]
+      summary: Commit the validated edit
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LocalEdit'}
+      responses:
+        '200':
+          description: Validated section with impact information
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LocalSection'}
+        '403': {description: Insufficient role}
+        '409': {description: Version or identity mismatch, pending transaction or failed reload}
+        '422': {description: Invalid field, transport or certificate pair}
+        '428': {description: Missing If-Match}
+  /console/resources:
+    get:
+      summary: Host resources and traffic counters
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Resources'
+        default:
+          description: Error
+  /console/history:
+    get:
+      summary: Minute observations aggregated by range. Select up to one tunnel or fleet node.
+      parameters:
+        - name: range
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - 1h
+              - 24h
+              - 7d
+              - 30d
+        - name: tunnel
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: node
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/History'
+        default:
+          description: Error
+  /console/sessions:
+    get:
+      summary: List own active sessions
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Session'
+        default:
+          description: Error
+  /console/sessions/{id}:
+    delete:
+      summary: End another session of the current principal
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: X-CSRF-Token
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Success
+        default:
+          description: Error
+  /console/grants:
+    get:
+      summary: List grants as owner
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Grant'
+        default:
+          description: Error
+    post:
+      summary: Issue a read-only grant as owner.
+      parameters:
+        - name: X-CSRF-Token
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issued'
+        default:
+          description: Error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrantInput'
+  /console/grants/{id}/{action}:
+    post:
+      summary: Change grant as owner. Only rotation returns a replacement secret.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: action
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - enable
+              - disable
+              - rotate
+              - revoke
+        - name: X-CSRF-Token
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issued'
+        '204':
+          description: Enabled, disabled or revoked
+        default:
+          description: Error
+  /console/read/{scope}:
+    get:
+      summary: Read the matching original status, traffic or tunnels response over direct HTTPS
+      parameters:
+        - name: scope
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - status
+              - traffic
+              - tunnels
+        - name: range
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - 1h
+              - 24h
+              - 7d
+              - 30d
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+        default:
+          description: Error
+      security:
+        - bearer: []
   /auth/login:
     post:
       tags: [auth]
@@ -381,7 +908,7 @@ paths:
   /node/identity:
     get:
       tags: [node]
-      summary: Public key and a join token other nodes can import
+      summary: Public identity. Only operators and owners receive a signed join token.
       responses:
         '200':
           description: OK
@@ -498,7 +1025,7 @@ paths:
   /config:
     get:
       tags: [config]
-      summary: Full configuration as TOML text plus a version for optimistic locking
+      summary: Configuration and original revision. Viewer receives read-only redacted TOML. Operators and owners receive the source.
       responses:
         '200':
           description: OK
@@ -508,6 +1035,8 @@ paths:
     put:
       tags: [config]
       summary: Replace configuration (validate, write atomically, reload)
+      parameters:
+        - { name: If-Match, in: header, required: false, description: Defaults to the body version, schema: { type: string } }
       requestBody:
         required: true
         content:
@@ -521,6 +1050,7 @@ paths:
               schema: { $ref: '#/components/schemas/ConfigDocument' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/InvalidConfig' }
+        '428': {description: Missing revision}
   /config/validate:
     post:
       tags: [config]
@@ -552,6 +1082,9 @@ paths:
     post:
       tags: [config]
       summary: Restore and apply a saved configuration snapshot
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+        - { name: preview, in: query, schema: { type: boolean } }
       requestBody:
         required: true
         content:
@@ -607,6 +1140,10 @@ paths:
     post:
       tags: [tunnels]
       summary: Create a new independent tunnel
+      parameters:
+        - { name: If-Match, in: header, schema: { type: string } }
+        - { name: X-Idempotency-Key, in: header, schema: { type: string }, description: Stable retry key for the same body }
+        - { name: Idempotency-Key, in: header, schema: { type: string }, description: Alias when X-Idempotency-Key is absent }
       requestBody:
         required: true
         content:
@@ -705,6 +1242,8 @@ paths:
       tags: [tunnels]
       summary: Clone an existing tunnel under a new stable ID
       parameters:
+        - { name: X-Idempotency-Key, in: header, schema: { type: string }, description: Stable retry key for the same body }
+        - { name: Idempotency-Key, in: header, schema: { type: string }, description: Alias when X-Idempotency-Key is absent }
         - name: tunnelId
           in: path
           required: true
@@ -742,7 +1281,7 @@ paths:
   /tunnels/{tunnelId}:
     put:
       tags: [tunnels]
-      summary: Update an existing tunnel with optional If-Match concurrency check
+      summary: Patch a tunnel. If-Match is mandatory for durable enabled changes.
       parameters:
         - name: If-Match
           in: header
@@ -755,8 +1294,9 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/TunnelCreateRequest' }
+            schema: { $ref: '#/components/schemas/TunnelUpdateRequest' }
       responses:
+        '428': { description: If-Match required for enabled }
         '200':
           description: Updated
           content:
@@ -796,10 +1336,58 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /tunnels/capabilities:
+    get:
+      tags: [tunnels]
+      summary: Certificate-backed pairing carriers available to operators
+      responses:
+        '200':
+          description: Available listeners
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [listeners]
+                properties:
+                  listeners: { type: array, items: { type: string } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /tunnels/preview:
+    post:
+      tags: [tunnels]
+      summary: Validate one operator mutation on a private configuration copy
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Choose create or update with optional preceding peer edit, or wizard alone.
+              properties:
+                peer: { $ref: '#/components/schemas/Peer' }
+                create: { $ref: '#/components/schemas/TunnelCreateRequest' }
+                tunnelId: { type: string }
+                update: { $ref: '#/components/schemas/TunnelUpdateRequest' }
+                wizard: { $ref: '#/components/schemas/TunnelWizardRequest' }
+      responses:
+        '200':
+          description: Validation only. No configuration or runtime changes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidationResult' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { description: Revision required }
   /tunnels/wizard:
     post:
       tags: [peers]
       summary: Configure a new multi-layer tunnel and generate a marmot:// pairing link
+      description: Signed pairing responses can be replayed for up to 15 minutes within this process. They are never cached on disk.
+      parameters:
+        - { name: If-Match, in: header, schema: { type: string } }
+        - { name: X-Idempotency-Key, in: header, schema: { type: string }, description: Stable retry key for the same body }
+        - { name: Idempotency-Key, in: header, schema: { type: string }, description: Alias when X-Idempotency-Key is absent }
       requestBody:
         required: true
         content:
@@ -832,10 +1420,11 @@ paths:
   /tunnels/{peerId}/link:
     get:
       tags: [peers]
-      summary: Export a signed marmot:// setup link for an existing peer
+      summary: Export a signed marmot:// setup link for an existing peer (operator or owner, shared masks included, private ECH key excluded)
       parameters:
         - { $ref: '#/components/parameters/PeerId' }
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
           content:
@@ -872,6 +1461,7 @@ paths:
   /peers:
     get:
       tags: [peers]
+      description: Viewer responses omit mask, pad_max and ech_key.
       summary: List peers with live health
       responses:
         '200':
@@ -905,6 +1495,7 @@ paths:
       - $ref: '#/components/parameters/PeerId'
     get:
       tags: [peers]
+      description: Viewer responses omit mask, pad_max and ech_key.
       summary: One peer
       responses:
         '200':
@@ -916,6 +1507,8 @@ paths:
     put:
       tags: [peers]
       summary: Update a peer
+      parameters:
+        - { name: If-Match, in: header, schema: { type: string } }
       requestBody:
         required: true
         content:
@@ -924,6 +1517,8 @@ paths:
       responses:
         '200':
           description: OK
+          headers:
+            ETag: { description: Committed configuration revision in quotes, schema: { type: string } }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PeerView' }
@@ -1082,6 +1677,9 @@ paths:
 
 components:
   securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
     session:
       type: apiKey
       in: cookie
@@ -1121,6 +1719,341 @@ components:
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
 
   schemas:
+    SharedSpec:
+      type: object
+      additionalProperties: false
+      required: [op, id, port, target, protocol]
+      properties:
+        id: {type: string, pattern: '^[a-z][a-z0-9-]{0,47}$'}
+        op: {type: string, enum: [create, edit, delete]}
+        role: {type: string, enum: [entry, exit]}
+        bind: {type: string, enum: ["127.0.0.1", "0.0.0.0"]}
+        port: {type: integer, minimum: 1, maximum: 65535}
+        target: {type: integer, minimum: 1, maximum: 65535}
+        protocol: {type: string, enum: [tcp, udp, tcp+udp]}
+    SharedGrant:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: {type: boolean}
+        id: {type: string}
+        role: {type: string, enum: [entry, exit], default: exit}
+        public: {type: boolean, default: false}
+        privileged: {type: boolean, default: false}
+        low: {type: integer, minimum: 1, maximum: 65535}
+        high: {type: integer, minimum: 1, maximum: 65535}
+        target: {type: integer, minimum: 1, maximum: 65535}
+    SharedStep:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action: {type: string, enum: [preview, apply]}
+        token: {type: string, minLength: 32, maxLength: 32}
+        remotePort: {type: integer, minimum: 1024, maximum: 65535}
+        spec: {$ref: '#/components/schemas/SharedSpec'}
+    SharedResult:
+      type: object
+      properties:
+        code: {type: string}
+        before: {type: object}
+        after: {$ref: '#/components/schemas/SharedSpec'}
+    SharedReport:
+      type: object
+      properties:
+        local: {$ref: '#/components/schemas/SharedResult'}
+        remote: {$ref: '#/components/schemas/SharedResult'}
+        grant: {$ref: '#/components/schemas/SharedGrant'}
+        token: {type: string}
+    TrialGrant:
+      type: object
+      properties:
+        progress: {$ref: '#/components/schemas/TrialResults'}
+        low: {type: integer, minimum: 1024, maximum: 65535}
+        high: {type: integer, minimum: 1024, maximum: 65535}
+        enabled: {type: boolean}
+        carriers: {type: array, readOnly: true, items: {type: string}}
+    CarrierTrial:
+      type: object
+      required: [low, high, carriers, direction]
+      properties:
+        low: {type: integer, minimum: 1024, maximum: 65535}
+        high: {type: integer, minimum: 1024, maximum: 65535}
+        carriers: {type: array, minItems: 1, maxItems: 32, items: {type: string}}
+        direction: {type: string, enum: [forward, reverse, both]}
+    TrialResults:
+      type: object
+      properties:
+        total: {type: integer}
+        stage: {type: string}
+        tied: {type: boolean}
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              carrier: {type: string}
+              direction: {type: string}
+              status: {type: string, enum: [ok, unstable, failed, skipped, unsupported, unmeasured]}
+              reason: {type: string}
+              port: {type: integer}
+              rttMs: {type: number}
+              jitterMs: {type: number}
+              loss: {type: number}
+              score: {type: number}
+              bps: {type: number}
+    AlertReadings:
+      type: object
+      properties:
+        rules: {$ref: '#/components/schemas/AlertRules'}
+        values:
+          type: object
+          additionalProperties: {type: number, nullable: true}
+    Threshold:
+      type: object
+      properties:
+        enabled: {type: boolean}
+        percent: {type: integer, minimum: 0, maximum: 100}
+        seconds: {type: integer, minimum: 0, maximum: 86400}
+    AlertRules:
+      type: object
+      properties:
+        quota: {type: boolean}
+        certificates: {type: boolean}
+        failover: {type: boolean}
+        restart: {type: boolean}
+        cpu: {$ref: '#/components/schemas/Threshold'}
+        ram: {$ref: '#/components/schemas/Threshold'}
+        disk: {$ref: '#/components/schemas/Threshold'}
+        loss: {$ref: '#/components/schemas/Threshold'}
+    RestartRequest:
+      type: object
+      required: [confirm]
+      properties:
+        confirm: {type: boolean}
+        hours: {type: integer, minimum: 0, maximum: 87600}
+        daily: {type: string}
+        zone: {type: string}
+    RestartStatus:
+      type: object
+      properties:
+        insecure: {type: boolean}
+        supervised: {type: boolean}
+        started: {type: string, format: date-time}
+        confirmed: {type: boolean}
+        panelURL: {type: string}
+        enabled: {type: boolean}
+        otherHealthy: {type: boolean}
+        schedule:
+          type: object
+          properties:
+            hours: {type: integer}
+            daily: {type: string}
+            zone: {type: string}
+            next: {type: string, format: date-time}
+            last: {type: string, format: date-time}
+            result: {type: string}
+            retry: {type: integer}
+            retryAt: {type: string, format: date-time}
+    LogBatch:
+      type: object
+      required: [epoch, through, lost, records]
+      properties:
+        epoch: {type: string}
+        through: {type: integer}
+        lost: {type: integer}
+        records:
+          type: array
+          items:
+            type: object
+            required: [seq, at, level, message]
+            properties:
+              seq: {type: integer}
+              at: {type: string, format: date-time}
+              level: {type: string}
+              message: {type: string}
+              attrs: {type: object, additionalProperties: true}
+    LocalEdit:
+      type: object
+      properties:
+        operation: {type: string, enum: [create, update, delete, confirm]}
+        identity: {type: string, description: Previous transport and port or range}
+        transport: {type: string}
+        port: {type: integer, minimum: 1, maximum: 65535}
+        portRange: {type: string}
+        confirmProxy: {type: boolean}
+        confirmPublic: {type: boolean}
+        echName: {type: string, description: Generate ECH for this public name on the server}
+        values: {type: object, additionalProperties: true, description: Allowed section fields. Null restores an implicit default.}
+    LocalSection:
+      type: object
+      required: [version]
+      properties:
+        version: {type: string}
+        remoteIP: {type: string}
+        loopback: {type: boolean}
+        enrolled: {type: boolean}
+        missing: {type: array, items: {type: string}}
+        pendingUntil: {type: string, format: date-time}
+        explicit: {type: array, items: {type: string}}
+        hostnameMismatch: {type: boolean}
+        certificateNames: {type: array, items: {type: string}}
+        panelURL: {type: string}
+        accessPath: {type: string}
+        comments: {type: boolean}
+        values: {type: object, additionalProperties: true}
+        defaults: {type: object, additionalProperties: true}
+        warnings: {type: array, items: {type: string}}
+        affected: {type: array, items: {type: string}}
+        onlyRoute: {type: array, items: {type: string}}
+        listeners:
+          type: array
+          items:
+            type: object
+            properties:
+              identity: {type: string}
+              transport: {type: string}
+              port: {type: integer}
+              portRange: {type: string}
+              listening: {type: boolean}
+              options: {type: object, additionalProperties: true}
+              peers: {type: array, items: {type: string}}
+              onlyRoute: {type: array, items: {type: string}}
+    Grant:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        scope:
+          type: string
+          description: Unsupported legacy scopes can only be revoked.
+        created:
+          type: integer
+        expires:
+          type: integer
+        first:
+          type: integer
+        days:
+          type: integer
+        enabled:
+          type: boolean
+      required:
+        - id
+        - name
+        - scope
+        - created
+        - expires
+        - first
+        - days
+        - enabled
+    Issued:
+      type: object
+      properties:
+        id:
+          type: string
+        secret:
+          type: string
+      required:
+        - id
+        - secret
+    GrantInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        scope:
+          type: string
+          enum:
+            - status
+            - traffic
+            - tunnels
+        ttl:
+          type: integer
+          minimum: 1
+          maximum: 365
+        days:
+          type: integer
+          minimum: 0
+          maximum: 365
+      required:
+        - name
+        - scope
+        - ttl
+    Session:
+      type: object
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+        created:
+          type: integer
+        expires:
+          type: integer
+        current:
+          type: boolean
+      required:
+        - id
+        - source
+        - created
+        - expires
+        - current
+    Resources:
+      type: object
+      properties:
+        cpuPct:
+          type: number
+        memPct:
+          type: number
+        diskPct:
+          type: number
+        role:
+          type: string
+        bytesIn:
+          type: integer
+        bytesOut:
+          type: integer
+      required:
+        - cpuPct
+        - memPct
+        - role
+        - bytesIn
+        - bytesOut
+    History:
+      type: object
+      properties:
+        ready:
+          type: integer
+        samples:
+          type: integer
+        stepSec:
+          type: integer
+        points:
+          type: array
+          items:
+            type: object
+            properties:
+              t:
+                type: string
+                format: date-time
+              bytesIn:
+                type: integer
+              bytesOut:
+                type: integer
+            required:
+              - t
+              - bytesIn
+              - bytesOut
+      required:
+        - ready
+        - samples
+        - stepSec
+        - points
     GroupProfile:
       type: object
       required: [group, side, unit, value]
@@ -1438,7 +2371,7 @@ components:
         publicKey: { type: string, examples: ['ed25519:BASE64...'] }
         joinToken:
           type: string
-          description: Opaque, signed blob containing node id, public key and reachable endpoints
+          description: Empty for viewers. Otherwise signed node identity and reachable endpoints.
 
     JoinRequest:
       type: object
@@ -1451,6 +2384,8 @@ components:
       type: object
       required: [toml, version]
       properties:
+        accessPath: {type: string}
+        redacted: { type: boolean, readOnly: true, description: "Viewer projection only. Never save or restore this text." }
         toml: { type: string }
         version:
           type: string
@@ -1470,6 +2405,7 @@ components:
       type: object
       required: [valid, issues]
       properties:
+        accessPath: {type: string}
         valid: { type: boolean }
         issues:
           type: array
@@ -1675,6 +2611,7 @@ components:
         streams: { type: integer }
         tunnels: { type: integer }
         ready: { type: integer }
+        resources: { $ref: '#/components/schemas/Resources' }
     FleetNode:
       allOf:
         - $ref: '#/components/schemas/FleetIdentity'
@@ -1754,6 +2691,14 @@ components:
         at: { type: string, format: date-time }
         data: { type: object, additionalProperties: true }
 
+    MemberLanePolicy:
+      type: object
+      required: [active, warm, ready, adaptive]
+      properties:
+        active: {type: integer, minimum: 1, maximum: 64}
+        warm: {type: integer, minimum: 0, maximum: 63}
+        ready: {type: integer, minimum: 1, maximum: 64}
+        adaptive: {type: boolean}
     TunnelMemberView:
       type: object
       required: [peerId, role, weight, priority, enabled, ready, lanes, bytesUsed]
@@ -1763,6 +2708,7 @@ components:
         weight: { type: integer }
         priority: { type: integer }
         sourceIPs: { type: array, items: { type: string }, uniqueItems: true }
+        lanePolicy: { $ref: '#/components/schemas/MemberLanePolicy' }
         enabled: { type: boolean }
         ready: { type: boolean }
         lanes: { type: integer }
@@ -1796,6 +2742,7 @@ components:
       type: object
       required: [id, kind, port, protocols, class]
       properties:
+        direction: {type: string, enum: [entry, exit]}
         id: { type: string }
         kind: { type: string, enum: [port, socks5, http_connect, mixed, split_dns] }
         bind: { type: string }
@@ -1881,6 +2828,8 @@ components:
               weight: { type: integer, minimum: 0 }
               priority: { type: integer }
               sourceIPs: { type: array, items: { type: string }, uniqueItems: true }
+              lanePolicy: { $ref: '#/components/schemas/MemberLanePolicy' }
+              inheritLanes: {type: boolean}
         services:
           type: array
           minItems: 1
@@ -1890,6 +2839,59 @@ components:
             properties:
               id: { type: string }
               kind: { type: string, enum: [port, socks5, http_connect, mixed, split_dns], default: port }
+              direction: {type: string, enum: [entry, exit]}
+              bind: { type: string }
+              port: { type: integer, minimum: 1, maximum: 65535 }
+              targetPort: { type: integer, minimum: 1, maximum: 65535 }
+              protocols:
+                type: array
+                items: { type: string, enum: [tcp, udp] }
+              class: { type: string, enum: [tunneled, vip], default: tunneled }
+
+    TunnelUpdateRequest:
+      type: object
+      properties:
+        enabled: { type: boolean, description: Persistent state. Supply If-Match. }
+        name: { type: string }
+        mode: { type: string, enum: [relay, exit, hybrid], default: relay }
+        profile: { type: string, enum: [stable, low_latency, bulk], default: stable }
+        routing: { type: string, enum: [standby, balanced, low_latency] }
+        minReadyLanes: { type: integer, minimum: 0 }
+        adaptiveLanes: { type: boolean, description: "Adapt stream lanes up to targetActiveLanes using measured ACK rate and RTT." }
+        targetActiveLanes: { type: integer, minimum: 1 }
+        warmStandbyLanes: { type: integer, minimum: 0 }
+        maxTotalLanes: { type: integer, minimum: 0 }
+        failoverAfterSeconds: { type: integer, minimum: 1, maximum: 3600, description: "How long an exit may be silent before its open streams move to a backup exit." }
+        failbackAfterSeconds: { type: integer, minimum: 1, maximum: 3600, description: "How long a failed exit must stay healthy before it leads again; doubles when it keeps failing." }
+        failoverLossPercent: { type: integer, minimum: 1, maximum: 100, description: "Sustained packet loss that counts as a failing exit; 100 turns this off." }
+        quotaReset: { type: string, enum: ["", daily, weekly, monthly], description: "When used quota starts again at zero, server time; empty means never. Weeks begin on Saturday." }
+        allowAmbiguousRetry: { type: boolean }
+        quotaBytes: { type: integer, minimum: 0 }
+        rateBps: { type: integer, minimum: 0 }
+        members:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [peerId]
+            properties:
+              peerId: { type: string }
+              role: { type: string, enum: [exit, entry, relay], default: exit }
+              weight: { type: integer, minimum: 0 }
+              priority: { type: integer }
+              sourceIPs: { type: array, items: { type: string }, uniqueItems: true }
+              lanePolicy: { $ref: '#/components/schemas/MemberLanePolicy' }
+              inheritLanes: {type: boolean}
+        services:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [id, port]
+            properties:
+              id: { type: string }
+              kind: { type: string, enum: [port, socks5, http_connect, mixed, split_dns], default: port }
+              direction: {type: string, enum: [entry, exit]}
               bind: { type: string }
               port: { type: integer, minimum: 1, maximum: 65535 }
               targetPort: { type: integer, minimum: 1, maximum: 65535 }

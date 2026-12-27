@@ -521,7 +521,7 @@ func setPeerAddresses(peer *config.Peer, addrs []string) {
 // Certificate locations and trust roots are local deployment settings.
 func pairingOptions(opts map[string]any) map[string]any {
 	out := maps.Clone(opts)
-	for _, key := range []string{"cert_file", "key_file", "ca_pem"} {
+	for _, key := range []string{"cert_file", "key_file", "ca_pem", "ech_key"} {
 		delete(out, key)
 	}
 	return out
@@ -633,6 +633,17 @@ func portUsed(used map[uint16]bool, tl config.TransportListen) bool {
 		}
 	}
 	return false
+}
+
+// PairingCertificates lists configured certificate-based pairing modes.
+func PairingCertificates(cfg *config.Config) []string {
+	ready := []string{}
+	for _, name := range []string{"https", "http2", "masque"} {
+		if hasTransportListener(cfg, name) {
+			ready = append(ready, name)
+		}
+	}
+	return ready
 }
 
 func hasTransportListener(cfg *config.Config, tr string) bool {

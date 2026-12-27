@@ -152,6 +152,11 @@ func ServerConfig(opts map[string]any, nextProtos []string) (*stdtls.Config, err
 		MinVersion:   stdtls.VersionTLS12,
 		NextProtos:   nextProtos,
 	}
+	if certFile, ok := opts["cert_file"].(string); ok && certFile != "" {
+		keyFile, _ := opts["key_file"].(string)
+		conf.Certificates = nil
+		conf.GetCertificate = ReloadPair(certFile, keyFile, cert)
+	}
 	// ECH requires TLS 1.3; a decryptable inner ClientHello continues as if
 	// ECH were never used, so a 1.2-only client still connects over the
 	// cover name.

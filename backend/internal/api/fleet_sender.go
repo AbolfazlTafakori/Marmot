@@ -72,6 +72,9 @@ func (s *Server) sendReport(ctx context.Context, client *http.Client) error {
 	}
 	st := s.cfg.Node.Snapshot()
 	report := fleetReport{ID: st.NodeID, At: s.now().Unix(), Version: st.Version, Running: st.Running, Challenge: challenge}
+	if res.Header.Get("Marmot-Fleet-Metrics") == "v1" {
+		report.Resources = s.resources()
+	}
 	// Older controllers require the original signed payload. Only include
 	// the distinct peer count when requested during group enrollment.
 	checkPeers := res.Header.Get("Marmot-Fleet-Check") == "peers"

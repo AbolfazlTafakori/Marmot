@@ -15,14 +15,20 @@ import (
 	"sync"
 	"time"
 
+	"marmot/internal/alerts"
 	"marmot/internal/node"
 	"marmot/internal/store"
 	"marmot/internal/telemetry"
 	"marmot/internal/transport/httpx"
+	transportTLS "marmot/internal/transport/tls"
 )
 
 // Config holds what the API needs. Node, Store and ConfigPath are required.
 type Config struct {
+	SignedUpdates   bool
+	UpdateCheck     func(context.Context) (string, error)
+	UpdateBackup    func(string, string, string) (string, error)
+	Restart         func()
 	ExternalTraffic bool
 	Native          interface {
 		Owns(string) bool
@@ -51,23 +57,31 @@ const (
 
 // Server serves the panel API.
 type Server struct {
-	bootstrap bootstrapState
-	units     *unitRegistry
-	fleet     *fleetRegistry
-	cfg       Config
-	log       *slog.Logger
-	decoy     *httpx.Decoy
-	handler   http.Handler
-	loginIP   *rateLimiter
-	loginUser *rateLimiter
-	traffic   *trafficSampler
-	now       func() time.Time
+	shared       sharedBook
+	certificates certificateBook
+	updater      panelUpdater
+	AlertMonitor *alerts.Monitor
+	restarts     restartBook
+	bootstrap    bootstrapState
+	units        *unitRegistry
+	fleet        *fleetRegistry
+	cfg          Config
+	log          *slog.Logger
+	decoy        *httpx.Decoy
+	handler      http.Handler
+	loginIP      *rateLimiter
+	loginUser    *rateLimiter
+	traffic      *trafficSampler
+	now          func() time.Time
 
-	speedTest   sync.Mutex
-	cfgMu       sync.Mutex // serialises writes of marmot.toml
-	usedLinksMu sync.Mutex
-	usedLinks   map[string]time.Time // replay digest -> expiry
-	idemp       *idempotencyStore
+	speedTest      sync.Mutex
+	cfgMu          sync.Mutex // serialises writes of marmot.toml
+	accessWindow   time.Duration
+	accessDeadline time.Time
+	accessRevision string
+	usedLinksMu    sync.Mutex
+	usedLinks      map[string]time.Time // replay digest -> expiry
+	idemp          *idempotencyStore
 }
 
 // New builds the server and its routes.
@@ -117,6 +131,11 @@ func New(cfg Config) (*Server, error) {
 	}
 	s.traffic = newTrafficSampler(cfg.Node, cfg.Store, log)
 	s.handler = s.routes()
+	s.initRestarts()
+	cfg.Node.SetSharedHandler(s.sharedIncoming)
+	s.certificates.init(s.restarts.running.DataDir)
+	cfg.Node.InitTrials(s.restarts.running.DataDir, trialPort)
+	s.AlertMonitor = alerts.NewMonitor(s.restarts.running.DataDir, cfg.Node.Config().Node.ID, cfg.Node, func() alerts.Values { return alertMeasurements(cfg.ConfigPath) })
 	return s, nil
 }
 
@@ -137,7 +156,7 @@ func (s *Server) Run(ctx context.Context) error {
 			_ = ln.Close()
 			return fmt.Errorf("api tls: %w", err)
 		}
-		ln = tls.NewListener(ln, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12})
+		ln = tls.NewListener(ln, &tls.Config{GetCertificate: transportTLS.ReloadPair(api.TLSCert, api.TLSKey, cert), MinVersion: tls.VersionTLS12})
 	}
 	return s.serve(ctx, ln)
 }
@@ -152,6 +171,9 @@ func (s *Server) serve(ctx context.Context, ln net.Listener) error {
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 	}
 	var wg sync.WaitGroup
+	wg.Go(func() { s.restartLoop(ctx) })
+	wg.Go(func() { s.certLoop(ctx) })
+	wg.Go(func() { s.consoleSamples(ctx) })
 	if s.bootstrap.inventory != nil {
 		wg.Go(func() { s.recoveryLoop(ctx) })
 		wg.Go(func() { s.renewalLoop(ctx) })

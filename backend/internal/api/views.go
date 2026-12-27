@@ -83,6 +83,7 @@ type joinRequest struct {
 }
 
 type configDocument struct {
+	Redacted bool     `json:"redacted"`
 	TOML     string   `json:"toml"`
 	Version  string   `json:"version"`
 	Warnings []string `json:"warnings,omitempty"`
