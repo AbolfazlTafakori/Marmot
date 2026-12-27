@@ -65,6 +65,10 @@ func privateField(k string) bool {
 
 var secretAssignment = regexp.MustCompile(`(?i)([\w.-]*(?:key|password|passwd|passphrase|mask|token|secret|cookie|authorization|credential|webhook|رمز|توکن|کلید)["']?\s*[:=]\s*)(?:Bearer\s+[^\s,;]+|"(?:\\.|[^"\\])*"|'[^']*'|[^\s,;]+)`)
 var credential = regexp.MustCompile(`(?i)(?:\bBearer\s+[^\s,;]+|marmot://[^\s"']+|\bmm_[\w.-]+|\b(?:token|mask|password|passwd|secret|passphrase)\s+(?:"[^"]*"|'[^']*'|[^\s,;:=]+))`)
+
+// The path, query and user info of a URL often are its credential (chat
+// webhooks, proxies). The host is enough to diagnose a failed call.
+var urlText = regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*://)(?:[^\s/?#@"']*@)?([^\s/?#@"']+)([/?#][^\s"']*)?`)
 var ipText = regexp.MustCompile(`(?:[0-9]{1,3}\.){3}[0-9]{1,3}|(?:[0-9a-fA-F]{0,4}:){2,}[0-9a-fA-F:.]*`)
 
 func clip(s string, n int) string {
@@ -84,6 +88,15 @@ func (h *LogHub) Scrub(s string) string {
 	}
 	if len(s) < 3 {
 		return s
+	}
+	if strings.Contains(s, "://") && !strings.Contains(s, "marmot://") {
+		s = urlText.ReplaceAllStringFunc(s, func(v string) string {
+			m := urlText.FindStringSubmatch(v)
+			if len(m[3]) > 1 {
+				m[3] = "/…"
+			}
+			return m[1] + m[2] + m[3]
+		})
 	}
 	lower := strings.ToLower(s)
 	if !strings.ContainsAny(lower, ".:=") && !strings.Contains(lower, "mm_") && !strings.Contains(lower, "bearer") && !privateField(lower) {
