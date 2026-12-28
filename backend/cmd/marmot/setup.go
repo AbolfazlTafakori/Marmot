@@ -148,11 +148,13 @@ log_level = "info"
 metrics_listen = "127.0.0.1:9100"
 `, nodeID, role, *keyPath, portsList, udpMask, peerBlock, apiPort, *dataDir, *webRoot)
 
-	if err := os.WriteFile(*cfgPath, []byte(tomlText), 0o600); err != nil {
-		return err
-	}
-	if _, err := config.LoadFile(*cfgPath); err != nil {
+	// Checked before it is written: a wrong answer must not cost the node the
+	// configuration it has.
+	if _, err := config.Parse([]byte(tomlText)); err != nil {
 		return fmt.Errorf("generated config failed validation: %w", err)
+	}
+	if err := replaceFile(*cfgPath, []byte(tomlText)); err != nil {
+		return err
 	}
 	fmt.Fprintf(out, "\nWrote %s\nNext:\n  marmot admin create -config %s -username admin\n  systemctl enable --now marmot\n", *cfgPath, *cfgPath)
 	return nil
