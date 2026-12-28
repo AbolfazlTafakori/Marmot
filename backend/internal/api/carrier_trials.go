@@ -28,7 +28,11 @@ func (s *Server) trialPermission(w http.ResponseWriter, r *http.Request, a *auth
 		s.audit(r, a, "carrier.permission", id)
 	}
 	scope, on := s.cfg.Node.TrialPermission(id)
-	writeJSON(w, 200, map[string]any{"enabled": on, "low": scope.Low, "high": scope.High, "carriers": transport.Names(), "progress": s.cfg.Node.TrialProgress(id)})
+	view := map[string]any{"enabled": on, "low": scope.Low, "high": scope.High, "carriers": transport.Names()}
+	if p := s.cfg.Node.TrialProgress(id); p != nil {
+		view["progress"] = p
+	}
+	writeJSON(w, 200, view)
 }
 func (s *Server) trial(w http.ResponseWriter, r *http.Request, a *authCtx) {
 	id := r.PathValue("peerId")

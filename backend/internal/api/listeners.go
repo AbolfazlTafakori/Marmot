@@ -92,7 +92,10 @@ func (s *Server) listenerRows(c *config.Config, viewer bool) []map[string]any {
 			}
 		}
 		peers, only := affectedPeers(c, l)
-		row := map[string]any{"identity": listenerID(l), "transport": l.Transport, "options": opts, "listening": ok, "peers": peers, "onlyRoute": only}
+		if opts == nil {
+			opts = map[string]any{}
+		}
+		row := map[string]any{"identity": listenerID(l), "transport": l.Transport, "options": opts, "listening": ok, "peers": append([]string{}, peers...), "onlyRoute": append([]string{}, only...)}
 		if l.Port != 0 {
 			row["port"] = l.Port
 		} else {

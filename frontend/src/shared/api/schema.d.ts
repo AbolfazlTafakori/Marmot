@@ -1573,6 +1573,7 @@ export interface paths {
                         "application/json": components["schemas"]["Me"];
                     };
                 };
+                401: components["responses"]["Unauthorized"];
             };
         };
         put?: never;
@@ -4241,6 +4242,7 @@ export interface components {
             /** @enum {string} */
             protocol: "tcp" | "udp" | "tcp+udp";
         };
+        /** @description The ports are 0 while no permission is granted; an enabled grant needs 1 or higher. */
         SharedGrant: {
             enabled: boolean;
             id?: string;

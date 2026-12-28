@@ -239,7 +239,7 @@ func recoverPrimary(configPath string) (bool, error) {
 // restartOnlyWarnings names settings that were saved but only take effect
 // after a restart.
 func restartOnlyWarnings(old, next *config.Config) []string {
-	var w []string
+	w := []string{} // never null in a response
 	if old.API.Listen != next.API.Listen || old.API.TLSCert != next.API.TLSCert || old.API.TLSKey != next.API.TLSKey || old.API.DataDir != next.API.DataDir {
 		w = append(w, "api settings are saved and take effect after a restart")
 	}

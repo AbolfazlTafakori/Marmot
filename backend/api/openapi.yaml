@@ -585,6 +585,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Me' }
           description: OK
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /auth/password:
     put:
       tags: [auth]
@@ -1735,15 +1736,16 @@ components:
       type: object
       additionalProperties: false
       required: [enabled]
+      description: The ports are 0 while no permission is granted; an enabled grant needs 1 or higher.
       properties:
         enabled: {type: boolean}
         id: {type: string}
         role: {type: string, enum: [entry, exit], default: exit}
         public: {type: boolean, default: false}
         privileged: {type: boolean, default: false}
-        low: {type: integer, minimum: 1, maximum: 65535}
-        high: {type: integer, minimum: 1, maximum: 65535}
-        target: {type: integer, minimum: 1, maximum: 65535}
+        low: {type: integer, minimum: 0, maximum: 65535}
+        high: {type: integer, minimum: 0, maximum: 65535}
+        target: {type: integer, minimum: 0, maximum: 65535}
     SharedStep:
       type: object
       additionalProperties: false
