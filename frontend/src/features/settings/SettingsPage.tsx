@@ -6,7 +6,7 @@ import { meKey, useAuth } from '@/shared/auth/context';
 import { usePanelText } from '@/shared/i18n/panelText';
 import { useI18n } from '@/shared/i18n/useI18n';
 import { useTheme, type ThemeChoice } from '@/shared/theme';
-import { Alert, Button, Card, ErrorMessage, Field, Input, PageHeader, Select } from '@/shared/ui';
+import { Alert, Button, Card, ErrorMessage, Field, Input, Select } from '@/shared/ui';
 
 export function SettingsPage() {
   const { m, locale, setLocale } = useI18n();
@@ -38,7 +38,6 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader title={m.settings.title} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={m.settings.language}>
           <div className="space-y-3">

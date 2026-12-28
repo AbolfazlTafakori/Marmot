@@ -1,5 +1,6 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ConsoleFrame } from '@/test/ConsoleFrame';
 import { renderWithProviders, stubFetchRoutes } from '@/test/render';
 import { EntryFailoverCard } from './EntryFailoverCard';
 
@@ -47,5 +48,23 @@ describe('EntryFailoverCard', () => {
     await user.click(await screen.findByRole('button', { name: 'افزودن دامنه' }));
     expect(screen.getByLabelText('سرور اصلی')).toBeInTheDocument();
     expect(screen.getByLabelText('پشتیبان 1')).toBeInTheDocument();
+  });
+
+  it('offers "add domain" in the page header and no dead save button before it', async () => {
+    stubFetchRoutes({
+      'GET /api/v1/entry-failover': { status: 200, body: { records: [] } },
+      'GET /api/v1/peers': { status: 200, body: [{ id: 'ir1' }] },
+    });
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ConsoleFrame>
+        <EntryFailoverCard />
+      </ConsoleFrame>,
+    );
+    const header = screen.getByTestId('page-actions');
+    const add = await within(header).findByRole('button', { name: 'افزودن دامنه' });
+    expect(screen.queryByRole('button', { name: 'ذخیره‌ی سرورهای پشتیبان' })).toBeNull();
+    await user.click(add);
+    expect(screen.getByRole('button', { name: 'ذخیره‌ی سرورهای پشتیبان' })).toBeEnabled();
   });
 });

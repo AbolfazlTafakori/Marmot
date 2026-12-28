@@ -169,6 +169,7 @@ export const en = {
     password: 'Password',
     passwordHint: 'At least 12 characters',
     confirmDelete: 'Delete administrator {name}?',
+    deleteTitle: 'Delete administrator',
     roles: { owner: 'Owner', operator: 'Operator', viewer: 'View only' },
   },
   audit: {
@@ -398,6 +399,7 @@ export const fa: Messages = {
     password: 'رمز عبور',
     passwordHint: 'دست‌کم ۱۲ نویسه',
     confirmDelete: 'مدیر {name} حذف شود؟',
+    deleteTitle: 'حذف مدیر',
     roles: { owner: 'مالک', operator: 'اپراتور', viewer: 'فقط مشاهده' },
   },
   audit: {

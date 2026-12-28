@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api, call, validationOf, type Schemas } from '@/shared/api/client';
+import { useAuth } from '@/shared/auth/context';
 import { usePanelText } from '@/shared/i18n/panelText';
 import { useI18n } from '@/shared/i18n/useI18n';
 import { Alert, Button, Card, ErrorMessage, Field, Input, Loading, Select } from '@/shared/ui';
+import { PageAction } from '@/shared/ui/PageAction';
 import { ValidationIssues } from '@/shared/ui/ValidationIssues';
 
 type Rec = Schemas['EntryFailover']['records'][number];
@@ -41,6 +43,7 @@ function EntryFailoverForm({ saved, peers }: { saved: Rec[]; peers: string[] }) 
   const { locale, m } = useI18n();
   const t = usePanelText(locale).entryFailover;
   const qc = useQueryClient();
+  const { can } = useAuth();
   const [records, setRecords] = useState(saved);
   const [dirty, setDirty] = useState(false);
   const save = useMutation({
@@ -84,19 +87,25 @@ function EntryFailoverForm({ saved, peers }: { saved: Rec[]; peers: string[] }) 
           }}
         />
       ))}
-      <div className="flex gap-2">
+      {/* With no record and no change there is nothing to save. */}
+      {(records.length > 0 || dirty) && (
         <Button type="submit" busy={save.isPending} disabled={!dirty || save.isPending}>
           {t.save}
         </Button>
-        <Button
-          variant="secondary"
+      )}
+      {/* The header is outside the console's disabled fieldset, hence the check. */}
+      <PageAction>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={!can('owner')}
           onClick={() => {
             change([...records, emptyRecord]);
           }}
         >
           {t.add}
-        </Button>
-      </div>
+        </button>
+      </PageAction>
     </form>
   );
 }

@@ -13,11 +13,12 @@ import {
   Input,
   Loading,
   Ltr,
-  PageHeader,
   Select,
   Td,
   Table,
 } from '@/shared/ui';
+import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
+import { PageAction } from '@/shared/ui/PageAction';
 
 type Role = Schemas['Role'];
 const adminsKey = ['admins'] as const;
@@ -33,6 +34,7 @@ export function AdminsPage() {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<Role>('operator');
   const [mustChangePassword, setMustChangePassword] = useState(true);
+  const [deleting, setDeleting] = useState<Schemas['Admin'] | null>(null);
 
   const create = useMutation({
     mutationFn: () => call(api.POST('/admins', { body: { username, password, role, mustChangePassword } })),
@@ -45,7 +47,10 @@ export function AdminsPage() {
   });
   const remove = useMutation({
     mutationFn: (id: string) => call(api.DELETE('/admins/{adminId}', { params: { path: { adminId: id } } })),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: adminsKey }),
+    onSuccess: () => {
+      setDeleting(null);
+      void qc.invalidateQueries({ queryKey: adminsKey });
+    },
   });
 
   const submit = (e: FormEvent) => {
@@ -55,20 +60,19 @@ export function AdminsPage() {
 
   return (
     <>
-      <PageHeader
-        title={m.admins.title}
-        actions={
-          !adding && (
-            <Button
-              onClick={() => {
-                setAdding(true);
-              }}
-            >
-              {m.admins.add}
-            </Button>
-          )
-        }
-      />
+      {!adding && (
+        <PageAction>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => {
+              setAdding(true);
+            }}
+          >
+            {m.admins.add}
+          </button>
+        </PageAction>
+      )}
       <div className="space-y-4">
         {adding && (
           <Card title={m.admins.add}>
@@ -142,33 +146,33 @@ export function AdminsPage() {
             </form>
           </Card>
         )}
-        <ErrorMessage error={remove.error} />
         <Card>
           <ErrorMessage error={q.error} />
           {!q.data ? (
             <Loading />
           ) : (
-            <Table head={[m.admins.username, m.admins.role, m.admins.totp, m.admins.lastLogin, '']}>
+            <Table cards head={[m.admins.username, m.admins.role, m.admins.totp, m.admins.lastLogin, '']}>
               {q.data.map((a) => (
                 <tr key={a.id}>
-                  <Td>
+                  <Td label={m.admins.username}>
                     <Ltr>{a.username}</Ltr>
                   </Td>
-                  <Td>{m.admins.roles[a.role]}</Td>
-                  <Td>
+                  <Td label={m.admins.role}>{m.admins.roles[a.role]}</Td>
+                  <Td label={m.admins.totp}>
                     <Badge tone={a.totpEnabled ? 'good' : 'neutral'}>
                       {a.totpEnabled ? m.common.yes : m.common.no}
                     </Badge>
                   </Td>
-                  <Td>{a.lastLoginAt ? f.dateTime(a.lastLoginAt) : m.common.never}</Td>
+                  <Td label={m.admins.lastLogin}>
+                    {a.lastLoginAt ? f.dateTime(a.lastLoginAt) : m.common.never}
+                  </Td>
                   <Td className="text-end">
                     {a.id !== me?.id && (
                       <Button
                         variant="ghost"
                         className="text-red-700 dark:text-red-400"
                         onClick={() => {
-                          if (window.confirm(fill(m.admins.confirmDelete, { name: a.username })))
-                            remove.mutate(a.id);
+                          setDeleting(a);
                         }}
                       >
                         {m.common.delete}
@@ -181,6 +185,23 @@ export function AdminsPage() {
           )}
         </Card>
       </div>
+      {deleting && (
+        <ConfirmDialog
+          title={m.admins.deleteTitle}
+          confirmLabel={m.common.delete}
+          busy={remove.isPending}
+          error={remove.error}
+          onConfirm={() => {
+            remove.mutate(deleting.id);
+          }}
+          onCancel={() => {
+            remove.reset();
+            setDeleting(null);
+          }}
+        >
+          {fill(m.admins.confirmDelete, { name: deleting.username })}
+        </ConfirmDialog>
+      )}
     </>
   );
 }

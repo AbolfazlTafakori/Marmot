@@ -95,15 +95,6 @@ export function Card({
   );
 }
 
-export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
-  return (
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-xl font-bold">{title}</h1>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-    </div>
-  );
-}
-
 const fieldBase =
   'w-full rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-sky-600 focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100';
 
@@ -233,15 +224,18 @@ export function Table({
   head,
   children,
   empty,
+  cards,
 }: {
   head: ReactNode[];
   children: ReactNode;
   empty?: boolean;
+  /** Stack each row on narrow screens; every Td then needs its label. */
+  cards?: boolean;
 }) {
   const { m } = useI18n();
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
+      <table className={cx('w-full text-sm', cards && 'cards')}>
         <thead>
           <tr className="border-b border-stone-200 text-start text-xs text-stone-500 dark:border-stone-800">
             {head.map((h, i) => (
@@ -267,8 +261,21 @@ export function Table({
   );
 }
 
-export function Td({ children, className }: { children?: ReactNode; className?: string }) {
-  return <td className={cx('px-2 py-2 align-middle', className)}>{children}</td>;
+export function Td({
+  children,
+  className,
+  label,
+}: {
+  children?: ReactNode;
+  className?: string;
+  /** The column's heading, shown beside the value when rows are stacked. */
+  label?: string;
+}) {
+  return (
+    <td data-label={label} className={cx('px-2 py-2 align-middle', className)}>
+      {children}
+    </td>
+  );
 }
 
 export function CopyButton({ text }: { text: string }) {
