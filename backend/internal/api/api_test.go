@@ -111,7 +111,7 @@ web_root = %q
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.ts = httptest.NewServer(f.srv.Handler())
+	f.ts = httptest.NewServer(contractCheck(t, f.srv.Handler()))
 	t.Cleanup(func() {
 		f.ts.Close()
 		_ = f.node.Stop()
