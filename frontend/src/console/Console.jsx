@@ -694,7 +694,13 @@ export function Console() {
   return (
     <C.Provider value={ctx}>
       <div className={'shell ' + (small ? 'compact ' : '') + (mobile ? 'mobileopen' : '')}>
-        {mobile && <button className="veil" aria-label="Close navigation" onClick={() => menu(false)} />}
+        {mobile && (
+          <button
+            className="veil"
+            aria-label={t('Close navigation', 'بستن فهرست')}
+            onClick={() => menu(false)}
+          />
+        )}
         <aside>
           <div className="brandrow">
             <Brand />
@@ -750,7 +756,7 @@ export function Console() {
             <div className="crumb">
               <Icon
                 i={small ? PanelLeft : Menu}
-                label="Menu"
+                label={t('Menu', 'فهرست')}
                 onClick={() => (innerWidth <= 950 ? menu(true) : collapse(!small))}
               />
               <Brand />
@@ -792,7 +798,11 @@ export function Console() {
                 label={t('Toggle theme', 'تغییر پوسته')}
                 onClick={() => setTheme(dark ? 'light' : 'dark')}
               />
-              <button className="ic bell" aria-label="Notifications" onClick={() => open('triage')}>
+              <button
+                className="ic bell"
+                aria-label={t('Notifications', 'اعلان‌ها')}
+                onClick={() => open('triage')}
+              >
                 <Bell />
                 {(!!issues.length || unread) && <i />}
               </button>

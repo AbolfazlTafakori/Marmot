@@ -121,7 +121,7 @@ function EventList({ compact = false }) {
             </B>
           ) : (
             <Icon
-              label={freeze ? 'Resume' : 'Pause'}
+              label={freeze ? t('Resume', 'ادامه') : t('Pause', 'مکث')}
               i={freeze ? Play : Pause}
               onClick={() => hold(freeze ? null : events)}
             />

@@ -393,12 +393,16 @@ export function Inventory() {
                   </>
                 )}
                 {fleet && write && (
-                  <Icon i={Stethoscope} label="Diagnostics" onClick={() => go('doctor?peer=' + esc(r.id))} />
+                  <Icon
+                    i={Stethoscope}
+                    label={t('Diagnostics', 'عیب‌یابی سرور')}
+                    onClick={() => go('doctor?peer=' + esc(r.id))}
+                  />
                 )}
                 {fleet && r.local && write && (
                   <Icon
                     i={RefreshCw}
-                    label="Reload"
+                    label={t('Reload', 'بازخوانی تنظیمات')}
                     onClick={() =>
                       confirm(t('Reload node', 'بازخوانی'), command('/node/reload', 'POST'), () =>
                         get('/node/reload', 'POST'),

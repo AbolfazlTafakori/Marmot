@@ -702,7 +702,7 @@ export function Wizard({ edit, preset = {} }) {
                       </B>
                       <Icon
                         i={Trash2}
-                        label="Delete template"
+                        label={t('Delete template', 'حذف الگو')}
                         onClick={() => save(templates.filter((_, k) => k !== i))}
                       />
                     </div>
@@ -842,7 +842,7 @@ export function Wizard({ edit, preset = {} }) {
                   </Disclosure>
                   <Icon
                     i={Trash2}
-                    label="Remove member"
+                    label={t('Remove member', 'حذف عضو')}
                     disabled={members.length === 1}
                     onClick={() => {
                       guard.mark();
@@ -1001,7 +1001,7 @@ export function Wizard({ edit, preset = {} }) {
 
                 <Icon
                   i={Trash2}
-                  label="Remove port"
+                  label={t('Remove port', 'حذف پورت')}
                   disabled={services.length === 1}
                   onClick={() => {
                     guard.mark();

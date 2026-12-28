@@ -155,3 +155,27 @@ it('numbers the wizard steps in Persian', async () => {
   const steps = [...screen.getByRole('dialog').querySelectorAll('.steps b')];
   expect(steps.map((b) => b.textContent)).toEqual(['۱', '۲', '۳', '۴', '۵']);
 });
+
+it('leaves no English button name or token scope on a Persian screen', async () => {
+  renderConsole(
+    'tokens',
+    {
+      '/console/grants': [
+        { id: 'g', name: 'mon', scope: 'status', expires: Date.now() + 864e5, enabled: true },
+      ],
+    },
+    { locale: 'fa' },
+  );
+  await screen.findByText('mon');
+  for (const name of ['غیرفعال کردن', 'تعویض کلید', 'لغو توکن', 'اعلان‌ها'])
+    expect(screen.getByRole('button', { name })).toBeInTheDocument();
+  expect(main().textContent).not.toMatch(/Node status|Rotate|Revoke/);
+  await click('لغو توکن');
+  expect(screen.getByRole('dialog', { name: 'لغو توکن · mon' })).toBeInTheDocument();
+});
+
+it('names the card icons in Persian', async () => {
+  renderConsole('nodes', {}, { locale: 'fa' });
+  expect(await screen.findByRole('button', { name: 'عیب‌یابی سرور' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'بازخوانی تنظیمات' })).toBeInTheDocument();
+});

@@ -102,7 +102,12 @@ export function Grants() {
     });
   const change = (v, op) => {
     const a = [path + '/' + esc(v.id) + '/' + op, 'POST'];
-    confirm(op + ' · ' + v.name, command(...a), () => get(...a));
+    const title = {
+      enable: t('Enable', 'فعال کردن'),
+      disable: t('Disable', 'غیرفعال کردن'),
+      revoke: t('Revoke', 'لغو توکن'),
+    }[op];
+    confirm(title + ' · ' + v.name, command(...a), () => get(...a));
   };
   if (q.error?.status === 404)
     return (
@@ -137,9 +142,9 @@ export function Grants() {
                   <Field
                     label={t('Scope', 'محدوده')}
                     opts={[
-                      ['status', 'GET · Node status'],
-                      ['traffic', 'GET · Traffic'],
-                      ['tunnels', 'GET · Tunnels'],
+                      ['status', t('GET · Node status', 'GET · وضعیت سرور')],
+                      ['traffic', t('GET · Traffic', 'GET · ترافیک')],
+                      ['tunnels', t('GET · Tunnels', 'GET · تونل‌ها')],
                     ]}
                     value={scope}
                     on={S}
@@ -206,7 +211,15 @@ export function Grants() {
                   <div className="line wrap" key={v.id}>
                     <div>
                       <strong>{v.name}</strong>
-                      <small>{supported ? v.scope : t('Unsupported scope', 'محدودهٔ پشتیبانی‌نشده')}</small>
+                      <small>
+                        {supported
+                          ? {
+                              status: t('status', 'وضعیت سرور'),
+                              traffic: t('traffic', 'ترافیک'),
+                              tunnels: t('tunnels', 'تونل‌ها'),
+                            }[v.scope]
+                          : t('Unsupported scope', 'محدودهٔ پشتیبانی‌نشده')}
+                      </small>
                     </div>
                     <Dot tone={supported && !expired && v.enabled ? 'green' : 'amber'}>
                       {!supported
@@ -226,13 +239,18 @@ export function Grants() {
                           <Icon
                             i={v.enabled ? Pause : Play}
                             disabled={expired}
-                            label={v.enabled ? 'Disable' : 'Enable'}
+                            label={v.enabled ? t('Disable', 'غیرفعال کردن') : t('Enable', 'فعال کردن')}
                             onClick={() => change(v, v.enabled ? 'disable' : 'enable')}
                           />
-                          <Icon i={RefreshCw} label="Rotate" disabled={expired} onClick={() => R(v)} />
+                          <Icon
+                            i={RefreshCw}
+                            label={t('Rotate', 'تعویض کلید')}
+                            disabled={expired}
+                            onClick={() => R(v)}
+                          />
                         </>
                       )}
-                      <Icon i={Trash2} label="Revoke" onClick={() => change(v, 'revoke')} />
+                      <Icon i={Trash2} label={t('Revoke', 'لغو توکن')} onClick={() => change(v, 'revoke')} />
                     </div>
                   </div>
                 );
