@@ -183,9 +183,11 @@ export function PortsPage() {
                   key={p.port}
                   className="rounded-lg border border-zinc-200 bg-zinc-50 p-2 text-xs dark:border-zinc-800 dark:bg-[#18181B]"
                 >
-                  <LtrMetric>
-                    :{p.port} → :{p.targetPort ?? p.port} ({p.protocols.join('/').toUpperCase()})
-                  </LtrMetric>
+                  <bdi dir="ltr">
+                    <LtrMetric>
+                      :{p.port} → :{p.targetPort ?? p.port} ({p.protocols.join('/').toUpperCase()})
+                    </LtrMetric>
+                  </bdi>
                 </div>
               ))
             )}
@@ -207,9 +209,11 @@ export function PortsPage() {
                   key={p.port}
                   className="rounded-lg border border-blue-500/30 bg-blue-50 p-2 text-xs text-blue-800 dark:bg-blue-500/10 dark:text-blue-300"
                 >
-                  <LtrMetric>
-                    :{p.port} → :{p.targetPort ?? p.port} ({t.routing.zeroDrop})
-                  </LtrMetric>
+                  <bdi dir="ltr">
+                    <LtrMetric>
+                      :{p.port} → :{p.targetPort ?? p.port} ({t.routing.zeroDrop})
+                    </LtrMetric>
+                  </bdi>
                 </div>
               ))
             )}
@@ -229,14 +233,16 @@ export function PortsPage() {
                 key={name}
                 className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
               >
-                {/* The name may be Persian, so only the address is set left to right. */}
                 <span>
                   {address && (
                     <>
-                      <LtrMetric>{address}</LtrMetric> —{' '}
+                      <bdi dir="ltr">
+                        <LtrMetric>{address}</LtrMetric>
+                      </bdi>{' '}
+                      —{' '}
                     </>
                   )}
-                  {name}
+                  <bdi>{name}</bdi>
                 </span>
                 <LockIcon className="h-3 w-3 shrink-0" />
               </div>

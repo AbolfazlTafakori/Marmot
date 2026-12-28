@@ -28,6 +28,25 @@ describe('PortsPage', () => {
     expect(screen.queryByText(/:22\/TCP|OpenSSH/)).toBeNull();
   });
 
+  // In a right-to-left page each part keeps its own direction, so that the
+  // colon, the arrow and the brackets stay where they belong.
+  it('isolates addresses, names and mappings from the page direction', async () => {
+    stubFetchRoutes({
+      ...panel,
+      'GET /api/v1/steering': {
+        status: 200,
+        body: { ports: [{ port: 443, class: 'tunneled', protocols: ['tcp'], targetPort: 8443 }] },
+      },
+    });
+    renderWithProviders(<PortsPage />);
+    const address = await screen.findByText(':7443/TCP');
+    expect(address.closest('bdi')).toHaveAttribute('dir', 'ltr');
+    const name = screen.getByText('پنل وب مارموت');
+    expect(name.tagName).toBe('BDI');
+    expect(address.compareDocumentPosition(name)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByText(':443 → :8443 (TCP)').closest('bdi')).toHaveAttribute('dir', 'ltr');
+  });
+
   it('has no title of its own inside the console', async () => {
     stubFetchRoutes(panel);
     renderWithProviders(<PortsPage />);
@@ -39,7 +58,7 @@ describe('PortsPage', () => {
     stubFetchRoutes(panel);
     renderWithProviders(<PortsPage />);
     const address = await screen.findByText(':7443/TCP');
-    expect(address.parentElement).toHaveTextContent('پنل وب مارموت');
+    expect(address.closest('div')).toHaveTextContent('پنل وب مارموت');
   });
 
   it('shows no port number to a role the server does not tell', async () => {
