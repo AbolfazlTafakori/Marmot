@@ -40,7 +40,7 @@ export function SettingsPage() {
   return (
     <>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title={m.settings.language}>
+        <Card title={m.settings.preferences}>
           <div className="space-y-3">
             <Field label={m.settings.language}>
               <Select

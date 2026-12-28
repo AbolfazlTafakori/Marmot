@@ -207,6 +207,7 @@ export const en = {
   },
   settings: {
     title: 'Settings',
+    preferences: 'Language and appearance',
     language: 'Language',
     theme: 'Appearance',
     themes: { system: 'Follow the system', light: 'Light', dark: 'Dark' },
@@ -438,6 +439,7 @@ export const fa: Messages = {
   },
   settings: {
     title: 'تنظیمات',
+    preferences: 'زبان و ظاهر',
     language: 'زبان',
     theme: 'ظاهر',
     themes: { system: 'مطابق سیستم', light: 'روشن', dark: 'تیره' },
