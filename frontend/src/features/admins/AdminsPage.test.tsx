@@ -133,4 +133,47 @@ describe('AdminsPage', () => {
     );
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('آخرین مالک را نمی‌شود حذف کرد.');
   });
+
+  it('gives the focus back to the button that opened the dialog', async () => {
+    show();
+    const user = userEvent.setup();
+    const opener = await screen.findByRole('button', { name: 'حذف' });
+    await user.click(opener);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'انصراف' }));
+    expect(opener).toHaveFocus();
+  });
+
+  it('returns the focus to Cancel after a refusal', async () => {
+    show({ status: 403, body: { code: 'last_owner', message: 'x' } });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'حذف' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'حذف' }));
+    await within(dialog).findByRole('alert');
+    expect(within(dialog).getByRole('button', { name: 'انصراف' })).toHaveFocus();
+  });
+
+  it('moves the focus to the page title when the deleted row took the button with it', async () => {
+    let rows = admins;
+    stubFetchRoutes({
+      'GET /api/v1/admins': () => ({ status: 200, body: rows }),
+      'DELETE /api/v1/admins/2': () => {
+        rows = admins.slice(0, 1);
+        return { status: 204 };
+      },
+    });
+    renderWithProviders(
+      <ConsoleFrame>
+        <AdminsPage />
+      </ConsoleFrame>,
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'حذف' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'حذف' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(screen.queryByText('second')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
 });

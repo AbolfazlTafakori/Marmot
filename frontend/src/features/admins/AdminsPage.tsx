@@ -47,9 +47,10 @@ export function AdminsPage() {
   });
   const remove = useMutation({
     mutationFn: (id: string) => call(api.DELETE('/admins/{adminId}', { params: { path: { adminId: id } } })),
-    onSuccess: () => {
+    onSuccess: async () => {
+      // The list first, so that the dialog knows whether the row is still there.
+      await qc.invalidateQueries({ queryKey: adminsKey });
       setDeleting(null);
-      void qc.invalidateQueries({ queryKey: adminsKey });
     },
   });
 
