@@ -12,11 +12,14 @@ import {
   Download,
   Inbox,
   AlertTriangle,
+  ChevronRight,
 } from 'lucide-react';
 import { api, call, getPanelBasePath } from '@/shared/api/client';
 import { useQuery } from '@tanstack/react-query';
 import { readPref, writePref } from '@/shared/prefs';
 import { useI18n } from '@/shared/i18n/useI18n';
+import { panelDate } from '@/shared/i18n/display';
+import { requestView } from './format';
 export const demo = false;
 export const C = createContext(null),
   usePanel = () => useContext(C);
@@ -128,16 +131,25 @@ export const command = (path, method = 'GET', body, rev, key) =>
       (rev ? '\nIf-Match: ' + rev : '') +
       (key ? '\nX-Idempotency-Key: ' + key : '') +
       (body !== undefined ? '\n' + JSON.stringify(body, null, 2) : '');
+const masked = (text) =>
+  text?.replace(/("(?:mask|ech_key|password|joinToken)"\s*:\s*)"(?:[^"\\]|\\.)*"/g, '$1"••••"');
 export function Mirror({ text, mini = false }) {
   const [ok, set] = useState(false),
     t = useText(),
-    [err, error] = useState(false);
+    [err, error] = useState(false),
+    [open, show] = useState(false),
+    view = requestView(text || '');
   return (
     <div dir="ltr" className={'mirror ' + (mini ? 'mini' : '')}>
       <Terminal size={15} />
-      <code>
-        {text?.replace(/("(?:mask|ech_key|password|joinToken)"\s*:\s*)"(?:[^"\\]|\\.)*"/g, '$1"••••"')}
-      </code>
+      <div className="mirrorText">
+        <code>{masked(view.body && open ? text : view.short)}</code>
+        {view.body && (
+          <button type="button" className="reveal" aria-expanded={open} onClick={() => show(!open)}>
+            {open ? t('Hide request', 'بستن درخواست') : t('Show request', 'نمایش درخواست')}
+          </button>
+        )}
+      </div>
       <button
         className="ic"
         aria-label={t('Copy command', 'کپی فرمان')}
@@ -155,8 +167,39 @@ export function Mirror({ text, mini = false }) {
       >
         {ok ? <Check className="green" /> : <Copy />}
       </button>
-      {err && <small>Select text to copy</small>}
+      {err && <small>{t('Select text to copy', 'متن را برای کپی انتخاب کنید')}</small>}
     </div>
+  );
+}
+/** The one collapsible section: a chevron that turns, padded, keyboard focusable. */
+export function Disclosure({ summary, children, className = '', summaryClass = '', ...rest }) {
+  return (
+    <details className={'disclosure ' + className} {...rest}>
+      <summary className={summaryClass}>
+        <ChevronRight className="chevron" aria-hidden="true" />
+        {summary}
+      </summary>
+      {children}
+    </details>
+  );
+}
+/** A date in the reader's calendar that keeps its own direction inside any line. */
+export function When({ at, options }) {
+  const fa = useI18n().locale === 'fa';
+  return <bdi dir={fa ? 'rtl' : 'ltr'}>{panelDate(at, fa, options)}</bdi>;
+}
+export function LeaveDialog({ stay, discard }) {
+  const t = useText();
+  return (
+    <Modal title={t('Discard unsaved changes?', 'تغییرات ذخیره‌نشده دور ریخته شود؟')} close={stay}>
+      <p>{t('What you typed in this form will be lost.', 'آنچه در این فرم نوشته‌اید از بین می‌رود.')}</p>
+      <div className="actions">
+        <B onClick={stay}>{t('Cancel', 'انصراف')}</B>
+        <B kind="primary" onClick={discard}>
+          {t('Discard changes', 'دور ریختن')}
+        </B>
+      </div>
+    </Modal>
   );
 }
 export function Box({ title, icon: Icon, tools, children, cls = '' }) {
@@ -222,7 +265,7 @@ export function Field({ label, value, on, opts, children, hint, ...rest }) {
 }
 export function Toggle({ label, on, value, disabled }) {
   return (
-    <label className="toggle">
+    <label className={'toggle' + (disabled ? ' off' : '')}>
       <input type="checkbox" checked={!!value} onChange={(e) => on(e.target.checked)} disabled={disabled} />
       {label}
     </label>
@@ -286,12 +329,13 @@ export function Modal({ title, children, close, wide = false, mark }) {
     </dialog>
   );
 }
-export function Empty({ title, action, on, icon: I = Inbox }) {
+export function Empty({ title, hint, action, on, icon: I = Inbox }) {
   const t = useText();
   return (
     <div className="empty">
       <I />
       <strong>{title || t('No entries yet', 'موردی وجود ندارد')}</strong>
+      {hint && <small>{hint}</small>}
       {on && <B onClick={on}>{action || t('Refresh', 'بازخوانی')}</B>}
     </div>
   );
@@ -363,6 +407,7 @@ export function useFilter(list, id, match) {
     rows,
     search,
     reset: () => s(''),
+    filtered: !!search.trim(),
     tools: (
       <div className="tools">
         <label className="search">
