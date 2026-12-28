@@ -35,3 +35,10 @@ export function requestView(text: string) {
 export function currentFirst<T extends { current?: boolean; created: number }>(rows: T[]) {
   return [...rows].sort((a, b) => Number(!!b.current) - Number(!!a.current) || b.created - a.created);
 }
+
+/** A copy without the named keys, for request bodies the API would refuse them in. */
+export function omit<T extends object, K extends string>(value: T, ...keys: K[]) {
+  return Object.fromEntries(
+    Object.entries(value).filter(([key]) => !(keys as string[]).includes(key)),
+  ) as Omit<T, K>;
+}

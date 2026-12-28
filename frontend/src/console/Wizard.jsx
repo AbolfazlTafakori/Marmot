@@ -28,7 +28,7 @@ import {
   Disclosure,
 } from './kit';
 import { choices, optionLabel } from './labels';
-import { count } from './format';
+import { count, omit } from './format';
 import { peerBody } from './Inventory';
 import {
   catalog,
@@ -45,7 +45,7 @@ import { useDraft } from './drafts';
 import { useGet, editWithVersion } from './kit';
 import { draftFromTunnel, validateTunnelDraft } from '@/features/tunnels/tunnelFormMapper';
 function Catalog({ pick, active, pair = false, listeners = [] }) {
-  const { t, owner, go, fa } = usePanel(),
+  const { t, owner, go } = usePanel(),
     [group, set] = useState('all');
   const { rows, tools, reset } = useFilter(
     catalog.filter(
@@ -151,7 +151,7 @@ export function Carriers() {
     </Box>
   );
 }
-const clean = (o) => Object.fromEntries(Object.entries(o).filter(([k, v]) => v !== undefined && v !== ''));
+const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== ''));
 const service = (port) => ({
   id: 'svc-' + port,
   kind: 'port',
@@ -170,7 +170,7 @@ const serviceRules = {
 };
 function normalize(s) {
   if (s.kind === 'port') return s;
-  const { targetPort, ...other } = s;
+  const other = omit(s, 'targetPort');
   return {
     ...other,
     protocols: serviceRules[s.kind],
@@ -218,13 +218,12 @@ export function Wizard({ edit, preset = {} }) {
       base ? draftFromTunnel(base).members : [member(preset?.trialPeer || peers[0]?.id || '')],
     ),
     [draftServices, V] = useState(
-      base ? base.services.map(({ quotaBytes, rateBps, ...s }) => s) : [service(8443)],
+      base ? base.services.map((s) => omit(s, 'quotaBytes', 'rateBps')) : [service(8443)],
     );
   const services = draftServices.map(normalize);
   const [policy, L] = useState(() => {
-    let { name, members, ...other } = base ? draftFromTunnel(base) : {};
     return base
-      ? other
+      ? omit(draftFromTunnel(base), 'name', 'members')
       : {
           profile: 'stable',
           routing: 'standby',
@@ -295,7 +294,7 @@ export function Wizard({ edit, preset = {} }) {
       services,
     },
     before = base
-      ? { ...draftFromTunnel(base), services: base.services.map(({ quotaBytes, rateBps, ...s }) => s) }
+      ? { ...draftFromTunnel(base), services: base.services.map((s) => omit(s, 'quotaBytes', 'rateBps')) }
       : {};
   const patch = Object.fromEntries(
     Object.entries(independent).filter(

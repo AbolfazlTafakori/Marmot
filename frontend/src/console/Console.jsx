@@ -508,6 +508,9 @@ export function Console() {
         () => (write ? open('edit', r.id) : go('tunnels')),
       ]),
   ];
+  // Effects call the handlers of the current render without re-subscribing for each one.
+  const latest = useRef(null);
+  latest.current = { receive, open };
   const h = useRef(null);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -526,7 +529,7 @@ export function Console() {
       tunnel: tq.data?.tunnels,
       port: steering.data?.ports,
     });
-    for (const ev of crossings) receive(ev);
+    for (const ev of crossings) latest.current.receive(ev);
   }, [pq.data, tq.data, steering.data]);
   useEffect(() => {
     function press(e) {
@@ -553,8 +556,8 @@ export function Console() {
         e.preventDefault();
         pal(true);
       }
-      if (e.key === 'n' && owner) open('add');
-      if (e.key === 't' && write) open('wizard');
+      if (e.key === 'n' && owner) latest.current.open('add');
+      if (e.key === 't' && write) latest.current.open('wizard');
     }
     window.addEventListener('keydown', press);
     return () => window.removeEventListener('keydown', press);
@@ -896,7 +899,7 @@ export function Console() {
   );
 }
 function Palette({ items, close }) {
-  const { t, fa, write, owner, peers, nodes, tunnels, go, open, tunnelAction } = usePanel(),
+  const { t, write, owner, peers, nodes, tunnels, go, open, tunnelAction } = usePanel(),
     [q, s] = useState(''),
     [index, set] = useState(0);
   const entries = [

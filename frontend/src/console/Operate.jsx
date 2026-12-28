@@ -64,7 +64,7 @@ import {
   Disclosure,
 } from './kit';
 import { count, uptime } from './format';
-import { auditLabel, choices, optionLabel } from './labels';
+import { auditLabel, optionLabel } from './labels';
 import { Quota } from './Inventory';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { EntryFailoverCard } from '@/features/settings/EntryFailoverCard';
@@ -673,7 +673,8 @@ export function Doctor() {
     [report, set] = useState(null),
     [speed, meter] = useState(null),
     job = useTask(),
-    ran = useRef(false);
+    ran = useRef(false),
+    autorun = useRef(null);
   const req = ['/node/doctor', 'POST', { peer, transport }],
     test = ['/node/speedtest', 'POST', { peer, seconds, streams }];
   const run = () =>
@@ -681,11 +682,15 @@ export function Doctor() {
       set(null);
       set(await get(...req));
     });
-  useEffect(() => {
+  // A ?run=1 link starts diagnostics once, on arrival.
+  autorun.current = () => {
     if (!ran.current && (params.has('run') || location.hash.includes('?run=1'))) {
       ran.current = true;
       run();
     }
+  };
+  useEffect(() => {
+    autorun.current();
   }, []);
   const results = [...(report?.results || [])].sort(
       (a, b) => Number(b.ok) - Number(a.ok) || (a.score || 0) - (b.score || 0),
@@ -966,7 +971,7 @@ export function Audit() {
 }
 
 function Config() {
-  const { t, write: canWrite, confirm, done, refresh } = usePanel(),
+  const { t, write: canWrite, confirm, done } = usePanel(),
     q = useGet('/config', true, 'config'),
     history = useGet('/config/history'),
     [draft, D] = useState(null),
@@ -1315,7 +1320,7 @@ function Preferences() {
   );
 }
 function AdminTools() {
-  const { page, t, go, confirm, write } = usePanel(),
+  const { page, t, confirm, write } = usePanel(),
     [file, F] = useState('/var/backups/marmot.backup'),
     [when, W] = useState('02:00');
   const password = useRef(null),

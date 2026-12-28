@@ -50,7 +50,7 @@ import {
   When,
   Disclosure,
 } from './kit';
-import { count } from './format';
+import { count, omit } from './format';
 import { optionLabel } from './labels';
 import { cities } from './Phoenix';
 import { PeerForm } from '@/features/peers/PeerForm';
@@ -258,7 +258,7 @@ export function Inventory() {
         </Box>
       )}
       <div className="records">
-        {rows.map((r, i) => {
+        {rows.map((r) => {
           const state = fleet
               ? ['stale', 'pending'].includes(r.state)
                 ? r.state
@@ -550,11 +550,12 @@ export function Enroll() {
     path = mode === 'identity' ? '/fleet' : '/peers';
   const ready = nodes.some((n) => n.id === result && !n.off),
     info = useGet('/node/identity', mode === 'token', 'identity');
+  const { refetch } = fq;
   useEffect(() => {
     if (!result || ready) return;
-    const h = setInterval(() => fq.refetch(), 3000);
+    const h = setInterval(() => refetch(), 3000);
     return () => clearInterval(h);
-  }, [result, ready]);
+  }, [result, ready, refetch]);
   return (
     <Modal title={t('Add node', 'افزودن سرور')} close={close} wide>
       <Tabs
@@ -975,7 +976,7 @@ export function Limits({ kind, row }) {
         ? {
             ...q.data,
             ports: q.data?.ports.map((p) => {
-              const { bytesUsed, quotaExceeded, ...o } = p;
+              const o = omit(p, 'bytesUsed', 'quotaExceeded');
               return p.port === row.port ? { ...o, ...patch } : o;
             }),
           }
