@@ -135,21 +135,58 @@ func (h *LogHub) Scrub(s string) string {
 	})
 }
 
-// maskIPv6 masks the address in v, leaving the label before it ("peer:") and
-// the colon after it. v is returned unchanged if it holds no IPv6 address.
+// maskIPv6 masks the address in v, leaving what stands around it: a label
+// ("peer:"), the word it runs into ("node2001:"), a port or a full stop. v is
+// returned unchanged if it holds no IPv6 address.
 func maskIPv6(v string, ips *map[netip.Addr]bool) string {
-	for start := 0; ; {
-		for _, addr := range [2]string{v[start:], strings.TrimSuffix(v[start:], ":")} {
-			if a, err := netip.ParseAddr(addr); err == nil && a.Is6() {
-				return v[:start] + maskAddr(addr, a, ips) + v[start+len(addr):]
-			}
-		}
-		colon := strings.IndexByte(v[start:], ':')
-		if colon < 0 {
-			return v
-		}
-		start += colon + 1
+	// ":::443" is every interface and a port, with nothing to hide.
+	if port, ok := strings.CutPrefix(v, ":::"); ok && strings.Trim(strings.TrimSuffix(port, ":"), "0123456789") == "" && port != "" {
+		return v
 	}
+	for _, start := range addressStarts(v) {
+		addr, a, ok := parseIPv6At(v[start:])
+		if ok {
+			return v[:start] + maskAddr(addr, a, ips) + v[start+len(addr):]
+		}
+	}
+	return v
+}
+
+// addressStarts lists where an address may begin in v, the likeliest first:
+// at the start, inside the first word when that is not a group by itself, and
+// after each colon.
+func addressStarts(v string) []int {
+	starts := []int{0}
+	word := max(strings.IndexByte(v, ':'), 0)
+	for n := min(4, word-1); n > 0; n-- {
+		tail := v[word-n : word]
+		// Letters alone are more often the end of a name ("std::") than a group.
+		if strings.Trim(tail, "0123456789abcdefABCDEF") == "" && (n == 4 || strings.ContainsAny(tail, "0123456789")) {
+			starts = append(starts, word-n)
+		}
+	}
+	for i := range len(v) {
+		if v[i] == ':' {
+			starts = append(starts, i+1)
+		}
+	}
+	return starts
+}
+
+// parseIPv6At reads the IPv6 address that s begins with, if one does: all of
+// s, s without a closing colon, or s up to its first full stop.
+func parseIPv6At(s string) (string, netip.Addr, bool) {
+	forms := []string{s, strings.TrimSuffix(s, ":")}
+	// A dotted IPv4 address is left to its own pass rather than cut in two.
+	if head, _, dotted := strings.Cut(s, "."); dotted && !ipv4Text.MatchString(s) {
+		forms = append(forms, head)
+	}
+	for _, form := range forms {
+		if a, err := netip.ParseAddr(form); err == nil && a.Is6() {
+			return form, a, true
+		}
+	}
+	return "", netip.Addr{}, false
 }
 
 // maskAddr hides the host part of a, written as text, unless it is one of the
