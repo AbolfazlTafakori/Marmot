@@ -101,6 +101,7 @@ func (s *Server) handleReload(w http.ResponseWriter, r *http.Request, a *authCtx
 		writeJSON(w, http.StatusUnprocessableEntity, res)
 		return
 	}
+	s.recordRevision()
 	s.audit(r, a, "node.reload", "marmot.toml")
 	w.WriteHeader(http.StatusNoContent)
 }

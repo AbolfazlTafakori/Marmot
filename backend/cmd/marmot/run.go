@@ -186,6 +186,8 @@ loop:
 			}
 			if err := n.Reload(l.Config); err != nil {
 				log.Error("reload applied with errors", "err", err)
+			} else {
+				srv.RecordRevision()
 			}
 		}
 	}
