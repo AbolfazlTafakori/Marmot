@@ -294,6 +294,20 @@ export function Modal({ title, children, close, wide = false, mark }) {
     d.focus({ preventScroll: true });
     return () => d.close();
   }, []);
+  // Escape is taken at the keydown: left to the browser, a repeated press closes
+  // the dialog without asking React, and it cannot be opened again.
+  const onEscape = useRef(close);
+  onEscape.current = close;
+  useEffect(() => {
+    const press = (e) => {
+      if (e.key !== 'Escape' || [...document.querySelectorAll('dialog')].at(-1) !== ref.current) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      onEscape.current();
+    };
+    document.addEventListener('keydown', press, true);
+    return () => document.removeEventListener('keydown', press, true);
+  }, []);
   React.useLayoutEffect(() => {
     const dialog = ref.current;
     const active = document.activeElement;
