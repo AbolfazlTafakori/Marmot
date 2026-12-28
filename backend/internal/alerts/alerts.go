@@ -38,12 +38,11 @@ type Source interface {
 	Snapshot() node.Status
 }
 
-// Run watches src until ctx ends. It follows configuration changes.
-func Run(ctx context.Context, src Source, log *slog.Logger, extra ...*Monitor) {
-	w := &watcher{src: src, log: log, peers: map[string]*peerState{}}
-	if len(extra) > 0 {
-		w.monitor = extra[0]
-	}
+// Run watches src until ctx ends. It follows configuration changes. monitor
+// holds the panel's local alert rules; without it, only links that go down
+// are reported.
+func Run(ctx context.Context, src Source, log *slog.Logger, monitor *Monitor) {
+	w := &watcher{src: src, log: log, peers: map[string]*peerState{}, monitor: monitor}
 	t := time.NewTicker(checkEvery)
 	defer t.Stop()
 	for {

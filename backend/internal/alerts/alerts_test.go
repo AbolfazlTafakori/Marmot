@@ -142,7 +142,7 @@ func TestCommandsOnlyFromTheChat(t *testing.T) {
 	src.c.Alerts = config.Alerts{TelegramTokenFile: tokenFile(t), TelegramChatID: 7, TelegramAPI: s.URL, TelegramCommands: true}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
-	go func() { defer close(done); Run(ctx, src, slog.New(slog.DiscardHandler)) }()
+	go func() { defer close(done); Run(ctx, src, slog.New(slog.DiscardHandler), nil) }()
 	time.Sleep(300 * time.Millisecond)
 	cancel()
 	<-done
