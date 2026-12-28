@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/netip"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -28,49 +29,77 @@ func (s *guardSession) Stats() session.ConnStats {
 func newGuardSession() *guardSession { return &guardSession{done: make(chan struct{})} }
 
 func TestGuardDial(t *testing.T) {
+	remote := netip.MustParseAddrPort("127.0.0.1:9444")
+	cand := mesh.Candidate{Transport: "tls", Remote: remote}
+	same := session.PathMeta{Transport: "tls", Remote: remote.String()}
+	other := session.PathMeta{Transport: "tls", Remote: "127.0.0.1:9443"}
+	ends := func(t *testing.T, ctx context.Context, within time.Duration) {
+		t.Helper()
+		select {
+		case <-ctx.Done():
+		case <-time.After(within):
+			t.Fatal("dial not abandoned")
+		}
+		if !errors.Is(context.Cause(ctx), errDialAbandoned) {
+			t.Fatal(context.Cause(ctx))
+		}
+	}
+	stays := func(t *testing.T, ctx context.Context) {
+		t.Helper()
+		select {
+		case <-ctx.Done():
+			t.Fatal("abandoned", context.Cause(ctx))
+		case <-time.After(2 * outageGrace):
+		}
+	}
+	guard := func(t *testing.T) (*guardSession, *peerLink, context.Context) {
+		s, l := newGuardSession(), &peerLink{}
+		ctx, release := l.guardDial(context.Background(), s, cand)
+		t.Cleanup(release)
+		return s, l, ctx
+	}
 	t.Run("outage already", func(t *testing.T) {
 		s := newGuardSession()
 		s.suspect.Store(true)
 		l := &peerLink{}
-		ctx, release := l.guardDial(context.Background(), s)
+		ctx, release := l.guardDial(context.Background(), s, cand)
 		defer release()
 		if ctx != context.Background() {
 			t.Fatal("a dial begun in an outage is bounded elsewhere")
 		}
 	})
 	t.Run("session ends", func(t *testing.T) {
-		s := newGuardSession()
-		l := &peerLink{}
-		ctx, release := l.guardDial(context.Background(), s)
-		defer release()
+		s, _, ctx := guard(t)
 		close(s.done)
-		select {
-		case <-ctx.Done():
-		case <-time.After(5 * time.Second):
-			t.Fatal("dial outlived its session")
-		}
-		if !errors.Is(context.Cause(ctx), errDialAbandoned) {
-			t.Fatal(context.Cause(ctx))
-		}
+		ends(t, ctx, 5*time.Second)
+	})
+	t.Run("an outage dial wins", func(t *testing.T) {
+		_, l, ctx := guard(t)
+		l.signalRestored()
+		ends(t, ctx, 5*time.Second)
+	})
+	t.Run("the lost path used its remote", func(t *testing.T) {
+		s, l, ctx := guard(t)
+		s.suspect.Store(true)
+		l.signalPathLoss(same)
+		ends(t, ctx, outageGrace+5*time.Second)
+	})
+	t.Run("the lost path used another remote", func(t *testing.T) {
+		s, l, ctx := guard(t)
+		s.suspect.Store(true)
+		l.signalPathLoss(other)
+		stays(t, ctx)
 	})
 	t.Run("path recovers within the grace", func(t *testing.T) {
-		s := newGuardSession()
-		l := &peerLink{}
-		ctx, release := l.guardDial(context.Background(), s)
-		defer release()
+		s, l, ctx := guard(t)
 		s.suspect.Store(true)
-		l.signalPathLoss()
+		l.signalPathLoss(same)
 		s.suspect.Store(false)
-		// A dial this young keeps the rest of outageDial.
-		select {
-		case <-ctx.Done():
-			t.Fatal("abandoned", context.Cause(ctx))
-		case <-time.After(outageGrace):
-		}
+		stays(t, ctx)
 	})
 	t.Run("release leaves no cause", func(t *testing.T) {
 		l := &peerLink{}
-		ctx, release := l.guardDial(context.Background(), newGuardSession())
+		ctx, release := l.guardDial(context.Background(), newGuardSession(), cand)
 		release()
 		if errors.Is(context.Cause(ctx), errDialAbandoned) {
 			t.Fatal("released dial reported as abandoned")
@@ -91,17 +120,9 @@ func TestAbandonedDialIsNotTheRoutesFault(t *testing.T) {
 	if len(l.plan.Quarantined()) != 1 || reported != 1 {
 		t.Fatal("real failure not recorded")
 	}
-
-	l.keepAbandoned(c)
-	if got, ok := l.takeAbandoned(); !ok || got.Key() != c.Key() {
-		t.Fatal(got, ok)
-	}
-	if _, ok := l.takeAbandoned(); ok {
-		t.Fatal("abandoned route offered twice")
-	}
-	l.keepAbandoned(c)
+	l.signalPathLoss(session.PathMeta{Transport: "tcp", Remote: "127.0.0.1:1"})
 	l.setSession(newGuardSession())
-	if _, ok := l.takeAbandoned(); ok {
-		t.Fatal("a new session inherited the old one's dial")
+	if _, ok := l.lastLost(); ok {
+		t.Fatal("a new session inherited the old one's loss")
 	}
 }

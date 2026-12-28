@@ -107,12 +107,27 @@ func (g *routeGate) blackhole() {
 
 func (g *routeGate) restore() { g.cut.Store(false) }
 
-// TestStandbyRedialGivesWayToFailover is the chaos phase 1 stall: the standby
-// route goes silent and dies, its re-dial hangs in the blackholed route, and
-// then that route returns as the active one is cut. The hanging dial, begun
-// while a path was up, must not keep the session without a path until the
-// normal dial timeout.
+// The two moments at which the chaos phase 1 stall was seen: the route of the
+// standby comes back, and the active one is cut, while the standby's re-dial
+// is either still in flight or about to give up. In the second case the next
+// dial the maintainer makes goes to the route that was just cut.
 func TestStandbyRedialGivesWayToFailover(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		version    int
+		intoRedial time.Duration // how long the re-dial has hung at the swap
+	}{
+		{"in flight", 1, 0},
+		{"about to time out", 1, dialTimeout - time.Second},
+		{"in flight, session v2", 2, 0},
+		{"about to time out, session v2", 2, dialTimeout - time.Second},
+	} {
+		t.Run(tc.name, func(t *testing.T) { standbyRedialStall(t, tc.version, tc.intoRedial) })
+	}
+}
+
+func standbyRedialStall(t *testing.T, version int, intoRedial time.Duration) {
+	t.Helper()
 	entryID, _ := crypto.GenerateIdentity()
 	exitID, _ := crypto.GenerateIdentity()
 	listenA, listenB, user := freeLabPort(t), freeLabPort(t), freeLabPort(t)
@@ -122,7 +137,7 @@ func TestStandbyRedialGivesWayToFailover(t *testing.T) {
 id = "kharej-01"
 identity_key_file = "unused"
 [session]
-version = 1
+version = %d
 [[transport_listen]]
 transport = "tls"
 port = %d
@@ -132,7 +147,7 @@ port = %d
 [[peers]]
 id = "iran-01"
 public_key = %q
-`, listenA, listenB, config.FormatPublicKey(entryID.PublicKey())), exitID)
+`, version, listenA, listenB, config.FormatPublicKey(entryID.PublicKey())), exitID)
 	gates := []*routeGate{
 		newRouteGate(t, fmt.Sprintf("127.0.0.1:%d", listenA)),
 		newRouteGate(t, fmt.Sprintf("127.0.0.1:%d", listenB)),
@@ -205,11 +220,12 @@ ipv4_pool = ["127.0.0.1"]
 	eventually("the standby re-dial never reached the cut route", 10*time.Second, func() bool {
 		return standby.lost.Load() > 0
 	})
+	time.Sleep(intoRedial)
 	standby.restore()
 	cutAt := time.Now()
 	active.blackhole()
 
-	_ = c.SetDeadline(cutAt.Add(20 * time.Second))
+	_ = c.SetDeadline(cutAt.Add(30 * time.Second))
 	got := make([]byte, 5)
 	if _, err := c.Write([]byte("after")); err != nil {
 		t.Fatal(err)
@@ -217,11 +233,10 @@ ipv4_pool = ["127.0.0.1"]
 	if _, err := io.ReadFull(c, got); err != nil || string(got) != "after" {
 		t.Fatalf("stream after the cut: %q %v", got, err)
 	}
-	// DeadAfter (3 s) notices the cut; the fresh dial needs milliseconds.
-	// The hanging one would take until dialTimeout (10 s).
-	if stall := time.Since(cutAt); stall > 6*time.Second {
-		t.Fatalf("stream stalled %v after the active path was cut", stall.Round(time.Millisecond))
-	} else {
-		t.Logf("stalled %v", stall.Round(time.Millisecond))
+	// The watchdog notices the cut after DeadAfter; the rest is the failover.
+	stall, limit := time.Since(cutAt), minDeadAfter+1500*time.Millisecond
+	t.Logf("stalled %v", stall.Round(time.Millisecond))
+	if stall > limit {
+		t.Errorf("stream stalled %v after the active path was cut, limit %v", stall.Round(time.Millisecond), limit)
 	}
 }
