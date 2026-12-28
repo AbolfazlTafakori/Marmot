@@ -157,10 +157,9 @@ export function PortsPage() {
   const currentPorts = q.data?.ports ?? [];
   const tunneledList = currentPorts.filter((p) => p.class === 'tunneled');
   const vipList = currentPorts.filter((p) => p.class === 'vip');
-  const locked = [
-    { address: ':22/TCP', name: 'OpenSSH Daemon' },
-    { address: panelPort && `:${panelPort}/TCP`, name: t.routing.panelName },
-  ];
+  // Only what the server has told: the steering reply does not name its
+  // protected ports yet.
+  const locked = [{ address: panelPort && `:${panelPort}/TCP`, name: t.routing.panelName }];
 
   return (
     <div className="space-y-5">

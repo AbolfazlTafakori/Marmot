@@ -10,7 +10,6 @@ afterEach(() => {
 });
 it('rejects overlaps, partial addresses and invalid ports', () => {
   for (const bad of [
-    '22',
     '0',
     '65536',
     '80=',
@@ -51,6 +50,10 @@ it('submits only the reviewed additions with the pinned revision', async () => {
     });
   });
 });
+it('leaves protected ports to the server, which knows the configured ones', () => {
+  expect(portBatch('22', 'tcp', []).items).toEqual([{ port: 22, targetPort: 22, protocol: 'tcp' }]);
+});
+
 it('expands ranges with Persian digits and preserves offsets', () => {
   expect(
     portBatch('۹۰۰۰-۹۰۰۲=127.0.0.1:65533-65535، ١٢٣٤', 'both', []).items?.map((x) => [x.port, x.targetPort]),
@@ -69,7 +72,6 @@ it.each([
   '65535-65536',
   '80-81=90-89',
   '8000-8004,8002',
-  '20-24',
   '80,,81',
   '80,',
   '1-2=0-1',

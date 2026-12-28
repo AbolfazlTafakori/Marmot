@@ -22,7 +22,6 @@ export function portBatch(text: string, protocol: Item['protocol'], services: Tu
     if (items.length + end - start + 1 > 128) return { error: 'limit' as const };
     for (let port = start; port <= end; port++) {
       const targetPort = target + port - start;
-      if (port === 22) return { error: 'protected' as const };
       for (const p of protocol === 'both' ? ['tcp', 'udp'] : [protocol]) {
         const key = String(port) + '/' + p;
         if (used.has(key)) return { error: 'duplicate' as const };

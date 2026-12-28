@@ -20,10 +20,18 @@ const panel = {
 const viewer = { id: '3', username: 'v', role: 'viewer', totpEnabled: true, csrfToken: 'c' } as const;
 
 describe('PortsPage', () => {
+  // steering.protected_ports may leave SSH's port out or name another one.
+  it('claims no protected port that the server has not named', async () => {
+    stubFetchRoutes(panel);
+    renderWithProviders(<PortsPage />);
+    await screen.findByText(/7443/);
+    expect(screen.queryByText(/:22\/TCP|OpenSSH/)).toBeNull();
+  });
+
   it('has no title of its own inside the console', async () => {
     stubFetchRoutes(panel);
     renderWithProviders(<PortsPage />);
-    await screen.findByText(/OpenSSH Daemon/);
+    await screen.findByText(/7443/);
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
   });
 
@@ -86,7 +94,6 @@ describe('PortsPage', () => {
 
     expect(await screen.findByText(':443 → :443 (TCP/UDP)')).toBeInTheDocument();
     expect(screen.getByText(':2053 → :2053 (2x Zero-Drop)')).toBeInTheDocument();
-    expect(screen.getByText(':22/TCP').parentElement).toHaveTextContent('OpenSSH Daemon');
 
     // Summary rows can render before the editable form is initialized.
     await user.click(await screen.findByRole('button', { name: 'ذخیره و اعمال' }));
