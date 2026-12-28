@@ -184,4 +184,16 @@ describe('AdminsPage', () => {
     const buttons = within(screen.getByRole('dialog')).getAllByRole('button');
     expect(buttons.map((b) => b.textContent)).toEqual(['انصراف', 'حذف']);
   });
+
+  it('draws Delete as a destructive button, in the row and in the dialog', async () => {
+    show();
+    const user = userEvent.setup();
+    const row = await screen.findByRole('button', { name: 'حذف' });
+    expect(row).toHaveClass('btn', 'danger');
+    await user.click(row);
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'حذف' })).toHaveClass(
+      'btn',
+      'danger',
+    );
+  });
 });

@@ -169,15 +169,15 @@ export function AdminsPage() {
                   </Td>
                   <Td className="text-end">
                     {a.id !== me?.id && (
-                      <Button
-                        variant="ghost"
-                        className="text-red-700 dark:text-red-400"
+                      <button
+                        type="button"
+                        className="btn danger"
                         onClick={() => {
                           setDeleting(a);
                         }}
                       >
                         {m.common.delete}
-                      </Button>
+                      </button>
                     )}
                   </Td>
                 </tr>

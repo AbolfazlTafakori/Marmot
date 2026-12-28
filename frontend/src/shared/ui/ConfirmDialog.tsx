@@ -80,7 +80,7 @@ export function ConfirmDialog({
             <button type="button" className="btn" ref={cancel} disabled={busy} onClick={onCancel}>
               {m.common.cancel}
             </button>
-            <button type="button" className="btn primary" disabled={busy} onClick={onConfirm}>
+            <button type="button" className="btn danger" disabled={busy} onClick={onConfirm}>
               {confirmLabel}
             </button>
           </div>
