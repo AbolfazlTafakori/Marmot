@@ -3,6 +3,7 @@ import { validId, idHint, newMask } from '@/shared/drafts';
 import { fields, fingerprints, looks, peerCarrier, peerModes as transports } from '@/shared/catalog';
 import type { Schemas } from '@/shared/api/client';
 import { usePanelText } from '@/shared/i18n/panelText';
+import { peersText } from '@/shared/i18n/text/peers';
 import { useI18n } from '@/shared/i18n/useI18n';
 import { Button, Field, Input, Select } from '@/shared/ui';
 
@@ -146,6 +147,7 @@ export function PeerForm({
 }) {
   const { m, locale } = useI18n();
   const pt = usePanelText(locale);
+  const t2 = peersText(locale === 'fa');
   const extraLabel = (t: string) =>
     t === 'grpc' ? m.peers.grpcService : t === 'quic' || t === 'quicv2' ? m.peers.quicAlpn : m.peers.wsPath;
   const [id, setId] = useState(initial?.id ?? '');
@@ -239,14 +241,7 @@ export function PeerForm({
           />
         </Field>
       </div>
-      <Field
-        label={locale === 'fa' ? 'IPهای مبدأ این سرور برای اتصال به همتا' : 'Local source IPs for this peer'}
-        hint={
-          locale === 'fa'
-            ? 'آدرس‌های همین سرور را با ویرگول جدا کنید. برای هر خانواده خالی، تنظیم پیش‌فرض نود اعمال می‌شود.'
-            : 'Separate local addresses with commas. Each omitted IP family uses node defaults.'
-        }
-      >
+      <Field label={t2.sources} hint={t2.sourcesHint}>
         <Input
           ltr
           name="peer-sources"
@@ -296,7 +291,7 @@ export function PeerForm({
             type="number"
             min={0}
             step="any"
-            placeholder="0 (Unlimited)"
+            placeholder={t2.unlimited}
             value={quotaGb}
             onChange={(e) => {
               setCapsChanged({ ...capsChanged, quota: true });
@@ -310,7 +305,7 @@ export function PeerForm({
             type="number"
             min={0}
             step="any"
-            placeholder="0 (Unlimited)"
+            placeholder={t2.unlimited}
             value={rateMbps}
             onChange={(e) => {
               setCapsChanged({ ...capsChanged, rate: true });
@@ -368,7 +363,7 @@ export function PeerForm({
                 }}
               />
             </Field>
-            <Field label={d.transport === 'udp' ? 'UDP look' : extraLabel(d.transport)}>
+            <Field label={d.transport === 'udp' ? t2.udpLook : extraLabel(d.transport)}>
               {d.transport === 'udp' ? (
                 <Select
                   value={d.extra}
@@ -395,7 +390,7 @@ export function PeerForm({
               )}
             </Field>
             <details className="record">
-              <summary>{locale === 'fa' ? 'گزینه‌های بیشتر' : 'More options'}</summary>
+              <summary>{t2.moreOptions}</summary>
               <Field label={m.peers.direction}>
                 <Select
                   value={d.direction}
@@ -411,7 +406,7 @@ export function PeerForm({
                 </Select>
               </Field>
 
-              <Field label={locale === 'fa' ? 'خانوادهٔ آدرس' : 'Address family'}>
+              <Field label={t2.family}>
                 <Select
                   value={d.family ?? 'any'}
                   onChange={(e) => {
@@ -424,7 +419,7 @@ export function PeerForm({
                 </Select>
               </Field>
               {d.ports.includes('-') && (
-                <Field label={locale === 'fa' ? 'فاصلهٔ پرش' : 'Hop interval'}>
+                <Field label={t2.hopInterval}>
                   <Input
                     ltr
                     placeholder="30s"
@@ -451,7 +446,6 @@ export function PeerForm({
                     k,
                   );
                   const num = ['pad_max', 'frag_bytes'].includes(k);
-                  const fa = locale === 'fa';
                   return (
                     <div key={k}>
                       <Field label={k}>
@@ -490,7 +484,7 @@ export function PeerForm({
                       </Field>
                       {k === 'mask' && (
                         <>
-                          <small>{fa ? 'در دو سمت یکسان' : 'Use the same value at both ends'}</small>
+                          <small>{t2.sameBothEnds}</small>
                           <button
                             type="button"
                             className="btn"
@@ -500,7 +494,7 @@ export function PeerForm({
                               );
                             }}
                           >
-                            {d.reveal ? (fa ? 'پنهان' : 'Hide') : fa ? 'نمایش' : 'Show'}
+                            {d.reveal ? t2.hide : t2.show}
                           </button>
                           <button
                             type="button"
@@ -509,7 +503,7 @@ export function PeerForm({
                               set(newMask());
                             }}
                           >
-                            {fa ? 'ساخت تصادفی' : 'Generate'}
+                            {t2.generate}
                           </button>
                         </>
                       )}
@@ -519,7 +513,7 @@ export function PeerForm({
 
               {fields[peerCarrier(d.transport)]?.includes('ca_pem') && (
                 <label className="sm:col-span-full">
-                  CA (PEM)
+                  {t2.caPem}
                   <textarea
                     dir="ltr"
                     className="w-full font-mono text-xs"
