@@ -69,7 +69,12 @@ var credential = regexp.MustCompile(`(?i)(?:\bBearer\s+[^\s,;]+|marmot://[^\s"']
 // The path, query and user info of a URL often are its credential (chat
 // webhooks, proxies). The host is enough to diagnose a failed call.
 var urlText = regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*://)(?:[^\s/?#@"']*@)?([^\s/?#@"']+)([/?#][^\s"']*)?`)
-var ipText = regexp.MustCompile(`(?:[0-9]{1,3}\.){3}[0-9]{1,3}|(?:[0-9a-fA-F]{0,4}:){2,}[0-9a-fA-F:.]*`)
+var ipv4Text = regexp.MustCompile(`(?:[0-9]{1,3}\.){3}[0-9]{1,3}`)
+
+// A run with two or more colons, with the word it starts in ("peer:…"). It
+// may be an IPv6 address, a time, a MAC address or none of these. A full stop
+// is part of it only inside the dotted tail of an IPv4-mapped address.
+var ipv6Text = regexp.MustCompile(`\w*(?::[0-9a-fA-F]*(?:\.[0-9]+)*){2,}`)
 
 func clip(s string, n int) string {
 	if len(s) <= n {
@@ -121,20 +126,43 @@ func (h *LogHub) Scrub(s string) string {
 		return s
 	}
 	ips := h.history.nodes.Load()
-	return ipText.ReplaceAllStringFunc(s, func(v string) string {
-		a, err := netip.ParseAddr(v)
-		if err != nil {
-			return v
+	s = ipv6Text.ReplaceAllStringFunc(s, func(v string) string { return maskIPv6(v, ips) })
+	return ipv4Text.ReplaceAllStringFunc(s, func(v string) string {
+		if a, err := netip.ParseAddr(v); err == nil {
+			return maskAddr(v, a, ips)
 		}
-		a = a.Unmap()
-		if ips != nil && (*ips)[a] {
-			return v
-		}
-		if a.Is4() {
-			return a.String()[:strings.LastIndexByte(a.String(), '.')] + ".…"
-		}
-		return netip.PrefixFrom(a, 112).Masked().Addr().String() + "/112"
+		return v
 	})
+}
+
+// maskIPv6 masks the address in v, leaving the label before it ("peer:") and
+// the colon after it. v is returned unchanged if it holds no IPv6 address.
+func maskIPv6(v string, ips *map[netip.Addr]bool) string {
+	for start := 0; ; {
+		for _, addr := range [2]string{v[start:], strings.TrimSuffix(v[start:], ":")} {
+			if a, err := netip.ParseAddr(addr); err == nil && a.Is6() {
+				return v[:start] + maskAddr(addr, a, ips) + v[start+len(addr):]
+			}
+		}
+		colon := strings.IndexByte(v[start:], ':')
+		if colon < 0 {
+			return v
+		}
+		start += colon + 1
+	}
+}
+
+// maskAddr hides the host part of a, written as text, unless it is one of the
+// configured nodes.
+func maskAddr(text string, a netip.Addr, ips *map[netip.Addr]bool) string {
+	a = a.Unmap()
+	if ips != nil && (*ips)[a] {
+		return text
+	}
+	if a.Is4() {
+		return a.String()[:strings.LastIndexByte(a.String(), '.')] + ".…"
+	}
+	return netip.PrefixFrom(a, 112).Masked().Addr().String() + "/112"
 }
 
 func (h *LogHub) record(r LogRecord, warn bool) {
