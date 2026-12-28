@@ -76,7 +76,12 @@ func envelope(s PanelResult, action, boot string) string {
 
 // Queue publishes a fixed-size request without replacing an in-flight one.
 func Queue(root string, s PanelResult, action string) error {
-	boot := bootID()
+	return queue(root, s, action, bootID(), publishRequest)
+}
+
+// queue is Queue for one boot; publish moves the request into place without
+// replacing one that is already there.
+func queue(root string, s PanelResult, action, boot string, publish func(from, to string) error) error {
 	if boot == "" || !ValidPanelAction(action) || s.State == "running" {
 		return errors.New("invalid request")
 	}
@@ -90,7 +95,7 @@ func Queue(root string, s PanelResult, action string) error {
 	if err := errors.Join(err, f.Sync(), f.Close()); err != nil {
 		return err
 	}
-	if err := publishRequest(f.Name(), filepath.Join(dir, "request")); err != nil {
+	if err := publish(f.Name(), filepath.Join(dir, "request")); err != nil {
 		return err
 	}
 	return nil
