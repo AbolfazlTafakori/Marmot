@@ -134,6 +134,13 @@ func cmdRun(args []string) error {
 	}
 
 	panel := panelService(srv, n, log)
+	// A fleet worker follows the node as a single process does.
+	stopEvents := followNode(n, srv.AlertMonitor.Switch, func(c *config.Config) {
+		// The panel can change the log level; follow it.
+		setLevel(level, c.Telemetry.LogLevel)
+		track(c)
+	})
+	defer stopEvents()
 	if worker {
 		defer func() { _ = n.Stop() }()
 		return generation.Serve(ctx, n, panel)
@@ -157,8 +164,6 @@ func cmdRun(args []string) error {
 		}()
 	}
 
-	events, unsubscribe := n.Subscribe()
-	defer unsubscribe()
 	reload := reloadSignal()
 	var runErr error
 loop:
@@ -173,13 +178,6 @@ loop:
 		case runErr = <-errc:
 			stop()
 			break loop
-		case e := <-events:
-			srv.AlertMonitor.Switch(e)
-			// The panel can change the log level; follow it.
-			if e.Type == node.EventConfigApplied {
-				setLevel(level, n.Config().Telemetry.LogLevel)
-				track(n.Config())
-			}
 		case <-reload:
 			l, err := config.LoadFile(path)
 			if err != nil {
