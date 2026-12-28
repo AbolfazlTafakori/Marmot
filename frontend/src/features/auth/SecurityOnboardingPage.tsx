@@ -5,7 +5,7 @@ import { api, call } from '@/shared/api/client';
 import { meKey, useAuth } from '@/shared/auth/context';
 import { usePanelText } from '@/shared/i18n/panelText';
 import { useI18n } from '@/shared/i18n/useI18n';
-import { ErrorMessage } from '@/shared/ui';
+import { Button, ErrorMessage } from '@/shared/ui';
 import { LockIcon } from '@/shared/ui/icons';
 
 export function SecurityOnboardingPage() {
@@ -86,15 +86,15 @@ export function SecurityOnboardingPage() {
               <p className="font-mono text-xs text-zinc-500">{me.username}</p>
             </div>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={() => {
               logout.mutate();
             }}
-            className="shrink-0 cursor-pointer rounded-lg border border-zinc-200 px-2.5 py-1 text-xs whitespace-nowrap text-zinc-500 hover:text-[var(--ink)] dark:border-zinc-800"
+            className="shrink-0 whitespace-nowrap"
           >
             {m.nav.logout}
-          </button>
+          </Button>
         </div>
 
         {me.mustChangePassword ? (
@@ -133,13 +133,13 @@ export function SecurityOnboardingPage() {
                 className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-xs outline-none focus:border-emerald-500 dark:border-zinc-800 dark:bg-[#18181B]"
               />
             </div>
-            <button
+            <Button
               type="submit"
               disabled={changePass.isPending || newPassword.length < 12}
-              className="w-full cursor-pointer rounded-lg bg-emerald-500 py-2.5 text-xs font-semibold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
+              className="w-full"
             >
               {t.common.savePass}
-            </button>
+            </Button>
           </form>
         ) : me.totpSetupRequired ? (
           <div className="space-y-4">
@@ -149,16 +149,15 @@ export function SecurityOnboardingPage() {
             </div>
             <ErrorMessage error={startTotp.error ?? confirmTotp.error} />
             {!totpUri ? (
-              <button
-                type="button"
+              <Button
                 disabled={startTotp.isPending}
                 onClick={() => {
                   startTotp.mutate();
                 }}
-                className="w-full cursor-pointer rounded-lg bg-emerald-500 py-2.5 text-xs font-semibold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
+                className="w-full"
               >
                 {m.settings.enable}
-              </button>
+              </Button>
             ) : (
               <form onSubmit={onTotpSubmit} className="space-y-3">
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">{m.settings.scan}</p>
@@ -181,13 +180,13 @@ export function SecurityOnboardingPage() {
                     className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-center font-mono text-sm tracking-widest outline-none focus:border-emerald-500 dark:border-zinc-800 dark:bg-[#18181B]"
                   />
                 </div>
-                <button
+                <Button
                   type="submit"
                   disabled={confirmTotp.isPending || otpCode.length !== 6}
-                  className="w-full cursor-pointer rounded-lg bg-emerald-500 py-2.5 text-xs font-semibold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
+                  className="w-full"
                 >
                   {m.settings.confirm}
-                </button>
+                </Button>
               </form>
             )}
           </div>

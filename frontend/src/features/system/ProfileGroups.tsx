@@ -2,7 +2,7 @@ import { useDraft } from '@/shared/drafts';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, call, type Schemas } from '@/shared/api/client';
-import { ErrorMessage } from '@/shared/ui';
+import { Button, ErrorMessage } from '@/shared/ui';
 import { unitsText } from '@/shared/i18n/text/units';
 import { Editor } from './UnitEditor';
 type Item = Schemas['GroupProfile'];
@@ -132,16 +132,14 @@ export function ProfileGroups({ fa }: { fa: boolean }) {
                     ))}
                   </ul>
                 )}
-                <button
-                  type="button"
-                  className="rounded bg-emerald-700 px-3 py-2 text-white"
+                <Button
                   disabled={!changes.length}
                   onClick={() => {
                     batch.mutate(preview ? 'apply' : 'preview');
                   }}
                 >
                   {preview ? t.groupSave : t.preview}
-                </button>
+                </Button>
               </>
             )}
           </fieldset>

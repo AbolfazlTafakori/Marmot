@@ -12,13 +12,13 @@ import { ApiError } from '../api/client';
 import { useI18n } from '../i18n/useI18n';
 import { cx } from './cx';
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
+type Variant = 'primary' | 'secondary' | 'danger';
+// The console's button classes, so that a button looks the same on every page.
+// Utility colours and borders would lose to the console's unlayered rules.
 const variants: Record<Variant, string> = {
-  primary: 'bg-sky-700 text-white hover:bg-sky-800 disabled:bg-sky-700/50',
-  secondary:
-    'border border-stone-300 bg-white text-stone-800 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:hover:bg-stone-800',
-  danger: 'bg-red-700 text-white hover:bg-red-800 disabled:bg-red-700/50',
-  ghost: 'text-stone-700 hover:bg-stone-200/70 dark:text-stone-300 dark:hover:bg-stone-800',
+  primary: 'btn primary',
+  secondary: 'btn',
+  danger: 'btn danger',
 };
 
 export function Button({
@@ -33,11 +33,7 @@ export function Button({
       type="button"
       {...rest}
       disabled={rest.disabled ?? busy}
-      className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed',
-        variants[variant],
-        className,
-      )}
+      className={cx(variants[variant], className)}
     >
       {busy && <Spinner small />}
       {children}

@@ -3,7 +3,7 @@ import { readOpenVPN } from './openvpn';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, call, type Schemas } from '@/shared/api/client';
-import { ErrorMessage, Loading } from '@/shared/ui';
+import { Button, ErrorMessage, Loading } from '@/shared/ui';
 import { unitsText } from '@/shared/i18n/text/units';
 
 type Props = { name: string; fa: boolean };
@@ -416,11 +416,7 @@ export function Editor({
             {field('id', t.uuid, draft.revision ? t.keepUuid : '', !draft.revision)}
           </>
         )}
-        {!stage && (
-          <button type="submit" className="rounded bg-emerald-700 px-3 py-2 text-white">
-            {t.save}
-          </button>
-        )}
+        {!stage && <Button type="submit">{t.save}</Button>}
       </fieldset>
       {save.isSuccess && <p role="status">{t.saved}</p>}
       <ErrorMessage error={save.error} />

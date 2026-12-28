@@ -145,7 +145,7 @@ export function ServerMemberships({
                 {t2.confirmApply}
               </Button>
               <Button
-                variant="ghost"
+                variant="secondary"
                 disabled={save.isPending}
                 onClick={() => {
                   setReview(false);

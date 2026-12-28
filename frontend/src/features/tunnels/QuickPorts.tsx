@@ -54,7 +54,7 @@ export function QuickPorts({
   return (
     <div className="space-y-2 text-xs">
       <Button
-        variant="ghost"
+        variant="secondary"
         disabled={busy || save.isPending}
         onClick={() => {
           setOpen(!open);
@@ -133,7 +133,7 @@ export function QuickPorts({
                 </>
               )}
               <Button
-                variant="ghost"
+                variant="secondary"
                 disabled={save.isPending}
                 onClick={() => {
                   setReview(null);

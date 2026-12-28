@@ -526,7 +526,7 @@ export function PeerForm({
               )}
             </details>{' '}
             <Button
-              variant="ghost"
+              variant="secondary"
               onClick={() => {
                 touch(true);
                 mark?.();

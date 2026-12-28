@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useEffect, useRef, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, call, type Schemas } from '@/shared/api/client';
-import { ErrorMessage } from '@/shared/ui';
+import { Button, ErrorMessage } from '@/shared/ui';
 import { tunnelsText } from '@/shared/i18n/text/tunnels';
 
 export function CloneTunnel({
@@ -95,16 +95,12 @@ export function CloneTunnel({
         ))}
         <ErrorMessage error={clone.error} />
         <div className="flex gap-3">
-          <button
-            className="rounded bg-emerald-700 px-3 py-2 text-white"
-            disabled={clone.isPending || !validId(value)}
-            type="submit"
-          >
+          <Button disabled={clone.isPending || !validId(value)} type="submit">
             {t.clone}
-          </button>
-          <button type="button" disabled={clone.isPending} onClick={close}>
+          </Button>
+          <Button variant="secondary" disabled={clone.isPending} onClick={close}>
             {t.cancel}
-          </button>
+          </Button>
         </div>
       </form>
     </dialog>

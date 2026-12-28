@@ -387,7 +387,7 @@ export function PortsPage() {
                               setSaved(false);
                               setRows((cur) => (cur ?? []).filter((_, idx) => idx !== i));
                             }}
-                            className="cursor-pointer rounded p-1 text-zinc-500 hover:text-red-500"
+                            className="btn danger"
                           >
                             <TrashIcon className="h-4 w-4" />
                           </button>
