@@ -36,10 +36,85 @@ it('gives API values a Persian word and keeps the value of each option', () => {
   ]);
 });
 
-it('names audit actions, including the composed ones, and admits unknown codes', () => {
+// Every composed code the server writes: shared.go, console_access.go, units.go,
+// deployments.go, renew.go, certificate_panel.go, panel_update.go, profile_groups.go.
+const outcomes = [
+  'allowed',
+  'limited',
+  'denied',
+  'invalid',
+  'committed',
+  'busy',
+  'reverted',
+  'conflict',
+  'storage',
+  'scope',
+  'prepared',
+  'stale',
+  'failed',
+  'waiting',
+  'ready',
+  'unchanged',
+  'identity',
+  'offline',
+  'unsupported',
+  'unknown',
+  'preview',
+];
+const stages = ['probe', 'preview', 'prepare', 'check', 'commit', 'abort', 'invalid'];
+const deploy = [
+  'requested',
+  'binary',
+  'config',
+  'preflight',
+  'drain',
+  'identity',
+  'enroll',
+  'start',
+  'upgrade',
+  'verify',
+  'ready',
+  'rollback_unconfirmed',
+];
+const codes = [
+  ...stages.flatMap((s) => outcomes.map((o) => `shared.${s}.${o}`)),
+  ...outcomes.map((o) => `shared.apply.committed.${o}`),
+  ...outcomes.map((o) => `shared.apply.${o}.unchanged`).filter((c) => !c.includes('.committed.')),
+  'shared.preview.preview.preview',
+  'shared.GET',
+  'shared.PUT',
+  'shared.POST',
+  'shared.reverted',
+  'shared.conflict',
+  ...['create', 'rotate', 'enable', 'disable', 'revoke'].map((op) => 'grant.' + op),
+  ...['stage', 'issue', 'disable'].map((a) => 'certificate.' + a),
+  ...['check', 'backup', 'install', 'rollback'].map((a) => 'update.' + a),
+  ...['start', 'stop', 'restart'].flatMap((a) =>
+    ['requested', 'confirmed', 'unconfirmed'].map((o) => `unit.${a}.${o}`),
+  ),
+  ...['install', 'upgrade', 'reconfigure'].flatMap((a) => deploy.map((o) => `fleet.${a}.${o}`)),
+  ...deploy.map((o) => 'fleet.certificate.' + o),
+  'profiles.applied',
+  'profiles.failed',
+];
+
+it('gives every audit code its own sentence with verb and outcome, in both languages', () => {
+  for (const fa of [false, true]) {
+    const seen = new Map<string, string>();
+    for (const code of codes) {
+      const label = auditLabel(code, fa);
+      expect(label, code).toBeTruthy();
+      expect(seen.get(label ?? ''), code + ' reads like another code').toBeUndefined();
+      seen.set(label ?? '', code);
+      if (fa) expect(label?.replace('API', ''), code).not.toMatch(/[a-z]{3}/i);
+    }
+  }
+});
+
+it('reads as sentences, and admits codes it does not know', () => {
   expect(auditLabel('login.ok', true)).toBe('ورود به پنل');
-  expect(auditLabel('shared.apply.committed.committed', true)).toBe('تغییر مشترک تونل');
-  expect(auditLabel('fleet.certificate.renewed', false)).toBe('Certificate renewal');
-  expect(auditLabel('unit.restart.confirmed', false)).toBe('Service control');
+  expect(auditLabel('shared.preview.denied', false)).toBe('Shared tunnel, preview from peer: not allowed');
+  expect(auditLabel('shared.reverted', false)).toBe('Shared tunnel, time limit passed: put back');
+  expect(auditLabel('grant.revoke', true)).toBe('توکن API: لغو شد');
   expect(auditLabel('something.new', true)).toBeNull();
 });

@@ -103,22 +103,152 @@ const actions: Record<string, [string, string]> = {
   'unit.profile.saved': ['Service profile saved', 'ذخیرهٔ پروفایل سرویس'],
   'recovery.acknowledge': ['Recovery warning dismissed', 'بستن هشدار بازیابی'],
 };
-// Actions the server composes from a verb and an outcome.
-const families: [RegExp, string, string][] = [
-  [/^shared\./, 'Shared tunnel change', 'تغییر مشترک تونل'],
-  [/^grant\./, 'API token change', 'تغییر توکن API'],
-  [/^certificate\./, 'Certificate change', 'تغییر گواهی'],
-  [/^fleet\.certificate\./, 'Certificate renewal', 'تمدید گواهی'],
-  [/^fleet\.(install|upgrade|reconfigure)\./, 'Server deployment', 'نصب روی سرور'],
-  [/^unit\./, 'Service control', 'کنترل سرویس'],
-  [/^profiles\./, 'Service profiles', 'پروفایل‌های سرویس'],
-  [/^update\./, 'Software update', 'به‌روزرسانی نرم‌افزار'],
-];
+type Words = Record<string, [string, string]>;
+
+// What a step came to: the codes of shared.go and the stages of a deployment.
+const outcomes: Words = {
+  allowed: ['allowed', 'مجاز'],
+  limited: ['too many requests', 'درخواست بیش از حد'],
+  denied: ['not allowed', 'اجازه داده نشد'],
+  invalid: ['invalid request', 'درخواست نامعتبر'],
+  committed: ['completed', 'نهایی شد'],
+  busy: ['another change pending', 'تغییر دیگری در انتظار است'],
+  reverted: ['put back', 'برگردانده شد'],
+  conflict: ['conflict', 'تعارض'],
+  storage: ['could not be saved', 'ذخیره نشد'],
+  scope: ['outside the permission', 'خارج از محدودهٔ مجوز'],
+  prepared: ['prepared', 'آماده‌سازی شد'],
+  stale: ['out of date', 'کهنه شده'],
+  failed: ['failed', 'ناموفق'],
+  waiting: ['waiting for the connection', 'در انتظار اتصال'],
+  ready: ['ready', 'آماده'],
+  unchanged: ['nothing changed', 'بدون تغییر'],
+  identity: ['identity not accepted', 'هویت پذیرفته نشد'],
+  offline: ['peer offline', 'همتا در دسترس نیست'],
+  unsupported: ['not supported by the peer', 'همتا پشتیبانی نمی‌کند'],
+  unknown: ['no answer confirmed', 'پاسخی تأیید نشد'],
+  preview: ['shown for review', 'برای بازبینی نشان داده شد'],
+};
+const stages: Words = {
+  probe: ['question from peer', 'پرسش همتا'],
+  preview: ['preview from peer', 'پیش‌نمایش همتا'],
+  prepare: ['preparation from peer', 'آماده‌سازی همتا'],
+  check: ['check from peer', 'بررسی همتا'],
+  commit: ['confirmation from peer', 'تأیید همتا'],
+  abort: ['cancellation from peer', 'لغو از همتا'],
+  invalid: ['unreadable message from peer', 'پیام ناخوانا از همتا'],
+};
+const panel: Words = {
+  GET: ['status read', 'خواندن وضعیت'],
+  PUT: ['permission changed', 'تغییر مجوز'],
+  POST: ['request refused', 'درخواست رد شد'],
+};
+const grants: Words = {
+  create: ['issued', 'ساخته شد'],
+  rotate: ['key replaced', 'کلید عوض شد'],
+  enable: ['turned on', 'فعال شد'],
+  disable: ['turned off', 'غیرفعال شد'],
+  revoke: ['revoked', 'لغو شد'],
+};
+const certificates: Words = {
+  stage: ['staging test', 'آزمایش در محیط آزمایشی'],
+  issue: ['issue', 'صدور'],
+  disable: ['renewal turned off', 'خاموش کردن تمدید'],
+};
+const updates: Words = {
+  check: ['check', 'بررسی'],
+  backup: ['backup', 'پشتیبان‌گیری'],
+  install: ['install', 'نصب'],
+  rollback: ['roll back', 'بازگشت به نسخهٔ قبل'],
+};
+const unitVerbs: Words = {
+  start: ['start', 'شروع'],
+  stop: ['stop', 'توقف'],
+  restart: ['restart', 'راه‌اندازی دوباره'],
+};
+const unitOutcomes: Words = {
+  requested: ['requested', 'درخواست شد'],
+  confirmed: ['confirmed', 'تأیید شد'],
+  unconfirmed: ['not confirmed', 'تأیید نشد'],
+};
+const deployments: Words = {
+  install: ['Server install', 'نصب سرور'],
+  upgrade: ['Server upgrade', 'ارتقای سرور'],
+  reconfigure: ['Server reconfiguration', 'پیکربندی دوبارهٔ سرور'],
+  certificate: ['Certificate renewal', 'تمدید گواهی'],
+};
+const deployStages: Words = {
+  requested: ['requested', 'درخواست شد'],
+  binary: ['stopped at program copy', 'توقف در انتقال برنامه'],
+  config: ['stopped at configuration', 'توقف در پیکربندی'],
+  preflight: ['stopped at preflight', 'توقف در بررسی اولیه'],
+  drain: ['stopped at draining', 'توقف در تخلیهٔ اتصال‌ها'],
+  identity: ['stopped at identity', 'توقف در هویت'],
+  enroll: ['stopped at enrolment', 'توقف در ثبت'],
+  start: ['stopped at start', 'توقف در شروع'],
+  upgrade: ['stopped at upgrade', 'توقف در ارتقا'],
+  verify: ['stopped at verification', 'توقف در تأیید'],
+  ready: ['ready', 'آماده'],
+  rollback_unconfirmed: ['roll back not confirmed', 'بازگشت تأیید نشد'],
+};
+const profiles: Words = {
+  applied: ['applied', 'اعمال شد'],
+  failed: ['failed', 'ناموفق'],
+};
+
+/** An unknown part is shown as its code: two different codes never read the same. */
+const word = (table: Words, key: string, i: number) =>
+  (Object.hasOwn(table, key) ? table[key]?.[i] : undefined) ?? key;
+
+function sharedLabel([first = '', second, third]: string[], i: number) {
+  const name = ['Shared tunnel', 'تونل مشترک'][i] ?? '';
+  if (third !== undefined) {
+    const verb = (first === 'apply' ? ['change', 'اعمال تغییر'] : ['preview', 'پیش‌نمایش'])[i] ?? '';
+    const here = ['this server', 'این سرور'][i] ?? '';
+    const there = ['peer', 'همتا'][i] ?? '';
+    const comma = i ? '،' : ',';
+    return (
+      `${name}, ${verb}: ${here} ${word(outcomes, second ?? '', i)}` +
+      `${comma} ${there} ${word(outcomes, third, i)}`
+    );
+  }
+  if (second !== undefined)
+    return `${name}${i ? '،' : ','} ${word(stages, first, i)}: ${word(outcomes, second, i)}`;
+  if (Object.hasOwn(panel, first)) return `${name}: ${word(panel, first, i)}`;
+  const timer = ['time limit passed', 'مهلت تمام شد'][i] ?? '';
+  return `${name}${i ? '،' : ','} ${timer}: ${word(outcomes, first, i)}`;
+}
+
+function composed(action: string, i: number): string | null {
+  const [family = '', ...rest] = action.split('.');
+  const [first = '', second = ''] = rest;
+  const pick = (en: string, fa: string) => (i ? fa : en);
+  if (!first) return null;
+  switch (family) {
+    case 'shared':
+      return sharedLabel(rest, i);
+    case 'grant':
+      return `${pick('API token', 'توکن API')}: ${word(grants, first, i)}`;
+    case 'certificate':
+      return `${pick('Certificate', 'گواهی')}: ${word(certificates, first, i)}`;
+    case 'update':
+      return `${pick('Software update', 'به‌روزرسانی نرم‌افزار')}: ${word(updates, first, i)}`;
+    case 'unit':
+      return `${pick('Service', 'سرویس')}, ${word(unitVerbs, first, i)}: ${word(unitOutcomes, second, i)}`;
+    case 'fleet':
+      return Object.hasOwn(deployments, first) && second
+        ? `${word(deployments, first, i)}: ${word(deployStages, second, i)}`
+        : null;
+    case 'profiles':
+      return `${pick('Service profiles', 'پروفایل‌های سرویس')}: ${word(profiles, first, i)}`;
+    default:
+      return null;
+  }
+}
 
 /** A sentence for an audit action code, or null when the code is not known. */
 export function auditLabel(action: string, fa: boolean): string | null {
+  const i = fa ? 1 : 0;
   const known = Object.hasOwn(actions, action) ? actions[action] : undefined;
-  if (known) return known[fa ? 1 : 0];
-  const family = families.find(([pattern]) => pattern.test(action));
-  return family ? family[fa ? 2 : 1] : null;
+  return known ? known[i] : composed(action, i);
 }
