@@ -10,7 +10,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"marmot/internal/store"
 )
@@ -318,6 +320,9 @@ func nodeState(t *testing.T, f *fixture) string {
 func TestHeadNeverMutatesOnAnyRoute(t *testing.T) {
 	f, fill := accessFixture(t)
 	owner := f.login("root", ownerPassword)
+	// Without a supervisor a restart would be refused whatever the method.
+	var restarts atomic.Int32
+	f.srv.cfg.Restart = func() { restarts.Add(1) }
 	before := nodeState(t, f)
 	for _, r := range apiRoutes() {
 		if r.path == "/ws" || r.path == "/logs/live" {
@@ -338,5 +343,15 @@ func TestHeadNeverMutatesOnAnyRoute(t *testing.T) {
 	}
 	if nodeState(t, f) != before {
 		t.Error("HEAD on a stream changed the node")
+	}
+	f.srv.cfgMu.Lock()
+	busy := f.srv.restarts.busy
+	f.srv.cfgMu.Unlock()
+	if busy {
+		t.Error("HEAD left a restart pending")
+	}
+	time.Sleep(time.Second) // a confirmed restart calls after half a second
+	if n := restarts.Load(); n != 0 {
+		t.Error("HEAD restarted the service", n, "times")
 	}
 }
