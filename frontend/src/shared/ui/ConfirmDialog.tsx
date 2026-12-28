@@ -35,6 +35,20 @@ export function ConfirmDialog({
       el?.close();
     };
   }, []);
+  // Chrome closes a modal dialog on its own when Escape is pressed repeatedly,
+  // whatever onCancel says. Stopping the key press keeps React in charge; the
+  // listener is on the document because a disabled button gives up the focus.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      if (!busy) onCancel();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [busy, onCancel]);
   return (
     <dialog
       ref={dialog}

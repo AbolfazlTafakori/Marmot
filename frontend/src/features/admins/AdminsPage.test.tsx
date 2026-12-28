@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConsoleFrame } from '@/test/ConsoleFrame';
 import { renderWithProviders, stubFetchRoutes } from '@/test/render';
@@ -92,5 +92,45 @@ describe('AdminsPage', () => {
     show();
     const own = (await screen.findByText('admin')).closest('tr');
     expect(within(own as HTMLElement).queryByRole('button')).toBeNull();
+  });
+
+  // Chrome closes a modal dialog itself when Escape is pressed again and again,
+  // so the key press is stopped and the page closes the dialog through its state.
+  it('takes over the Escape key and closes through its own state', async () => {
+    show();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'حذف' }));
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('ignores Escape while the deletion is running', async () => {
+    let finish: (r: Response) => void = () => undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((req: Request) =>
+        req.method === 'DELETE'
+          ? new Promise<Response>((resolve) => {
+              finish = resolve;
+            })
+          : Promise.resolve(
+              new Response(JSON.stringify(admins), { headers: { 'Content-Type': 'application/json' } }),
+            ),
+      ),
+    );
+    renderWithProviders(<AdminsPage />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'حذف' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'حذف' }));
+    for (let i = 0; i < 3; i++) expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    finish(
+      new Response(JSON.stringify({ code: 'last_owner', message: 'x' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('آخرین مالک را نمی‌شود حذف کرد.');
   });
 });
