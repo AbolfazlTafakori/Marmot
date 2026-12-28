@@ -176,3 +176,27 @@ it('sends local services without a destination and with their own protocols', as
     view.unmount();
   }
 });
+
+it('normalizes a stored service: no destination, fixed protocols, loopback where required', async () => {
+  const stored = (id, kind, bind) => ({ id, kind, port: 1080, targetPort: 443, protocols: ['udp'], bind });
+  const services = [
+    stored('a', 'mixed', '0.0.0.0'),
+    { ...stored('b', 'http_connect', '10.0.0.1'), port: 1081 },
+    { ...stored('c', 'socks5', ''), port: 1082 },
+    { ...stored('d', 'socks5', '10.0.0.2'), port: 1083 },
+  ];
+  const { calls } = renderConsole('tunnels', {
+    '/tunnels': { tunnels: [{ ...tunnel, mode: 'exit', services }], version: 'v1' },
+    'POST /tunnels/preview': { valid: true, issues: [] },
+  });
+  await click('Edit');
+  for (let i = 0; i < 4; i++) await click('Continue');
+  await click('Validate');
+  const sentServices = (await body(await sent(calls, 'POST', '/tunnels/preview'))).update.services;
+  expect(sentServices.map((s) => [s.protocols.join('+'), s.bind, 'targetPort' in s])).toEqual([
+    ['tcp+udp', '127.0.0.1', false],
+    ['tcp', '127.0.0.1', false],
+    ['tcp+udp', '127.0.0.1', false],
+    ['tcp+udp', '10.0.0.2', false],
+  ]);
+});
