@@ -2499,6 +2499,14 @@ components:
             minItems: 1
             maxItems: 32
             items: { type: string }
+        protectedPorts:
+          type: array
+          readOnly: true
+          items: { type: integer, minimum: 1, maximum: 65535 }
+          description: >
+            Ports that are never accepted as user ports: steering.protected_ports
+            (22 by default) and the panel and metrics ports. Inter-node listener
+            ports are refused too and are not listed here. Ignored in a request.
         bypassNote:
           type: string
           readOnly: true
