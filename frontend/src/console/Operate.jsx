@@ -10,7 +10,7 @@ import { NodeSettings } from './NodeSettings';
 import { displayLabel, panelDate } from '@/shared/i18n/display';
 import { diagnosticStatus, diagnosticFields, hintFa } from './diagnostics';
 import { describe, discardedIncidents } from './events';
-import { useDraft } from '@/shared/drafts';
+import { useDraft } from './drafts';
 import { Grants, Sessions } from './AccessControl';
 import { useEffect, useRef, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
@@ -60,7 +60,11 @@ import {
   sum,
   csv,
   demo,
+  When,
+  Disclosure,
 } from './kit';
+import { count, uptime } from './format';
+import { auditLabel, choices, optionLabel } from './labels';
 import { Quota } from './Inventory';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { EntryFailoverCard } from '@/features/settings/EntryFailoverCard';
@@ -68,8 +72,6 @@ import { AlertsCard } from '@/features/settings/AlertsCard';
 import { AdminsPage } from '@/features/admins/AdminsPage';
 import { ManagedUnits } from '@/features/system/ManagedUnits';
 import { PortsPage } from '@/features/ports/PortsPage';
-import { useTheme } from '@/shared/theme';
-import { useI18n } from '@/shared/i18n/useI18n';
 
 export function Sentinel({ compact = false }) {
   const { t, write } = usePanel(),
@@ -95,11 +97,12 @@ function EventList({ compact = false }) {
     [node, N] = useState(''),
     [level, L] = useState('');
   const list = (freeze || events).map((e) => describe(e, t)),
-    { rows, tools, reset } = useFilter(
+    { rows, tools, reset, filtered } = useFilter(
       list.filter((e) => (!node || e.node === node) && (!level || level === e.tone)),
       'sentinel',
       (e) => Object.values(e).join(' '),
-    );
+    ),
+    narrowed = !!(node || level || filtered || freeze);
   return (
     <Box
       icon={Activity}
@@ -127,7 +130,7 @@ function EventList({ compact = false }) {
       }
     >
       {!compact && (
-        <div className="bar wrap pad">
+        <div className="bar wrap pad controls">
           <Field
             label={t('Source', 'منبع')}
             value={node}
@@ -154,12 +157,14 @@ function EventList({ compact = false }) {
       )}
       {!compact && discarded > 0 && (
         <small className="pad">
-          {t('Older events removed', 'رویدادهای قدیمی حذف‌شده')} · {discarded}
+          {t('Older events removed', 'رویدادهای قدیمی حذف‌شده')} · {count(discarded, t(false, true))}
         </small>
       )}
       {(compact ? rows.slice(0, 5) : rows).map((e, i) => (
         <div className="event" data-type={e.type} data-level={e.severity} key={e.at + i}>
-          <time dir="ltr">{panelDate(e.at, t(false, true), { timeStyle: 'medium', hour12: false })}</time>
+          <time>
+            <When at={e.at} options={{ timeStyle: 'medium', hour12: false }} />
+          </time>
           <Dot tone={e.tone}>{e.message}</Dot>
           <span className="muted">
             {[displayLabel(e.severity, t(false, true)), e.detail].filter(Boolean).join(' · ')}
@@ -169,14 +174,28 @@ function EventList({ compact = false }) {
       ))}
       {!rows.length && (
         <Empty
-          title={t('No matching events', 'رویدادی پیدا نشد')}
-          on={() => {
-            N('');
-            L('');
-            reset();
-            hold(null);
-            refresh();
-          }}
+          title={
+            narrowed ? t('No matching events', 'رویدادی پیدا نشد') : t('No events yet', 'هنوز رویدادی نیست')
+          }
+          hint={
+            narrowed
+              ? undefined
+              : t(
+                  'Connections, failovers and configuration changes appear here as they happen.',
+                  'وصل و قطع، انتقال مسیر و تغییر تنظیمات هم‌زمان اینجا دیده می‌شوند.',
+                )
+          }
+          on={
+            narrowed
+              ? () => {
+                  N('');
+                  L('');
+                  reset();
+                  hold(null);
+                  refresh();
+                }
+              : undefined
+          }
           action={t('Reset filters', 'بازنشانی')}
         />
       )}
@@ -191,13 +210,8 @@ function Plot({ points }) {
     y = (v) => 202 - (184 * v) / max,
     idx = Math.min(hover ?? points.length - 1, points.length - 1),
     p = points[idx],
-    date = (v) =>
-      panelDate(v.t, t(false, true), {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+    stamp = { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' },
+    date = (v) => <When at={v.t} options={stamp} />;
   return (
     <div dir="ltr" className="plot">
       <div className="tools">
@@ -213,7 +227,9 @@ function Plot({ points }) {
         aria-label="Traffic history"
         aria-valuenow={idx}
         aria-valuemax={points.length - 1}
-        aria-valuetext={date(p) + ' ' + bytes(p.bytesIn) + ' / ' + bytes(p.bytesOut)}
+        aria-valuetext={
+          panelDate(p.t, t(false, true), stamp) + ' ' + bytes(p.bytesIn) + ' / ' + bytes(p.bytesOut)
+        }
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
             e.preventDefault();
@@ -351,7 +367,9 @@ export function Traffic() {
     return o.bytesIn + o.bytesOut;
   }
   const list = kind === 'tunnel' ? tunnels : kind === 'peer' ? peers : ports;
-  const { rows, tools, reset } = useFilter(list, 'usage-' + kind, (r) => [r.id, r.name, r.port].join(' '));
+  const { rows, tools, reset, filtered } = useFilter(list, 'usage-' + kind, (r) =>
+    [r.id, r.name, r.port].join(' '),
+  );
   const modeTitle = t('Traffic history', 'تاریخچهٔ ترافیک');
   return (
     <div className="stack">
@@ -361,7 +379,7 @@ export function Traffic() {
         tools={<Tabs items={Object.keys(spans)} value={period} on={P} />}
       >
         <div className="pad stack">
-          <div className="bar wrap">
+          <div className="bar wrap controls">
             <Field
               label={t('Scope', 'محدوده')}
               value={scope}
@@ -433,7 +451,10 @@ export function Traffic() {
               ) : (
                 <Empty
                   title={t('No samples in this period', 'داده‌ای در این بازه نیست')}
-                  on={() => q.refetch()}
+                  hint={t(
+                    'Traffic is sampled while the node runs. Try a longer period.',
+                    'تا وقتی سرور روشن است ترافیک ثبت می‌شود. بازهٔ بلندتری را انتخاب کنید.',
+                  )}
                 />
               )}
             </Load>
@@ -457,7 +478,7 @@ export function Traffic() {
                 {ranks.some((r) => r.error) && (
                   <ErrorBox e={ranks.find((r) => r.error).error} retry={refresh} />
                 )}
-                {peers.length > 50 && <small>First 50 peers</small>}
+                {peers.length > 50 && <small>{t('First 50 peers', '۵۰ همتای نخست')}</small>}
                 {top.slice(0, 10).map((p) => (
                   <div key={p.id}>
                     <div className="bar">
@@ -469,15 +490,20 @@ export function Traffic() {
                     <Meter n={usedTotal(p)} max={usedTotal(top[0])} />
                   </div>
                 ))}
-                {!peers.length && <Empty on={() => go('peers')} />}
+                {!peers.length && (
+                  <Empty
+                    title={t('No traffic by peer yet', 'هنوز مصرفی برای همتاها نیست')}
+                    action={t('Manage peers', 'مدیریت همتاها')}
+                    on={() => go('peers')}
+                  />
+                )}
               </div>
             </Box>
             <Box title={t('Availability & incidents', 'دسترسی و رخدادها')}>
               <div className="pad stack">
                 <small>{t('Controller uptime', 'زمان فعالیت کنترل‌کننده') + ' · ' + status.nodeId}</small>
-                <strong className="bigNumber" dir="ltr">
-                  {Math.floor(status.uptimeSec / 86400)}d {Math.floor(status.uptimeSec / 3600) % 24}h{' '}
-                  {Math.floor(status.uptimeSec / 60) % 60}m
+                <strong className="bigNumber">
+                  <bdi>{uptime(status.uptimeSec, t(false, true))}</bdi>
                 </strong>
                 {samples.data?.samples > 0 ? (
                   <>
@@ -491,7 +517,10 @@ export function Traffic() {
                       {((100 * samples.data.ready) / samples.data.samples).toFixed(2)}%
                     </strong>
                     <small>
-                      {samples.data.ready} / {samples.data.samples}{' '}
+                      <bdi>
+                        {count(samples.data.ready, t(false, true))} /{' '}
+                        {count(samples.data.samples, t(false, true))}
+                      </bdi>{' '}
                       {t(
                         'observed samples. Unobserved downtime is excluded.',
                         'نمونهٔ ثبت‌شده. وقفه‌های ثبت‌نشده لحاظ نشده‌اند.',
@@ -509,11 +538,15 @@ export function Traffic() {
                 </small>
                 <div className="line">
                   <strong>{t('Server disconnects', 'قطع سرور')}</strong>
-                  {pastDown + incidents.length || t('Not recorded this session', 'در این نشست ثبت نشده')}
+                  {pastDown + incidents.length
+                    ? count(pastDown + incidents.length, t(false, true))
+                    : t('Not recorded this session', 'در این نشست ثبت نشده')}
                 </div>
                 <div className="line">
                   <strong>{t('Standby switches', 'انتقال به پشتیبان')}</strong>
-                  {pastMoves + swaps.length || t('Not recorded this session', 'در این نشست ثبت نشده')}
+                  {pastMoves + swaps.length
+                    ? count(pastMoves + swaps.length, t(false, true))
+                    : t('Not recorded this session', 'در این نشست ثبت نشده')}
                 </div>
                 <B
                   onClick={() => csv([...incidents, ...swaps], 'incidents')}
@@ -530,11 +563,14 @@ export function Traffic() {
       ) : (
         <Box
           title={
-            online
-              ? t('Live usage & limits', 'مصرف زنده و محدودیت‌ها')
-              : t('Last known', 'آخرین وضعیت') +
-                ' · ' +
-                (lastSample ? panelDate(lastSample, t(false, true), { timeStyle: 'medium' }) : '—')
+            online ? (
+              t('Live usage & limits', 'مصرف زنده و محدودیت‌ها')
+            ) : (
+              <>
+                {t('Last known', 'آخرین وضعیت') + ' · '}
+                {lastSample ? <When at={lastSample} options={{ timeStyle: 'medium' }} /> : '—'}
+              </>
+            )
           }
           icon={Gauge}
         >
@@ -583,7 +619,7 @@ export function Traffic() {
                       <strong>{r.id || r.port}</strong>
                       {r.activeLanes != null && (
                         <small>
-                          {r.activeLanes} {t('lanes', 'مسیر')}
+                          {count(r.activeLanes, t(false, true))} {t('lanes', 'مسیر')}
                         </small>
                       )}
                     </div>
@@ -606,11 +642,17 @@ export function Traffic() {
                 ))}
                 {!rows.length && (
                   <Empty
-                    on={() => {
-                      reset();
-                      if (!list.length) go(kind === 'port' ? 'ports' : kind === 'peer' ? 'peers' : 'tunnels');
-                    }}
-                    action={t('Manage', 'مدیریت')}
+                    title={
+                      filtered
+                        ? t('No matches', 'بدون نتیجه')
+                        : t('Nothing to measure yet', 'هنوز چیزی برای اندازه‌گیری نیست')
+                    }
+                    on={() =>
+                      filtered
+                        ? reset()
+                        : go(kind === 'port' ? 'ports' : kind === 'peer' ? 'peers' : 'tunnels')
+                    }
+                    action={filtered ? t('Clear filter', 'پاک کردن فیلتر') : t('Manage', 'مدیریت')}
                   />
                 )}
               </>
@@ -719,16 +761,23 @@ export function Doctor() {
                     const v = diagnosticFields(r);
                     const weak = r.loss > 0 || r.jitter_ms > 30;
                     return (
-                      <details key={i}>
-                        <summary className="line wrap">
-                          <Dot tone={!r.ok ? 'red' : weak ? 'amber' : 'green'}>{diagnosticStatus(r, t)}</Dot>
-                          <b>
-                            {r.peer} · {r.transport}
-                          </b>
-                          <bdi>{r.remote}</bdi>
-                          <small dir="ltr">{r.rtt_ms?.toFixed(1) ?? '—'} ms</small>
-                          <small>{t('Details', 'جزئیات')}</small>
-                        </summary>
+                      <Disclosure
+                        key={i}
+                        summaryClass="line wrap"
+                        summary={
+                          <>
+                            <Dot tone={!r.ok ? 'red' : weak ? 'amber' : 'green'}>
+                              {diagnosticStatus(r, t)}
+                            </Dot>
+                            <b>
+                              {r.peer} · {r.transport}
+                            </b>
+                            <bdi>{r.remote}</bdi>
+                            <small dir="ltr">{r.rtt_ms?.toFixed(1) ?? '—'} ms</small>
+                            <small>{t('Details', 'جزئیات')}</small>
+                          </>
+                        }
+                      >
                         <div className="pad stack">
                           {r.hint && (
                             <span>
@@ -741,7 +790,7 @@ export function Doctor() {
                             [t('Handshake', 'دست‌دادن'), v.noise_ms, ' ms'],
                             [t('Latency', 'تأخیر'), v.rtt_ms, ' ms'],
                             [t('Jitter', 'جیتر'), v.jitter_ms, ' ms'],
-                            [t('Loss', 'افت'), v.loss_pct, t('%', '٪')],
+                            [t('Loss', 'افت'), v.loss_pct, '%'],
                             [t('Score', 'امتیاز'), v.score],
                             [t('Local address', 'آدرس محلی'), v.local],
                             [t('Destination', 'مقصد'), v.remote],
@@ -755,7 +804,7 @@ export function Doctor() {
                             </div>
                           ))}
                         </div>
-                      </details>
+                      </Disclosure>
                     );
                   })}
                 </>
@@ -860,10 +909,12 @@ function equivalent(r) {
   return null;
 }
 export function Audit() {
-  const { t, refresh } = usePanel(),
+  const { t } = usePanel(),
     [cursor, set] = useState(''),
     q = useGet('/audit?limit=100' + (cursor ? '&cursor=' + esc(cursor) : '')),
-    { rows, tools, reset } = useFilter(q.data?.items || [], 'audit', (r) => Object.values(r).join(' '));
+    { rows, tools, reset, filtered } = useFilter(q.data?.items || [], 'audit', (r) =>
+      [...Object.values(r), auditLabel(r.action, t(false, true))].join(' '),
+    );
   return (
     <Box title={t('Administrative changes', 'تغییرات مدیران')} icon={ScrollText}>
       <div className="pad stack">
@@ -872,9 +923,16 @@ export function Audit() {
           {rows.length ? (
             rows.map((r, i) => (
               <div className="line wrap" key={i}>
-                <small>{panelDate(r.at, t(false, true))}</small>
+                <small>
+                  <When at={r.at} />
+                </small>
                 <b>{r.admin}</b>
-                <bdi>{r.action}</bdi>
+                <div className="action">
+                  {auditLabel(r.action, t(false, true)) && (
+                    <span>{auditLabel(r.action, t(false, true))}</span>
+                  )}
+                  <bdi className="code">{r.action}</bdi>
+                </div>
                 <bdi>{r.target}</bdi>
                 <small>{r.sourceIp}</small>
                 {equivalent(r) && <Mirror text={equivalent(r)} mini />}
@@ -882,10 +940,19 @@ export function Audit() {
             ))
           ) : (
             <Empty
-              on={() => {
-                reset();
-                refresh();
-              }}
+              title={
+                filtered ? t('No matches', 'بدون نتیجه') : t('No changes recorded', 'تغییری ثبت نشده است')
+              }
+              hint={
+                filtered
+                  ? undefined
+                  : t(
+                      'Sign-ins and changes made by administrators appear here.',
+                      'ورودها و تغییرهای مدیران اینجا دیده می‌شوند.',
+                    )
+              }
+              action={t('Clear filter', 'پاک کردن فیلتر')}
+              on={filtered ? reset : undefined}
             />
           )}
         </Load>
@@ -944,7 +1011,9 @@ function Config() {
                   <>
                     {rows.map((r) => (
                       <div className="line wrap" key={r.version}>
-                        <strong>{panelDate(r.at, t(false, true))}</strong>
+                        <strong>
+                          <When at={r.at} />
+                        </strong>
                         <code>{r.version.slice(0, 12)}</code>
                         <small>{bytes(r.size)}</small>
                         {r.active ? (
@@ -988,7 +1057,13 @@ function Config() {
                     <B onClick={() => csv(rows, 'versions')}>CSV</B>
                   </>
                 ) : (
-                  <Empty on={() => history.refetch()} />
+                  <Empty
+                    title={t('No earlier revisions', 'نسخهٔ قبلی وجود ندارد')}
+                    hint={t(
+                      'Every saved change is kept here and can be restored.',
+                      'هر تغییر ذخیره‌شده اینجا می‌ماند و می‌توان آن را بازگرداند.',
+                    )}
+                  />
                 )
               }
             </Load>
@@ -997,7 +1072,7 @@ function Config() {
           <Load q={q}>
             {(data) => (
               <div className="pad stack">
-                <div className="tools">
+                <div className="formactions">
                   {doc.redacted ? (
                     <small className="amber">
                       {t('Read-only · secrets hidden', 'فقط خواندنی · اطلاعات حساس پوشیده است')}
@@ -1022,13 +1097,15 @@ function Config() {
                     </label>
                   )}
                   <B
+                    kind="danger"
                     disabled={!draft}
-                    onClick={() => {
-                      if (!guard.leave()) return;
-                      D(null);
-                      R(false);
-                      V(null);
-                    }}
+                    onClick={() =>
+                      guard.leave(() => {
+                        D(null);
+                        R(false);
+                        V(null);
+                      })
+                    }
                   >
                     {t('Discard edits', 'حذف تغییرات')}
                   </B>
@@ -1079,10 +1156,7 @@ function Config() {
                     {e.path} {e.message}
                   </small>
                 ))}
-                <div className="actions">
-                  <B disabled={job.busy} onClick={() => job.run(validate)}>
-                    {t('Validate', 'اعتبارسنجی')}
-                  </B>
+                <div className="formactions">
                   {write && (
                     <B
                       disabled={!draft || job.busy || !result?.valid || draft.version !== data.version}
@@ -1112,6 +1186,9 @@ function Config() {
                       {review ? t('Apply & reload', 'اعمال و بازخوانی') : t('Review diff', 'مقایسه تغییرات')}
                     </B>
                   )}
+                  <B disabled={job.busy} onClick={() => job.run(validate)}>
+                    {t('Validate', 'اعتبارسنجی')}
+                  </B>
                   {review && <B onClick={() => R(false)}>{t('Edit', 'ویرایش')}</B>}
                 </div>
               </div>
@@ -1149,36 +1226,43 @@ function Rules() {
     </Box>
   );
 }
+function Elsewhere() {
+  const { t, write, owner, go } = usePanel();
+  const links = [
+    ['account', t('Language and theme', 'زبان و پوسته'), t('In your account.', 'در حساب کاربری شما.')],
+    owner && [
+      'system',
+      t('Managed units', 'سرویس‌ها'),
+      t('Linux services Marmot may start and stop.', 'سرویس‌های لینوکسی که مارموت روشن و خاموش می‌کند.'),
+    ],
+    write && [
+      'audit',
+      t('Audit log', 'ممیزی'),
+      t('Who changed what, and when.', 'چه کسی، چه چیزی را، کی تغییر داده است.'),
+    ],
+  ].filter(Boolean);
+  return (
+    <Box title={t('On other pages', 'در صفحه‌های دیگر')} icon={Settings}>
+      {links.map(([page, label, text]) => (
+        <div key={page} className="line">
+          <small>{text}</small>
+          <B kind="link" onClick={() => go(page)}>
+            {label}
+            <ChevronRight />
+          </B>
+        </div>
+      ))}
+    </Box>
+  );
+}
 function Preferences() {
-  const { t, fa, write, owner, confirm, go, refresh } = usePanel(),
-    [theme, setTheme] = useTheme(),
-    { locale, setLocale } = useI18n(),
+  const { t, write, owner, confirm } = usePanel(),
     q = useGet('/system/sysctl');
   return (
     <div className="stack">
       <div className="columns">
-        <Box title={t('Appearance', 'ظاهر')} icon={Settings}>
-          <div className="pad stack">
-            <Field
-              label={t('Theme', 'پوسته')}
-              opts={['system', 'dark', 'light']}
-              value={theme}
-              on={setTheme}
-            />
-            <Field
-              label={t('Language', 'زبان')}
-              opts={[
-                ['en', 'English'],
-                ['fa', 'فارسی'],
-              ]}
-              value={locale}
-              on={setLocale}
-            />
-            {owner && <B onClick={() => go('system')}>{t('Managed units', 'سرویس‌ها')}</B>}
-            {write && <B onClick={() => go('audit')}>{t('Audit log', 'ممیزی')}</B>}
-          </div>
-        </Box>
         <Rules />
+        <Elsewhere />
       </div>
       <NodeSettings />
       {owner && <ServiceRestart />}
@@ -1216,7 +1300,13 @@ function Preferences() {
                 </div>
               ))
             ) : (
-              <Empty on={refresh} />
+              <Empty
+                title={t('No tuning to report', 'تنظیمی برای نمایش نیست')}
+                hint={t(
+                  'Recommended kernel values appear here on a Linux server.',
+                  'مقادیر پیشنهادی کرنل روی سرور لینوکسی اینجا دیده می‌شوند.',
+                )}
+              />
             )
           }
         </Load>
@@ -1270,7 +1360,7 @@ function AdminTools() {
           <Field label={t('Password (12+ characters)', 'گذرواژه (۱۲ نویسه یا بیشتر)')}>
             <input ref={password} type="password" autoComplete="new-password" />
           </Field>
-          <div className="tools">
+          <div className="formactions">
             <B
               kind="primary"
               disabled={!write || job.busy}
@@ -1408,7 +1498,15 @@ export function Operations() {
     case 'alerts':
       return (
         <div className="stack">
-          <Rules />
+          <Box>
+            <div className="line">
+              <small>{t('Notifications inside this panel', 'اعلان‌های داخل همین پنل')}</small>
+              <B kind="link" onClick={() => go('settings')}>
+                {t('Set in Settings', 'تنظیم در بخش تنظیمات')}
+                <ChevronRight />
+              </B>
+            </div>
+          </Box>
           <IncidentRules />
           <fieldset className="legacy" disabled={!owner}>
             <AlertsCard />
@@ -1426,7 +1524,7 @@ export function Operations() {
               tunnels.map((r) => (
                 <div className="line wrap" key={r.id}>
                   <strong>{r.id}</strong>
-                  <span>{r.routing}</span>
+                  <span>{optionLabel(r.routing, fa)}</span>
                   <small>
                     {r.failoverAfterSeconds}s / {r.failbackAfterSeconds}s
                   </small>
@@ -1436,7 +1534,11 @@ export function Operations() {
                 </div>
               ))
             ) : (
-              <Empty on={() => go('tunnels')} action={t('Tunnels', 'تونل‌ها')} />
+              <Empty
+                title={t('No tunnels yet', 'هنوز تونلی نیست')}
+                on={() => go('tunnels')}
+                action={t('Tunnels', 'تونل‌ها')}
+              />
             )}
           </Box>
         </div>
