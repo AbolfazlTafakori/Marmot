@@ -2,7 +2,6 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, it } from 'vitest';
 import { click, renderConsole, tunnel, type } from './harness';
 
-const ok = (body) => () => ({ status: 200, body });
 const find = (calls, method, path) =>
   calls.filter((c) => c.method === method && new URL(c.url).pathname === '/api/v1' + path);
 const sent = async (calls, method, path) => {
