@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"io"
 	"net/http"
 	"os"
 	"sync"
@@ -32,8 +31,11 @@ type updateRequest struct {
 func (s *Server) updatePanel(w http.ResponseWriter, r *http.Request, a *authCtx) {
 	var req updateRequest
 	if r.Method == "POST" {
-		raw, err := io.ReadAll(io.LimitReader(r.Body, 8193))
-		if err != nil || !sharedDecode(raw, &req) || req.Action != "backup" && req.Password != "" || req.Action != "install" && req.Version != "" || req.Confirm && req.Action != "install" && req.Action != "rollback" {
+		raw, ok := readBody(w, r, sharedBodyLimit)
+		if !ok {
+			return
+		}
+		if !sharedDecode(raw, &req) || req.Action != "backup" && req.Password != "" || req.Action != "install" && req.Version != "" || req.Confirm && req.Action != "install" && req.Action != "rollback" {
 			writeError(w, 422, "invalid_action", "unexpected update parameter")
 			return
 		}

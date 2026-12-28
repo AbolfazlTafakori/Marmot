@@ -119,7 +119,7 @@ func TestFleetTransportLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = res.Body.Close()
-	if res.StatusCode != 400 {
+	if res.StatusCode != http.StatusRequestEntityTooLarge {
 		t.Fatal(res.StatusCode)
 	}
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/fleet/remote/challenge", nil)

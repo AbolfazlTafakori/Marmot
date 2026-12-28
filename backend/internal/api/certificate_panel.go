@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
-	"io"
 	"math/big"
 	"net"
 	"net/http"
@@ -192,7 +191,11 @@ func (s *Server) certificatePanel(w http.ResponseWriter, r *http.Request, a *aut
 			Domain, Method, Zone, Action string
 			Consent                      bool
 		}
-		if raw, err := io.ReadAll(io.LimitReader(r.Body, 8193)); err != nil || !sharedDecode(raw, &req) {
+		raw, ok := readBody(w, r, sharedBodyLimit)
+		if !ok {
+			return
+		}
+		if !sharedDecode(raw, &req) {
 			writeError(w, 422, "operation", "unexpected certificate parameter")
 			return
 		}

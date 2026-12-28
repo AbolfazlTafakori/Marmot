@@ -22,6 +22,10 @@ type sharedBook struct {
 // below the 45 s after which either side reverts on its own.
 const sharedSettle = 12 * time.Second
 
+// sharedBodyLimit bounds a shared-tunnel message, from a peer or a page, and
+// the other small operator requests read the same way.
+const sharedBodyLimit = 8192
+
 type sharedRequest struct {
 	sharedMsg
 	RemotePort uint16 `json:"remotePort,omitempty"`
@@ -40,7 +44,7 @@ type sharedResult struct {
 func sharedDecode(raw []byte, v any) bool {
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.DisallowUnknownFields()
-	return len(raw) <= 8192 && d.Decode(v) == nil && d.Decode(new(any)) == io.EOF
+	return len(raw) <= sharedBodyLimit && d.Decode(v) == nil && d.Decode(new(any)) == io.EOF
 }
 func (b *sharedBook) permit(id string) bool {
 	if b.rates == nil {
@@ -470,8 +474,11 @@ func (s *Server) sharedPanel(w http.ResponseWriter, r *http.Request, a *authCtx)
 	if r.Method == "POST" {
 		var payload sharedRequest
 		m := &payload.sharedMsg
-		raw, err := io.ReadAll(io.LimitReader(r.Body, 8193))
-		valid := err == nil && sharedDecode(raw, &payload) && (m.Action == "preview" && m.Token == "" && m.Spec.valid() || m.Action == "apply" && len(m.Token) == 32 && payload.RemotePort == 0 && m.Spec == (sharedSpec{}))
+		raw, ok := readBody(w, r, sharedBodyLimit)
+		if !ok {
+			return
+		}
+		valid := sharedDecode(raw, &payload) && (m.Action == "preview" && m.Token == "" && m.Spec.valid() || m.Action == "apply" && len(m.Token) == 32 && payload.RemotePort == 0 && m.Spec == (sharedSpec{}))
 		if !valid {
 			writeError(w, 422, "invalid", "invalid shared operation")
 			return
@@ -484,8 +491,11 @@ func (s *Server) sharedPanel(w http.ResponseWriter, r *http.Request, a *authCtx)
 	var grant *sharedGrant
 	if r.Method == "PUT" {
 		grant = &sharedGrant{}
-		raw, err := io.ReadAll(io.LimitReader(r.Body, 8193))
-		if err != nil || !sharedDecode(raw, grant) {
+		raw, ok := readBody(w, r, sharedBodyLimit)
+		if !ok {
+			return
+		}
+		if !sharedDecode(raw, grant) {
 			writeError(w, 422, "invalid", "invalid grant")
 			return
 		}

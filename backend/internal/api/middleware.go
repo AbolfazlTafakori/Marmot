@@ -5,7 +5,6 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
-	"io"
 	"net"
 	"net/http"
 	"net/netip"
@@ -249,16 +248,6 @@ func (s *Server) internalUnless(w http.ResponseWriter, err, want error, status i
 func (s *Server) internal(w http.ResponseWriter, err error) {
 	s.log.Error("api internal error", "err", err)
 	writeError(w, http.StatusInternalServerError, "internal", "internal error")
-}
-
-// decodeJSON reads a JSON body of at most maxBodyBytes into v.
-func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
-	dec := json.NewDecoder(io.LimitReader(r.Body, maxBodyBytes))
-	if err := dec.Decode(v); err != nil {
-		writeError(w, http.StatusBadRequest, "bad_request", "invalid JSON body: "+err.Error())
-		return false
-	}
-	return true
 }
 
 // audit records an action; a failure to record is logged, never fatal.

@@ -156,7 +156,7 @@ func (s *idempotencyStore) serve(w http.ResponseWriter, r *http.Request, a *auth
 		return
 	}
 	if len(bodyBytes) > idempotencyMaxBody {
-		writeError(w, http.StatusRequestEntityTooLarge, "payload_too_large", "request body exceeds maximum allowed size")
+		writeTooLarge(w)
 		return
 	}
 	r.Body = io.NopCloser(bytes.NewReader(bodyBytes))

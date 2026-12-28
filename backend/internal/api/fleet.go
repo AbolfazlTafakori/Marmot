@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/url"
 	"sort"
@@ -223,9 +222,11 @@ func (s *Server) receiveReport(w http.ResponseWriter, r *http.Request) {
 	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(5 * time.Second))
 	defer func() { _ = http.NewResponseController(w).SetReadDeadline(time.Time{}) }()
 	var msg signedReport
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&msg) != nil || dec.Decode(new(any)) != io.EOF {
+	data, ok := readBody(w, r, 4096)
+	if !ok {
+		return
+	}
+	if decodeOne(data, &msg, true) != nil {
 		writeError(w, 400, "invalid", "invalid report")
 		return
 	}

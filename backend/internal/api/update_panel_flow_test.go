@@ -138,7 +138,7 @@ func TestPanelUpdateCheckAndBackup(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	f.post(t, f.owner, map[string]any{"action": "reboot"}, 422, "invalid_action")
-	f.post(t, f.owner, map[string]any{"action": "check", "password": strings.Repeat("a", 9000)}, 422, "invalid_action")
+	f.post(t, f.owner, map[string]any{"action": "check", "password": strings.Repeat("a", 9000)}, 413, "payload_too_large")
 	// Only what succeeded is recorded.
 	rows := auditActions(t, f.fixture)
 	if got := strings.Join(rows[:len(rows)-before], " "); got != "update.backup update.check update.check" {

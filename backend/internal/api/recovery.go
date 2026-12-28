@@ -3,7 +3,6 @@ package api
 import (
 	"encoding/json"
 	"errors"
-	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -93,20 +92,22 @@ func (s *Server) recoveryPanel(w http.ResponseWriter, r *http.Request, a *authCt
 	// Read the whole request before locking: a client that stalls halfway
 	// must not hold back the automatic access revert.
 	var raw []byte
-	var err error
 	if r.Method == http.MethodPost {
-		raw, err = io.ReadAll(io.LimitReader(r.Body, 1024))
+		var ok bool
+		if raw, ok = readBody(w, r, 1024); !ok {
+			return
+		}
 	}
 	s.cfgMu.Lock()
 	defer s.cfgMu.Unlock()
 	files := reviewPaths(s.cfg.ConfigPath, s.restarts.running.DataDir)
 	if r.Method == http.MethodPost {
 		var input struct{ File string }
-		if err != nil || !sharedDecode(raw, &input) || files[input.File] == "" {
+		if !sharedDecode(raw, &input) || files[input.File] == "" {
 			writeError(w, 422, "invalid", "unknown warning")
 			return
 		}
-		if err = os.Remove(files[input.File] + ".review"); err != nil {
+		if err := os.Remove(files[input.File] + ".review"); err != nil {
 			writeError(w, 409, "review", "review unavailable")
 			return
 		}

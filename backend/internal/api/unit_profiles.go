@@ -91,9 +91,11 @@ func (s *Server) unitProfile(w http.ResponseWriter, r *http.Request, a *authCtx)
 	}
 	if r.Method == http.MethodPut || r.Method == http.MethodPost {
 		var req profileView
-		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2*serviceprofile.Limit))
-		dec.DisallowUnknownFields()
-		if dec.Decode(&req) != nil || dec.Decode(new(any)) != io.EOF {
+		data, ok := readBody(w, r, 2*serviceprofile.Limit)
+		if !ok {
+			return
+		}
+		if decodeOne(data, &req, true) != nil {
 			writeError(w, 400, "bad_request", "invalid profile JSON")
 			return
 		}
