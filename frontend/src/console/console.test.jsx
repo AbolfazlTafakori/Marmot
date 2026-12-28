@@ -207,3 +207,8 @@ it('carries no rules for markup the shared pages no longer have', () => {
   expect(css).not.toContain('h1.text-xl');
   expect(css).not.toContain('.quickports > div > button');
 });
+
+it('counts map links in Persian digits', async () => {
+  renderConsole('', {}, { locale: 'fa' });
+  expect(await screen.findByText(/پیوند$/, { selector: '.legend .muted' })).toHaveTextContent('۰ پیوند');
+});

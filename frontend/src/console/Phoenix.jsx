@@ -304,7 +304,7 @@ export function Colony() {
           </Dot>
         ))}
         <span className="muted">
-          <Network /> {links.length} {t('links', 'پیوند')}
+          <Network /> {t(links.length, links.length.toLocaleString('fa-IR'))} {t('links', 'پیوند')}
         </span>
       </div>
     </Box>
