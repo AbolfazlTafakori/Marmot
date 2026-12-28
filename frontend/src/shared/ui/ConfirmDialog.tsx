@@ -28,6 +28,8 @@ export function ConfirmDialog({
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
+  // Set at once on confirming; `busy` arrives only with the next render.
+  const running = useRef(false);
   // Read while rendering, before the dialog takes the focus.
   const [opener] = useState(() => document.activeElement);
   useEffect(() => {
@@ -42,6 +44,7 @@ export function ConfirmDialog({
   }, [opener]);
   // Disabled buttons cannot hold the focus, so the dialog holds it meanwhile.
   useEffect(() => {
+    running.current = busy;
     if (busy) dialog.current?.focus();
     else if (error) cancel.current?.focus();
   }, [busy, error]);
@@ -52,13 +55,13 @@ export function ConfirmDialog({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.preventDefault();
-      if (!busy) onCancel();
+      if (!running.current) onCancel();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [busy, onCancel]);
+  }, [onCancel]);
   return (
     <dialog
       ref={dialog}
@@ -66,7 +69,7 @@ export function ConfirmDialog({
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
-        if (!busy) onCancel();
+        if (!running.current) onCancel();
       }}
     >
       <div className="dialogbody">
@@ -80,7 +83,15 @@ export function ConfirmDialog({
             <button type="button" className="btn" ref={cancel} disabled={busy} onClick={onCancel}>
               {m.common.cancel}
             </button>
-            <button type="button" className="btn danger" disabled={busy} onClick={onConfirm}>
+            <button
+              type="button"
+              className="btn danger"
+              disabled={busy}
+              onClick={() => {
+                running.current = true;
+                onConfirm();
+              }}
+            >
               {confirmLabel}
             </button>
           </div>

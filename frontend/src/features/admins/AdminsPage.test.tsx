@@ -196,4 +196,18 @@ describe('AdminsPage', () => {
       'danger',
     );
   });
+
+  // The pending state reaches the page a moment after the click; a key press
+  // that is already queued must not close the dialog in between.
+  it('ignores Escape from the instant Delete is pressed', async () => {
+    show();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'حذف' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'حذف' }));
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeNull();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
 });
