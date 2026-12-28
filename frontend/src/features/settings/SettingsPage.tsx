@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, call } from '@/shared/api/client';
 import { meKey, useAuth } from '@/shared/auth/context';
+import { LANGUAGE_NAMES } from '@/shared/i18n/languages';
 import { usePanelText } from '@/shared/i18n/panelText';
 import { useI18n } from '@/shared/i18n/useI18n';
 import { useTheme, type ThemeChoice } from '@/shared/theme';
@@ -48,8 +49,8 @@ export function SettingsPage() {
                   setLocale(e.target.value === 'en' ? 'en' : 'fa');
                 }}
               >
-                <option value="fa">فارسی</option>
-                <option value="en">English</option>
+                <option value="fa">{LANGUAGE_NAMES.fa}</option>
+                <option value="en">{LANGUAGE_NAMES.en}</option>
               </Select>
             </Field>
             <Field label={m.settings.theme}>
