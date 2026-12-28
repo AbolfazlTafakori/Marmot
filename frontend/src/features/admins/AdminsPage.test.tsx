@@ -176,4 +176,12 @@ describe('AdminsPage', () => {
     expect(screen.queryByText('second')).toBeNull();
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
+
+  it('offers Cancel first and the deletion after it, as the console dialogs do', async () => {
+    show();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'حذف' }));
+    const buttons = within(screen.getByRole('dialog')).getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['انصراف', 'حذف']);
+  });
 });

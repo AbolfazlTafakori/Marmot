@@ -77,11 +77,11 @@ export function ConfirmDialog({
           <p>{children}</p>
           <ErrorMessage error={error} />
           <div className="actions">
-            <button type="button" className="btn primary" disabled={busy} onClick={onConfirm}>
-              {confirmLabel}
-            </button>
             <button type="button" className="btn" ref={cancel} disabled={busy} onClick={onCancel}>
               {m.common.cancel}
+            </button>
+            <button type="button" className="btn primary" disabled={busy} onClick={onConfirm}>
+              {confirmLabel}
             </button>
           </div>
         </div>
