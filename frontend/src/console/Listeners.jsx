@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { useDraft } from '@/shared/drafts';
+import { useDraft } from './drafts';
 import { listenerOptions, looks, datagramTransport } from '@/shared/catalog';
 import { Review } from './Review';
 import { usePanel, useGet, Box, B, Dot, Field, ErrorBox, Empty, Load, demo } from './kit';
+import { choices } from './labels';
 const endpoint = '/config/sections/listeners';
 const flags = [
   'ignore_ping',
@@ -34,7 +35,7 @@ function Options({ carrier, values, set }) {
               key={k}
               label={k}
               value={values[k] ?? ''}
-              opts={opts}
+              opts={opts && choices(opts, t(false, true))}
               type={k === 'mask' ? 'password' : 'text'}
               autoComplete="off"
               on={(v) =>
@@ -182,14 +183,8 @@ export function ListenerForm({ row, action = 'create', carrier = 'tls', close, d
             guard.clear();
             done(result, name);
           }}
+          secondary={<B onClick={() => guard.leave(close)}>{t('Cancel', 'انصراف')}</B>}
         />
-        <B
-          onClick={() => {
-            if (guard.leave()) close();
-          }}
-        >
-          {t('Cancel', 'لغو')}
-        </B>
       </div>
     </Box>
   );
@@ -257,7 +252,9 @@ export function Listeners() {
             </div>
           ))}
         </div>
-        {!q.data.listeners.length && <Empty />}
+        {!q.data.listeners.length && (
+          <Empty title={t('No listeners on this server yet', 'هنوز شنونده‌ای روی این سرور نیست')} />
+        )}
       </div>
     </Box>
   );

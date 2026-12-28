@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { useDraft } from '@/shared/drafts';
-import { B, Box, Field, Load, Toggle, usePanel, useGet, demo } from './kit';
+import { useDraft } from './drafts';
+import { B, Box, Field, Load, Toggle, usePanel, useGet, demo, Disclosure } from './kit';
+import { choices, optionLabel } from './labels';
 import { groups } from './nodeGroups';
 import { Review } from './Review';
 const list = (s) =>
@@ -109,7 +110,7 @@ function GroupForm({ name, data, done }) {
                 : t('Off', 'خاموش')
               : typeof v === 'object' || v === ''
                 ? t('Empty', 'خالی')
-                : String(v);
+                : optionLabel(String(v), t(false, true));
           return (
             <div key={k} className="stack">
               {['targets', 'routes'].includes(k) ? (
@@ -123,7 +124,7 @@ function GroupForm({ name, data, done }) {
                 <Field
                   label={label}
                   disabled={disabled}
-                  opts={Array.isArray(range) ? range : undefined}
+                  opts={Array.isArray(range) ? choices(range, t(false, true)) : undefined}
                   type={typeof kind === 'number' ? 'number' : undefined}
                   value={Array.isArray(current) ? current.join(', ') : current}
                   on={(v) => setField(typeof kind === 'number' && v !== '' ? Number(v) : v)}
@@ -190,16 +191,16 @@ function NodeGroup({ name }) {
     [visited, visit] = useState(false),
     q = useGet('/config/sections/' + name, open);
   return (
-    <details
+    <Disclosure
       className="record"
+      summary={t(groups[name][0], groups[name][1])}
       onToggle={(e) => {
         show(e.currentTarget.open);
         visit(true);
       }}
     >
-      <summary>{t(groups[name][0], groups[name][1])}</summary>
       {visited && <Load q={q}>{(data) => <GroupForm name={name} data={data} done={q.refetch} />}</Load>}
-    </details>
+    </Disclosure>
   );
 }
 export function NodeSettings() {

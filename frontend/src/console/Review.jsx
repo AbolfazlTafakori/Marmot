@@ -1,7 +1,17 @@
 import { useState } from 'react';
 import { usePanel, B, get, ErrorBox, Mirror, command } from './kit';
 let warned = false;
-export function Review({ section, version, body, onSaved, disabled, children, accept, customLabel }) {
+export function Review({
+  section,
+  version,
+  body,
+  onSaved,
+  disabled,
+  children,
+  accept,
+  customLabel,
+  secondary,
+}) {
   const { t, refresh, notify } = usePanel();
   const [checked, remember] = useState(null),
     [error, fail] = useState(null),
@@ -110,7 +120,7 @@ export function Review({ section, version, body, onSaved, disabled, children, ac
           <B onClick={reload}>{t('Load latest revision', 'دریافت نسخهٔ تازه')}</B>
         </div>
       )}
-      <div className="bar wrap">
+      <div className="formactions">
         <B
           kind={ready && body.operation === 'delete' ? 'danger' : 'primary'}
           disabled={busy || disabled || !rev || (ready && accept === false)}
@@ -122,6 +132,7 @@ export function Review({ section, version, body, onSaved, disabled, children, ac
               ? customLabel || t('Confirm and apply', 'تأیید و اعمال')
               : t('Preview changes', 'پیش‌نمایش تغییرات')}
         </B>
+        {secondary}
       </div>
     </div>
   );

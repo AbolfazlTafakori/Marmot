@@ -1,6 +1,20 @@
 import { useState } from 'react';
-import { useDraft } from '@/shared/drafts';
-import { B, Box, Field, Load, Toggle, usePanel, useGet, useTask, ErrorBox, demo, get } from './kit';
+import { useDraft } from './drafts';
+import {
+  B,
+  Box,
+  Field,
+  Load,
+  Toggle,
+  usePanel,
+  useGet,
+  useTask,
+  ErrorBox,
+  demo,
+  get,
+  When,
+  Disclosure,
+} from './kit';
 import { Review } from './Review';
 const path = '/config/sections/security';
 export function accessURL(path) {
@@ -31,7 +45,7 @@ function OwnerForm({ data, refetch }) {
       <div className="pad stack">
         <div className="warn amber">
           {t('Confirm access here before', 'دسترسی را از همین نشانی تا این زمان تأیید کنید')}{' '}
-          <bdi>{new Date(data.pendingUntil).toLocaleTimeString()}</bdi> ·{' '}
+          <When at={data.pendingUntil} options={{ timeStyle: 'medium' }} /> ·{' '}
           {t(
             'Otherwise the server restores the previous path and IP list.',
             'در غیر این صورت سرور مسیر و فهرست قبلی را بازمی‌گرداند.',
@@ -53,8 +67,7 @@ function OwnerForm({ data, refetch }) {
       </div>
     );
   return (
-    <details className="record">
-      <summary>{t('Panel access', 'دسترسی به پنل')}</summary>
+    <Disclosure className="record" summary={t('Panel access', 'دسترسی به پنل')}>
       <div className="pad stack">
         <p>
           {t(
@@ -155,7 +168,7 @@ function OwnerForm({ data, refetch }) {
           />
         )}
       </div>
-    </details>
+    </Disclosure>
   );
 }
 export function Security() {

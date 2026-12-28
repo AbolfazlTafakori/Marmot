@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { B, Toggle, ErrorBox, Field, esc, usePanel, useGet, get, demo } from './kit';
+import { B, Toggle, ErrorBox, Field, esc, usePanel, useGet, get, demo, Disclosure } from './kit';
 
 const endpoint = (id) => '/peers/' + esc(id) + '/shared';
 const roles = (t) => [
@@ -18,8 +18,11 @@ export function SharedGrant({ peer }) {
   const id = peer || selected || peers[0]?.id;
   if (!owner || !id) return null;
   return (
-    <details className="record" onToggle={(e) => open(e.currentTarget.open)}>
-      <summary>{t('Shared tunnel permission', 'اجازهٔ تنظیم مشترک تونل')}</summary>
+    <Disclosure
+      className="record"
+      summary={t('Shared tunnel permission', 'اجازهٔ تنظیم مشترک تونل')}
+      onToggle={(e) => open(e.currentTarget.open)}
+    >
       {opened && (
         <div className="pad stack">
           {!peer && (
@@ -33,7 +36,7 @@ export function SharedGrant({ peer }) {
           <GrantForm key={id} id={id} />
         </div>
       )}
-    </details>
+    </Disclosure>
   );
 }
 function GrantForm({ id }) {
@@ -109,8 +112,9 @@ function GrantForm({ id }) {
               on={(v) => set({ ...data, [k]: Number(v) })}
             />
           ))}
-          <div className="actions">
+          <div className="formactions">
             <B
+              kind="primary"
               disabled={
                 busy ||
                 !data.id ||
@@ -127,7 +131,7 @@ function GrantForm({ id }) {
               {t('Allow shared changes', 'اجازهٔ تغییر مشترک')}
             </B>
             {grant.enabled && (
-              <B disabled={busy} onClick={() => save(false)}>
+              <B kind="danger" disabled={busy} onClick={() => save(false)}>
                 {t('Revoke permission', 'لغو مجوز')}
               </B>
             )}
@@ -139,7 +143,7 @@ function GrantForm({ id }) {
   );
 }
 
-export function SharedReview({ draft, editing, setOpen }) {
+export function SharedReview({ draft, editing, setOpen, onCommitted }) {
   useEffect(() => () => setOpen(false), [setOpen]);
   const { t, done, go, refresh } = usePanel(),
     member = draft.members[0],
@@ -212,6 +216,7 @@ export function SharedReview({ draft, editing, setOpen }) {
       );
       if (response.local.code === 'committed' && response.remote.code === 'committed') {
         await refresh();
+        onCommitted?.();
         done(t('Both servers confirmed', 'هر دو سرور تأیید کردند'));
         go('tunnels');
       } else show(response);
@@ -237,8 +242,11 @@ export function SharedReview({ draft, editing, setOpen }) {
       : '—';
   const preview = result?.local?.code === 'preview' && result.remote?.code === 'preview';
   return (
-    <details className="handoff" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>{t('Configure both servers', 'هر دو سرور را تنظیم کن')}</summary>
+    <Disclosure
+      className="handoff"
+      summary={t('Configure both servers', 'هر دو سرور را تنظیم کن')}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
       <div className="stack">
         <p>
           {t(
@@ -272,12 +280,12 @@ export function SharedReview({ draft, editing, setOpen }) {
           {bind}:{service.port} → 127.0.0.1:{service.targetPort}
         </p>
         {bind === '0.0.0.0' && <p className="warn">{warning(t)}</p>}
-        <div className="actions">
+        <div className="formactions">
           <B disabled={busy} onClick={() => run(editing ? 'edit' : 'create')}>
             {t('Preview both servers', 'پیش‌نمایش هر دو سرور')}
           </B>
           {editing && (
-            <B disabled={busy} onClick={() => run('delete')}>
+            <B kind="danger" disabled={busy} onClick={() => run('delete')}>
               {t('Preview removal on both', 'پیش‌نمایش حذف از هر دو')}
             </B>
           )}
@@ -306,6 +314,6 @@ export function SharedReview({ draft, editing, setOpen }) {
         )}
         <ErrorBox e={error} />
       </div>
-    </details>
+    </Disclosure>
   );
 }

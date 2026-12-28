@@ -25,7 +25,10 @@ import {
   command,
   esc,
   demo,
+  Disclosure,
 } from './kit';
+import { choices, optionLabel } from './labels';
+import { count } from './format';
 import { peerBody } from './Inventory';
 import {
   catalog,
@@ -37,7 +40,8 @@ import {
   fromEndpoint,
   pairAllowed,
 } from '@/shared/catalog';
-import { useDraft, validId, idHint, newMask, requestKey } from '@/shared/drafts';
+import { validId, idHint, newMask, requestKey } from '@/shared/drafts';
+import { useDraft } from './drafts';
 import { useGet, editWithVersion } from './kit';
 import { draftFromTunnel, validateTunnelDraft } from '@/features/tunnels/tunnelFormMapper';
 function Catalog({ pick, active, pair = false, listeners = [] }) {
@@ -95,7 +99,16 @@ function Catalog({ pick, active, pair = false, listeners = [] }) {
           </button>
         ))}
       </div>
-      {!rows.length && <Empty action={t('Clear filter', 'پاک کردن فیلتر')} on={reset} />}
+      {!rows.length && (
+        <Empty
+          title={t('No matches', 'بدون نتیجه')}
+          action={t('Clear filter', 'پاک کردن فیلتر')}
+          on={() => {
+            reset();
+            set('all');
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -183,10 +196,11 @@ export function Wizard({ edit, preset = {} }) {
   const guard = useDraft();
   const [previewing, setPreviewing] = useState(false);
   const cancel = () => {
-    if ((!job.busy || previewing) && guard.leave()) {
-      if (peerApplied) void refresh();
-      close();
-    }
+    if (!job.busy || previewing)
+      guard.leave(() => {
+        if (peerApplied) void refresh();
+        close();
+      });
   };
   const caps = useGet('/tunnels/capabilities', pair);
   const listeners = caps.data?.listeners || [];
@@ -612,7 +626,7 @@ export function Wizard({ edit, preset = {} }) {
               if (i !== step) move(i);
             }}
           >
-            <b>{i < step ? <Check /> : i + 1}</b>
+            <b>{i < step ? <Check /> : count(i + 1, fa)}</b>
             {s}
           </button>
         ))}
@@ -635,8 +649,7 @@ export function Wizard({ edit, preset = {} }) {
                 ]}
               />
               {!pair && (
-                <details>
-                  <summary>{t('Import counterpart settings', 'ورود تنظیمات سمت مقابل')}</summary>
+                <Disclosure summary={t('Import counterpart settings', 'ورود تنظیمات سمت مقابل')}>
                   <div className="stack pad">
                     <p>
                       {t(
@@ -657,7 +670,7 @@ export function Wizard({ edit, preset = {} }) {
                       {t('Load counterpart', 'بارگیری تنظیمات')}
                     </B>
                   </div>
-                </details>
+                </Disclosure>
               )}
               {templates.length > 0 && (
                 <div className="tools">
@@ -726,7 +739,7 @@ export function Wizard({ edit, preset = {} }) {
                 label={t('Topology', 'توپولوژی')}
                 value={topo}
                 on={T}
-                opts={['reverse', 'bidir', 'multihop', 'smartexit']}
+                opts={choices(['reverse', 'bidir', 'multihop', 'smartexit'], fa)}
               />
               <Field label={t('Public IP', 'آدرس عمومی')} value={host} on={H} />
               {topo !== 'reverse' && <Field label={t('Remote IP', 'آدرس مقصد')} value={remote} on={R} />}
@@ -776,8 +789,7 @@ export function Wizard({ edit, preset = {} }) {
                     value={m.priority ?? 0}
                     on={(v) => patchRow(members, M, i, { priority: v === '' ? -1 : +v })}
                   />{' '}
-                  <details className="record">
-                    <summary>{t('Member lane policy', 'سیاست مسیر عضو')}</summary>
+                  <Disclosure className="record" summary={t('Member lane policy', 'سیاست مسیر عضو')}>
                     <Toggle
                       label={t('Custom lanes', 'مسیرهای اختصاصی')}
                       value={!!m.lanePolicy}
@@ -827,7 +839,7 @@ export function Wizard({ edit, preset = {} }) {
                         </small>
                       </div>
                     )}
-                  </details>
+                  </Disclosure>
                   <Icon
                     i={Trash2}
                     label="Remove member"
@@ -893,7 +905,7 @@ export function Wizard({ edit, preset = {} }) {
                     <Field
                       label={t('Service', 'سرویس')}
                       value={r.kind}
-                      opts={['port', 'socks5', 'http_connect', 'mixed', 'split_dns']}
+                      opts={choices(['port', 'socks5', 'http_connect', 'mixed', 'split_dns'], fa)}
                       on={(kind) =>
                         u({
                           kind,
@@ -945,8 +957,7 @@ export function Wizard({ edit, preset = {} }) {
                     )}
                   </>
                 )}
-                <details className="record">
-                  <summary>{t('More options', 'گزینه‌های بیشتر')}</summary>
+                <Disclosure className="record" summary={t('More options', 'گزینه‌های بیشتر')}>
                   {!pair && r.kind === 'port' && members.every((m) => m.role === 'entry') && (
                     <Toggle
                       label={t(
@@ -962,7 +973,7 @@ export function Wizard({ edit, preset = {} }) {
                     value={r.class === 'vip'}
                     on={(v) => u({ class: v ? 'vip' : 'tunneled' })}
                   />
-                </details>
+                </Disclosure>
                 <Field
                   label={t('Listen port', 'پورت ورودی')}
                   type="number"
@@ -1023,7 +1034,7 @@ export function Wizard({ edit, preset = {} }) {
           {pair && (
             <Field
               label={t('Carrier preset', 'پیش‌تنظیم حامل')}
-              opts={['custom', 'allweather', 'maxspeed', 'stealth', 'cdn']}
+              opts={choices(['custom', 'allweather', 'maxspeed', 'stealth', 'cdn'], fa)}
               value={stack}
               on={Stack}
             />
@@ -1145,7 +1156,8 @@ export function Wizard({ edit, preset = {} }) {
       {step === 2 && (
         <>
           <h2 dir="ltr">
-            {pair && stack !== 'custom' ? stack : carrier.toUpperCase()} · {t('Options', 'گزینه‌ها')}
+            {pair && stack !== 'custom' ? optionLabel(stack, fa) : carrier.toUpperCase()} ·{' '}
+            {t('Options', 'گزینه‌ها')}
           </h2>
           {pair ? (
             <>
@@ -1180,24 +1192,23 @@ export function Wizard({ edit, preset = {} }) {
                 />
                 {hop && <Field label={t('Hop interval', 'فاصلهٔ پرش')} value={period} on={I} />}
               </div>
-              <details className="record">
-                <summary>{t('More options', 'گزینه‌های بیشتر')}</summary>
+              <Disclosure className="record" summary={t('More options', 'گزینه‌های بیشتر')}>
                 <div className="fields">
                   <Field
                     label={t('Address family', 'خانوادهٔ آدرس')}
                     value={family || ep?.family || 'any'}
-                    opts={['any', 'ipv4', 'ipv6']}
+                    opts={choices(['any', 'ipv4', 'ipv6'], fa)}
                     on={setFamily}
                   />
                   <Field
                     label={t('Direction', 'جهت')}
                     value={direction || ep?.direction || 'outbound'}
-                    opts={['outbound', 'inbound', 'both']}
+                    opts={choices(['outbound', 'inbound', 'both'], fa)}
                     on={setDirection}
                   />
                   {(fields[carrier] || []).filter((k) => advancedOptions.includes(k)).map(opt)}
                 </div>
-              </details>
+              </Disclosure>
               {badOption && (
                 <p className="amber">
                   {t(
@@ -1223,7 +1234,7 @@ export function Wizard({ edit, preset = {} }) {
             </p>
             <Field
               label={t('Preset', 'الگو')}
-              opts={['custom', 'allweather', 'maxspeed', 'stealth', 'cdn']}
+              opts={choices(['custom', 'allweather', 'maxspeed', 'stealth', 'cdn'], fa)}
               value={stack}
               on={Stack}
             />
@@ -1232,8 +1243,8 @@ export function Wizard({ edit, preset = {} }) {
           <>
             <div className="fields">
               {[
-                ['routing', 'Routing', 'مسیریابی', ['standby', 'balanced', 'low_latency']],
-                ['profile', 'Profile', 'پروفایل', ['stable', 'low_latency', 'bulk']],
+                ['routing', 'Routing', 'مسیریابی', choices(['standby', 'balanced', 'low_latency'], fa)],
+                ['profile', 'Profile', 'پروفایل', choices(['stable', 'low_latency', 'bulk'], fa)],
                 ['targetActiveLanes', 'Active lanes', 'مسیرهای فعال'],
                 ['warmStandbyLanes', 'Warm standby', 'آماده‌به‌کار'],
                 ['minReadyLanes', 'Minimum ready', 'حداقل آماده'],
@@ -1241,10 +1252,10 @@ export function Wizard({ edit, preset = {} }) {
                 ['failoverAfterSeconds', 'Failover (s)', 'انتقال (ثانیه)'],
                 ['failbackAfterSeconds', 'Auto-revert (s)', 'بازگشت (ثانیه)'],
                 ['failoverLossPercent', 'Loss threshold (%)', 'آستانه افت (%)'],
-              ].map(([k, en, fa, opts]) => (
+              ].map(([k, en, per, opts]) => (
                 <Field
                   key={k}
-                  label={t(en, fa)}
+                  label={t(en, per)}
                   type="number"
                   value={policy[k]}
                   opts={opts}
@@ -1281,7 +1292,7 @@ export function Wizard({ edit, preset = {} }) {
       {step === 4 && (
         <>
           <h2>
-            {label} · {pair ? topo : policy.routing}
+            {label} · {optionLabel(pair ? topo : policy.routing, fa)}
           </h2>
           <p>
             {t('Review the exact requests below. ', 'درخواست‌های زیر را بررسی کنید. ')}
@@ -1303,14 +1314,14 @@ export function Wizard({ edit, preset = {} }) {
             services[0].class !== 'vip' && (
               <SharedReview
                 setOpen={setSharedOpen}
+                onCommitted={guard.clear}
                 key={JSON.stringify(independent)}
                 draft={independent}
                 editing={!!base}
               />
             )}
           {!pair && !base && (
-            <details className="handoff" open>
-              <summary>{t('Configure both ends', 'تنظیم هر دو سمت')}</summary>
+            <Disclosure className="handoff" open summary={t('Configure both ends', 'تنظیم هر دو سمت')}>
               <p>
                 {t(
                   'Use the same ID on both nodes. On the other panel, choose Create tunnel → Existing peers → Import counterpart settings. Paste this JSON and review the local ports. The tunnel stays in starting until both nodes authorize it.',
@@ -1318,7 +1329,7 @@ export function Wizard({ edit, preset = {} }) {
                 )}
               </p>
               <Mirror text={JSON.stringify(counterpart, null, 2)} />
-            </details>
+            </Disclosure>
           )}
           {base && <Diff before={before} after={{ ...before, ...patch }} />}
           {!pair &&
