@@ -225,7 +225,7 @@ func parseAck(r *reader, f *Frame) {
 		if r.err != nil {
 			return
 		}
-		if lo < gap+2 || lo-gap-2 < n {
+		if lo < 2 || gap > lo-2 || lo-2-gap < n { // gap+2 may overflow
 			r.fail(ErrBadFrame)
 			return
 		}
