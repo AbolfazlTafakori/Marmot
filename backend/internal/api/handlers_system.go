@@ -36,11 +36,11 @@ type sysctlReportView struct {
 }
 
 func (s *Server) handleSysctlGet(w http.ResponseWriter, r *http.Request, a *authCtx) {
-	writeJSON(w, http.StatusOK, sysctlReportView{Items: doctor.TuneKernel(false)})
+	writeJSON(w, http.StatusOK, sysctlReportView{Items: s.tuneKernel(false)})
 }
 
 func (s *Server) handleSysctlApply(w http.ResponseWriter, r *http.Request, a *authCtx) {
-	items := doctor.TuneKernel(true)
+	items := s.tuneKernel(true)
 	s.audit(r, a, "system.sysctl", "kernel")
 	writeJSON(w, http.StatusOK, sysctlReportView{Items: items})
 }

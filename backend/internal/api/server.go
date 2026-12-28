@@ -16,11 +16,13 @@ import (
 	"time"
 
 	"marmot/internal/alerts"
+	"marmot/internal/doctor"
 	"marmot/internal/node"
 	"marmot/internal/store"
 	"marmot/internal/telemetry"
 	"marmot/internal/transport/httpx"
 	transportTLS "marmot/internal/transport/tls"
+	"marmot/internal/update"
 )
 
 // Config holds what the API needs. Node, Store and ConfigPath are required.
@@ -75,6 +77,7 @@ type Server struct {
 	traffic      *trafficSampler
 	now          func() time.Time
 	auditPruned  time.Time // owned by maintain
+	tuneKernel   func(apply bool) []doctor.SysctlChange
 
 	speedTest      sync.Mutex
 	cfgMu          sync.Mutex // serialises writes of marmot.toml
@@ -105,6 +108,9 @@ func New(cfg Config) (*Server, error) {
 		now:       time.Now,
 		usedLinks: make(map[string]time.Time),
 		idemp:     newIdempotencyStore(filepath.Join(filepath.Dir(cfg.ConfigPath), ".marmot-idempotency.json")),
+		updater:   panelUpdater{dir: update.PanelDir, queue: update.Queue},
+
+		tuneKernel: doctor.TuneKernel,
 	}
 	fleet, err := loadFleet(cfg.Store, cfg.FleetURL)
 	if err != nil {

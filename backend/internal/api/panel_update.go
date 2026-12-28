@@ -17,6 +17,10 @@ type panelUpdater struct {
 	backup, owner, revision, latest string
 	until                           time.Time
 	generation                      uint64
+	// Set once by New: where the root helper keeps its state, and how a
+	// request reaches it.
+	dir   string
+	queue func(root string, s update.PanelResult, action string) error
 }
 type updateRequest struct {
 	Action   string `json:"action"`
@@ -37,7 +41,7 @@ func (s *Server) updatePanel(w http.ResponseWriter, r *http.Request, a *authCtx)
 	u := &s.updater
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	state, e := update.PanelState(update.PanelDir)
+	state, e := update.PanelState(u.dir)
 	reason := ""
 	if !s.cfg.SignedUpdates {
 		reason = "no_key"
@@ -46,7 +50,7 @@ func (s *Server) updatePanel(w http.ResponseWriter, r *http.Request, a *authCtx)
 	} else if e != nil || os.Getenv("MARMOT_UPDATE_HELPER") != "1" || s.cfg.UpdateCheck == nil || s.cfg.UpdateBackup == nil {
 		reason = "no_helper"
 	}
-	queued, late := update.Pending(update.PanelDir, s.now())
+	queued, late := update.Pending(u.dir, s.now())
 	out := map[string]any{"current": s.cfg.Version, "result": state, "reason": reason, "helperTimeout": late}
 	if r.Method == http.MethodGet {
 		out["queued"] = queued
@@ -109,7 +113,7 @@ func (s *Server) updatePanel(w http.ResponseWriter, r *http.Request, a *authCtx)
 			writeError(w, 409, "no_previous", "no previous version")
 			return
 		}
-		if update.Queue(update.PanelDir, state, action) != nil {
+		if u.queue(u.dir, state, action) != nil {
 			writeError(w, 409, "unavailable", "helper unavailable or busy")
 			return
 		}
