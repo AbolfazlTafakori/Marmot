@@ -1,6 +1,7 @@
 import { TunnelSchedule } from './Restarts';
-import { displayLabel, panelDate } from '@/shared/i18n/display';
-import { validId, idHint, useDraft } from '@/shared/drafts';
+import { displayLabel } from '@/shared/i18n/display';
+import { validId, idHint } from '@/shared/drafts';
+import { useDraft } from './drafts';
 import { ServerMemberships } from '@/features/tunnels/ServerMemberships';
 import { useState, useEffect } from 'react';
 import {
@@ -46,7 +47,11 @@ import {
   quote,
   bytes,
   demo,
+  When,
+  Disclosure,
 } from './kit';
+import { count } from './format';
+import { optionLabel } from './labels';
 import { cities } from './Phoenix';
 import { PeerForm } from '@/features/peers/PeerForm';
 import { BootstrapPanel } from '@/features/tunnels/BootstrapPanel';
@@ -202,7 +207,7 @@ export function Inventory() {
       {!!picked.length && (
         <div className="box bar wrap pad">
           <strong>
-            {picked.length} {t('selected', 'انتخاب شده')}
+            {count(picked.length, fa)} {t('selected', 'انتخاب شده')}
           </strong>
           {tun ? (
             <>
@@ -238,8 +243,17 @@ export function Inventory() {
         <Box>
           <Empty
             title={search ? t('No matches', 'بدون نتیجه') : t('Nothing here yet', 'هنوز موردی نیست')}
+            hint={
+              search
+                ? undefined
+                : fleet
+                  ? t('Servers you enrol appear here.', 'سرورهای ثبت‌شده اینجا دیده می‌شوند.')
+                  : tun
+                    ? t('Tunnels you create appear here.', 'تونل‌های ساخته‌شده اینجا دیده می‌شوند.')
+                    : t('Paired servers appear here.', 'سرورهای همتا اینجا دیده می‌شوند.')
+            }
             action={search ? t('Clear filter', 'پاک کردن فیلتر') : t('Add', 'افزودن')}
-            on={search ? reset : canEdit ? () => open(fleet ? 'add' : tun ? 'wizard' : 'peer') : refresh}
+            on={search ? reset : canEdit ? () => open(fleet ? 'add' : tun ? 'wizard' : 'peer') : undefined}
           />
         </Box>
       )}
@@ -272,14 +286,16 @@ export function Inventory() {
             <Box key={r.id} cls="record">
               <div className="bar wrap">
                 {canEdit && !r.local && (
-                  <input
-                    aria-label={r.id}
-                    type="checkbox"
-                    checked={ids.includes(r.id)}
-                    onChange={(e) =>
-                      select(e.target.checked ? [...ids, r.id] : ids.filter((x) => x !== r.id))
-                    }
-                  />
+                  <label className="pick">
+                    <input
+                      aria-label={r.id}
+                      type="checkbox"
+                      checked={ids.includes(r.id)}
+                      onChange={(e) =>
+                        select(e.target.checked ? [...ids, r.id] : ids.filter((x) => x !== r.id))
+                      }
+                    />
+                  </label>
                 )}
                 <span className="badge cyan">{fleet ? <Server /> : tun ? <Waypoints /> : <UserRound />}</span>
                 <button className="name" disabled={!canEdit && !fleet} onClick={edit}>
@@ -311,21 +327,25 @@ export function Inventory() {
                     )}
                     {r.off && !!r.lastSeen && (
                       <small>
-                        {t('Last report', 'آخرین گزارش')} · {panelDate(r.lastSeen * 1000, fa)}
+                        {t('Last report', 'آخرین گزارش')} · <When at={r.lastSeen * 1000} />
                       </small>
                     )}
                     <small>
-                      {r.sessions ?? '—'} {t('sessions', 'نشست')} · {r.streams ?? '—'} {t('streams', 'جریان')}
+                      {count(r.sessions, fa)} {t('sessions', 'نشست')} · {count(r.streams, fa)}{' '}
+                      {t('streams', 'جریان')}
                     </small>
                   </>
                 ) : tun ? (
                   <>
                     <span className="muted" dir="ltr">
                       {r.members.map((m) => m.peerId).join(', ')} · {r.services.map((s) => s.port).join(', ')}{' '}
-                      · {r.routing}
+                      · <bdi>{optionLabel(r.routing, fa)}</bdi>
                     </span>
                     <small>
-                      {r.activeLanes} {t('active lanes', 'مسیر فعال')} · {r.readyMembers}/{r.totalMembers}{' '}
+                      {count(r.activeLanes, fa)} {t('active lanes', 'مسیر فعال')} ·{' '}
+                      <bdi>
+                        {count(r.readyMembers, fa)}/{count(r.totalMembers, fa)}
+                      </bdi>{' '}
                       {t('ready', 'آماده')}
                     </small>
                     {r.state === 'starting' && (
@@ -337,15 +357,12 @@ export function Inventory() {
                       </small>
                     )}
                     <Quota row={r} />
-                    {write && rev && (
-                      <QuickPorts onEdit={edit} tunnel={r} fa={fa} revision={rev} busy={false} />
-                    )}
                   </>
                 ) : (
                   <>
                     <span className="muted" dir="ltr">
                       {r.endpoints?.map((e) => e.transport).join(' · ')} · {r.health?.rttMs ?? '—'} ms ·{' '}
-                      {r.health?.activePaths ?? '—'} {t('paths', 'مسیر')}
+                      {count(r.health?.activePaths, fa)} {t('paths', 'مسیر')}
                     </span>
                     <Quota row={r} />
                   </>
@@ -368,6 +385,11 @@ export function Inventory() {
                       onClick={() => tunnelAction('restart', [r])}
                     />
                     <Icon i={Copy} label={t('Clone', 'کپی')} onClick={() => open('clone', r.id, r)} />
+                    {rev && (
+                      <div className="legacy quickports">
+                        <QuickPorts onEdit={edit} tunnel={r} fa={fa} revision={rev} busy={false} />
+                      </div>
+                    )}
                   </>
                 )}
                 {fleet && write && (
@@ -497,15 +519,18 @@ export function NodeEditor({ id }) {
         {r.local && <B onClick={() => go('config')}>{t('Raw config', 'پیکربندی')}</B>}
         {owner && <B onClick={() => go('updates')}>{t('Update', 'به‌روزرسانی')}</B>}
       </div>
-      <B
-        kind="primary"
-        onClick={() => {
-          setMeta({ ...meta, [id]: a });
-          close();
-        }}
-      >
-        {t('Save map labels', 'ذخیره برچسب‌ها')}
-      </B>
+      <div className="actions">
+        <B onClick={close}>{t('Cancel', 'انصراف')}</B>
+        <B
+          kind="primary"
+          onClick={() => {
+            setMeta({ ...meta, [id]: a });
+            close();
+          }}
+        >
+          {t('Save map labels', 'ذخیره برچسب‌ها')}
+        </B>
+      </div>
     </Modal>
   );
 }
@@ -574,9 +599,12 @@ export function Enroll() {
           <Mirror text="sudo -u marmot marmot setup -config /etc/marmot/marmot.toml -key /etc/marmot/identity.key -data /var/lib/marmot -web /usr/share/marmot/web" />
           <Mirror text="sudo marmot admin create -config /etc/marmot/marmot.toml -username admin -role owner -must-change" />
           <Mirror text="sudo systemctl enable --now marmot" />
-          <B kind="primary" onClick={() => set('link')}>
-            {t('Pair by link', 'لینک اتصال')}
-          </B>
+          <div className="actions">
+            <B onClick={close}>{t('Cancel', 'انصراف')}</B>
+            <B kind="primary" onClick={() => set('link')}>
+              {t('Pair by link', 'لینک اتصال')}
+            </B>
+          </div>
         </>
       ) : mode === 'ssh' ? (
         <>
@@ -601,6 +629,7 @@ export function Enroll() {
           </p>
           <Mirror text="marmot link create" />
           <div className="actions">
+            <B onClick={close}>{t('Cancel', 'انصراف')}</B>
             <B onClick={() => open('pair')}>{t('Paste signed link', 'ورود لینک')}</B>
             <B kind="primary" onClick={() => open('wizard', null, { pair: true })}>
               {t('Generate link', 'ساخت لینک')}
@@ -617,10 +646,9 @@ export function Enroll() {
                   'توکن mt1 همتا را اضافه می‌کند. توکن‌ها را در هر دو سمت وارد کنید.',
                 )}
               </p>
-              <details>
-                <summary>{t('This node’s token', 'توکن این سرور')}</summary>
+              <Disclosure summary={t('This node’s token', 'توکن این سرور')}>
                 <Load q={info}>{(v) => <Mirror text={v.joinToken} />}</Load>
-              </details>
+              </Disclosure>
             </>
           ) : (
             <>
@@ -650,23 +678,31 @@ export function Enroll() {
                   {ready ? t('Online', 'آنلاین') : t('Waiting for signed report', 'انتظار گزارش امضاشده')}
                 </Dot>
               </div>
-              <B onClick={() => open('node', result)}>{t('Set map role and region', 'تعیین نقش و ناحیه')}</B>
+              <div className="actions">
+                <B onClick={close}>{t('Close', 'بستن')}</B>
+                <B kind="primary" onClick={() => open('node', result)}>
+                  {t('Set map role and region', 'تعیین نقش و ناحیه')}
+                </B>
+              </div>
             </>
           ) : (
-            <B
-              kind="primary"
-              disabled={job.busy || !key.trim() || (mode === 'identity' && !validId(id))}
-              onClick={() =>
-                job.run(async () => {
-                  await get(path, 'POST', body);
-                  await refresh();
-                  if (mode === 'identity') r(id);
-                  else go('peers');
-                })
-              }
-            >
-              {t('Enroll', 'ثبت')}
-            </B>
+            <div className="actions">
+              <B onClick={close}>{t('Cancel', 'انصراف')}</B>
+              <B
+                kind="primary"
+                disabled={job.busy || !key.trim() || (mode === 'identity' && !validId(id))}
+                onClick={() =>
+                  job.run(async () => {
+                    await get(path, 'POST', body);
+                    await refresh();
+                    if (mode === 'identity') r(id);
+                    else go('peers');
+                  })
+                }
+              >
+                {t('Enroll', 'ثبت')}
+              </B>
+            </div>
           )}
         </>
       )}
@@ -732,6 +768,7 @@ export function Pair({ id, result }) {
           </Field>
           <Mirror text={command('/tunnels/join', 'POST', { uri: value })} />
           <div className="actions">
+            <B onClick={close}>{t('Cancel', 'انصراف')}</B>
             <B onClick={() => go('peers')}>{t('Check peers', 'بررسی همتاها')}</B>
             <B
               kind="primary"
@@ -755,10 +792,10 @@ export function Pair({ id, result }) {
 export function PeerEditor({ id }) {
   const guard = useDraft();
   const cancel = () => {
-    if (!job.busy && guard.leave()) close();
+    if (!job.busy) guard.leave(close);
   };
   const [batch, report] = useState(null);
-  const { t, peers, close, done, refresh } = usePanel(),
+  const { t, fa, peers, close, done, refresh } = usePanel(),
     p = peers.find((r) => r.id === id),
     [mode, set] = useState(id ? 'manual' : 'token'),
     [raw, input] = useState(''),
@@ -808,44 +845,46 @@ export function PeerEditor({ id }) {
             </>
           )}
           <Mirror text={list.map((r) => command(path, 'POST', r)).join('\n') || command(path, 'POST')} />
-          <B
-            kind="primary"
-            disabled={job.busy || !list.length}
-            onClick={() =>
-              job.run(async () => {
-                const failed = [],
-                  passed = [];
-                for (const [i, item] of list.entries()) {
-                  try {
-                    const r = await get(path, 'POST', item);
-                    passed.push(r?.id || String(i + 1));
-                  } catch (e) {
-                    failed.push({ item, index: i + 1, message: e.message });
+          <div className="actions">
+            <B onClick={cancel}>{t('Cancel', 'انصراف')}</B>
+            <B
+              kind="primary"
+              disabled={job.busy || !list.length}
+              onClick={() =>
+                job.run(async () => {
+                  const failed = [],
+                    passed = [];
+                  for (const [i, item] of list.entries()) {
+                    try {
+                      const r = await get(path, 'POST', item);
+                      passed.push(r?.id || count(i + 1, fa));
+                    } catch (e) {
+                      failed.push({ item, index: i + 1, message: e.message });
+                    }
                   }
-                }
-                input(failed.map((x) => x.item.joinToken).join('\n'));
-                void refresh();
-                report({
-                  ok: passed.join(', '),
-                  failed: failed.map((x) => x.index + ' · ' + x.message).join(', '),
-                });
-                if (!failed.length) {
-                  guard.clear();
-                  if (list.length === 1) done();
-                }
-              })
-            }
-          >
-            {t('Import peers', 'ورود همتاها')} ({list.length})
-          </B>
+                  input(failed.map((x) => x.item.joinToken).join('\n'));
+                  void refresh();
+                  report({
+                    ok: passed.join(', '),
+                    failed: failed.map((x) => count(x.index, fa) + ' · ' + x.message).join(', '),
+                  });
+                  if (!failed.length) {
+                    guard.clear();
+                    if (list.length === 1) done();
+                  }
+                })
+              }
+            >
+              {t('Import peers', 'ورود همتاها')} ({count(list.length, fa)})
+            </B>
+          </div>
         </>
       ) : (
         <>
           {p && (
-            <details>
-              <summary>{t('Live paths', 'مسیرهای زنده')}</summary>
+            <Disclosure summary={t('Live paths', 'مسیرهای زنده')}>
               <PathsTable peerId={id} />
-            </details>
+            </Disclosure>
           )}
           <div hidden={!!review} className="legacy">
             <PeerForm
@@ -966,18 +1005,23 @@ export function Limits({ kind, row }) {
       </p>
       <Mirror text={command(...req)} />
       <ErrorBox e={job.err || q.error} />
-      <B
-        kind="primary"
-        disabled={!write || job.busy || cap < 0 || rate < 0 || (port && !q.data) || cap === '' || rate === ''}
-        onClick={() =>
-          job.run(async () => {
-            await get(...req);
-            done();
-          })
-        }
-      >
-        {t('Apply limits', 'اعمال محدودیت')}
-      </B>
+      <div className="actions">
+        <B onClick={close}>{t('Cancel', 'انصراف')}</B>
+        <B
+          kind="primary"
+          disabled={
+            !write || job.busy || cap < 0 || rate < 0 || (port && !q.data) || cap === '' || rate === ''
+          }
+          onClick={() =>
+            job.run(async () => {
+              await get(...req);
+              done();
+            })
+          }
+        >
+          {t('Apply limits', 'اعمال محدودیت')}
+        </B>
+      </div>
     </Modal>
   );
 }
