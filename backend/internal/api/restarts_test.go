@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"net"
 	"os"
 	"testing"
@@ -175,33 +176,97 @@ func TestRestartQueue(t *testing.T) {
 	}
 }
 
-// A tunnel that keeps failing to start waits for its retry time without
-// holding back the other schedules.
-func TestFailingTunnelDoesNotBlockOtherSchedules(t *testing.T) {
+// restartTunnels adds real tunnels named ids, each with a port of its own, and
+// returns a function that stops one and takes its port, so that it cannot
+// start again until the returned release is called.
+func restartTunnels(t *testing.T, ids ...string) (*fixture, func(id string) (release func())) {
+	t.Helper()
 	f, c, body, _ := qaTunnel(t)
-	qaRequest(t, c, "POST", "", body, "", 201)
+	ports := map[string]uint16{}
+	for _, id := range ids {
+		ports[id] = freePort(t)
+		body["id"], body["name"] = id, id
+		body["services"].([]map[string]any)[0]["port"] = ports[id]
+		qaRequest(t, c, "POST", "", body, "", 201)
+	}
+	return f, func(id string) func() {
+		t.Helper()
+		if err := f.node.StopTunnel(id); err != nil {
+			t.Fatal(err)
+		}
+		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", ports[id]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = ln.Close() })
+		return func() { _ = ln.Close() }
+	}
+}
+
+func generation(t *testing.T, f *fixture, id string) uint64 {
+	t.Helper()
+	for _, v := range f.node.Tunnels() {
+		if v.ID == id {
+			return v.Generation
+		}
+	}
+	t.Fatal("no tunnel", id)
+	return 0
+}
+
+// One tunnel that cannot start must not hold back the other schedules; two
+// point at a shared fault, and then no further tunnel is taken down.
+func TestRetryingTunnelsAndOtherSchedules(t *testing.T) {
+	f, block := restartTunnels(t, "one", "two", "web")
 	b := &f.srv.restarts
-	now := time.Now()
-	wait := now.Add(time.Minute)
-	// "gone" was never on this node, so running its schedule records "skipped".
-	b.jobs["test-tun"] = restartJob{Hours: 1, Next: now.Add(-time.Hour), Retry: 3, RetryAt: wait}
-	b.jobs["gone"] = restartJob{Hours: 1, Next: now}
-	f.srv.due(now)
-	if got := b.jobs["gone"].Result; got != "skipped" {
-		t.Fatalf("other schedule not run while a retry waits: %q", got)
+	release := block("one")
+	block("two")
+	// The times are apart by more than the minute a restart waits for readiness.
+	start := time.Now()
+	at := func(minutes int) time.Time { return start.Add(time.Duration(minutes) * time.Minute) }
+	later := at(1000)
+	b.jobs["one"] = restartJob{Hours: 1, Next: at(-60), Retry: 1, RetryAt: at(0)}
+	f.srv.due(at(0))
+	if j := b.jobs["one"]; j.Result != "retrying" || j.Retry != 2 {
+		t.Fatalf("real failing start: %+v", j)
 	}
-	// The waiting tunnel's own past schedule does not bypass its delay.
-	f.srv.due(now.Add(time.Second))
-	if j := b.jobs["test-tun"]; j.Result != "" || j.Retry != 3 || !j.RetryAt.Equal(wait) {
-		t.Fatalf("retried early: %+v", j)
+	b.jobs["one"] = restartJob{Hours: 1, Next: at(-60), Retry: 2, RetryAt: later}
+
+	b.jobs["web"] = restartJob{Hours: 1, Next: at(2)}
+	before := generation(t, f, "web")
+	f.srv.due(at(2))
+	if generation(t, f, "web") == before || b.jobs["web"].Result != "started" {
+		t.Fatalf("one retrying tunnel blocked the others: %+v", b.jobs["web"])
 	}
-	// A retry that is due goes before a schedule that is due.
-	b.jobs["gone"] = restartJob{Hours: 1, Next: wait}
-	f.srv.due(wait)
-	if j := b.jobs["test-tun"]; j.Result != "started" || j.Retry != 0 || !j.RetryAt.IsZero() {
-		t.Fatalf("due retry: %+v", j)
+
+	b.jobs["two"] = restartJob{Hours: 1, Next: at(-60), Retry: 1, RetryAt: at(4)}
+	b.jobs["web"] = restartJob{Hours: 1, Next: at(4)}
+	before = generation(t, f, "web")
+	f.srv.due(at(4)) // the due retry of "two" goes first and fails again
+	two := b.jobs["two"]
+	two.RetryAt = later
+	b.jobs["two"] = two
+	f.srv.due(at(6))
+	if b.jobs["two"].Retry != 2 || generation(t, f, "web") != before || !b.jobs["web"].Next.Equal(at(4)) {
+		t.Fatalf("a third tunnel was taken down: two %+v web %+v", b.jobs["two"], b.jobs["web"])
 	}
-	if got := b.jobs["gone"].Result; got != "" {
-		t.Fatalf("two cycles in one pass: %q", got)
+
+	// "one" recovers. Its own schedule passed meanwhile and is not made up.
+	release()
+	recovered := b.jobs["one"]
+	recovered.RetryAt = at(8)
+	b.jobs["one"] = recovered
+	f.srv.due(at(8))
+	if j := b.jobs["one"]; j.Result != "started" || j.Retry != 0 || !j.Next.Equal(at(68).UTC()) {
+		t.Fatalf("recovery: %+v", j)
+	}
+	first := generation(t, f, "one")
+	f.srv.due(at(10))
+	if generation(t, f, "one") != first {
+		t.Error("restarted again right after recovering")
+	}
+	// With one still retrying, the waiting schedule has run.
+	if b.jobs["web"].Result != "started" {
+		t.Errorf("schedules did not resume: %+v", b.jobs["web"])
 	}
 }

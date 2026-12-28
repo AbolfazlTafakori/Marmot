@@ -333,6 +333,10 @@ func (s *Server) cycle(id string, now time.Time, retry bool) {
 		j.Result = "retrying"
 		s.log.Warn("tunnel restart failed", "tunnel", id, "attempt", j.Retry)
 	default:
+		// A schedule that passed during the retries is covered by this start.
+		if retry && !j.Next.After(now) {
+			j.Next = j.next(now)
+		}
 		j.Result = "started"
 		j.Retry = 0
 		j.RetryAt = time.Time{}
@@ -349,6 +353,11 @@ func (s *Server) cycle(id string, now time.Time, retry bool) {
 		s.log.Warn("restart state could not be saved")
 	}
 }
+
+// maxRetryingTunnels is how many tunnels may wait for a retry before no
+// further scheduled restart begins.
+const maxRetryingTunnels = 2
+
 func (s *Server) due(now time.Time) {
 	b := &s.restarts
 	b.mu.Lock()
@@ -371,14 +380,23 @@ func (s *Server) due(now time.Time) {
 		x, y := b.jobs[ids[i]].Next, b.jobs[ids[j]].Next
 		return x.Before(y) || x.Equal(y) && ids[i] < ids[j]
 	})
-	// Cycles never overlap, but a tunnel that waits for its retry time does
-	// not hold back the others: one that can never start would stop every
-	// schedule.
+	// Cycles never overlap, and retries that are due go first.
+	retrying := 0
 	for _, id := range ids {
-		if j := b.jobs[id]; j.Retry > 0 && !now.Before(j.RetryAt) {
+		j := b.jobs[id]
+		if j.Retry == 0 {
+			continue
+		}
+		if !now.Before(j.RetryAt) {
 			s.cycle(id, now, true)
 			return
 		}
+		retrying++
+	}
+	// One tunnel that cannot start does not hold back the others. Two point at
+	// a shared fault, under which every further cycle would lose a tunnel.
+	if retrying >= maxRetryingTunnels {
+		return
 	}
 	for _, id := range ids {
 		j := b.jobs[id]
