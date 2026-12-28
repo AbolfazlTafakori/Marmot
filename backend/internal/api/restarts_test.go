@@ -174,3 +174,34 @@ func TestRestartQueue(t *testing.T) {
 		t.Fatal("failed to resume")
 	}
 }
+
+// A tunnel that keeps failing to start waits for its retry time without
+// holding back the other schedules.
+func TestFailingTunnelDoesNotBlockOtherSchedules(t *testing.T) {
+	f, c, body, _ := qaTunnel(t)
+	qaRequest(t, c, "POST", "", body, "", 201)
+	b := &f.srv.restarts
+	now := time.Now()
+	wait := now.Add(time.Minute)
+	// "gone" was never on this node, so running its schedule records "skipped".
+	b.jobs["test-tun"] = restartJob{Hours: 1, Next: now.Add(-time.Hour), Retry: 3, RetryAt: wait}
+	b.jobs["gone"] = restartJob{Hours: 1, Next: now}
+	f.srv.due(now)
+	if got := b.jobs["gone"].Result; got != "skipped" {
+		t.Fatalf("other schedule not run while a retry waits: %q", got)
+	}
+	// The waiting tunnel's own past schedule does not bypass its delay.
+	f.srv.due(now.Add(time.Second))
+	if j := b.jobs["test-tun"]; j.Result != "" || j.Retry != 3 || !j.RetryAt.Equal(wait) {
+		t.Fatalf("retried early: %+v", j)
+	}
+	// A retry that is due goes before a schedule that is due.
+	b.jobs["gone"] = restartJob{Hours: 1, Next: wait}
+	f.srv.due(wait)
+	if j := b.jobs["test-tun"]; j.Result != "started" || j.Retry != 0 || !j.RetryAt.IsZero() {
+		t.Fatalf("due retry: %+v", j)
+	}
+	if got := b.jobs["gone"].Result; got != "" {
+		t.Fatalf("two cycles in one pass: %q", got)
+	}
+}

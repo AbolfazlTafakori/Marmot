@@ -371,18 +371,18 @@ func (s *Server) due(now time.Time) {
 		x, y := b.jobs[ids[i]].Next, b.jobs[ids[j]].Next
 		return x.Before(y) || x.Equal(y) && ids[i] < ids[j]
 	})
+	// Cycles never overlap, but a tunnel that waits for its retry time does
+	// not hold back the others: one that can never start would stop every
+	// schedule.
 	for _, id := range ids {
-		j := b.jobs[id]
-		if j.Retry > 0 {
-			if !now.Before(j.RetryAt) {
-				s.cycle(id, now, true)
-			}
+		if j := b.jobs[id]; j.Retry > 0 && !now.Before(j.RetryAt) {
+			s.cycle(id, now, true)
 			return
 		}
 	}
 	for _, id := range ids {
 		j := b.jobs[id]
-		if j.Next.IsZero() || j.Next.After(now) {
+		if j.Retry > 0 || j.Next.IsZero() || j.Next.After(now) {
 			continue
 		}
 		j.Next = j.next(now)
