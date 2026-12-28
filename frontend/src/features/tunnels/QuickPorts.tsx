@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, call, validationOf, type Schemas } from '@/shared/api/client';
 import { Button, ErrorMessage, Input, Select, ApplyWarnings } from '@/shared/ui';
+import { tunnelsText } from '@/shared/i18n/text/tunnels';
 import { ValidationIssues } from '@/shared/ui/ValidationIssues';
 
 type Item = Schemas['PortAddition'];
@@ -21,6 +22,7 @@ export function QuickPorts({
   busy: boolean;
   onEdit?: () => void;
 }) {
+  const t = tunnelsText(fa);
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
@@ -49,21 +51,6 @@ export function QuickPorts({
     },
   });
   const issues = validationOf(save.error)?.issues;
-  const messages = fa
-    ? {
-        width: 'تعداد پورت‌های دو بازه باید برابر باشد.',
-        format: 'پورت یا نگاشت نامعتبر است.',
-        duplicate: 'پورت و پروتکل تکراری است.',
-        limit: 'حداکثر ۱۲۸ نگاشت مجاز است.',
-        protected: 'پورت SSH محافظت شده است.',
-      }
-    : {
-        width: 'Both ranges must have the same number of ports.',
-        format: 'Invalid port or mapping.',
-        duplicate: 'Port and protocol already used.',
-        limit: 'Maximum 128 mappings.',
-        protected: 'SSH port is protected.',
-      };
   return (
     <div className="space-y-2 text-xs">
       <Button
@@ -76,25 +63,23 @@ export function QuickPorts({
           setWarnings([]);
         }}
       >
-        {open ? (fa ? 'بستن' : 'Close') : fa ? 'افزودن پورت' : 'Add ports'}
+        {open ? t.close : t.addPorts}
       </Button>
-      {save.isSuccess && <span role="status">{fa ? 'پورت‌ها اضافه شدند.' : 'Ports added.'}</span>}
+      {save.isSuccess && <span role="status">{t.portsAdded}</span>}
       <ApplyWarnings warnings={warnings} />
       {open && (
         <div className="space-y-2">
           <p>
-            {fa
-              ? 'ورودی فقط روی 127.0.0.1 است. پورت مقصد باید در خروجی مجاز باشد.'
-              : 'Listens on 127.0.0.1 only. Allow the destination port on the exit.'}{' '}
+            {t.loopbackNote}{' '}
             {onEdit && (
               <button type="button" className="btn" onClick={onEdit}>
-                {fa ? 'ویرایش کامل' : 'Full edit'}
+                {t.fullEdit}
               </button>
             )}
           </p>
           <Input
             ltr
-            aria-label={fa ? 'نگاشت پورت‌ها' : 'Port mappings'}
+            aria-label={t.portMappings}
             disabled={!!review}
             maxLength={3000}
             placeholder="8443, 9000-9003=8000-8003"
@@ -106,7 +91,7 @@ export function QuickPorts({
           />
           <Select
             disabled={!!review}
-            aria-label={fa ? 'پروتکل' : 'Protocol'}
+            aria-label={t.protocol}
             value={proto}
             onChange={(e) => {
               setProto(e.target.value as Item['protocol']);
@@ -117,7 +102,7 @@ export function QuickPorts({
             <option value="udp">UDP</option>
             <option value="both">TCP + UDP</option>
           </Select>
-          {!review && value && batch.error && <p role="alert">{messages[batch.error]}</p>}
+          {!review && value && batch.error && <p role="alert">{t.portErrors[batch.error]}</p>}
           {save.isError &&
             (issues ? (
               <ValidationIssues result={validationOf(save.error)} />
@@ -127,29 +112,23 @@ export function QuickPorts({
           {review ? (
             <>
               <p>
-                {review.ports.length} {fa ? 'نگاشت' : 'mappings'} · {proto.toUpperCase()}
+                {review.ports.length} {t.mappings} · {proto.toUpperCase()}
               </p>
               <p dir="ltr" className="max-h-40 overflow-auto break-words">
                 {review.ports.map((m) => String(m.port) + ' → ' + String(m.targetPort)).join(', ')}
               </p>
               {review.version !== revision ? (
-                <p role="alert">
-                  {fa ? 'تنظیمات تغییر کرد. دوباره بازبینی کنید.' : 'Configuration changed. Review again.'}
-                </p>
+                <p role="alert">{t.configChanged}</p>
               ) : (
                 <>
-                  <p>
-                    {fa
-                      ? 'بارگذاری مجدد این تانل ممکن است اتصال‌ها را قطع کند.'
-                      : 'Reloading this tunnel may interrupt connections.'}
-                  </p>
+                  <p>{t.reloadInterrupts}</p>
                   <Button
                     disabled={busy || save.isPending}
                     onClick={() => {
                       save.mutate(review);
                     }}
                   >
-                    {fa ? 'تأیید افزودن' : 'Confirm addition'}
+                    {t.confirmAddition}
                   </Button>
                 </>
               )}
@@ -160,7 +139,7 @@ export function QuickPorts({
                   setReview(null);
                 }}
               >
-                {fa ? 'بازگشت' : 'Back'}
+                {t.back}
               </Button>
             </>
           ) : (
@@ -170,7 +149,7 @@ export function QuickPorts({
                 if (batch.items) setReview({ version: revision, ports: batch.items });
               }}
             >
-              {fa ? 'بازبینی پورت‌ها' : 'Review ports'}
+              {t.reviewPorts}
             </Button>
           )}
         </div>

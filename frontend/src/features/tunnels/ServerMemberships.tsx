@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, call, type Schemas } from '@/shared/api/client';
 import { Button, ErrorMessage, Select } from '@/shared/ui';
+import { tunnelsText } from '@/shared/i18n/text/tunnels';
 
 type Tunnel = Schemas['TunnelView'];
 export function ServerMemberships({
@@ -18,6 +19,7 @@ export function ServerMemberships({
   writable: boolean;
   onSaved: (warnings: string[]) => void;
 }) {
+  const t2 = tunnelsText(fa);
   const qc = useQueryClient();
   const [chosen, setChosen] = useState('');
   const [ids, setIds] = useState<string[]>([]);
@@ -52,15 +54,15 @@ export function ServerMemberships({
     setIds([]);
     save.reset();
   };
-  const action = enabled ? (fa ? 'فعال‌سازی' : 'Enable') : fa ? 'غیرفعال‌سازی' : 'Disable';
+  const action = enabled ? t2.enable : t2.disable;
   return (
     <details className="rounded-xl border border-zinc-300 p-4 text-sm dark:border-zinc-700">
       <summary className="cursor-pointer font-semibold">
-        {fa ? 'مدیریت سرورها در تانل‌های این گره' : 'Server memberships on this node'} ({peers.length})
+        {t2.memberships} ({peers.length})
       </summary>
       <div className="mt-3 space-y-3">
         <Select
-          aria-label={fa ? 'سرور' : 'Server'}
+          aria-label={t2.server}
           disabled={save.isPending || review}
           value={peer}
           onChange={(e) => {
@@ -76,7 +78,7 @@ export function ServerMemberships({
         </Select>
         {writable && (
           <Select
-            aria-label={fa ? 'عملیات' : 'Action'}
+            aria-label={t2.action}
             disabled={save.isPending || review}
             value={enabled ? 'enable' : 'disable'}
             onChange={(e) => {
@@ -84,8 +86,8 @@ export function ServerMemberships({
               setEnabled(e.target.value === 'enable');
             }}
           >
-            <option value="disable">{fa ? 'غیرفعال‌سازی' : 'Disable'}</option>
-            <option value="enable">{fa ? 'فعال‌سازی' : 'Enable'}</option>
+            <option value="disable">{t2.disable}</option>
+            <option value="enable">{t2.enable}</option>
           </Select>
         )}
         {rows.map(({ t, m }) => {
@@ -101,17 +103,7 @@ export function ServerMemberships({
                   other.lanes >= Math.max(1, t.minReadyLanes ?? 1) &&
                   other.role === m.role,
               ));
-          const state = !m.enabled
-            ? fa
-              ? 'غیرفعال'
-              : 'Disabled'
-            : m.ready
-              ? fa
-                ? 'آماده'
-                : 'Ready'
-              : fa
-                ? 'آماده نیست'
-                : 'Not ready';
+          const state = !m.enabled ? t2.disabled : m.ready ? t2.ready : t2.notReady;
           return (
             <label key={t.id} className="flex flex-wrap items-center gap-3">
               {writable && (
@@ -129,13 +121,9 @@ export function ServerMemberships({
                 {t.name} ({t.id})
               </bdi>
               <span>
-                {displayLabel(m.role, fa)} · {state} · {m.lanes} {fa ? 'لاین' : 'lanes'}
+                {displayLabel(m.role, fa)} · {state} · {m.lanes} {t2.lanes}
               </span>
-              {!safe && m.enabled && writable && (
-                <span className="text-amber-600">
-                  {fa ? 'بدون جایگزین آماده با نقش یکسان' : 'No ready replacement in this role'}
-                </span>
-              )}
+              {!safe && m.enabled && writable && <span className="text-amber-600">{t2.noReplacement}</span>}
             </label>
           );
         })}
@@ -147,18 +135,14 @@ export function ServerMemberships({
               <p>
                 {action} · <bdi>{peer}</bdi> · <bdi>{ids.join(', ')}</bdi>
               </p>
-              <p>
-                {fa
-                  ? 'بازنشانی تانل‌های انتخابی ممکن است اتصال‌های جاری را قطع کند.'
-                  : 'Reloading selected tunnels may interrupt current connections.'}
-              </p>
+              <p>{t2.reloadSelected}</p>
               <Button
                 disabled={save.isPending}
                 onClick={() => {
                   save.mutate();
                 }}
               >
-                {fa ? 'تأیید و اعمال' : 'Confirm and apply'}
+                {t2.confirmApply}
               </Button>
               <Button
                 variant="ghost"
@@ -167,7 +151,7 @@ export function ServerMemberships({
                   setReview(false);
                 }}
               >
-                {fa ? 'انصراف' : 'Cancel'}
+                {t2.cancel}
               </Button>
             </div>
           ) : (
@@ -177,7 +161,7 @@ export function ServerMemberships({
                 setReview(true);
               }}
             >
-              {fa ? 'بازبینی' : 'Review'} ({ids.length})
+              {t2.review} ({ids.length})
             </Button>
           ))}
       </div>

@@ -4,6 +4,7 @@ import { useEffect, useRef, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, call, type Schemas } from '@/shared/api/client';
 import { ErrorMessage } from '@/shared/ui';
+import { tunnelsText } from '@/shared/i18n/text/tunnels';
 
 export function CloneTunnel({
   tunnel,
@@ -14,6 +15,7 @@ export function CloneTunnel({
   fa: boolean;
   close: () => void;
 }) {
+  const t = tunnelsText(fa);
   const ref = useRef<HTMLDialogElement>(null);
   const qc = useQueryClient();
   const [keyFor] = useState(() => requestKey());
@@ -47,7 +49,7 @@ export function CloneTunnel({
     if (typeof id !== 'string' || !validId(id)) return;
     clone.mutate({
       newId: id,
-      newName: (tunnel.name || tunnel.id) + (fa ? ' (کپی)' : ' (Copy)'),
+      newName: (tunnel.name || tunnel.id) + t.copySuffix,
       newPorts: data.getAll('port').map(Number),
     });
   }
@@ -65,10 +67,10 @@ export function CloneTunnel({
     >
       <form onSubmit={submit} className="space-y-4">
         <h2 id="clone-title" className="font-bold">
-          {fa ? 'تکثیر تانل' : 'Clone tunnel'} {tunnel.id}
+          {t.cloneTitle} {tunnel.id}
         </h2>
         <label className="block">
-          {fa ? 'شناسه جدید' : 'New ID'}
+          {t.newId}
           <input
             className={field}
             name="id"
@@ -87,7 +89,7 @@ export function CloneTunnel({
         </label>
         {tunnel.services.map((s, i) => (
           <label className="block" key={i}>
-            {fa ? 'پورت جدید برای' : 'New port for'} {s.id} ({s.port})
+            {t.newPortFor} {s.id} ({s.port})
             <input className={field} required type="number" dir="ltr" name="port" min={1} max={65535} />
           </label>
         ))}
@@ -98,10 +100,10 @@ export function CloneTunnel({
             disabled={clone.isPending || !validId(value)}
             type="submit"
           >
-            {fa ? 'تکثیر' : 'Clone'}
+            {t.clone}
           </button>
           <button type="button" disabled={clone.isPending} onClick={close}>
-            {fa ? 'انصراف' : 'Cancel'}
+            {t.cancel}
           </button>
         </div>
       </form>
