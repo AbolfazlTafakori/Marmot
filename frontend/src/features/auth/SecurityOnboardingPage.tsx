@@ -74,7 +74,7 @@ export function SecurityOnboardingPage() {
   };
 
   return (
-    <div className="grid min-h-dvh place-items-center bg-zinc-50 p-4 text-zinc-900 dark:bg-[#09090B] dark:text-zinc-100">
+    <div className="grid min-h-dvh place-items-center bg-zinc-50 p-4 dark:bg-[#09090B]">
       <div className="w-full max-w-md space-y-5 rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-[#111114]">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -91,7 +91,7 @@ export function SecurityOnboardingPage() {
             onClick={() => {
               logout.mutate();
             }}
-            className="cursor-pointer rounded-lg border border-zinc-200 px-2.5 py-1 text-xs text-zinc-500 hover:text-zinc-900 dark:border-zinc-800 dark:hover:text-zinc-200"
+            className="shrink-0 cursor-pointer rounded-lg border border-zinc-200 px-2.5 py-1 text-xs whitespace-nowrap text-zinc-500 hover:text-[var(--ink)] dark:border-zinc-800"
           >
             {m.nav.logout}
           </button>

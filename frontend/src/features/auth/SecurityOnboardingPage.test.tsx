@@ -61,4 +61,21 @@ describe('SecurityOnboardingPage', () => {
     });
     expect(screen.getByText(/فعال‌سازی اجباری ورود دومرحله‌ای/)).toBeInTheDocument();
   });
+
+  // The console's .legacy wrapper turns the zinc-900 colour into the card
+  // surface, so as a text colour it is invisible in the light theme.
+  it('does not write text in a colour the console uses as a surface', () => {
+    const { container } = renderWithProviders(<SecurityOnboardingPage />, {
+      me: {
+        id: '1',
+        username: 'root',
+        role: 'owner',
+        totpEnabled: false,
+        mustChangePassword: true,
+        csrfToken: 'c',
+      },
+    });
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(container.querySelectorAll('[class*="text-zinc-900"]')).toHaveLength(0);
+  });
 });
