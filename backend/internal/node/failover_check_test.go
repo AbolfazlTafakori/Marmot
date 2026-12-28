@@ -64,6 +64,30 @@ func (h *deadHost) stop() {
 	}
 }
 
+// cutUntilChecked is cutPrimary repeated until the failure check reaches its
+// confirming dial. The check rightly does nothing when the standby does not
+// answer within its grace of a few hundred milliseconds, which on a loaded
+// host happens now and then; the next cut is then tried.
+func cutUntilChecked(t *testing.T, probe func() error) (*Node, *session.MPSession) {
+	t.Helper()
+	for range 5 {
+		checked := make(chan struct{})
+		var once sync.Once
+		entry, primary := cutPrimary(t, func() error {
+			once.Do(func() { close(checked) })
+			return probe()
+		})
+		select {
+		case <-checked:
+			return entry, primary
+		case <-time.After(5 * time.Second):
+			t.Log("the standby did not answer in time, cutting again")
+		}
+	}
+	t.Fatal("the failure was never checked")
+	return nil, nil
+}
+
 // cutPrimary runs a standby tunnel over two exits, then stops the host of the
 // primary one; probe answers the dial that confirms the failure.
 func cutPrimary(t *testing.T, probe func() error) (*Node, *session.MPSession) {
@@ -183,18 +207,14 @@ mode = "relay"
 // Stop must not return while a failure check is still running: it would be
 // left working on a node that is gone.
 func TestStopWaitsForTheFailureCheck(t *testing.T) {
-	probing, release := make(chan struct{}), make(chan struct{})
-	var once sync.Once
-	entry, _ := cutPrimary(t, func() error {
-		once.Do(func() { close(probing) })
+	// The dial hangs until released, so that the check is running at Stop.
+	release := make(chan struct{})
+	let := sync.OnceFunc(func() { close(release) })
+	defer let() // before the cleanups stop the nodes
+	entry, _ := cutUntilChecked(t, func() error {
 		<-release
 		return context.Canceled
 	})
-	select {
-	case <-probing:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the failure was never checked")
-	}
 	stopped := make(chan struct{})
 	go func() { _ = entry.Stop(); close(stopped) }()
 	select {
@@ -202,7 +222,7 @@ func TestStopWaitsForTheFailureCheck(t *testing.T) {
 		t.Error("Stop returned with the check still running")
 	case <-time.After(time.Second):
 	}
-	close(release)
+	let()
 	select {
 	case <-stopped:
 	case <-time.After(15 * time.Second):
@@ -225,12 +245,7 @@ func TestCheckFailureReleasesOnlyARefusedPrimary(t *testing.T) {
 		{"answers", nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var probed atomic.Int64
-			_, primary := cutPrimary(t, func() error {
-				probed.Add(1)
-				return tc.probe
-			})
-			waitPhase06(t, 10*time.Second, func() bool { return probed.Load() > 0 })
+			_, primary := cutUntilChecked(t, func() error { return tc.probe })
 			if !tc.released {
 				select {
 				case <-primary.Done():
