@@ -40,7 +40,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	fail := func(code, msg string) {
 		s.loginIP.fail(ip)
 		s.loginUser.fail(userKey)
-		s.audit(r, nil, "login.fail", userKey)
+		s.audit(r, nil, "login.fail", clipName(userKey))
 		writeError(w, http.StatusUnauthorized, code, msg)
 	}
 	admin, err := s.cfg.Store.AdminByUsername(r.Context(), userKey)
@@ -89,6 +89,15 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	a := &authCtx{admin: admin, session: sess, ip: ip}
 	s.audit(r, a, "login.ok", admin.Username)
 	writeJSON(w, http.StatusOK, s.meOf(a))
+}
+
+// maxAuditName bounds what a failed login may store of the name it typed.
+const maxAuditName = 80
+
+// clipName shortens a name to maxAuditName characters of valid UTF-8.
+func clipName(name string) string {
+	runes := []rune(name)
+	return string(runes[:min(len(runes), maxAuditName)])
 }
 
 func (s *Server) cookiePath() string {

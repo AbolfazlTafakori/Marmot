@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"time"
 )
 
@@ -15,21 +16,68 @@ type AuditEntry struct {
 	SourceIP string
 }
 
-// Retention of the audit log: whichever limit is reached first.
+// Retention of the audit log: a row goes when either its age or the number of
+// newer rows of its class reaches the limit. Failed logins, which anyone who
+// reaches the login page can write, are a class of their own.
 const (
-	AuditKeepRows = 50000
-	AuditKeepAge  = 180 * 24 * time.Hour
+	AuditKeepRows         = 50000
+	AuditKeepFailedLogins = 10000
+	AuditKeepAge          = 180 * 24 * time.Hour
+
+	auditPruneBatch = 5000
 )
 
-// PruneAudit deletes entries older than age, then all but the newest rows
-// entries.
-func (s *Store) PruneAudit(ctx context.Context, rows int, age time.Duration) error {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM audit WHERE at < ?`, ms(s.now().Add(-age))); err != nil {
+// AuditRetention bounds the audit log.
+type AuditRetention struct {
+	Rows         int // newest entries kept, failed logins apart
+	FailedLogins int // newest failed logins kept
+	Age          time.Duration
+	Batch        int // rows one statement may delete
+}
+
+// DefaultAuditRetention is what the panel applies.
+func DefaultAuditRetention() AuditRetention {
+	return AuditRetention{Rows: AuditKeepRows, FailedLogins: AuditKeepFailedLogins, Age: AuditKeepAge, Batch: auditPruneBatch}
+}
+
+// PruneAudit applies r. It deletes in batches, each its own transaction, so
+// that requests get the database between them, and stops when ctx ends.
+func (s *Store) PruneAudit(ctx context.Context, r AuditRetention) error {
+	if r.Batch < 1 {
+		return fmt.Errorf("store: audit prune batch %d", r.Batch)
+	}
+	if err := s.deleteBatches(ctx, r.Batch, `DELETE FROM audit WHERE id IN (SELECT id FROM audit WHERE at < ? ORDER BY id LIMIT ?)`,
+		ms(s.now().Add(-r.Age))); err != nil {
 		return err
 	}
-	// With no more than rows entries the subquery is NULL and matches none.
-	_, err := s.db.ExecContext(ctx, `DELETE FROM audit WHERE id <= (SELECT id FROM audit ORDER BY id DESC LIMIT 1 OFFSET ?)`, rows)
-	return err
+	// Failed logins first: a flood of them then does not slow the other count.
+	// With no more than the limit the subquery is NULL and matches no row.
+	if err := s.deleteBatches(ctx, r.Batch, `DELETE FROM audit WHERE id IN (SELECT id FROM audit WHERE action = 'login.fail'
+		AND id <= (SELECT id FROM audit WHERE action = 'login.fail' ORDER BY id DESC LIMIT 1 OFFSET ?) ORDER BY id LIMIT ?)`,
+		r.FailedLogins); err != nil {
+		return err
+	}
+	return s.deleteBatches(ctx, r.Batch, `DELETE FROM audit WHERE id IN (SELECT id FROM audit WHERE action <> 'login.fail'
+		AND id <= (SELECT id FROM audit WHERE action <> 'login.fail' ORDER BY id DESC LIMIT 1 OFFSET ?) ORDER BY id LIMIT ?)`,
+		r.Rows)
+}
+
+// deleteBatches runs query, whose last parameter is the batch size, until a
+// batch comes back short.
+func (s *Store) deleteBatches(ctx context.Context, batch int, query string, bound any) error {
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		res, err := s.db.ExecContext(ctx, query, bound, batch)
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		if err != nil || n < int64(batch) {
+			return err
+		}
+	}
 }
 
 // AddAudit appends an entry; At defaults to now.

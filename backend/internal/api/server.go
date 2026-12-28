@@ -251,7 +251,7 @@ func (s *Server) pruneAudit(ctx context.Context) {
 		return
 	}
 	s.auditPruned = now
-	if err := s.cfg.Store.PruneAudit(ctx, store.AuditKeepRows, store.AuditKeepAge); err != nil && ctx.Err() == nil {
+	if err := s.cfg.Store.PruneAudit(ctx, store.DefaultAuditRetention()); err != nil && ctx.Err() == nil {
 		s.log.Warn("prune audit log", "err", err)
 	}
 }
