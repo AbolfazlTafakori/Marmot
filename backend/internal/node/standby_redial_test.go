@@ -195,7 +195,7 @@ ipv4_pool = ["127.0.0.1"]
 	})
 	active, standby, _ := paths()
 
-	c, err := userRoundTrip(t, uint16(user), "before")
+	c, err := userRoundTrip(t, user, "before")
 	if err != nil {
 		t.Fatal(err)
 	}

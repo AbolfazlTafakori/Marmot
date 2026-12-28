@@ -149,7 +149,7 @@ func TestSSHRestoreFollowsTheOperation(t *testing.T) {
 func TestSSHFailures(t *testing.T) {
 	ctx := context.Background()
 	exit := func(code int) error {
-		cmd := exec.Command(os.Args[0], "-test.run=^TestSSHExitProcess$") //nolint:gosec // the test binary itself
+		cmd := exec.Command(os.Args[0], "-test.run=^TestSSHExitProcess$")
 		cmd.Env = append(os.Environ(), "MARMOT_TEST_EXIT="+strconv.Itoa(code))
 		return cmd.Run()
 	}
