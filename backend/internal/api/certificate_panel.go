@@ -185,6 +185,8 @@ func (s *Server) certLoop(ctx context.Context) {
 	}
 }
 func (s *Server) certificatePanel(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	w, send := holdReply(w)
+	defer send() // after the unlocks
 	b := &s.certificates
 	if r.Method == "POST" {
 		var req struct {

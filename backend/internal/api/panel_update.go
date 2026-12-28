@@ -29,6 +29,8 @@ type updateRequest struct {
 }
 
 func (s *Server) updatePanel(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	w, send := holdReply(w)
+	defer send() // after the unlocks
 	var req updateRequest
 	if r.Method == "POST" {
 		raw, ok := readBody(w, r, sharedBodyLimit)

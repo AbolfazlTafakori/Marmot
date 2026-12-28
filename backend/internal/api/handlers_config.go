@@ -77,6 +77,8 @@ func (s *Server) handleConfigValidate(w http.ResponseWriter, r *http.Request, a 
 }
 
 func (s *Server) handleReload(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	w, send := holdReply(w)
+	defer send() // after the unlocks
 	s.cfgMu.Lock()
 	defer s.cfgMu.Unlock()
 	if err := s.accessBlocked(); err != nil {

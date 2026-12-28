@@ -89,6 +89,8 @@ func (s *Server) recoveryGate(next http.Handler) http.Handler {
 	})
 }
 func (s *Server) recoveryPanel(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	w, send := holdReply(w)
+	defer send() // after the unlocks
 	// Read the whole request before locking: a client that stalls halfway
 	// must not hold back the automatic access revert.
 	var raw []byte
