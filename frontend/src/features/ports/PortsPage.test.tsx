@@ -7,7 +7,51 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const panel = {
+  'GET /api/v1/steering': {
+    status: 200,
+    body: { ports: [{ port: 443, class: 'tunneled', protocols: ['tcp'] }] },
+  },
+  'GET /api/v1/config/sections/security': {
+    status: 200,
+    body: { version: 'v', values: { listen: '127.0.0.1:7443' } },
+  },
+};
+const viewer = { id: '3', username: 'v', role: 'viewer', totpEnabled: true, csrfToken: 'c' } as const;
+
 describe('PortsPage', () => {
+  it('has no title of its own inside the console', async () => {
+    stubFetchRoutes(panel);
+    renderWithProviders(<PortsPage />);
+    await screen.findByText(/OpenSSH Daemon/);
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+  });
+
+  it('shows an owner the port the server listens on, not the one in the address bar', async () => {
+    stubFetchRoutes(panel);
+    renderWithProviders(<PortsPage />);
+    const address = await screen.findByText(':7443/TCP');
+    expect(address.parentElement).toHaveTextContent('پنل وب مارموت');
+  });
+
+  it('shows no port number to a role the server does not tell', async () => {
+    const calls = stubFetchRoutes(panel);
+    renderWithProviders(<PortsPage />, { me: viewer });
+    expect(await screen.findByText('پنل وب مارموت')).toBeInTheDocument();
+    expect(calls.map((c) => new URL(c.url).pathname)).toEqual(['/api/v1/steering']);
+  });
+
+  it('puts save before add and labels every cell and control of a rule', async () => {
+    stubFetchRoutes(panel);
+    renderWithProviders(<PortsPage />);
+    const save = await screen.findByRole('button', { name: 'ذخیره و اعمال' });
+    const add = screen.getByRole('button', { name: 'افزودن پورت' });
+    expect(save.compareDocumentPosition(add)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const row = screen.getByRole('button', { name: 'حذف' }).closest('tr');
+    expect([...(row?.cells ?? [])].filter((c) => c.dataset.label)).toHaveLength(6);
+    expect(row?.closest('table')).toHaveClass('cards');
+  });
+
   it('renders tunneled, VIP, and safety-locked buckets and saves port rules', async () => {
     let savedBody: unknown = null;
     stubFetchRoutes({
@@ -42,7 +86,7 @@ describe('PortsPage', () => {
 
     expect(await screen.findByText(':443 → :443 (TCP/UDP)')).toBeInTheDocument();
     expect(screen.getByText(':2053 → :2053 (2x Zero-Drop)')).toBeInTheDocument();
-    expect(screen.getByText(/:22\/TCP — OpenSSH Daemon/)).toBeInTheDocument();
+    expect(screen.getByText(':22/TCP').parentElement).toHaveTextContent('OpenSSH Daemon');
 
     // Summary rows can render before the editable form is initialized.
     await user.click(await screen.findByRole('button', { name: 'ذخیره و اعمال' }));
