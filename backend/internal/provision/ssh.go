@@ -16,7 +16,10 @@ import (
 var remoteScript string
 
 // SSH uses a pinned host file, a dedicated identity and no password prompts.
-type SSH struct{ Inventory *Inventory }
+type SSH struct {
+	Inventory *Inventory
+	run       func(*exec.Cmd) error // tests replace the ssh process; nil runs it
+}
 
 type smallOutput struct{ buf bytes.Buffer }
 
@@ -76,7 +79,11 @@ func (s SSH) command(ctx context.Context, h Host, stage, attempt string, input [
 	cmd.Stdout = &out
 	cmd.Stdin = bytes.NewReader(input)
 	cmd.WaitDelay = 2 * time.Second
-	if err := cmd.Run(); err != nil {
+	run := s.run
+	if run == nil {
+		run = (*exec.Cmd).Run
+	}
+	if err := run(cmd); err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) {
 			if exit.ExitCode() == 75 {
