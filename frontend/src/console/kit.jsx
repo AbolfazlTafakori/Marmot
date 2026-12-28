@@ -288,11 +288,19 @@ export function Tabs({ items, value, on }) {
 export function Modal({ title, children, close, wide = false, mark }) {
   const ref = useRef(null),
     t = useText();
-  useEffect(() => {
+  // A layout effect: its cleanup runs while the dialog is still in the document,
+  // and before a dialog that replaces this one notes its own opener.
+  React.useLayoutEffect(() => {
     const d = ref.current;
+    const opener = document.activeElement;
     d.showModal();
     d.focus({ preventScroll: true });
-    return () => d.close();
+    return () => {
+      d.close();
+      if (opener !== document.body && opener.isConnected && !opener.disabled)
+        opener.focus({ preventScroll: true });
+      else document.querySelector('main h1')?.focus({ preventScroll: true });
+    };
   }, []);
   // Escape is taken at the keydown: left to the browser, a repeated press closes
   // the dialog without asking React, and it cannot be opened again.
