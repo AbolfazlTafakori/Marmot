@@ -164,7 +164,7 @@ export function SecurityOnboardingPage() {
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">{m.settings.scan}</p>
                 {qr && (
                   <div className="flex justify-center">
-                    <img src={qr} alt="TOTP QR" className="h-40 w-40 rounded-xl bg-white p-2" />
+                    <img src={qr} alt={m.settings.qrAlt} className="h-40 w-40 rounded-xl bg-white p-2" />
                   </div>
                 )}
                 <div>

@@ -209,7 +209,7 @@ export function PortsPage() {
                   className="rounded-lg border border-blue-500/30 bg-blue-50 p-2 text-xs text-blue-800 dark:bg-blue-500/10 dark:text-blue-300"
                 >
                   <LtrMetric>
-                    :{p.port} → :{p.targetPort ?? p.port} (2x Zero-Drop)
+                    :{p.port} → :{p.targetPort ?? p.port} ({t.routing.zeroDrop})
                   </LtrMetric>
                 </div>
               ))
