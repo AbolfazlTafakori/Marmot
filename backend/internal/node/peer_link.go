@@ -82,8 +82,9 @@ type peerLink struct {
 	lost                  *mesh.Route              // route of the latest path loss
 	restored              chan struct{}            // closed when an outage dial wins
 
-	wake      chan struct{} // wakes maintain
-	relayWake chan struct{} // wakes the relay watcher
+	checks    sync.WaitGroup // failure checks of lost paths
+	wake      chan struct{}  // wakes maintain
+	relayWake chan struct{}  // wakes the relay watcher
 	ctx       context.Context
 	cancel    context.CancelFunc
 	done      chan struct{}
@@ -182,6 +183,9 @@ func (l *peerLink) kick() {
 
 func (l *peerLink) run(ctx context.Context) {
 	defer close(l.done)
+	// Path callbacks all run before their session's Close returns, so no
+	// check can start once the loop below is over.
+	defer l.checks.Wait()
 	hasRelay := l.deps.hasConfiguredRelay != nil && l.deps.hasConfiguredRelay(l.id)
 	if len(l.key) == 0 || (!l.plan.HasDirect() && !hasRelay) {
 		return // awaiting pairing public key or inbound-only peer: it dials us
@@ -517,6 +521,10 @@ func (l *peerLink) onPathDown(info session.PathInfo, cause error) {
 	l.signalPathLoss(info.Meta)
 	l.kick()
 	if l.deps.standbyFor != nil && !info.Datagram && refusalCapable(info.Meta) {
-		go l.checkFailure(info)
+		l.checks.Add(1)
+		go func() {
+			defer l.checks.Done()
+			l.checkFailure(info)
+		}()
 	}
 }
