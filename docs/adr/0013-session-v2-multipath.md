@@ -43,7 +43,10 @@ control, behind the unchanged `Session` interface.
    frames are copied to other paths at once and the path stops taking new
    data until it is acknowledged again ("suspect"). A blackholed path
    therefore costs about one probe timeout (RTT + 4 × RTT variance + ACK
-   delay), not the watchdog. A path is removed when it has made no progress
+   delay), not the watchdog. The timer also runs while a datagram path's
+   writer is blocked inside its carrier: QUIC blocks once its own window is
+   full, and if that happens on a REPAIR or an ACK, nothing in flight would
+   expose the path. A path is removed when it has made no progress
    (nothing received, or nothing acknowledged while data is outstanding)
    for `DeadAfter`.
 6. **Per-path congestion control.** Each path has an in-flight limit derived

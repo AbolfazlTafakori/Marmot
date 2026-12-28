@@ -47,6 +47,7 @@ func (s *MPSession) writeLoop(p *mpPath) {
 		// Only this writer advances lastElicit. Failed writes return before
 		// the next iteration, so a queued batch cannot count as a sent probe.
 		p.flushedElicit = p.lastElicit
+		p.writeSince = time.Time{}
 		now := time.Now()
 		if s.closed {
 			s.mu.Unlock()
@@ -106,6 +107,7 @@ func (s *MPSession) writeLoop(p *mpPath) {
 			// before a fast origin can monopolize the session lock. Do not
 			// block on the secondary or wait for network I/O.
 			handoff := len(s.dupQ) > 0 && s.dupQ[len(s.dupQ)-1].origin == p.id && s.dupQ[len(s.dupQ)-1].at.Equal(now)
+			p.writeSince = now
 			s.mu.Unlock()
 			if handoff {
 				runtime.Gosched()

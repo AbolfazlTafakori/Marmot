@@ -27,7 +27,7 @@ func (p *mpPath) pto() time.Duration {
 // last packet sent, a path that keeps sending into a blackhole is still
 // caught (ADR-0013 §5).
 func (p *mpPath) ptoDeadline() (time.Time, bool) {
-	if !p.elicitingInFlight() {
+	if !p.elicitingInFlight() && !p.writeBlocked() {
 		return time.Time{}, false
 	}
 	base := p.pto()
@@ -43,10 +43,22 @@ func (p *mpPath) ptoDeadline() (time.Time, bool) {
 	return deadline, true
 }
 
+// writeBlocked reports whether a datagram path's writer is inside the
+// carrier. QUIC blocks a datagram once its own congestion window and queue
+// are full, which on a blackholed path is for good. If what it blocks on is
+// an ACK or a REPAIR, no packet in flight would ever expose the path
+// (ADR-0013 §5). An ordered carrier blocks whenever its peer reads slowly,
+// so there only unacknowledged packets count.
+func (p *mpPath) writeBlocked() bool { return p.datagram && !p.writeSince.IsZero() }
+
 // progressBase is the later of the last ACK progress and the send time of
-// the oldest ack-eliciting packet in flight.
+// the oldest ack-eliciting packet in flight, or the start of a blocked write
+// if nothing is in flight.
 func (p *mpPath) progressBase() time.Time {
 	base := p.lastProgress
+	if !p.elicitingInFlight() && p.writeBlocked() && p.writeSince.After(base) {
+		return p.writeSince
+	}
 	for _, sp := range p.sent {
 		if sp.ackEliciting && !sp.acked && !sp.lost {
 			if sp.at.After(base) {

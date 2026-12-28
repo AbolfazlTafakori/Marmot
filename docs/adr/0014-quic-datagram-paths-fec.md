@@ -35,7 +35,9 @@ nonce and a replay window.
    can be repaired. A source symbol is the packet's path id, packet number
    and frames; the receiver rebuilds a missing packet from any `k` symbols
    and processes it as if it had arrived on its own path, so it is
-   acknowledged there and not resent. A group is closed early after 10 ms or
+   acknowledged there and not resent. The path that delivered the last
+   symbol wakes the stream's reader, since the packet's own path may be
+   silent. A group is closed early after 10 ms or
    a quarter of the smoothed RTT, whichever is shorter, so a slow trickle
    is still protected. A packet that cannot be rebuilt is lost and resent
    by the session.
