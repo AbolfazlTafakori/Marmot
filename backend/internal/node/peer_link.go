@@ -3,6 +3,7 @@ package node
 import (
 	"context"
 	"crypto/ed25519"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -76,6 +77,8 @@ type peerLink struct {
 	pref                  func(mesh.Candidate) int // from the controller; applied by run
 	replace               []uint64                 // lossy paths the controller wants replaced
 	hops                  map[string]time.Duration // hop interval by path transport|remote
+	pathLost              chan struct{}            // closed at the next path loss
+	abandoned             *mesh.Candidate          // route of a dial cut short by an outage
 
 	wake      chan struct{} // wakes maintain
 	relayWake chan struct{} // wakes the relay watcher
@@ -115,6 +118,7 @@ func (l *peerLink) setSession(s session.PeerSession) {
 	if l.sess != s {
 		l.replace = nil
 		l.pref = nil
+		l.abandoned = nil
 	}
 	l.sess = s
 	l.mu.Unlock()
@@ -426,6 +430,10 @@ func (l *peerLink) dialAndHandshake(ctx context.Context, c mesh.Candidate) estab
 }
 
 func (l *peerLink) fail(c mesh.Candidate, what string, err error) {
+	if errors.Is(err, errDialAbandoned) {
+		l.deps.log.Debug(what, "via", c.Key(), "err", err)
+		return // we gave up, not the route: no quarantine
+	}
 	l.planMu.Lock()
 	d := l.plan.Failed(c)
 	l.planMu.Unlock()
@@ -474,6 +482,7 @@ func (l *peerLink) onPathSuspect(info session.PathInfo) {
 			"remote": info.Meta.Remote, "state": "suspect",
 		})
 	}
+	l.signalPathLoss()
 	l.kick()
 }
 
@@ -486,6 +495,7 @@ func (l *peerLink) onPathDown(info session.PathInfo, cause error) {
 		"peer": l.id, "path": info.ID, "transport": info.Meta.Transport,
 		"remote": info.Meta.Remote, "state": "down", "reason": fmt.Sprint(cause),
 	})
+	l.signalPathLoss()
 	l.kick()
 	if l.deps.standbyFor != nil && !info.Datagram && refusalCapable(info.Meta) {
 		go l.checkFailure(info)
