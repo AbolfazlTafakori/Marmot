@@ -76,7 +76,10 @@ body {
 /* The console's chevron instead of the browser's own select control. */
 .legacy select {
   appearance: none;
-  padding-inline-end: 34px;
+  /* Raw selects have no border of their own once the browser's look is gone. */
+  border: 1px solid var(--line);
+  padding-block: 6px;
+  padding-inline: 10px 34px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238898b6' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
