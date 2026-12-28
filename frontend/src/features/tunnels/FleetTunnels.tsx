@@ -1,4 +1,5 @@
 import type { Schemas } from '@/shared/api/client';
+import { fleetText } from '@/shared/i18n/text/fleet';
 import { FleetLanes } from './FleetLanes';
 import { validRoutes } from './fleetRoutes';
 import { defaultLanes } from './lanePolicy';
@@ -18,7 +19,7 @@ export function FleetTunnels({
   plan: Plan;
   onChange: (p: Plan) => void;
 }) {
-  const label = (a: string, b: string) => (fa ? a : b);
+  const t2 = fleetText(fa);
   const tunnels = plan.tunnels ?? [];
   const replace = (next: Tunnel[]) => {
     onChange({ ...plan, tunnels: next.length ? next : undefined });
@@ -33,7 +34,7 @@ export function FleetTunnels({
           return (
             <div key={i} className="grid gap-2 sm:grid-cols-5">
               <label>
-                {label('شناسهٔ سرویس', 'Service ID')}
+                {t2.serviceId}
                 <input
                   dir="ltr"
                   className={field}
@@ -44,7 +45,7 @@ export function FleetTunnels({
                 />
               </label>
               <label>
-                {label('پروتکل', 'Protocol')}
+                {t2.protocol}
                 <select
                   className={field}
                   value={row.protocol ?? 'tcp+udp'}
@@ -59,9 +60,7 @@ export function FleetTunnels({
               </label>
               {(['listenPort', 'targetPort'] as const).map((k) => (
                 <label key={k}>
-                  {k === 'listenPort'
-                    ? label('ورودی سرویس', 'Service listener')
-                    : label('مقصد سرویس', 'Service target')}
+                  {k === 'listenPort' ? t2.serviceListen : t2.serviceTarget}
                   <input
                     className={field}
                     type="number"
@@ -81,7 +80,7 @@ export function FleetTunnels({
                   change(rows.filter((_, j) => j !== i));
                 }}
               >
-                {label('حذف سرویس', 'Remove service')}
+                {t2.removeService}
               </button>
             </div>
           );
@@ -92,14 +91,14 @@ export function FleetTunnels({
             change([...rows, service()]);
           }}
         >
-          {label('افزودن سرویس', 'Add service')}
+          {t2.addService}
         </button>
       </>
     );
   }
   return (
     <div className="space-y-3">
-      <strong>{label('سرویس‌های دیگر تانل اصلی', 'Additional primary services')}</strong>
+      <strong>{t2.extraServices}</strong>
       {services(
         plan.services ?? [],
         (rows) => {
@@ -114,10 +113,10 @@ export function FleetTunnels({
         return (
           <fieldset key={i} className="space-y-2 rounded border p-3">
             <legend>
-              {label('تانل', 'Tunnel')} {i + 2}
+              {t2.tunnel} {i + 2}
             </legend>
             <label>
-              {label('شناسهٔ تانل', 'Tunnel ID')}
+              {t2.tunnelId}
               <input
                 className={field}
                 dir="ltr"
@@ -128,7 +127,7 @@ export function FleetTunnels({
               />
             </label>
             <label>
-              {label('مسیریابی تانل', 'Tunnel routing')}
+              {t2.tunnelRouting}
               <select
                 className={field}
                 value={t.routing ?? ''}
@@ -136,7 +135,7 @@ export function FleetTunnels({
                   update({ routing: (e.target.value || undefined) as Tunnel['routing'] });
                 }}
               >
-                <option value="">{label('از گروه', 'Inherit group routing')}</option>
+                <option value="">{t2.inherit}</option>
                 {['standby', 'balanced', 'low_latency'].map((m) => (
                   <option key={m}>{m}</option>
                 ))}
@@ -150,7 +149,7 @@ export function FleetTunnels({
                   update({ lanes: e.target.checked ? (plan.lanes ?? defaultLanes) : undefined });
                 }}
               />
-              {label('لاین اختصاصی تانل', 'Custom tunnel lanes')}
+              {t2.customLanes}
             </label>
             {t.lanes && (
               <FleetLanes
@@ -170,7 +169,7 @@ export function FleetTunnels({
                 replace(tunnels.filter((_, j) => i !== j));
               }}
             >
-              {label('حذف تانل', 'Remove tunnel')}
+              {t2.removeTunnel}
             </button>
           </fieldset>
         );
@@ -182,16 +181,9 @@ export function FleetTunnels({
           replace([...tunnels, { id: '', services: [service()] }]);
         }}
       >
-        {label('افزودن تانل', 'Add tunnel')}
+        {t2.addTunnel}
       </button>
-      {!validRoutes(plan) && (
-        <p role="alert">
-          {label(
-            'شناسه‌ها، لاین‌ها و تداخل پورت‌ها را بررسی کنید.',
-            'Check IDs, lane settings and port conflicts.',
-          )}
-        </p>
-      )}
+      {!validRoutes(plan) && <p role="alert">{t2.checkRoutes}</p>}
     </div>
   );
 }
