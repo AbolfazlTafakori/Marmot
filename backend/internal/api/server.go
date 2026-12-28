@@ -51,6 +51,7 @@ const (
 	loginLimitPerIP   = 10
 	loginLimitPerUser = 5
 	maintenanceEvery  = 10 * time.Minute
+	auditPruneEvery   = time.Hour
 	shutdownGrace     = 5 * time.Second
 	readHeaderTimeout = 10 * time.Second
 )
@@ -73,6 +74,7 @@ type Server struct {
 	loginUser    *rateLimiter
 	traffic      *trafficSampler
 	now          func() time.Time
+	auditPruned  time.Time // owned by maintain
 
 	speedTest      sync.Mutex
 	cfgMu          sync.Mutex // serialises writes of marmot.toml
@@ -216,11 +218,13 @@ func (s *Server) serve(ctx context.Context, ln net.Listener) error {
 	return err
 }
 
-// maintain purges expired sessions and forgotten rate-limit entries.
+// maintain purges expired sessions and forgotten rate-limit entries, and
+// applies the audit retention.
 func (s *Server) maintain(ctx context.Context) {
 	t := time.NewTicker(maintenanceEvery)
 	defer t.Stop()
 	for {
+		s.pruneAudit(ctx)
 		select {
 		case <-ctx.Done():
 			return
@@ -231,5 +235,17 @@ func (s *Server) maintain(ctx context.Context) {
 		}
 		s.loginIP.sweep()
 		s.loginUser.sweep()
+	}
+}
+
+// pruneAudit applies the audit retention, at most once per auditPruneEvery.
+func (s *Server) pruneAudit(ctx context.Context) {
+	now := s.now()
+	if !s.auditPruned.IsZero() && now.Sub(s.auditPruned) < auditPruneEvery {
+		return
+	}
+	s.auditPruned = now
+	if err := s.cfg.Store.PruneAudit(ctx, store.AuditKeepRows, store.AuditKeepAge); err != nil && ctx.Err() == nil {
+		s.log.Warn("prune audit log", "err", err)
 	}
 }

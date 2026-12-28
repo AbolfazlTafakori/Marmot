@@ -15,6 +15,23 @@ type AuditEntry struct {
 	SourceIP string
 }
 
+// Retention of the audit log: whichever limit is reached first.
+const (
+	AuditKeepRows = 50000
+	AuditKeepAge  = 180 * 24 * time.Hour
+)
+
+// PruneAudit deletes entries older than age, then all but the newest rows
+// entries.
+func (s *Store) PruneAudit(ctx context.Context, rows int, age time.Duration) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM audit WHERE at < ?`, ms(s.now().Add(-age))); err != nil {
+		return err
+	}
+	// With no more than rows entries the subquery is NULL and matches none.
+	_, err := s.db.ExecContext(ctx, `DELETE FROM audit WHERE id <= (SELECT id FROM audit ORDER BY id DESC LIMIT 1 OFFSET ?)`, rows)
+	return err
+}
+
 // AddAudit appends an entry; At defaults to now.
 func (s *Store) AddAudit(ctx context.Context, e AuditEntry) error {
 	if e.At.IsZero() {
