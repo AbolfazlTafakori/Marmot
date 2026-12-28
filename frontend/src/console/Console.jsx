@@ -305,6 +305,8 @@ export function Console() {
     : [];
   useGuardNavigation();
   const [leaving, ask] = useState(null);
+  // The header's action area, for pages that place their own buttons there.
+  const [pageActions, setPageActions] = useState(null);
   useEffect(() => setLeavePrompt((proceed) => ask(() => proceed)), []);
   const go = (p) =>
     leaveThen(() => {
@@ -587,6 +589,7 @@ export function Console() {
     lastSample: sq.dataUpdatedAt,
     meta,
     setMeta,
+    pageActions,
     alerts,
     setAlerts,
     paused,
@@ -816,7 +819,7 @@ export function Console() {
                 </h1>
                 <Mirror text={command(current[4])} mini />
               </div>
-              <div className="actions">
+              <div className="actions" ref={setPageActions}>
                 {!page || page === 'nodes' ? (
                   <B kind={page ? 'primary' : ''} icon={Server} disabled={!owner} onClick={() => open('add')}>
                     {t('Add node', 'افزودن سرور')}
