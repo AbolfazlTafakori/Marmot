@@ -63,7 +63,8 @@ func (s *Server) sharedIncoming(id, key string, raw []byte) []byte {
 	if sharedDecode(raw, &m) {
 		r = s.sharedStep(sharedOwner{id, key, true}, m)
 	}
-	if !s.sharedNoted(id, r.Code) {
+	// An accepted probe is the peer reading its page, not an event.
+	if m.Action == "probe" && r.Code == "allowed" || !s.sharedNoted(id, r.Code) {
 		out, _ := json.Marshal(r)
 		return out
 	}
@@ -457,7 +458,11 @@ func (s *Server) sharedPanel(w http.ResponseWriter, r *http.Request, a *authCtx)
 	key := sharedPeer(s.cfg.Node.Config(), id)
 	o := sharedOwner{id, key, false}
 	action := r.Method
-	defer func() { s.audit(r, a, "shared."+action, id) }()
+	defer func() {
+		if r.Method == "POST" || r.Method == "PUT" {
+			s.audit(r, a, "shared."+action, id)
+		}
+	}()
 	if key == "" {
 		writeError(w, 404, "peer", "paired peer required")
 		return
