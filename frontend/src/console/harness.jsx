@@ -1,5 +1,6 @@
 // Test helper: renders the whole console against stubbed API replies.
 import { act, fireEvent, screen } from '@testing-library/react';
+import { BrowserRouter } from 'react-router-dom';
 import { renderWithProviders, stubFetchRoutes } from '@/test/render';
 import { setTheme } from '@/shared/theme';
 import { Console } from './Console';
@@ -43,7 +44,7 @@ const status = {
 };
 
 const ok = (body) => ({ status: 200, body });
-export function renderConsole(route, extra = {}, { locale = 'en', role = 'owner' } = {}) {
+export function renderConsole(route, extra = {}, { locale = 'en', role = 'owner', browser = false } = {}) {
   localStorage.clear();
   localStorage.setItem('marmot.locale', locale);
   setTheme('dark');
@@ -84,9 +85,16 @@ export function renderConsole(route, extra = {}, { locale = 'en', role = 'owner'
       }),
     ),
   );
-  const view = renderWithProviders(<Console />, {
+  const app = browser ? (
+    <BrowserRouter>
+      <Console />
+    </BrowserRouter>
+  ) : (
+    <Console />
+  );
+  const view = renderWithProviders(app, {
     route: '/' + route,
-    withRouter: true,
+    withRouter: !browser,
     me: { id: '1', username: 'localowner', role, totpEnabled: false, csrfToken: 'x' },
   });
   return { ...view, calls };

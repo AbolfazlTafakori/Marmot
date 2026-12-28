@@ -9,6 +9,51 @@ type Proceed = () => void;
 const dirty = new Set<symbol>();
 let ask: ((proceed: Proceed) => void) | null = null;
 
+// Where the user was when the first form became unsaved. The router numbers its
+// history entries, so a refused move can be undone without rewriting history.
+let here = { url: '', state: null as unknown };
+let restoring = false;
+const position = (state: unknown) => (state as { idx?: number } | null)?.idx;
+
+function hold(key: symbol) {
+  if (!dirty.size) here = { url: location.href, state: history.state };
+  dirty.add(key);
+}
+
+function onPopState(e: PopStateEvent) {
+  if (restoring) {
+    restoring = false;
+    e.stopImmediatePropagation();
+    return;
+  }
+  if (!dirty.size || location.href === here.url) return;
+  e.stopImmediatePropagation();
+  const from = position(here.state);
+  const to = position(history.state);
+  const delta = from === undefined || to === undefined ? 0 : to - from;
+  if (delta) {
+    restoring = true;
+    history.go(-delta);
+  } else {
+    history.pushState(here.state, '', here.url);
+  }
+  ask?.(() => {
+    dirty.clear();
+    history.go(delta || -1);
+  });
+}
+
+// The browser draws this one itself; a page cannot replace it on tab close.
+function onBeforeUnload(e: BeforeUnloadEvent) {
+  if (dirty.size) e.preventDefault();
+}
+
+// Added when this module loads, before the router mounts: popstate listeners on
+// window run in the order they were added, and the router must not hear a move
+// that is being refused.
+window.addEventListener('popstate', onPopState, true);
+window.addEventListener('beforeunload', onBeforeUnload);
+
 /** The console registers its dialog here; without one a draft is never dropped. */
 export function setLeavePrompt(prompt: (proceed: Proceed) => void) {
   ask = prompt;
@@ -34,14 +79,14 @@ export function useDraft(active = false) {
   const id = useRef(Symbol('draft'));
   useEffect(() => {
     const key = id.current;
-    if (active) dirty.add(key);
+    if (active) hold(key);
     return () => {
       dirty.delete(key);
     };
   }, [active]);
   return {
     mark: () => {
-      dirty.add(id.current);
+      hold(id.current);
     },
     clear: () => {
       dirty.delete(id.current);
@@ -56,43 +101,4 @@ export function useDraft(active = false) {
       else ask?.(drop);
     },
   };
-}
-
-/** Holds back browser navigation and tab closing while a console form is unsaved. */
-export function useGuardConsoleDrafts() {
-  useEffect(() => {
-    let url = location.href;
-    function check(e: Event) {
-      if (location.href === url) return;
-      if (!dirty.size) {
-        url = location.href;
-        return;
-      }
-      const target = location.href;
-      e.stopImmediatePropagation();
-      history.replaceState(history.state, '', url);
-      ask?.(() => {
-        dirty.clear();
-        history.pushState(history.state, '', target);
-        window.dispatchEvent(new PopStateEvent('popstate'));
-      });
-    }
-    // The browser draws this one itself; a page cannot replace it on tab close.
-    function unload(e: BeforeUnloadEvent) {
-      if (dirty.size) e.preventDefault();
-    }
-    function sync() {
-      url = location.href;
-    }
-    window.addEventListener('beforeunload', unload);
-    window.addEventListener('popstate', check, true);
-    window.addEventListener('hashchange', check, true);
-    window.addEventListener('marmot:navigate', sync);
-    return () => {
-      window.removeEventListener('beforeunload', unload);
-      window.removeEventListener('popstate', check, true);
-      window.removeEventListener('hashchange', check, true);
-      window.removeEventListener('marmot:navigate', sync);
-    };
-  }, []);
 }

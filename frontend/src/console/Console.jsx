@@ -1,7 +1,7 @@
 import { displayLabel } from '@/shared/i18n/display';
 import { describe, quotaChanges, ruleFor, initialFeed, appendEvent } from './events';
 import { useGuardNavigation } from '@/shared/drafts';
-import { leaveThen, setLeavePrompt, useGuardConsoleDrafts } from './drafts';
+import { leaveThen, setLeavePrompt } from './drafts';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -303,7 +303,6 @@ export function Console() {
         })),
       ].map((n) => ({ ...n, ...meta[n.id] }))
     : [];
-  useGuardConsoleDrafts();
   useGuardNavigation();
   const [leaving, ask] = useState(null);
   useEffect(() => setLeavePrompt((proceed) => ask(() => proceed)), []);

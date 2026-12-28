@@ -29,19 +29,41 @@ it('closes an untouched form without asking', async () => {
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-it('keeps a config draft when browser navigation is refused', async () => {
-  renderConsole('config', { '/config': { toml: 'a = 1', version: 'v' }, '/config/history': [] });
-  fireEvent.change(await screen.findByLabelText('marmot.toml'), { target: { value: 'a = 2' } });
+// Chrome hands popstate to window listeners in the order they were added, so the
+// guard has to be there before anything that mounts, the router included. The
+// stand-in below is added before the console mounts, as the router is.
+const leaveEvents = async (step) => {
   await act(async () => {
-    window.history.pushState(null, '', '/tunnels');
-    window.dispatchEvent(new PopStateEvent('popstate'));
+    step();
+    await new Promise((done) => setTimeout(done, 80));
   });
-  expect(location.pathname).toBe('/config');
-  await click('Cancel');
-  expect(screen.getByLabelText('marmot.toml')).toHaveValue('a = 2');
-  await click('Tunnels');
-  await click('Discard changes');
-  await waitFor(() => expect(document.querySelector('.heading h1')).toHaveTextContent('Tunnels'));
+};
+
+it('holds browser Back before the router hears it, and keeps page, text and address', async () => {
+  const router = vi.fn();
+  window.addEventListener('popstate', router, true);
+  try {
+    renderConsole(
+      '',
+      { '/config': { toml: 'a = 1', version: 'v' }, '/config/history': [] },
+      { browser: true },
+    );
+    await click('Config');
+    fireEvent.change(await screen.findByLabelText('marmot.toml'), { target: { value: 'a = 2' } });
+    await leaveEvents(() => window.history.back());
+    expect(router).not.toHaveBeenCalled();
+    expect(location.pathname).toBe('/config');
+    await click('Cancel');
+    expect(screen.getByLabelText('marmot.toml')).toHaveValue('a = 2');
+    await leaveEvents(() => window.history.back());
+    expect(router).not.toHaveBeenCalled();
+    const discard = screen.getByRole('button', { name: 'Discard changes' });
+    await leaveEvents(() => fireEvent.click(discard));
+    expect(location.pathname).toBe('/');
+    expect(document.querySelector('.heading h1')).toHaveTextContent('Dashboard');
+  } finally {
+    window.removeEventListener('popstate', router, true);
+  }
 });
 
 it('uses the panel dialog only, in every console source file', () => {
