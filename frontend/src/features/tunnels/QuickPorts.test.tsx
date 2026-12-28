@@ -66,15 +66,9 @@ it('expands ranges with Persian digits and preserves offsets', () => {
   expect(portBatch('1000-1127', 'udp', []).items).toHaveLength(128);
   expect(portBatch('1000-1127,2000', 'tcp', []).error).toBe('limit');
 });
-it.each([
-  '1-3=80',
-  '9001-9000',
-  '65535-65536',
-  '80-81=90-89',
-  '8000-8004,8002',
-  '80,,81',
-  '80,',
-  '1-2=0-1',
-])('rejects invalid batch %s', (text) => {
-  expect(portBatch(text, 'tcp', []).items).toBeUndefined();
-});
+it.each(['1-3=80', '9001-9000', '65535-65536', '80-81=90-89', '8000-8004,8002', '80,,81', '80,', '1-2=0-1'])(
+  'rejects invalid batch %s',
+  (text) => {
+    expect(portBatch(text, 'tcp', []).items).toBeUndefined();
+  },
+);
