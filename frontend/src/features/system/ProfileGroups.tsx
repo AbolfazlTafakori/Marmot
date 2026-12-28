@@ -3,11 +3,13 @@ import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, call, type Schemas } from '@/shared/api/client';
 import { ErrorMessage } from '@/shared/ui';
+import { unitsText } from '@/shared/i18n/text/units';
 import { Editor } from './UnitEditor';
 type Item = Schemas['GroupProfile'];
 type Action = 'load' | 'preview' | 'apply';
 const path = '/system/profile-groups';
 export function ProfileGroups({ fa }: { fa: boolean }) {
+  const t = unitsText(fa);
   const guard = useDraft();
   const [open, setOpen] = useState(false);
   const [groups, setGroups] = useState<string[]>([]);
@@ -53,23 +55,13 @@ export function ProfileGroups({ fa }: { fa: boolean }) {
           setOpen(!open);
         }}
       >
-        {fa ? 'مدیریت گروهی سرورها' : 'Manage server groups'}
+        {t.groups}
       </button>
       {open && (
         <>
-          <p>
-            {fa
-              ? 'هر گروه شامل سرور و کلاینت یک لینک است. ذخیره، سرویس را راه‌اندازی مجدد نمی‌کند.'
-              : 'Each group contains both ends of a link. Saving does not restart services.'}
-          </p>
+          <p>{t.groupsNote}</p>
           <ErrorMessage error={list.error} />
-          {list.data?.length === 0 && (
-            <p>
-              {fa
-                ? 'گروهی در MARMOT_PROFILE_GROUPS ثبت نشده است.'
-                : 'No groups configured in MARMOT_PROFILE_GROUPS.'}
-            </p>
-          )}
+          {list.data?.length === 0 && <p>{t.noGroups}</p>}
           <fieldset disabled={batch.isPending} className="space-y-3">
             <div className="flex flex-wrap gap-3">
               {list.data?.map((name) => (
@@ -96,7 +88,7 @@ export function ProfileGroups({ fa }: { fa: boolean }) {
                   batch.mutate('load');
                 }}
               >
-                {fa ? 'خواندن پروفایل‌ها' : 'Load profiles'}
+                {t.load}
               </button>
             ) : (
               <>
@@ -110,13 +102,13 @@ export function ProfileGroups({ fa }: { fa: boolean }) {
                     setOriginal([]);
                   }}
                 >
-                  {fa ? 'بستن و کنار گذاشتن پیش‌نویس' : 'Close and discard drafts'}
+                  {t.discard}
                 </button>
                 <div className="grid gap-3 xl:grid-cols-2">
                   {items.map((it, i) => (
                     <div key={it.group + '/' + String(it.side) + '/' + it.value.revision}>
                       <h3 className="font-semibold" dir="ltr">
-                        {it.group} · {it.side === 0 ? 'Server' : 'Client'} · {it.unit}
+                        {it.group} · {it.side === 0 ? t.serverSide : t.clientSide} · {it.unit}
                       </h3>
                       <Editor
                         name={it.unit}
@@ -148,21 +140,13 @@ export function ProfileGroups({ fa }: { fa: boolean }) {
                     batch.mutate(preview ? 'apply' : 'preview');
                   }}
                 >
-                  {preview
-                    ? fa
-                      ? 'تأیید و ذخیرهٔ گروهی'
-                      : 'Confirm group save'
-                    : fa
-                      ? 'بررسی تغییرات'
-                      : 'Preview changes'}
+                  {preview ? t.groupSave : t.preview}
                 </button>
               </>
             )}
           </fieldset>
-          {batch.isPending && <p role="status">{fa ? 'در حال بررسی سرورها…' : 'Checking servers…'}</p>}
-          {batch.isSuccess && batch.variables === 'apply' && (
-            <p role="status">{fa ? 'ذخیره و بازخوانی تأیید شد.' : 'Saved and verified.'}</p>
-          )}
+          {batch.isPending && <p role="status">{t.checking}</p>}
+          {batch.isSuccess && batch.variables === 'apply' && <p role="status">{t.verified}</p>}
           <ErrorMessage error={batch.error} />
         </>
       )}
