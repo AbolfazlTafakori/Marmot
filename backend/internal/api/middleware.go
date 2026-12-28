@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
@@ -250,13 +251,15 @@ func (s *Server) internal(w http.ResponseWriter, err error) {
 	writeError(w, http.StatusInternalServerError, "internal", "internal error")
 }
 
-// audit records an action; a failure to record is logged, never fatal.
+// audit records an action; a failure to record is logged, never fatal. It does
+// not end with the request: what was done, or refused, must not go unrecorded
+// because the client hung up.
 func (s *Server) audit(r *http.Request, a *authCtx, action, target string) {
 	admin, ip := "-", clientIP(r)
 	if a != nil {
 		admin = a.admin.Username
 	}
-	if err := s.cfg.Store.AddAudit(r.Context(), store.AuditEntry{Admin: admin, Action: action, Target: target, SourceIP: ip}); err != nil {
+	if err := s.cfg.Store.AddAudit(context.WithoutCancel(r.Context()), store.AuditEntry{Admin: admin, Action: action, Target: target, SourceIP: ip}); err != nil {
 		s.log.Warn("audit write failed", "action", action, "err", err)
 	}
 }
