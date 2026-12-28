@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Box, B, Field, Toggle, usePanel, useGet, get, demo, ErrorBox } from './kit';
-import { panelDate } from '@/shared/i18n/display';
+import { Box, B, Field, Toggle, usePanel, useGet, get, demo, ErrorBox, When } from './kit';
 export function Certificates() {
   const { t } = usePanel(),
     path = '/node/certificates',
@@ -16,10 +15,7 @@ export function Certificates() {
     selected = plans[name];
   const input = { domain: name, method, consent, zone: method === 'http-01' ? '' : zone };
   const staged = selected?.staged === method + '.' + input.zone;
-  const date = (v) =>
-    v && !v.startsWith('0001')
-      ? panelDate(v, t(false, true), { dateStyle: 'medium', timeStyle: 'short' })
-      : '—';
+  const date = (v) => (v && !v.startsWith('0001') ? <When at={v} /> : '—');
   const reason = (k) =>
     ({
       port80: t('Port 80 is busy or reserved by a tunnel.', 'پورت ۸۰ اشغال یا در اختیار تونل است.'),
@@ -95,15 +91,19 @@ export function Certificates() {
           value={consent}
           on={agree}
         />
-        <div className="bar wrap">
-          <B disabled={!name || !consent || busy} onClick={() => send('stage')}>
-            {t('Test in staging', 'آزمایش در محیط آزمایشی')}
-          </B>
+        <div className="formactions">
           {staged && (
             <B disabled={!consent || busy} kind="primary" onClick={() => send('issue')}>
               {t('Issue and renew automatically', 'صدور و تمدید خودکار')}
             </B>
           )}
+          <B
+            kind={staged ? '' : 'primary'}
+            disabled={!name || !consent || busy}
+            onClick={() => send('stage')}
+          >
+            {t('Test in staging', 'آزمایش در محیط آزمایشی')}
+          </B>
         </div>
         {busy && <small>{t('Validating domain…', 'در حال بررسی دامنه…')}</small>}
         {q.error && <ErrorBox e={q.error} />}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getPanelBasePath } from '@/shared/api/client';
-import { panelDate } from '@/shared/i18n/display';
-import { Box, B, Field, Dot, Empty, ErrorBox, csv, demo, get, usePanel, useGet } from './kit';
+import { Box, B, Field, Dot, Empty, ErrorBox, csv, demo, get, usePanel, useGet, When } from './kit';
+import { count } from './format';
 import { clean } from './events';
 const scrub = (r) => ({
   ...r,
@@ -151,7 +151,7 @@ export function LiveLogs() {
           {demo
             ? t('Offline simulation', 'شبیه‌سازی آفلاین')
             : t('This server only, since service startup.', 'فقط همین سرور، از زمان شروع سرویس.')}{' '}
-          · {t('Lost records', 'رکوردهای ازدست‌رفته')} {lost}
+          · {t('Lost records', 'رکوردهای ازدست‌رفته')} {count(lost, t(false, true))}
         </small>
         <div className="bar wrap">
           {settings.data?.values?.log_level === 'debug' && (
@@ -192,7 +192,9 @@ export function LiveLogs() {
         <div key={r.seq} className="record">
           {' '}
           <div className="bar wrap">
-            <time dir="ltr">{panelDate(r.at, t(false, true), { timeStyle: 'medium', hour12: false })}</time>
+            <time>
+              <When at={r.at} options={{ timeStyle: 'medium', hour12: false }} />
+            </time>
             <Dot tone={r.level === 'ERROR' ? 'red' : r.level === 'WARN' ? 'amber' : 'cyan'}>{r.level}</Dot>
             <bdi>#{r.seq}</bdi>
           </div>
@@ -206,7 +208,22 @@ export function LiveLogs() {
           </div>
         </div>
       ))}
-      {!rows.length && <Empty title={t('No matching logs', 'لاگی پیدا نشد')} />}
+      {!rows.length &&
+        (Object.values(filter).some(Boolean) ? (
+          <Empty
+            title={t('No matching logs', 'لاگی پیدا نشد')}
+            action={t('Clear filter', 'پاک کردن فیلتر')}
+            on={() => change({ level: '', tunnel: '', peer: '', text: '' })}
+          />
+        ) : (
+          <Empty
+            title={t('No log lines yet', 'هنوز لاگی ثبت نشده')}
+            hint={t(
+              'New lines from this server appear here as they happen.',
+              'خط‌های تازهٔ این سرور هم‌زمان اینجا دیده می‌شوند.',
+            )}
+          />
+        ))}
       <div ref={last} />
     </Box>
   );
