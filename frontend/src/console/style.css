@@ -1518,9 +1518,6 @@ body:has(dialog[open]) {
   --color-stone-900: var(--raised);
   --color-zinc-900: var(--raised);
 }
-.legacy h1.text-xl {
-  display: none;
-}
 .legacy input:not([type='checkbox']),
 .legacy select,
 .legacy textarea {
@@ -2486,9 +2483,6 @@ details[open] > summary > .chevron {
 .formactions > .btn {
   min-height: 38px;
 }
-.legacy h1.text-xl + div {
-  margin-inline-start: auto;
-}
 .tools .btn,
 .tools .search,
 .tools select,
@@ -2584,17 +2578,6 @@ bdi[dir='rtl'] {
   order: 2;
   flex-basis: 100%;
 }
-.shell .quickports > div > button:first-child {
-  min-height: 33px;
-  padding: 7px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--raised);
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 530;
-}
-
 @media (max-width: 760px) {
   .toggle {
     min-height: 40px;

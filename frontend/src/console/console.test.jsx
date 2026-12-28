@@ -201,3 +201,9 @@ it('names the card icons in Persian', async () => {
   expect(await screen.findByRole('button', { name: 'عیب‌یابی سرور' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'بازخوانی تنظیمات' })).toBeInTheDocument();
 });
+
+it('carries no rules for markup the shared pages no longer have', () => {
+  const css = readFileSync('src/console/style.css', 'utf8');
+  expect(css).not.toContain('h1.text-xl');
+  expect(css).not.toContain('.quickports > div > button');
+});
