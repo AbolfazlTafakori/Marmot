@@ -4,39 +4,22 @@ import (
 	"context"
 	"net"
 	"net/netip"
+	"strconv"
 	"testing"
 	"time"
 
 	"marmot/internal/serviceprofile"
+	"marmot/internal/testports"
 )
 
 func TestEntryRestart(t *testing.T) {
 	for _, network := range []string{"tcp", "udp"} {
 		t.Run(network, func(t *testing.T) {
-			entry, err := net.ListenPacket("udp4", "127.0.0.1:0")
-			if err != nil {
-				t.Fatal(err)
-			}
-			var carrier net.Listener
-			var udp net.PacketConn
-			var addr net.Addr
-			if network == "tcp" {
-				carrier, err = net.Listen("tcp4", "127.0.0.1:0")
-				if err != nil {
-					t.Fatal(err)
-				}
-				addr = carrier.Addr()
-				_ = carrier.Close()
-			} else {
-				udp, err = net.ListenPacket("udp4", "127.0.0.1:0")
-				if err != nil {
-					t.Fatal(err)
-				}
-				addr = udp.LocalAddr()
-				_ = udp.Close()
-			}
-			p := serviceprofile.Profile{Addr: addr.String(), Peer: entry.LocalAddr().String(), Role: "server", Mode: "shabdiz-" + network}
-			_ = entry.Close()
+			// Fixed ports outside the ephemeral range: the server binds its
+			// port again after every restart, and a freed ephemeral one can
+			// go to any other socket in the meantime.
+			local := func() string { return net.JoinHostPort("127.0.0.1", strconv.Itoa(int(testports.Available(t)))) }
+			p := serviceprofile.Profile{Addr: local(), Peer: local(), Role: "server", Mode: "shabdiz-" + network}
 			a, b := identities(t)
 			var old []byte
 			for range 3 {
