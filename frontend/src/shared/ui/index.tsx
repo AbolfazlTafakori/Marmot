@@ -12,6 +12,8 @@ import { ApiError } from '../api/client';
 import { useI18n } from '../i18n/useI18n';
 import { cx } from './cx';
 
+export { PageActionsContext } from './pageActions';
+
 type Variant = 'primary' | 'secondary' | 'danger';
 // The console's button classes, so that a button looks the same on every page.
 // Utility colours and borders would lose to the console's unlayered rules.

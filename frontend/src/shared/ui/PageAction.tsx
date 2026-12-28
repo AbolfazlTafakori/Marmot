@@ -1,16 +1,9 @@
-import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { PageActionsContext } from './pageActions';
 
-/**
- * Puts a page's main action in the console's header row, at its inline end,
- * next to the title the console already prints. Outside the console frame the
- * action stays where it is written.
- */
+/** A page's main action: in the header slot when there is one, else in place. */
 export function PageAction({ children }: { children: ReactNode }) {
-  const [slot, setSlot] = useState<Element | null>();
-  useLayoutEffect(() => {
-    setSlot(document.querySelector('main > .heading > .actions'));
-  }, []);
-  if (slot === undefined) return null;
+  const slot = useContext(PageActionsContext);
   return slot ? createPortal(children, slot) : <div className="mb-4 flex justify-end">{children}</div>;
 }
