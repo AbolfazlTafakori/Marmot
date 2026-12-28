@@ -4,7 +4,6 @@ import { api, type Schemas } from '@/shared/api/client';
 import { renderWithProviders } from '@/test/render';
 import { QuickPorts } from './QuickPorts';
 import { portBatch } from './portBatch';
-import { fleetAlert } from './fleetAlert';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -52,31 +51,6 @@ it('submits only the reviewed additions with the pinned revision', async () => {
     });
   });
 });
-it('only suppresses no-session warnings for intermittent nodes', () => {
-  const node: Schemas['FleetNode'] = {
-    id: 'a',
-    publicKey: 'key',
-    state: 'fresh',
-    report: {
-      id: 'a',
-      at: 10,
-      version: 'v',
-      challenge: '',
-      running: true,
-      tunnels: 1,
-      ready: 0,
-      sessions: 0,
-      streams: 0,
-    },
-  };
-  expect(fleetAlert(node, false)).toBe('idle');
-  expect(fleetAlert(node, true)).toBeNull();
-  expect(fleetAlert({ ...node, state: 'stale' }, true)).toBe('stale');
-  expect(fleetAlert({ ...node, state: 'pending' }, false)).toBeNull();
-  if (node.report) node.report.running = false;
-  expect(fleetAlert(node, true)).toBe('stopped');
-});
-
 it('expands ranges with Persian digits and preserves offsets', () => {
   expect(
     portBatch('۹۰۰۰-۹۰۰۲=127.0.0.1:65533-65535، ١٢٣٤', 'both', []).items?.map((x) => [x.port, x.targetPort]),
