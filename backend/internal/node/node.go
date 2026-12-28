@@ -45,6 +45,10 @@ type Options struct {
 	// exitDestinations overrides the exit destination rule; only this
 	// package's tests set it, since every address on a test host is local.
 	exitDestinations func(netip.Addr) bool
+	// refusalProbe replaces the dial that confirms a failed primary; only
+	// this package's tests set it, since a refusal is reported differently
+	// by each host.
+	refusalProbe refusalProbe
 }
 
 // Node is one running Marmot instance.
@@ -56,6 +60,7 @@ type Node struct {
 	version       string
 	// exitDestinations: see Options; nil means the ADR-0010 rule.
 	exitDestinations func(netip.Addr) bool
+	refusalProbe     refusalProbe // see Options; nil means dialRefusal
 	log              *slog.Logger
 	events           *eventBus
 
@@ -120,7 +125,7 @@ func New(cfg *config.Config, identity *crypto.Identity, opts Options) (*Node, er
 		log = slog.New(slog.DiscardHandler)
 	}
 	return &Node{aggregate: opts.Aggregate, externalSteering: opts.ExternalSteering, credit: quotaRegistry{store: opts.QuotaStore}, identity: identity, version: opts.Version, log: log, events: newEventBus(), cfg: cfg,
-		exitDestinations: opts.exitDestinations, picker: scheduler.New(),
+		exitDestinations: opts.exitDestinations, refusalProbe: opts.refusalProbe, picker: scheduler.New(),
 		svcHealth:       scheduler.NewServiceHealthTracker(scheduler.ServiceHealthConfig{}),
 		hysteresis:      map[routeScope]*scheduler.HysteresisSelector{},
 		guards:          map[memberKey]*exitGuard{},

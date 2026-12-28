@@ -50,6 +50,7 @@ type linkDeps struct {
 	standbyFor         func(*session.MPSession) *session.MPSession
 	reportDial         func(c mesh.Candidate, ok bool) // for the controller
 	reconnectBudget    *dialBudget                     // global cap on concurrent reconnects
+	refusalProbe       refusalProbe                    // nil means dialRefusal
 	log                *slog.Logger
 }
 
