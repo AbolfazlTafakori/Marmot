@@ -2,7 +2,7 @@ import { displayLabel } from '@/shared/i18n/display';
 import { describe, quotaChanges, ruleFor, initialFeed, appendEvent } from './events';
 import { useGuardNavigation } from '@/shared/drafts';
 import { leaveThen, setLeavePrompt } from './drafts';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -77,20 +77,25 @@ import {
   When,
 } from './kit';
 import { count } from './format';
+import { lazyPage, preloadPages } from './lazyPage';
 import { Colony } from './Phoenix';
-import { Inventory } from './Inventory';
-import { NodeEditor, Enroll } from './NodeDialogs';
-import { PeerEditor } from './PeerEditor';
-import { Access, Pair } from './PairDialogs';
-import { Limits } from './Limits';
-import { Wizard } from './Wizard';
-import { Carriers } from './Carriers';
-import { Traffic } from './Traffic';
 import { Sentinel } from './Sentinel';
-import { Doctor } from './Doctor';
-import { Operations } from './Operations';
-import { Audit } from './Audit';
-import { CloneTunnel } from '@/features/tunnels/CloneTunnel';
+
+// Pages and dialogs load when first opened. The dashboard is part of the start.
+const Carriers = lazyPage(() => import('./Carriers'), 'Carriers');
+const Traffic = lazyPage(() => import('./Traffic'), 'Traffic');
+const Doctor = lazyPage(() => import('./Doctor'), 'Doctor');
+const Audit = lazyPage(() => import('./Audit'), 'Audit');
+const Operations = lazyPage(() => import('./Operations'), 'Operations');
+const Inventory = lazyPage(() => import('./Inventory'), 'Inventory');
+const Wizard = lazyPage(() => import('./Wizard'), 'Wizard');
+const NodeEditor = lazyPage(() => import('./NodeDialogs'), 'NodeEditor');
+const Enroll = lazyPage(() => import('./NodeDialogs'), 'Enroll');
+const PeerEditor = lazyPage(() => import('./PeerEditor'), 'PeerEditor');
+const Access = lazyPage(() => import('./PairDialogs'), 'Access');
+const Pair = lazyPage(() => import('./PairDialogs'), 'Pair');
+const Limits = lazyPage(() => import('./Limits'), 'Limits');
+const CloneTunnel = lazyPage(() => import('@/features/tunnels/CloneTunnel'), 'CloneTunnel');
 function LiveValue({ value }) {
   const el = useRef(null),
     prev = useRef(Number(value));
@@ -317,6 +322,11 @@ export function Console() {
   const [leaving, ask] = useState(null);
   // The header's action area, for pages that place their own buttons there.
   const [pageActions, setPageActions] = useState(null);
+  // The rest of the panel follows once the first page is up.
+  useEffect(() => {
+    const timer = setTimeout(() => void preloadPages(), 1500);
+    return () => clearTimeout(timer);
+  }, []);
   useEffect(() => setLeavePrompt((proceed) => ask(() => proceed)), []);
   const go = (p) =>
     leaveThen(() => {
@@ -889,7 +899,7 @@ export function Console() {
               ) : sq.error || resource?.error ? (
                 <ErrorBox e={sq.error || resource?.error} retry={refresh} />
               ) : (
-                screen()
+                <Suspense fallback={<Skeleton />}>{screen()}</Suspense>
               )}
             </main>
           </div>
@@ -900,7 +910,7 @@ export function Console() {
             </div>
           )}
           {palette && <Palette items={all.filter((r) => !r[5] || can(r[5]))} close={() => pal(false)} />}
-          {dialogue()}
+          <Suspense fallback={null}>{dialogue()}</Suspense>
           {leaving && (
             <LeaveDialog
               stay={() => ask(null)}

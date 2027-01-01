@@ -4,6 +4,10 @@ import { BrowserRouter } from 'react-router-dom';
 import { renderWithProviders, stubFetchRoutes } from '@/test/render';
 import { setTheme } from '@/shared/theme';
 import { Console } from './Console';
+import { preloadPages } from './lazyPage';
+
+// Loading on demand has its own test; here every page is at hand.
+await preloadPages();
 
 export const peer = {
   id: 'exit-01',
@@ -103,6 +107,7 @@ export const click = async (name, index = 0) => {
   const found = await screen.findAllByRole('button', { name });
   await act(async () => {
     fireEvent.click(found[index]);
+    await new Promise((done) => setTimeout(done));
   });
 };
 export const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });

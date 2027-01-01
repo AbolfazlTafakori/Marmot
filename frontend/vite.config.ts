@@ -28,6 +28,12 @@ export default defineConfig({
   server: {
     proxy: { '/api': { target: api, ws: true, changeOrigin: false } },
   },
+  // The panel may be served under api.base_path, which a page loaded later must
+  // not miss: scripts name their files relative to themselves. The server
+  // rewrites index.html and the stylesheet.
+  experimental: {
+    renderBuiltUrl: (_, { hostType }) => (hostType === 'js' ? { relative: true } : undefined),
+  },
   build: { assetsInlineLimit: 0, outDir: 'dist', sourcemap: false, chunkSizeWarningLimit: 700 },
   test: {
     environment: 'jsdom',
