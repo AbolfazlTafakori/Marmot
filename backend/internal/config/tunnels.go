@@ -256,7 +256,45 @@ func (c *Config) validateTunnels(is *issues, legacyUser map[uint16]bool) {
 	for _, p := range c.Steering.ProtectedPorts {
 		protected[p] = true
 	}
-	// Reserve API & metrics ports against any tunnel service bind.
+	reserved := c.reservedBinds(legacyUser)
+	seenTunnels := make(map[string]bool, len(c.Tunnels))
+	claimed := make([]bindOwner, 0, len(c.Tunnels)*2)
+
+	for i := range c.Tunnels {
+		t := &c.Tunnels[i]
+		tp := fmt.Sprintf("tunnels[%d]", i)
+		if _, err := core.ParseNodeID(t.ID); err != nil {
+			is.errf(tp+".id", "%v", err)
+		} else if seenTunnels[t.ID] {
+			is.errf(tp+".id", "duplicate tunnel id %q", t.ID)
+		} else {
+			seenTunnels[t.ID] = true
+		}
+		t.validatePolicy(is, tp)
+		t.validateMembers(is, tp, peerIDs)
+		seenServices := make(map[string]bool, len(t.Services))
+		for j := range t.Services {
+			sv := &t.Services[j]
+			sp := fmt.Sprintf("%s.services[%d]", tp, j)
+			switch {
+			case sv.ID == "":
+				is.errf(sp+".id", "required")
+			case seenServices[sv.ID]:
+				is.errf(sp+".id", "duplicate service id %q in tunnel %q", sv.ID, t.ID)
+			default:
+				seenServices[sv.ID] = true
+			}
+			c.validateService(is, sp, t, sv, protected)
+			if t.IsEnabled() && sv.Port != 0 && sv.Direction() != "exit" {
+				claimed = claimBinds(is, sp, t, sv, reserved, claimed)
+			}
+		}
+	}
+}
+
+// reservedBinds lists what the node itself listens on: the API and metrics,
+// the legacy user ports and the inter-node listeners.
+func (c *Config) reservedBinds(legacyUser map[uint16]bool) []bindOwner {
 	reserved := make([]bindOwner, 0, len(legacyUser)*2+len(c.TransportListen)*2+4)
 	if _, portStr, err := net.SplitHostPort(c.API.Listen); err == nil {
 		if p, ok := parsePort(portStr); ok {
@@ -299,204 +337,197 @@ func (c *Config) validateTunnels(is *issues, legacyUser map[uint16]bool) {
 			}
 		}
 	}
+	return reserved
+}
 
-	seenTunnels := make(map[string]bool, len(c.Tunnels))
-	claimed := make([]bindOwner, 0, len(c.Tunnels)*2)
+func (t *Tunnel) validatePolicy(is *issues, tp string) {
+	if !oneOf(t.Mode, "relay", "exit", "hybrid") {
+		is.errf(tp+".mode", "must be relay, exit or hybrid")
+	}
+	if !oneOf(t.Profile, "stable", "low_latency", "bulk") {
+		is.errf(tp+".profile", "must be stable, low_latency or bulk")
+	}
+	if !oneOf(t.Policy.Routing, "standby", "balanced", "low_latency") {
+		is.errf(tp+".policy.routing", "must be standby, balanced or low_latency")
+	}
+	if d := t.Policy.FailoverAfter.D(); d < time.Second || d > time.Hour {
+		is.errf(tp+".policy.failover_after", "must be 1s..1h")
+	}
+	if d := t.Policy.FailbackAfter.D(); d < time.Second || d > time.Hour {
+		is.errf(tp+".policy.failback_after", "must be 1s..1h")
+	}
+	if t.Policy.FailoverLoss < 1 || t.Policy.FailoverLoss > 100 {
+		is.errf(tp+".policy.failover_loss", "must be 1..100")
+	}
+	if t.Policy.MinReadyLanes < 1 {
+		is.errf(tp+".policy.min_ready_lanes", "must be >= 1")
+	}
+	if t.Policy.TargetActiveLanes < t.Policy.MinReadyLanes {
+		is.errf(tp+".policy.target_active_lanes", "must be >= min_ready_lanes")
+	}
+	if t.Policy.WarmStandbyLanes < 0 {
+		is.errf(tp+".policy.warm_standby_lanes", "must be non-negative")
+	}
+	if t.Policy.MaxTotalLanes < t.Policy.TargetActiveLanes+t.Policy.WarmStandbyLanes {
+		is.errf(tp+".policy.max_total_lanes", "must be >= target_active_lanes + warm_standby_lanes")
+	}
+	if !oneOf(t.Policy.QuotaReset, "", "daily", "weekly", "monthly") {
+		is.errf(tp+".policy.quota_reset", "must be daily, weekly, monthly or empty")
+	}
+	if t.Policy.Quota < 0 {
+		is.errf(tp+".policy.quota", "must be non-negative")
+	}
+	if t.Policy.RateBps < 0 {
+		is.errf(tp+".policy.rate_bps", "must be non-negative")
+	}
+}
 
-	for i := range c.Tunnels {
-		t := &c.Tunnels[i]
-		tp := fmt.Sprintf("tunnels[%d]", i)
-		if _, err := core.ParseNodeID(t.ID); err != nil {
-			is.errf(tp+".id", "%v", err)
-		} else if seenTunnels[t.ID] {
-			is.errf(tp+".id", "duplicate tunnel id %q", t.ID)
-		} else {
-			seenTunnels[t.ID] = true
+// validateMembers: deleting the last member must NEVER implicitly mean
+// "allow all".
+func (t *Tunnel) validateMembers(is *issues, tp string, peerIDs map[string]bool) {
+	enabledMembers := 0
+	seenMembers := make(map[string]bool, len(t.Members))
+	for j := range t.Members {
+		m := &t.Members[j]
+		mp := fmt.Sprintf("%s.members[%d]", tp, j)
+		validateSourceIPs(is, mp, m.SourceIPs)
+		if m.Lanes != nil && !m.Lanes.Valid() {
+			is.errf(mp+".lanes", "invalid member lane policy")
 		}
-		if !oneOf(t.Mode, "relay", "exit", "hybrid") {
-			is.errf(tp+".mode", "must be relay, exit or hybrid")
+		switch {
+		case m.PeerID == "":
+			is.errf(mp+".peer_id", "required")
+		case !peerIDs[m.PeerID]:
+			is.errf(mp+".peer_id", "unknown peer %q", m.PeerID)
+		case seenMembers[m.PeerID]:
+			is.errf(mp+".peer_id", "duplicate member %q in tunnel %q", m.PeerID, t.ID)
+		default:
+			seenMembers[m.PeerID] = true
 		}
-		if !oneOf(t.Profile, "stable", "low_latency", "bulk") {
-			is.errf(tp+".profile", "must be stable, low_latency or bulk")
+		if !oneOf(m.Role, "exit", "entry", "relay") {
+			is.errf(mp+".role", "must be exit, entry or relay")
 		}
-		if !oneOf(t.Policy.Routing, "standby", "balanced", "low_latency") {
-			is.errf(tp+".policy.routing", "must be standby, balanced or low_latency")
+		if m.Weight < 0 {
+			is.errf(mp+".weight", "must be non-negative")
 		}
-		if d := t.Policy.FailoverAfter.D(); d < time.Second || d > time.Hour {
-			is.errf(tp+".policy.failover_after", "must be 1s..1h")
+		if m.Quota < 0 {
+			is.errf(mp+".quota", "must be non-negative")
 		}
-		if d := t.Policy.FailbackAfter.D(); d < time.Second || d > time.Hour {
-			is.errf(tp+".policy.failback_after", "must be 1s..1h")
+		if m.RateBps < 0 {
+			is.errf(mp+".rate_bps", "must be non-negative")
 		}
-		if t.Policy.FailoverLoss < 1 || t.Policy.FailoverLoss > 100 {
-			is.errf(tp+".policy.failover_loss", "must be 1..100")
+		if m.IsEnabled() {
+			enabledMembers++
 		}
-		if t.Policy.MinReadyLanes < 1 {
-			is.errf(tp+".policy.min_ready_lanes", "must be >= 1")
-		}
-		if t.Policy.TargetActiveLanes < t.Policy.MinReadyLanes {
-			is.errf(tp+".policy.target_active_lanes", "must be >= min_ready_lanes")
-		}
-		if t.Policy.WarmStandbyLanes < 0 {
-			is.errf(tp+".policy.warm_standby_lanes", "must be non-negative")
-		}
-		if t.Policy.MaxTotalLanes < t.Policy.TargetActiveLanes+t.Policy.WarmStandbyLanes {
-			is.errf(tp+".policy.max_total_lanes", "must be >= target_active_lanes + warm_standby_lanes")
-		}
-		if !oneOf(t.Policy.QuotaReset, "", "daily", "weekly", "monthly") {
-			is.errf(tp+".policy.quota_reset", "must be daily, weekly, monthly or empty")
-		}
-		if t.Policy.Quota < 0 {
-			is.errf(tp+".policy.quota", "must be non-negative")
-		}
-		if t.Policy.RateBps < 0 {
-			is.errf(tp+".policy.rate_bps", "must be non-negative")
-		}
+	}
+	if t.IsEnabled() && enabledMembers == 0 {
+		is.errf(tp+".members", "enabled tunnel %q must declare at least one enabled member (empty members never means allow-all)", t.ID)
+	}
+}
 
-		// Members: deleting the last member must NEVER implicitly mean "allow all".
-		enabledMembers := 0
-		seenMembers := make(map[string]bool, len(t.Members))
-		for j := range t.Members {
-			m := &t.Members[j]
-			mp := fmt.Sprintf("%s.members[%d]", tp, j)
-			validateSourceIPs(is, mp, m.SourceIPs)
-			if m.Lanes != nil && !m.Lanes.Valid() {
-				is.errf(mp+".lanes", "invalid member lane policy")
-			}
-			switch {
-			case m.PeerID == "":
-				is.errf(mp+".peer_id", "required")
-			case !peerIDs[m.PeerID]:
-				is.errf(mp+".peer_id", "unknown peer %q", m.PeerID)
-			case seenMembers[m.PeerID]:
-				is.errf(mp+".peer_id", "duplicate member %q in tunnel %q", m.PeerID, t.ID)
-			default:
-				seenMembers[m.PeerID] = true
-			}
-			if !oneOf(m.Role, "exit", "entry", "relay") {
-				is.errf(mp+".role", "must be exit, entry or relay")
-			}
-			if m.Weight < 0 {
-				is.errf(mp+".weight", "must be non-negative")
-			}
-			if m.Quota < 0 {
-				is.errf(mp+".quota", "must be non-negative")
-			}
-			if m.RateBps < 0 {
-				is.errf(mp+".rate_bps", "must be non-negative")
-			}
-			if m.IsEnabled() {
-				enabledMembers++
-			}
-		}
-		if t.IsEnabled() && enabledMembers == 0 {
-			is.errf(tp+".members", "enabled tunnel %q must declare at least one enabled member (empty members never means allow-all)", t.ID)
-		}
+func (c *Config) validateService(is *issues, sp string, t *Tunnel, sv *TunnelService, protected map[uint16]bool) {
+	if !oneOf(sv.Kind, "port", "socks5", "http_connect", "mixed", "split_dns") {
+		is.errf(sp+".kind", "must be port, socks5, http_connect, mixed or split_dns")
+	}
+	if !oneOf(sv.Class, "tunneled", "vip") {
+		is.errf(sp+".class", "must be tunneled or vip")
+	}
+	if sv.Port == 0 {
+		is.errf(sp+".port", "port 0 is not allowed")
+	}
+	c.validateRelay(is, sp, t, sv, protected)
+	if sv.Direction() != "exit" && protected[sv.Port] {
+		is.errf(sp+".port", "port %d is protected (SSH or management) and can never be bound by a tunnel", sv.Port)
+	}
+	if sv.Kind == "port" && sv.TargetPort == 0 {
+		is.errf(sp+".target_port", "target_port 0 is not allowed")
+	}
+	validateProxyService(is, sp, sv)
+	validateProtocols(is, sp+".protocols", sv.Protocols)
+	if sv.Quota < 0 {
+		is.errf(sp+".quota", "must be non-negative")
+	}
+	if sv.RateBps < 0 {
+		is.errf(sp+".rate_bps", "must be non-negative")
+	}
+}
 
-		// Services & listener bind conflict checks.
-		seenServices := make(map[string]bool, len(t.Services))
-		for j := range t.Services {
-			sv := &t.Services[j]
-			sp := fmt.Sprintf("%s.services[%d]", tp, j)
-			switch {
-			case sv.ID == "":
-				is.errf(sp+".id", "required")
-			case seenServices[sv.ID]:
-				is.errf(sp+".id", "duplicate service id %q in tunnel %q", sv.ID, t.ID)
-			default:
-				seenServices[sv.ID] = true
-			}
-			if !oneOf(sv.Kind, "port", "socks5", "http_connect", "mixed", "split_dns") {
-				is.errf(sp+".kind", "must be port, socks5, http_connect, mixed or split_dns")
-			}
-			if !oneOf(sv.Class, "tunneled", "vip") {
-				is.errf(sp+".class", "must be tunneled or vip")
-			}
-			if sv.Port == 0 {
-				is.errf(sp+".port", "port 0 is not allowed")
-			}
-			direction := sv.Direction()
-			if sv.Kind == "port" {
-				for _, target := range sv.AllowedTargets {
-					if (strings.HasPrefix(target, "peer://") || strings.HasPrefix(target, "local://")) && direction == "" {
-						is.errf(sp+".allowed_targets", "invalid relay destination")
-					}
-				}
-			}
-			if direction != "" {
-				if t.Mode != "relay" {
-					is.errf(sp+".kind", "one-way services require relay mode")
-				}
-				for _, m := range t.Members {
-					if m.Role == direction || m.Role == "relay" {
-						is.errf(sp+".kind", "member role must be opposite the local service")
-					}
-				}
-			}
-			if direction == "exit" {
-				if sv.Bind != "127.0.0.1" || protected[sv.TargetPort] || c.PanelIntegration.TargetHost != "127.0.0.1" && c.PanelIntegration.TargetHost != "" {
-					is.errf(sp+".target_port", "local relay requires an unprotected loopback target")
-				}
-				for key := range c.PanelIntegration.Targets {
-					if n, e := strconv.ParseUint(key, 10, 16); e == nil && n == uint64(sv.TargetPort) {
-						is.errf(sp+".target_port", "redirected relay destination")
-					}
-				}
-			}
-			if direction != "exit" && protected[sv.Port] {
-				is.errf(sp+".port", "port %d is protected (SSH or management) and can never be bound by a tunnel", sv.Port)
-			}
-			if sv.Kind == "port" && sv.TargetPort == 0 {
-				is.errf(sp+".target_port", "target_port 0 is not allowed")
-			}
-			if sv.Kind == "http_connect" || sv.Kind == "mixed" {
-				if sv.Bind != "" {
-					addr, err := netip.ParseAddr(sv.Bind)
-					if err != nil || !addr.IsLoopback() {
-						is.errf(sp+".bind", "local proxy requires loopback")
-					}
-				}
-				if !slices.Contains(sv.Protocols, "tcp") || (sv.Kind == "http_connect" && slices.Contains(sv.Protocols, "udp")) || (sv.Kind == "mixed" && !slices.Contains(sv.Protocols, "udp")) {
-					is.errf(sp+".protocols", "http_connect requires TCP and mixed requires TCP and UDP")
-				}
-				if sv.TargetPort != 0 {
-					is.errf(sp+".target_port", "proxy destinations are selected by clients")
-				}
-			}
-			validateProtocols(is, sp+".protocols", sv.Protocols)
-			if sv.Quota < 0 {
-				is.errf(sp+".quota", "must be non-negative")
-			}
-			if sv.RateBps < 0 {
-				is.errf(sp+".rate_bps", "must be non-negative")
-			}
-
-			if !t.IsEnabled() || sv.Port == 0 || direction == "exit" {
-				continue
-			}
-			for _, pr := range sv.Protocols {
-				if !slices.Contains([]string{"tcp", "udp"}, pr) {
-					continue
-				}
-				bo, err := parseBindOwner(sv.Bind, pr, sv.Port, fmt.Sprintf("tunnel %q service %q", t.ID, sv.ID))
-				if err != nil {
-					is.errf(sp+".bind", "%v", err)
-					continue
-				}
-				for _, r := range reserved {
-					if bindConflicts(bo, r) {
-						is.errf(sp+".port", "listener %s/%s:%d conflicts with %s", pr, bo.bindLabel(), sv.Port, r.owner)
-					}
-				}
-				for _, prev := range claimed {
-					if bindConflicts(bo, prev) {
-						is.errf(sp+".port", "listener %s/%s:%d conflicts with %s", pr, bo.bindLabel(), sv.Port, prev.owner)
-					}
-				}
-				claimed = append(claimed, bo)
+// validateRelay checks a service that only enters or only leaves here.
+func (c *Config) validateRelay(is *issues, sp string, t *Tunnel, sv *TunnelService, protected map[uint16]bool) {
+	direction := sv.Direction()
+	if sv.Kind == "port" {
+		for _, target := range sv.AllowedTargets {
+			if (strings.HasPrefix(target, "peer://") || strings.HasPrefix(target, "local://")) && direction == "" {
+				is.errf(sp+".allowed_targets", "invalid relay destination")
 			}
 		}
 	}
+	if direction != "" {
+		if t.Mode != "relay" {
+			is.errf(sp+".kind", "one-way services require relay mode")
+		}
+		for _, m := range t.Members {
+			if m.Role == direction || m.Role == "relay" {
+				is.errf(sp+".kind", "member role must be opposite the local service")
+			}
+		}
+	}
+	if direction == "exit" {
+		if sv.Bind != "127.0.0.1" || protected[sv.TargetPort] || c.PanelIntegration.TargetHost != "127.0.0.1" && c.PanelIntegration.TargetHost != "" {
+			is.errf(sp+".target_port", "local relay requires an unprotected loopback target")
+		}
+		for key := range c.PanelIntegration.Targets {
+			if n, e := strconv.ParseUint(key, 10, 16); e == nil && n == uint64(sv.TargetPort) {
+				is.errf(sp+".target_port", "redirected relay destination")
+			}
+		}
+	}
+}
+
+// validateProxyService checks the local proxies, whose clients choose the
+// destination.
+func validateProxyService(is *issues, sp string, sv *TunnelService) {
+	if sv.Kind == "http_connect" || sv.Kind == "mixed" {
+		if sv.Bind != "" {
+			addr, err := netip.ParseAddr(sv.Bind)
+			if err != nil || !addr.IsLoopback() {
+				is.errf(sp+".bind", "local proxy requires loopback")
+			}
+		}
+		if !slices.Contains(sv.Protocols, "tcp") || (sv.Kind == "http_connect" && slices.Contains(sv.Protocols, "udp")) || (sv.Kind == "mixed" && !slices.Contains(sv.Protocols, "udp")) {
+			is.errf(sp+".protocols", "http_connect requires TCP and mixed requires TCP and UDP")
+		}
+		if sv.TargetPort != 0 {
+			is.errf(sp+".target_port", "proxy destinations are selected by clients")
+		}
+	}
+}
+
+// claimBinds reports the service's listeners that collide with the node's own
+// or with those of an earlier service, and adds them to claimed.
+func claimBinds(is *issues, sp string, t *Tunnel, sv *TunnelService, reserved, claimed []bindOwner) []bindOwner {
+	for _, pr := range sv.Protocols {
+		if !slices.Contains([]string{"tcp", "udp"}, pr) {
+			continue
+		}
+		bo, err := parseBindOwner(sv.Bind, pr, sv.Port, fmt.Sprintf("tunnel %q service %q", t.ID, sv.ID))
+		if err != nil {
+			is.errf(sp+".bind", "%v", err)
+			continue
+		}
+		for _, r := range reserved {
+			if bindConflicts(bo, r) {
+				is.errf(sp+".port", "listener %s/%s:%d conflicts with %s", pr, bo.bindLabel(), sv.Port, r.owner)
+			}
+		}
+		for _, prev := range claimed {
+			if bindConflicts(bo, prev) {
+				is.errf(sp+".port", "listener %s/%s:%d conflicts with %s", pr, bo.bindLabel(), sv.Port, prev.owner)
+			}
+		}
+		claimed = append(claimed, bo)
+	}
+	return claimed
 }
 
 func (b bindOwner) bindLabel() string {
