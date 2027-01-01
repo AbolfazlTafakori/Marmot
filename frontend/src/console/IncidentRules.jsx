@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Box, B, Field, Toggle, usePanel, useGet, get, ErrorBox, demo } from './kit';
+import { isolate } from './format';
 export function IncidentRules() {
   const { owner, write, t, notify } = usePanel(),
     path = '/alerts/rules',
@@ -65,7 +66,9 @@ export function IncidentRules() {
               return (
                 <div key={k} className="stack">
                   <Toggle
-                    label={label + ' · ' + (pct == null ? t('Unknown', 'نامشخص') : pct.toFixed(1) + '%')}
+                    label={
+                      label + ' · ' + (pct == null ? t('Unknown', 'نامشخص') : isolate(pct.toFixed(1) + '%'))
+                    }
                     value={!!row.enabled}
                     disabled={!owner}
                     on={(enabled) =>
@@ -102,7 +105,7 @@ export function IncidentRules() {
               );
             })}
             {owner && (
-              <B disabled={busy || !draft} onClick={save}>
+              <B kind="primary" disabled={busy || !draft} onClick={save}>
                 {t('Save server alerts', 'ذخیرهٔ هشدارهای سرور')}
               </B>
             )}

@@ -1224,11 +1224,38 @@ select {
   min-height: 36px;
 }
 input[type='checkbox'] {
-  width: 16px;
-  height: 16px;
-  cursor: pointer;
-  accent-color: var(--neo);
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
   flex: none;
+  cursor: pointer;
+  border: 1.5px solid color-mix(in srgb, var(--line), var(--muted) 62%);
+  border-radius: 5px;
+  background: var(--nested);
+}
+input[type='checkbox']::before {
+  content: '';
+  width: 5px;
+  height: 10px;
+  margin-top: -2px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform 0.12s;
+}
+input[type='checkbox']:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+input[type='checkbox']:checked::before {
+  transform: rotate(45deg) scale(1);
+}
+input[type='checkbox']:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .search {
   width: 205px;
@@ -1490,9 +1517,6 @@ body:has(dialog[open]) {
   overflow-wrap: anywhere;
   --color-stone-900: var(--raised);
   --color-zinc-900: var(--raised);
-}
-.legacy h1.text-xl {
-  display: none;
 }
 .legacy input:not([type='checkbox']),
 .legacy select,
@@ -2344,4 +2368,245 @@ main:has(.expanded) {
 }
 dialog .mirror > code {
   max-height: 175px;
+}
+
+/* One look for every collapsible section, including forms shared with other screens. */
+.shell summary,
+dialog summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 9px 4px;
+  border-radius: 8px;
+  list-style: none;
+  font-weight: 550;
+}
+.shell summary::-webkit-details-marker {
+  display: none;
+}
+summary > .chevron {
+  --size: 16px;
+  color: var(--muted);
+  transition: transform 0.16s;
+}
+details[open] > summary > .chevron {
+  transform: rotate(90deg);
+}
+/* Sections that are not built with the console component get the same chevron. */
+.shell summary:not(:has(> .chevron))::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-inline: 4px 3px;
+  border: solid var(--muted);
+  border-width: 0 1.75px 1.75px 0;
+  transform: rotate(-45deg);
+  transition: transform 0.16s;
+}
+[dir='rtl'] .shell summary:not(:has(> .chevron))::before {
+  transform: rotate(135deg);
+}
+.shell details[open] > summary:not(:has(> .chevron))::before {
+  transform: rotate(45deg);
+}
+.disclosure.record,
+.disclosure.handoff {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.shell .disclosure.record > summary,
+.shell .disclosure.handoff > summary,
+.shell dialog .disclosure > summary {
+  padding: 11px 14px;
+}
+.disclosure.record > :not(summary),
+.disclosure.handoff > :not(summary) {
+  padding: 4px 14px 14px;
+}
+.disclosure.inCard {
+  border-top: 1px solid var(--line);
+}
+.shell .disclosure.inCard > summary {
+  padding: 12px 20px;
+  border-radius: 0;
+  font-size: 14px;
+}
+.shell .disclosure > summary.line {
+  padding: 13px 16px;
+}
+.disclosure > summary:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Request mirror: the request line stays, its body opens on demand. */
+.mirrorText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.mirrorText code {
+  align-self: stretch;
+}
+.reveal {
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.reveal:hover {
+  color: var(--ink);
+}
+[dir='rtl'] .reveal {
+  font-family: 'Vazirmatn Variable', sans-serif;
+}
+
+/* Buttons: primary first in a form, destructive apart at the far end, one height per row. */
+.actions,
+.formactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+}
+.formactions > .btn.danger,
+.recordfoot > .btn.danger {
+  margin-inline-start: auto;
+}
+.actions > .btn,
+.formactions > .btn {
+  min-height: 38px;
+}
+.tools .btn,
+.tools .search,
+.tools select,
+.tools .ic {
+  height: 36px;
+  min-height: 36px;
+}
+.bar.controls {
+  align-items: flex-end;
+}
+.controls .field select,
+.controls .field input,
+.controls .tools .btn,
+.controls .tools .search,
+.controls .tools select,
+.controls .tools .ic,
+.fields .field select,
+.fields .field input,
+.fields > .btn {
+  height: 40px;
+  min-height: 40px;
+}
+
+/* Segmented controls keep their own width. */
+.tabs {
+  width: fit-content;
+  max-width: 100%;
+}
+.stack > .tabs {
+  align-self: flex-start;
+}
+
+/* CPU, RAM and disk: each label and value belong to their own bar. */
+.resources {
+  gap: 0;
+}
+.resources > div {
+  padding-inline: 16px;
+  border-inline-start: 1px solid var(--line);
+}
+.resources > div:first-child {
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+.resources > div:last-child {
+  padding-inline-end: 0;
+}
+
+/* A Persian date keeps Persian shapes even inside monospaced, left-to-right blocks. */
+bdi[dir='rtl'] {
+  font-family: 'Vazirmatn Variable', sans-serif;
+}
+
+.toggle {
+  border-radius: 6px;
+}
+.toggle.off {
+  cursor: not-allowed;
+  color: var(--muted);
+}
+.pick {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-inline: -5px;
+  cursor: pointer;
+}
+.action {
+  display: flex;
+  flex-direction: column;
+}
+.action .code {
+  font: 12px var(--mono);
+  color: var(--muted);
+}
+.line.session.current {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 45%, transparent);
+  background: color-mix(in srgb, var(--green) 5%, transparent);
+}
+[dir='rtl'] .line.session > div > bdi {
+  display: block;
+}
+.empty > small {
+  max-width: 46ch;
+}
+
+/* The add-ports form sits with the other card actions and takes its own row when open. */
+.quickports {
+  min-width: 0;
+}
+.quickports:has(input) {
+  order: 2;
+  flex-basis: 100%;
+}
+@media (max-width: 760px) {
+  .toggle {
+    min-height: 40px;
+  }
+  .pick {
+    width: 40px;
+    height: 40px;
+    margin-inline: -11px;
+  }
+  .shell summary,
+  dialog summary {
+    min-height: 40px;
+  }
+  .reveal {
+    min-height: 36px;
+  }
+}
+
+.legacy input[type='checkbox'] {
+  border-radius: 5px;
+}
+/* Negative tracking and the mono face break Persian letter joining in large figures. */
+[dir='rtl'] .bigNumber {
+  font-family: 'Vazirmatn Variable', sans-serif;
+  letter-spacing: 0;
+}
+@media (max-width: 550px) {
+  .quickports {
+    order: 2;
+    flex-basis: 100%;
+  }
 }

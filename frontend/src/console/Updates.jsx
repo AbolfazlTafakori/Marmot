@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { B, Box, ErrorBox, Field, Mirror, Tabs, demo, get, quote, useGet, usePanel } from './kit';
+import { B, Box, ErrorBox, Field, Mirror, Tabs, demo, get, quote, useGet, usePanel, Disclosure } from './kit';
+import { choices } from './labels';
 function ManualUpdate() {
   const { t } = usePanel();
   const [channel, select] = useState('stable');
@@ -9,7 +10,7 @@ function ManualUpdate() {
   const arg = channel === 'dev' && valid ? ' -from ' + quote(source) : '';
   return (
     <>
-      <Tabs value={channel} on={select} items={['stable', 'dev']} />
+      <Tabs value={channel} on={select} items={choices(['stable', 'dev'], t(false, true))} />
       {channel === 'dev' && (
         <Field
           value={source}
@@ -209,8 +210,7 @@ export function Updates() {
           (err || q.error) && <ErrorBox e={err || q.error} />
         )}
         {owner && (
-          <details open={!!d.reason || !!err}>
-            <summary>{reason[d.reason] || t('Manual method', 'روش دستی')}</summary>
+          <Disclosure open={!!d.reason || !!err} summary={reason[d.reason] || t('Manual method', 'روش دستی')}>
             {d.reason === 'container' ? (
               <Mirror text="docker compose pull && docker compose up -d" />
             ) : (
@@ -223,7 +223,7 @@ export function Updates() {
               )}
             </p>
             <Mirror text="marmot update -from /srv/release -key PUBLIC_KEY -restart marmot.service" />
-          </details>
+          </Disclosure>
         )}
       </div>
     </Box>

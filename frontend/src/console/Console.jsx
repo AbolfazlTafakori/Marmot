@@ -1,6 +1,7 @@
-import { displayLabel, panelDate } from '@/shared/i18n/display';
+import { displayLabel } from '@/shared/i18n/display';
 import { describe, quotaChanges, ruleFor, initialFeed, appendEvent } from './events';
-import { allowNavigation, useGuardNavigation } from '@/shared/drafts';
+import { useGuardNavigation } from '@/shared/drafts';
+import { leaveThen, setLeavePrompt } from './drafts';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -66,12 +67,15 @@ import {
   Skeleton,
   ErrorBox,
   command,
+  LeaveDialog,
   bytes,
   get,
   esc,
   sum,
   demo,
+  When,
 } from './kit';
+import { count } from './format';
 import { Colony } from './Phoenix';
 import { Inventory, NodeEditor, Enroll, PeerEditor, Access, Pair, Limits } from './Inventory';
 import { Wizard, Carriers } from './Wizard';
@@ -300,21 +304,28 @@ export function Console() {
       ].map((n) => ({ ...n, ...meta[n.id] }))
     : [];
   useGuardNavigation();
-  const go = (p) => {
-    if (!allowNavigation()) return;
-    show(null);
-    menu(false);
-    pal(false);
-    navigate('/' + p);
-    window.dispatchEvent(new Event('marmot:navigate'));
-  };
+  const [leaving, ask] = useState(null);
+  // The header's action area, for pages that place their own buttons there.
+  const [pageActions, setPageActions] = useState(null);
+  useEffect(() => setLeavePrompt((proceed) => ask(() => proceed)), []);
+  const go = (p) =>
+    leaveThen(() => {
+      show(null);
+      menu(false);
+      pal(false);
+      navigate('/' + p);
+      window.dispatchEvent(new Event('marmot:navigate'));
+    });
   const open = (name, id, data) => {
-    if (['wizard', 'edit', 'peer'].includes(modal?.name) && !allowNavigation()) return;
-    menu(false);
-    pal(false);
-    task.error(null);
-    if (name === 'triage') setUnread(false);
-    show({ name, id, data });
+    const enter = () => {
+      menu(false);
+      pal(false);
+      task.error(null);
+      if (name === 'triage') setUnread(false);
+      show({ name, id, data });
+    };
+    if (['wizard', 'edit', 'peer'].includes(modal?.name)) leaveThen(enter);
+    else enter();
   };
   const close = () => show(null);
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
@@ -493,10 +504,13 @@ export function Console() {
         r.quotaExceeded ? 'red' : 'amber',
         r.quotaExceeded ? t('Cap reached', 'پایان سهمیه') : t('Degraded tunnel', 'افت کیفیت تونل'),
         r.id,
-        r.lastError || r.activeLanes + ' ' + t('active lanes', 'مسیر فعال'),
+        r.lastError || count(r.activeLanes, fa) + ' ' + t('active lanes', 'مسیر فعال'),
         () => (write ? open('edit', r.id) : go('tunnels')),
       ]),
   ];
+  // Effects call the handlers of the current render without re-subscribing for each one.
+  const latest = useRef(null);
+  latest.current = { receive, open };
   const h = useRef(null);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -515,7 +529,7 @@ export function Console() {
       tunnel: tq.data?.tunnels,
       port: steering.data?.ports,
     });
-    for (const ev of crossings) receive(ev);
+    for (const ev of crossings) latest.current.receive(ev);
   }, [pq.data, tq.data, steering.data]);
   useEffect(() => {
     function press(e) {
@@ -542,8 +556,8 @@ export function Console() {
         e.preventDefault();
         pal(true);
       }
-      if (e.key === 'n' && owner) open('add');
-      if (e.key === 't' && write) open('wizard');
+      if (e.key === 'n' && owner) latest.current.open('add');
+      if (e.key === 't' && write) latest.current.open('wizard');
     }
     window.addEventListener('keydown', press);
     return () => window.removeEventListener('keydown', press);
@@ -578,6 +592,7 @@ export function Console() {
     lastSample: sq.dataUpdatedAt,
     meta,
     setMeta,
+    pageActions,
     alerts,
     setAlerts,
     paused,
@@ -684,7 +699,13 @@ export function Console() {
   return (
     <C.Provider value={ctx}>
       <div className={'shell ' + (small ? 'compact ' : '') + (mobile ? 'mobileopen' : '')}>
-        {mobile && <button className="veil" aria-label="Close navigation" onClick={() => menu(false)} />}
+        {mobile && (
+          <button
+            className="veil"
+            aria-label={t('Close navigation', 'بستن فهرست')}
+            onClick={() => menu(false)}
+          />
+        )}
         <aside>
           <div className="brandrow">
             <Brand />
@@ -713,7 +734,7 @@ export function Console() {
                     >
                       <I />
                       <span>{t(en, ir)}</span>
-                      {p === 'alerts' && issues.length > 0 && <b>{issues.length}</b>}
+                      {p === 'alerts' && issues.length > 0 && <b>{count(issues.length, fa)}</b>}
                     </button>
                   ))}
               </div>
@@ -740,7 +761,7 @@ export function Console() {
             <div className="crumb">
               <Icon
                 i={small ? PanelLeft : Menu}
-                label="Menu"
+                label={t('Menu', 'فهرست')}
                 onClick={() => (innerWidth <= 950 ? menu(true) : collapse(!small))}
               />
               <Brand />
@@ -759,15 +780,18 @@ export function Console() {
             </button>
             <div className="topicons">
               <Dot tone={online ? 'green' : 'amber'}>
-                {demo
-                  ? t('Demo', 'نمونه')
-                  : online
-                    ? t('Connected', 'متصل')
-                    : sq.dataUpdatedAt
-                      ? t('Last known', 'آخرین وضعیت') +
-                        ' · ' +
-                        panelDate(sq.dataUpdatedAt, fa, { timeStyle: 'medium' })
-                      : t('Reconnecting', 'اتصال مجدد')}
+                {demo ? (
+                  t('Demo', 'نمونه')
+                ) : online ? (
+                  t('Connected', 'متصل')
+                ) : sq.dataUpdatedAt ? (
+                  <>
+                    {t('Last known', 'آخرین وضعیت') + ' · '}
+                    <When at={sq.dataUpdatedAt} options={{ timeStyle: 'medium' }} />
+                  </>
+                ) : (
+                  t('Reconnecting', 'اتصال مجدد')
+                )}
               </Dot>
               <Icon
                 i={Languages}
@@ -779,7 +803,11 @@ export function Console() {
                 label={t('Toggle theme', 'تغییر پوسته')}
                 onClick={() => setTheme(dark ? 'light' : 'dark')}
               />
-              <button className="ic bell" aria-label="Notifications" onClick={() => open('triage')}>
+              <button
+                className="ic bell"
+                aria-label={t('Notifications', 'اعلان‌ها')}
+                onClick={() => open('triage')}
+              >
                 <Bell />
                 {(!!issues.length || unread) && <i />}
               </button>
@@ -794,7 +822,7 @@ export function Console() {
                 </h1>
                 <Mirror text={command(current[4])} mini />
               </div>
-              <div className="actions">
+              <div className="actions" ref={setPageActions}>
                 {!page || page === 'nodes' ? (
                   <B kind={page ? 'primary' : ''} icon={Server} disabled={!owner} onClick={() => open('add')}>
                     {t('Add node', 'افزودن سرور')}
@@ -857,12 +885,21 @@ export function Console() {
         )}
         {palette && <Palette items={all.filter((r) => !r[5] || can(r[5]))} close={() => pal(false)} />}
         {dialogue()}
+        {leaving && (
+          <LeaveDialog
+            stay={() => ask(null)}
+            discard={() => {
+              ask(null);
+              leaving();
+            }}
+          />
+        )}
       </div>
     </C.Provider>
   );
 }
 function Palette({ items, close }) {
-  const { t, fa, write, owner, peers, nodes, tunnels, go, open, tunnelAction } = usePanel(),
+  const { t, write, owner, peers, nodes, tunnels, go, open, tunnelAction } = usePanel(),
     [q, s] = useState(''),
     [index, set] = useState(0);
   const entries = [
@@ -946,9 +983,10 @@ function Triage({ limit }) {
   const issues = limit
     ? current
     : [
-        ...notifications.map(({ e, count }) => {
+        ...notifications.map(({ e, count: n }) => {
           const r = describe(e, t);
-          return [Bell, r.tone, r.message, r.node, count > 1 ? '×' + count : r.detail, () => go('logs')];
+          const times = n > 1 ? '×' + count(n, t(false, true)) : r.detail;
+          return [Bell, r.tone, r.message, r.node, times, () => go('logs')];
         }),
         ...current,
       ];
@@ -1035,7 +1073,7 @@ export function Dashboard() {
           unit={'/ ' + nodes.length}
           desc={
             <Dot tone={nodes.length === up ? 'green' : 'red'}>
-              {nodes.length - up} {t('offline', 'آفلاین')}
+              {count(nodes.length - up, t(false, true))} {t('offline', 'آفلاین')}
             </Dot>
           }
           values={wave(0)}
@@ -1047,7 +1085,14 @@ export function Dashboard() {
           color="purple"
           value={active}
           unit={'/ ' + tunnels.length}
-          desc={sum(tunnels, (r) => (r.enabled ? r.activeLanes : 0)) + ' ' + t('active lanes', 'مسیر فعال')}
+          desc={
+            count(
+              sum(tunnels, (r) => (r.enabled ? r.activeLanes : 0)),
+              t(false, true),
+            ) +
+            ' ' +
+            t('active lanes', 'مسیر فعال')
+          }
           values={wave(1)}
           on={() => go('tunnels')}
         />
@@ -1085,7 +1130,7 @@ export function Dashboard() {
           cls="trbox"
           icon={TriangleAlert}
           title={t('Triage', 'نیازمند بررسی')}
-          tools={<span className="count">{issues.length}</span>}
+          tools={<span className="count">{count(issues.length, t(false, true))}</span>}
         >
           <Triage limit={3} />
           <button className="triFoot" onClick={() => open('triage')}>

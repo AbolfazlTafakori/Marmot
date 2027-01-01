@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { usePanel, B, Field, Toggle, ErrorBox, esc, useGet, get, demo, Dot } from './kit';
+import { usePanel, B, Field, Toggle, ErrorBox, esc, useGet, get, demo, Dot, Disclosure } from './kit';
+import { count } from './format';
 export function CarrierTrials({ peer, pick }) {
   const { write, t, peers } = usePanel(),
     [opened, open] = useState(false),
@@ -7,8 +8,11 @@ export function CarrierTrials({ peer, pick }) {
   const id = peer || selected || peers[0]?.id;
   if (!write || !id) return null;
   return (
-    <details className="record" onToggle={(e) => open(e.currentTarget.open)}>
-      <summary>{t('Test carriers and compare', 'آزمایش و مقایسهٔ حامل‌ها')}</summary>
+    <Disclosure
+      className="record"
+      summary={t('Test carriers and compare', 'آزمایش و مقایسهٔ حامل‌ها')}
+      onToggle={(e) => open(e.currentTarget.open)}
+    >
       {opened && (
         <div className="pad stack">
           {!peer && (
@@ -22,11 +26,11 @@ export function CarrierTrials({ peer, pick }) {
           <TrialForm key={id} id={id} pick={pick} />
         </div>
       )}
-    </details>
+    </Disclosure>
   );
 }
 function TrialForm({ id, pick }) {
-  const { t, owner, open, notify } = usePanel(),
+  const { t, fa, owner, open, notify } = usePanel(),
     path = '/peers/' + esc(id) + '/trials',
     [busy, wait] = useState(false),
     [tied, tie] = useState(false),
@@ -224,8 +228,10 @@ function TrialForm({ id, pick }) {
       {busy && (
         <small>
           {grant.progress?.stage === 'speed' ? t('Throughput', 'سرعت') : t('Probing', 'در حال سنجش')} ·{' '}
-          {grant.progress?.rows?.length || 0} /{' '}
-          {grant.progress?.total || names.length * (direction === 'both' ? 2 : 1)}
+          <bdi>
+            {count(grant.progress?.rows?.length || 0, fa)} /{' '}
+            {count(grant.progress?.total || names.length * (direction === 'both' ? 2 : 1), fa)}
+          </bdi>
         </small>
       )}
       {tied && !busy && (

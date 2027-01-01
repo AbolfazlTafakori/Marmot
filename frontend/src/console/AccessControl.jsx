@@ -1,4 +1,3 @@
-import { panelDate } from '@/shared/i18n/display';
 import { useState } from 'react';
 import { KeyRound, UserRound, RefreshCw, Plus, Trash2, Play, Pause } from 'lucide-react';
 import {
@@ -20,10 +19,12 @@ import {
   csv,
   demo,
   get,
+  When,
 } from './kit';
+import { currentFirst } from './format';
 import { getPanelBasePath } from '@/shared/api/client';
 export function Sessions() {
-  const { t, confirm, fa } = usePanel(),
+  const { t, confirm } = usePanel(),
     q = useGet('/console/sessions');
   if (q.error?.status === 404)
     return (
@@ -38,15 +39,25 @@ export function Sessions() {
     <Box title={t('Active sessions', 'نشست‌های فعال')} icon={UserRound}>
       <Load q={q}>
         {(rows) =>
-          rows.map((v) => (
-            <div className="line" key={v.id}>
-              <bdi>{v.source}</bdi>
-              <small>{panelDate(v.created, fa)}</small>
+          currentFirst(rows).map((v) => (
+            <div className={'line session' + (v.current ? ' current' : '')} key={v.id}>
+              <div>
+                <bdi>{v.source || '—'}</bdi>
+                <small>
+                  {t('Signed in', 'ورود')} · <When at={v.created} />
+                </small>
+                {v.expires > 0 && (
+                  <small>
+                    {t('Expires', 'انقضا')} · <When at={v.expires} />
+                  </small>
+                )}
+              </div>
               {v.current ? (
                 <Dot>{t('This session', 'نشست جاری')}</Dot>
               ) : (
                 <B
                   icon={Trash2}
+                  kind="danger"
                   onClick={() => {
                     const req = ['/console/sessions/' + esc(v.id), 'DELETE'];
                     confirm(t('Revoke session', 'لغو نشست') + ' · ' + v.source, command(...req), () =>
@@ -65,7 +76,7 @@ export function Sessions() {
   );
 }
 export function Grants() {
-  const { t, go, refresh, confirm, fa } = usePanel(),
+  const { t, go, refresh, confirm } = usePanel(),
     q = useGet('/console/grants'),
     job = useTask();
   const [name, N] = useState(''),
@@ -91,7 +102,12 @@ export function Grants() {
     });
   const change = (v, op) => {
     const a = [path + '/' + esc(v.id) + '/' + op, 'POST'];
-    confirm(op + ' · ' + v.name, command(...a), () => get(...a));
+    const title = {
+      enable: t('Enable', 'فعال کردن'),
+      disable: t('Disable', 'غیرفعال کردن'),
+      revoke: t('Revoke', 'لغو توکن'),
+    }[op];
+    confirm(title + ' · ' + v.name, command(...a), () => get(...a));
   };
   if (q.error?.status === 404)
     return (
@@ -126,9 +142,9 @@ export function Grants() {
                   <Field
                     label={t('Scope', 'محدوده')}
                     opts={[
-                      ['status', 'GET · Node status'],
-                      ['traffic', 'GET · Traffic'],
-                      ['tunnels', 'GET · Tunnels'],
+                      ['status', t('GET · Node status', 'GET · وضعیت سرور')],
+                      ['traffic', t('GET · Traffic', 'GET · ترافیک')],
+                      ['tunnels', t('GET · Tunnels', 'GET · تونل‌ها')],
                     ]}
                     value={scope}
                     on={S}
@@ -195,7 +211,15 @@ export function Grants() {
                   <div className="line wrap" key={v.id}>
                     <div>
                       <strong>{v.name}</strong>
-                      <small>{supported ? v.scope : t('Unsupported scope', 'محدودهٔ پشتیبانی‌نشده')}</small>
+                      <small>
+                        {supported
+                          ? {
+                              status: t('status', 'وضعیت سرور'),
+                              traffic: t('traffic', 'ترافیک'),
+                              tunnels: t('tunnels', 'تونل‌ها'),
+                            }[v.scope]
+                          : t('Unsupported scope', 'محدودهٔ پشتیبانی‌نشده')}
+                      </small>
                     </div>
                     <Dot tone={supported && !expired && v.enabled ? 'green' : 'amber'}>
                       {!supported
@@ -206,20 +230,27 @@ export function Grants() {
                             ? t('Enabled', 'فعال')
                             : t('Disabled', 'غیرفعال')}
                     </Dot>
-                    <small>{panelDate(exp, fa)}</small>
+                    <small>
+                      <When at={exp} />
+                    </small>
                     <div className="tools">
                       {supported && (
                         <>
                           <Icon
                             i={v.enabled ? Pause : Play}
                             disabled={expired}
-                            label={v.enabled ? 'Disable' : 'Enable'}
+                            label={v.enabled ? t('Disable', 'غیرفعال کردن') : t('Enable', 'فعال کردن')}
                             onClick={() => change(v, v.enabled ? 'disable' : 'enable')}
                           />
-                          <Icon i={RefreshCw} label="Rotate" disabled={expired} onClick={() => R(v)} />
+                          <Icon
+                            i={RefreshCw}
+                            label={t('Rotate', 'تعویض کلید')}
+                            disabled={expired}
+                            onClick={() => R(v)}
+                          />
                         </>
                       )}
-                      <Icon i={Trash2} label="Revoke" onClick={() => change(v, 'revoke')} />
+                      <Icon i={Trash2} label={t('Revoke', 'لغو توکن')} onClick={() => change(v, 'revoke')} />
                     </div>
                   </div>
                 );
@@ -232,9 +263,12 @@ export function Grants() {
         <Modal title={t('Invalidate the existing key?', 'کلید قبلی باطل شود؟')} close={() => R(null)}>
           <Mirror text={command(path + '/' + esc(rotation.id) + '/rotate', 'POST')} />
           <ErrorBox e={job.err} />
-          <B kind="primary" disabled={job.busy} onClick={() => make(rotation)}>
-            {t('Rotate', 'تعویض')}
-          </B>
+          <div className="actions">
+            <B onClick={() => R(null)}>{t('Cancel', 'انصراف')}</B>
+            <B kind="primary" disabled={job.busy} onClick={() => make(rotation)}>
+              {t('Rotate', 'تعویض')}
+            </B>
+          </div>
         </Modal>
       )}
       {issued && (
@@ -243,7 +277,11 @@ export function Grants() {
           <Mirror
             text={'curl -H "Authorization: Bearer $MARMOT_TOKEN" "' + base + '/read/' + issued.scope + '"'}
           />
-          <B onClick={() => show(null)}>{t('Done', 'تمام')}</B>
+          <div className="actions">
+            <B kind="primary" onClick={() => show(null)}>
+              {t('Done', 'تمام')}
+            </B>
+          </div>
         </Modal>
       )}
     </div>

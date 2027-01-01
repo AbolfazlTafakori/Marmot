@@ -1,6 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Box, B, Field, ErrorBox, Toggle, get, useGet, usePanel, Mirror, demo, esc } from './kit';
-import { panelDate } from '@/shared/i18n/display';
+import {
+  Box,
+  B,
+  Field,
+  ErrorBox,
+  Toggle,
+  get,
+  useGet,
+  usePanel,
+  Mirror,
+  demo,
+  esc,
+  When,
+  Disclosure,
+} from './kit';
 import { getPanelBasePath } from '@/shared/api/client';
 export function ServiceRestart() {
   const { t } = usePanel(),
@@ -122,7 +135,7 @@ export function ServiceRestart() {
   );
 }
 export function TunnelSchedule({ row }) {
-  const { t, write, fa } = usePanel(),
+  const { t, write } = usePanel(),
     [opened, open] = useState(false),
     [draft, set] = useState(null),
     [ack, accept] = useState(false),
@@ -142,7 +155,7 @@ export function TunnelSchedule({ row }) {
     accept(false);
   };
   const date = (v) =>
-    v && !v.startsWith('0001') ? panelDate(v, fa, { dateStyle: 'short', timeStyle: 'short' }) : '—';
+    v && !v.startsWith('0001') ? <When at={v} options={{ dateStyle: 'short', timeStyle: 'short' }} /> : '—';
   const result =
     {
       started: t('Started', 'شروع شد'),
@@ -170,8 +183,11 @@ export function TunnelSchedule({ row }) {
     }
   }
   return (
-    <details onToggle={(e) => open(e.currentTarget.open)}>
-      <summary>{t('Restart schedule', 'زمان‌بندی راه‌اندازی دوباره')}</summary>
+    <Disclosure
+      className="inCard"
+      summary={t('Restart schedule', 'زمان‌بندی راه‌اندازی دوباره')}
+      onToggle={(e) => open(e.currentTarget.open)}
+    >
       {opened && (
         <div className="pad stack">
           {q.error ? (
@@ -237,6 +253,7 @@ export function TunnelSchedule({ row }) {
                       on={accept}
                     />
                     <B
+                      kind="primary"
                       onClick={save}
                       disabled={
                         !ack ||
@@ -255,6 +272,6 @@ export function TunnelSchedule({ row }) {
           )}
         </div>
       )}
-    </details>
+    </Disclosure>
   );
 }
