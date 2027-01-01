@@ -131,166 +131,194 @@ func (o sharedOwner) index() string {
 func (s *Server) sharedStep(o sharedOwner, m sharedMsg) (reply sharedResult) {
 	s.cfgMu.Lock()
 	defer s.cfgMu.Unlock()
-	fail := func(code string) sharedResult { return sharedResult{Code: code} }
 	if o.Key == "" || sharedPeer(s.cfg.Node.Config(), o.Peer) != o.Key {
-		return fail("identity")
+		return sharedCode("identity")
 	}
 	path := s.cfg.ConfigPath
 	b, e := sharedLoad(path)
 	if e != nil {
-		return fail("storage")
+		return sharedCode("storage")
 	}
 	if needsReview(path + ".shared") {
-		return fail("conflict")
+		return sharedCode("conflict")
 	}
 	j := b.Pending
 	finishing := j != nil && j.sharedOwner == o && j.Token == m.Token && (m.Action == "commit" || m.Action == "abort")
 	if o.Remote && !finishing && !s.shared.permit(o.Peer) {
-		return fail("limited")
+		return sharedCode("limited")
 	}
 	g := b.Grants[o.Peer]
 	if o.Remote && (g.Key != o.Key || !g.Grant.Enabled) {
-		return fail("denied")
+		return sharedCode("denied")
 	}
 	if m.Action == "probe" {
-		return fail("allowed")
+		return sharedCode("allowed")
 	}
 	if len(m.Token) != 32 {
-		return fail("invalid")
+		return sharedCode("invalid")
 	}
 	if b.Last[o.index()] == m.Token {
-		return fail("committed")
+		return sharedCode("committed")
 	}
 	if s.shared.previews == nil {
 		s.shared.previews = map[sharedOwner]sharedChange{}
 	}
 	if j != nil && (j.sharedOwner != o || j.Token != m.Token) {
-		return fail("busy")
+		return sharedCode("busy")
 	}
 	if j != nil && (m.Action == "abort" || !time.Now().Before(j.Deadline)) {
-		return fail(s.sharedRollback(&b))
+		return sharedCode(s.sharedRollback(&b))
 	}
 	if s.accessGuard() != nil {
-		return fail("busy")
+		return sharedCode("busy")
 	}
 	data, rev, e := s.readConfigFile()
 	if e != nil {
-		return fail("storage")
+		return sharedCode("storage")
 	}
 	switch m.Action {
 	case "preview":
-		p := m.Spec
-		if p.Role == "" {
-			p.Role = "entry"
-			if o.Remote {
-				p.Role = "exit"
-			}
-		}
-		if p.Bind == "" {
-			p.Bind = "127.0.0.1"
-		}
-		if j != nil || !p.valid() {
-			return fail("invalid")
-		}
-		if o.Remote && !g.Grant.allows(p) {
-			return fail("denied")
-		}
-		prev, exists := b.Managed[p.ID]
-		if p.Op == "create" && exists || p.Op != "create" && (!exists || prev.sharedOwner != o) {
-			return fail("scope")
-		}
-		if p.Op == "delete" && (prev.After.Role != "" && (p.Role != prev.After.Role || p.Bind != prev.After.Bind) || p.Port != prev.After.Port || p.Target != prev.After.Target || p.Protocol != prev.After.Protocol) {
-			return fail("scope")
-		}
-		doc, _ := readTree(data)
-		next := sharedChange{sharedOwner: o, Token: m.Token, Revision: rev, After: p, Before: prev.After, Deadline: time.Now().Add(2 * time.Minute), Schema: doc["schema_version"] != nil}
-		if _, err := next.render(data, false); err != nil {
-			return fail("conflict")
-		}
-		s.shared.previews[o] = next
-		return sharedResult{"preview", &next.Before, &next.After}
+		return s.sharedPreview(&b, o, m, data, rev)
 	case "prepare":
-		if j != nil {
-			return fail("prepared")
-		}
-		next := s.shared.previews[o]
-		if next.Token != m.Token || next.Revision != rev || time.Now().After(next.Deadline) {
-			return fail("stale")
-		}
-		if o.Remote && !g.Grant.allows(next.After) {
-			return fail("denied")
-		}
-		out, err := next.render(data, false)
-		if err != nil {
-			return fail("conflict")
-		}
-		next.Deadline = time.Now().Add(45 * time.Second)
-		b.Pending = &next
-		if b.save(path) != nil {
-			return fail("storage")
-		}
-		delete(s.shared.previews, o)
-		time.AfterFunc(time.Until(next.Deadline), func() { s.sharedExpire(next.Token) })
-		if _, _, err = s.applyFile(out, false); err != nil {
-			if s.sharedRollback(&b) == "conflict" {
-				return fail("conflict")
-			}
-			return fail("failed")
-		}
-		return fail("prepared")
+		return s.sharedPrepare(&b, o, m, data, rev)
 	case "check", "commit":
-		if j == nil {
-			return fail("stale")
-		}
-		if _, err := j.render(data, true); err != nil {
-			s.sharedRollback(&b)
-			return fail("conflict")
-		}
-		doc, _ := readTree(data)
-		var row map[string]any
-		rows, _ := doc["tunnels"].([]map[string]any)
-		for _, r := range rows {
-			if r["id"] == j.After.ID {
-				row = r
-			}
-		}
-		if !sharedMatch(row, j.After.row(o)) || j.After.Op != "delete" && j.After.Role != "entry" && !sharedDestination(s.cfg.Node.Config(), j.After.Target) {
-			return fail("conflict")
-		}
-		ready := j.After.Op == "delete"
-		tRows := s.cfg.Node.Tunnels()
-		for tIndex := range tRows {
-			t := &tRows[tIndex]
-			if t.ID == j.After.ID {
-				ready = j.After.Op != "delete" && t.ReadyMembers > 0 && t.Enabled
-			}
-		}
-		if !ready {
-			return fail("waiting")
-		}
-		if m.Action == "check" {
-			return fail("ready")
-		}
-		if j.After.Op == "delete" {
-			delete(b.Managed, j.After.ID)
-		} else {
-			b.Managed[j.After.ID] = *j
-		}
-		b.Pending = nil
-		b.Last[o.index()] = m.Token
-		if b.save(path) != nil {
-			return fail("storage")
-		}
-		if !o.Remote {
-			s.saveHistorySnapshot(data)
-		}
-		return fail("committed")
+		return s.sharedFinish(&b, o, m, data)
 	case "abort":
 		delete(s.shared.previews, o)
-		return fail("unchanged")
+		return sharedCode("unchanged")
 	}
-	return fail("invalid")
+	return sharedCode("invalid")
 }
+
+// sharedPreview checks a wanted change against the grant and the running
+// configuration and remembers it. Nothing is applied.
+func (s *Server) sharedPreview(b *sharedState, o sharedOwner, m sharedMsg, data []byte, rev string) sharedResult {
+	j, grant := b.Pending, b.Grants[o.Peer].Grant
+	p := m.Spec
+	if p.Role == "" {
+		p.Role = "entry"
+		if o.Remote {
+			p.Role = "exit"
+		}
+	}
+	if p.Bind == "" {
+		p.Bind = "127.0.0.1"
+	}
+	if j != nil || !p.valid() {
+		return sharedCode("invalid")
+	}
+	if o.Remote && !grant.allows(p) {
+		return sharedCode("denied")
+	}
+	prev, exists := b.Managed[p.ID]
+	if p.Op == "create" && exists || p.Op != "create" && (!exists || prev.sharedOwner != o) {
+		return sharedCode("scope")
+	}
+	if p.Op == "delete" && (prev.After.Role != "" && (p.Role != prev.After.Role || p.Bind != prev.After.Bind) || p.Port != prev.After.Port || p.Target != prev.After.Target || p.Protocol != prev.After.Protocol) {
+		return sharedCode("scope")
+	}
+	doc, _ := readTree(data)
+	next := sharedChange{sharedOwner: o, Token: m.Token, Revision: rev, After: p, Before: prev.After, Deadline: time.Now().Add(2 * time.Minute), Schema: doc["schema_version"] != nil}
+	if _, err := next.render(data, false); err != nil {
+		return sharedCode("conflict")
+	}
+	s.shared.previews[o] = next
+	return sharedResult{"preview", &next.Before, &next.After}
+}
+
+// sharedPrepare applies the previewed change, journalled so that it reverts
+// unless both sides commit it in time. The grant is checked again: it may
+// have been narrowed since.
+func (s *Server) sharedPrepare(b *sharedState, o sharedOwner, m sharedMsg, data []byte, rev string) sharedResult {
+	j, grant := b.Pending, b.Grants[o.Peer].Grant
+	if j != nil {
+		return sharedCode("prepared")
+	}
+	next := s.shared.previews[o]
+	if next.Token != m.Token || next.Revision != rev || time.Now().After(next.Deadline) {
+		return sharedCode("stale")
+	}
+	if o.Remote && !grant.allows(next.After) {
+		return sharedCode("denied")
+	}
+	out, err := next.render(data, false)
+	if err != nil {
+		return sharedCode("conflict")
+	}
+	next.Deadline = time.Now().Add(45 * time.Second)
+	b.Pending = &next
+	if b.save(s.cfg.ConfigPath) != nil {
+		return sharedCode("storage")
+	}
+	delete(s.shared.previews, o)
+	time.AfterFunc(time.Until(next.Deadline), func() { s.sharedExpire(next.Token) })
+	if _, _, err = s.applyFile(out, false); err != nil {
+		if s.sharedRollback(b) == "conflict" {
+			return sharedCode("conflict")
+		}
+		return sharedCode("failed")
+	}
+	return sharedCode("prepared")
+}
+
+// sharedFinish answers a check of the applied change, or makes it final.
+func (s *Server) sharedFinish(b *sharedState, o sharedOwner, m sharedMsg, data []byte) sharedResult {
+	j := b.Pending
+	if j == nil {
+		return sharedCode("stale")
+	}
+	if _, err := j.render(data, true); err != nil {
+		s.sharedRollback(b)
+		return sharedCode("conflict")
+	}
+	doc, _ := readTree(data)
+	var row map[string]any
+	rows, _ := doc["tunnels"].([]map[string]any)
+	for _, r := range rows {
+		if r["id"] == j.After.ID {
+			row = r
+		}
+	}
+	if !sharedMatch(row, j.After.row(o)) || j.After.Op != "delete" && j.After.Role != "entry" && !sharedDestination(s.cfg.Node.Config(), j.After.Target) {
+		return sharedCode("conflict")
+	}
+	if !s.sharedReady(j.After) {
+		return sharedCode("waiting")
+	}
+	if m.Action == "check" {
+		return sharedCode("ready")
+	}
+	if j.After.Op == "delete" {
+		delete(b.Managed, j.After.ID)
+	} else {
+		b.Managed[j.After.ID] = *j
+	}
+	b.Pending = nil
+	b.Last[o.index()] = m.Token
+	if b.save(s.cfg.ConfigPath) != nil {
+		return sharedCode("storage")
+	}
+	if !o.Remote {
+		s.saveHistorySnapshot(data)
+	}
+	return sharedCode("committed")
+}
+
+// sharedReady reports whether the changed tunnel carries traffic, or is gone
+// if that was the change.
+func (s *Server) sharedReady(p sharedSpec) bool {
+	ready := p.Op == "delete"
+	tRows := s.cfg.Node.Tunnels()
+	for tIndex := range tRows {
+		t := &tRows[tIndex]
+		if t.ID == p.ID {
+			ready = p.Op != "delete" && t.ReadyMembers > 0 && t.Enabled
+		}
+	}
+	return ready
+}
+
+func sharedCode(code string) sharedResult { return sharedResult{Code: code} }
 
 func (g sharedGrant) validRole() bool {
 	if g.Role == "entry" {
