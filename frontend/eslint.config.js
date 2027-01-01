@@ -57,5 +57,7 @@ export default tseslint.config(
       'react-hooks/exhaustive-deps': 'error',
     },
   },
+  // The console's test harness uses the runner's global mocks.
+  { files: ['src/console/harness.jsx'], languageOptions: { globals: globals.vitest } },
   { files: ['*.js', 'scripts/**'], languageOptions: { globals: globals.node } },
 );

@@ -21,8 +21,8 @@ func replaceFile(path string, data []byte) error {
 		return err
 	}
 	defer func() { _ = os.Remove(f.Name()) }() // gone after the rename
-	_, err = f.Write(data)
-	if err = errors.Join(err, f.Sync(), f.Close(), os.Chmod(f.Name(), mode)); err != nil {
+	_, werr := f.Write(data)
+	if err := errors.Join(werr, f.Sync(), f.Close(), os.Chmod(f.Name(), mode)); err != nil {
 		return err
 	}
 	return os.Rename(f.Name(), path)

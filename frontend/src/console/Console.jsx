@@ -46,6 +46,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '@/shared/i18n/useI18n';
 import { useTheme, isThemeDark } from '@/shared/theme';
+import { PageActionsContext } from '@/shared/ui';
 import { useAuth } from '@/shared/auth/context';
 import { useLiveEvents } from '@/shared/hooks/useLiveEvents';
 import {
@@ -698,203 +699,210 @@ export function Console() {
   const resource = page === 'nodes' ? fq : page === 'peers' ? pq : page === 'tunnels' ? tq : null;
   return (
     <C.Provider value={ctx}>
-      <div className={'shell ' + (small ? 'compact ' : '') + (mobile ? 'mobileopen' : '')}>
-        {mobile && (
-          <button
-            className="veil"
-            aria-label={t('Close navigation', 'بستن فهرست')}
-            onClick={() => menu(false)}
-          />
-        )}
-        <aside>
-          <div className="brandrow">
-            <Brand />
-            <Icon
-              i={PanelLeft}
-              label={t('Collapse menu', 'جمع کردن فهرست')}
-              onClick={() => {
-                collapse(!small);
-                menu(false);
+      <PageActionsContext.Provider value={pageActions}>
+        <div className={'shell ' + (small ? 'compact ' : '') + (mobile ? 'mobileopen' : '')}>
+          {mobile && (
+            <button
+              className="veil"
+              aria-label={t('Close navigation', 'بستن فهرست')}
+              onClick={() => menu(false)}
+            />
+          )}
+          <aside>
+            <div className="brandrow">
+              <Brand />
+              <Icon
+                i={PanelLeft}
+                label={t('Collapse menu', 'جمع کردن فهرست')}
+                onClick={() => {
+                  collapse(!small);
+                  menu(false);
+                }}
+              />
+            </div>
+            <nav>
+              {groups.map(([en, ir, links]) => (
+                <div key={en} className="navgroup">
+                  <h3>{t(en, ir)}</h3>
+                  {links
+                    .filter((r) => !r[5] || can(r[5]))
+                    .map(([p, en, ir, I]) => (
+                      <button
+                        key={p}
+                        title={t(en, ir)}
+                        className={p === page ? 'active' : ''}
+                        aria-current={p === page ? 'page' : undefined}
+                        onClick={() => go(p)}
+                      >
+                        <I />
+                        <span>{t(en, ir)}</span>
+                        {p === 'alerts' && issues.length > 0 && <b>{count(issues.length, fa)}</b>}
+                      </button>
+                    ))}
+                </div>
+              ))}
+            </nav>
+            <button className="profile" onClick={() => go('account')}>
+              <span className="avatar">
+                {me.username
+                  .split(' ')
+                  .map((w) => w[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </span>
+              <strong>
+                {me.username}
+                <small>{displayLabel(me.role, fa)}</small>
+              </strong>
+              <ChevronsUpDown />
+            </button>
+          </aside>
+          <div className="viewport">
+            <header className="top">
+              <div className="crumb">
+                <Icon
+                  i={small ? PanelLeft : Menu}
+                  label={t('Menu', 'فهرست')}
+                  onClick={() => (innerWidth <= 950 ? menu(true) : collapse(!small))}
+                />
+                <Brand />
+                <span>{group[fa ? 1 : 0]}</span>
+                <ChevronRight />
+                <strong>{title}</strong>
+              </div>
+              <button
+                className="global"
+                onClick={() => pal(true)}
+                aria-label={t('Search commands', 'جستجوی فرمان')}
+              >
+                <Search />
+                <span>{t('Search or run a command…', 'جستجو یا اجرای فرمان…')}</span>
+                <kbd>⌘ K</kbd>
+              </button>
+              <div className="topicons">
+                <Dot tone={online ? 'green' : 'amber'}>
+                  {demo ? (
+                    t('Demo', 'نمونه')
+                  ) : online ? (
+                    t('Connected', 'متصل')
+                  ) : sq.dataUpdatedAt ? (
+                    <>
+                      {t('Last known', 'آخرین وضعیت') + ' · '}
+                      <When at={sq.dataUpdatedAt} options={{ timeStyle: 'medium' }} />
+                    </>
+                  ) : (
+                    t('Reconnecting', 'اتصال مجدد')
+                  )}
+                </Dot>
+                <Icon
+                  i={Languages}
+                  label={fa ? 'English' : 'فارسی'}
+                  onClick={() => setLocale(fa ? 'en' : 'fa')}
+                />
+                <Icon
+                  i={dark ? Sun : Moon}
+                  label={t('Toggle theme', 'تغییر پوسته')}
+                  onClick={() => setTheme(dark ? 'light' : 'dark')}
+                />
+                <button
+                  className="ic bell"
+                  aria-label={t('Notifications', 'اعلان‌ها')}
+                  onClick={() => open('triage')}
+                >
+                  <Bell />
+                  {(!!issues.length || unread) && <i />}
+                </button>
+              </div>
+            </header>
+            <main key={page}>
+              {!demo && <RecoveryWarnings />}
+              <div className="heading">
+                <div>
+                  <h1 ref={h} tabIndex={-1}>
+                    {title}
+                  </h1>
+                  <Mirror text={command(current[4])} mini />
+                </div>
+                <div className="actions" ref={setPageActions}>
+                  {!page || page === 'nodes' ? (
+                    <B
+                      kind={page ? 'primary' : ''}
+                      icon={Server}
+                      disabled={!owner}
+                      onClick={() => open('add')}
+                    >
+                      {t('Add node', 'افزودن سرور')}
+                    </B>
+                  ) : null}
+                  {page === 'tunnels' && (
+                    <B icon={Network} disabled={!write} onClick={() => open('pair')}>
+                      {t('Join tunnel', 'پیوستن')}
+                    </B>
+                  )}
+                  {primary && (
+                    <B kind="primary" icon={Plus} disabled={!write} onClick={() => open('wizard')}>
+                      {t('Create tunnel', 'ساخت تونل')}
+                    </B>
+                  )}
+                  {page === 'peers' && (
+                    <>
+                      <B icon={Plus} kind="primary" disabled={!write} onClick={() => open('peer')}>
+                        {t('Add peer', 'افزودن همتا')}
+                      </B>
+                    </>
+                  )}
+                  {page === 'logs' && write && (
+                    <B icon={ScrollText} onClick={() => go('audit')}>
+                      {t('Audit log', 'ممیزی')}
+                    </B>
+                  )}
+                  {page === 'settings' && owner && (
+                    <B icon={RefreshCw} onClick={() => go('updates')}>
+                      {t('Update center', 'به‌روزرسانی')}
+                    </B>
+                  )}
+                  {page === 'usage' && (
+                    <B icon={Route} onClick={() => go('ports')}>
+                      {t('Port rules', 'قوانین پورت')}
+                    </B>
+                  )}
+                </div>
+              </div>
+              {current[5] && !can(current[5]) ? (
+                <Empty
+                  title={t('Insufficient permissions', 'دسترسی ندارید')}
+                  action={t('Dashboard', 'داشبورد')}
+                  on={() => go('')}
+                />
+              ) : sq.isPending || resource?.isPending ? (
+                <Skeleton />
+              ) : sq.error || resource?.error ? (
+                <ErrorBox e={sq.error || resource?.error} retry={refresh} />
+              ) : (
+                screen()
+              )}
+            </main>
+          </div>
+          {notice && (
+            <div role="status" className="toast">
+              <CircleCheck />
+              {notice}
+            </div>
+          )}
+          {palette && <Palette items={all.filter((r) => !r[5] || can(r[5]))} close={() => pal(false)} />}
+          {dialogue()}
+          {leaving && (
+            <LeaveDialog
+              stay={() => ask(null)}
+              discard={() => {
+                ask(null);
+                leaving();
               }}
             />
-          </div>
-          <nav>
-            {groups.map(([en, ir, links]) => (
-              <div key={en} className="navgroup">
-                <h3>{t(en, ir)}</h3>
-                {links
-                  .filter((r) => !r[5] || can(r[5]))
-                  .map(([p, en, ir, I]) => (
-                    <button
-                      key={p}
-                      title={t(en, ir)}
-                      className={p === page ? 'active' : ''}
-                      aria-current={p === page ? 'page' : undefined}
-                      onClick={() => go(p)}
-                    >
-                      <I />
-                      <span>{t(en, ir)}</span>
-                      {p === 'alerts' && issues.length > 0 && <b>{count(issues.length, fa)}</b>}
-                    </button>
-                  ))}
-              </div>
-            ))}
-          </nav>
-          <button className="profile" onClick={() => go('account')}>
-            <span className="avatar">
-              {me.username
-                .split(' ')
-                .map((w) => w[0])
-                .join('')
-                .slice(0, 2)
-                .toUpperCase()}
-            </span>
-            <strong>
-              {me.username}
-              <small>{displayLabel(me.role, fa)}</small>
-            </strong>
-            <ChevronsUpDown />
-          </button>
-        </aside>
-        <div className="viewport">
-          <header className="top">
-            <div className="crumb">
-              <Icon
-                i={small ? PanelLeft : Menu}
-                label={t('Menu', 'فهرست')}
-                onClick={() => (innerWidth <= 950 ? menu(true) : collapse(!small))}
-              />
-              <Brand />
-              <span>{group[fa ? 1 : 0]}</span>
-              <ChevronRight />
-              <strong>{title}</strong>
-            </div>
-            <button
-              className="global"
-              onClick={() => pal(true)}
-              aria-label={t('Search commands', 'جستجوی فرمان')}
-            >
-              <Search />
-              <span>{t('Search or run a command…', 'جستجو یا اجرای فرمان…')}</span>
-              <kbd>⌘ K</kbd>
-            </button>
-            <div className="topicons">
-              <Dot tone={online ? 'green' : 'amber'}>
-                {demo ? (
-                  t('Demo', 'نمونه')
-                ) : online ? (
-                  t('Connected', 'متصل')
-                ) : sq.dataUpdatedAt ? (
-                  <>
-                    {t('Last known', 'آخرین وضعیت') + ' · '}
-                    <When at={sq.dataUpdatedAt} options={{ timeStyle: 'medium' }} />
-                  </>
-                ) : (
-                  t('Reconnecting', 'اتصال مجدد')
-                )}
-              </Dot>
-              <Icon
-                i={Languages}
-                label={fa ? 'English' : 'فارسی'}
-                onClick={() => setLocale(fa ? 'en' : 'fa')}
-              />
-              <Icon
-                i={dark ? Sun : Moon}
-                label={t('Toggle theme', 'تغییر پوسته')}
-                onClick={() => setTheme(dark ? 'light' : 'dark')}
-              />
-              <button
-                className="ic bell"
-                aria-label={t('Notifications', 'اعلان‌ها')}
-                onClick={() => open('triage')}
-              >
-                <Bell />
-                {(!!issues.length || unread) && <i />}
-              </button>
-            </div>
-          </header>
-          <main key={page}>
-            {!demo && <RecoveryWarnings />}
-            <div className="heading">
-              <div>
-                <h1 ref={h} tabIndex={-1}>
-                  {title}
-                </h1>
-                <Mirror text={command(current[4])} mini />
-              </div>
-              <div className="actions" ref={setPageActions}>
-                {!page || page === 'nodes' ? (
-                  <B kind={page ? 'primary' : ''} icon={Server} disabled={!owner} onClick={() => open('add')}>
-                    {t('Add node', 'افزودن سرور')}
-                  </B>
-                ) : null}
-                {page === 'tunnels' && (
-                  <B icon={Network} disabled={!write} onClick={() => open('pair')}>
-                    {t('Join tunnel', 'پیوستن')}
-                  </B>
-                )}
-                {primary && (
-                  <B kind="primary" icon={Plus} disabled={!write} onClick={() => open('wizard')}>
-                    {t('Create tunnel', 'ساخت تونل')}
-                  </B>
-                )}
-                {page === 'peers' && (
-                  <>
-                    <B icon={Plus} kind="primary" disabled={!write} onClick={() => open('peer')}>
-                      {t('Add peer', 'افزودن همتا')}
-                    </B>
-                  </>
-                )}
-                {page === 'logs' && write && (
-                  <B icon={ScrollText} onClick={() => go('audit')}>
-                    {t('Audit log', 'ممیزی')}
-                  </B>
-                )}
-                {page === 'settings' && owner && (
-                  <B icon={RefreshCw} onClick={() => go('updates')}>
-                    {t('Update center', 'به‌روزرسانی')}
-                  </B>
-                )}
-                {page === 'usage' && (
-                  <B icon={Route} onClick={() => go('ports')}>
-                    {t('Port rules', 'قوانین پورت')}
-                  </B>
-                )}
-              </div>
-            </div>
-            {current[5] && !can(current[5]) ? (
-              <Empty
-                title={t('Insufficient permissions', 'دسترسی ندارید')}
-                action={t('Dashboard', 'داشبورد')}
-                on={() => go('')}
-              />
-            ) : sq.isPending || resource?.isPending ? (
-              <Skeleton />
-            ) : sq.error || resource?.error ? (
-              <ErrorBox e={sq.error || resource?.error} retry={refresh} />
-            ) : (
-              screen()
-            )}
-          </main>
+          )}
         </div>
-        {notice && (
-          <div role="status" className="toast">
-            <CircleCheck />
-            {notice}
-          </div>
-        )}
-        {palette && <Palette items={all.filter((r) => !r[5] || can(r[5]))} close={() => pal(false)} />}
-        {dialogue()}
-        {leaving && (
-          <LeaveDialog
-            stay={() => ask(null)}
-            discard={() => {
-              ask(null);
-              leaving();
-            }}
-          />
-        )}
-      </div>
+      </PageActionsContext.Provider>
     </C.Provider>
   );
 }

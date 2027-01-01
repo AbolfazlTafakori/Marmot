@@ -157,9 +157,12 @@ export function PortsPage() {
   const currentPorts = q.data?.ports ?? [];
   const tunneledList = currentPorts.filter((p) => p.class === 'tunneled');
   const vipList = currentPorts.filter((p) => p.class === 'vip');
-  // Only what the server has told: the steering reply does not name its
-  // protected ports yet.
-  const locked = [{ address: panelPort && `:${panelPort}/TCP`, name: t.routing.panelName }];
+  // The server's own list. Who may read the panel's address sees which is it.
+  const protectedPorts = q.data?.protectedPorts ?? [];
+  const locked = protectedPorts.map((port) => ({
+    address: `:${port}/TCP`,
+    name: String(port) === panelPort ? t.routing.panelName : '',
+  }));
 
   return (
     <div className="space-y-5">
@@ -230,19 +233,19 @@ export function PortsPage() {
           <div className="space-y-2">
             {locked.map(({ address, name }) => (
               <div
-                key={name}
+                key={address}
                 className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
               >
                 <span>
-                  {address && (
+                  <bdi dir="ltr">
+                    <LtrMetric>{address}</LtrMetric>
+                  </bdi>
+                  {name && (
                     <>
-                      <bdi dir="ltr">
-                        <LtrMetric>{address}</LtrMetric>
-                      </bdi>{' '}
-                      —{' '}
+                      {' — '}
+                      <bdi>{name}</bdi>
                     </>
                   )}
-                  <bdi>{name}</bdi>
                 </span>
                 <LockIcon className="h-3 w-3 shrink-0" />
               </div>

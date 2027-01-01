@@ -19,10 +19,10 @@ it('reviews pinned hosts and submits only the revision and plan after confirmati
   vi.spyOn(api, 'GET').mockResolvedValue({
     data: { revision: 'reviewed', plans: [plan] },
     response: new Response(),
-  });
+  } as never);
   const post = vi
     .spyOn(api, 'POST')
-    .mockResolvedValue({ data: { stage: 'ready' }, response: new Response() });
+    .mockResolvedValue({ data: { stage: 'ready' }, response: new Response() } as never);
   renderWithProviders(<BootstrapPanel fa={false} />);
   fireEvent.click(screen.getByRole('button', { name: /Install on fresh servers/ }));
   expect(await screen.findByText(/192.0.2.1/)).toBeVisible();
@@ -45,11 +45,11 @@ it('shows rollback uncertainty instead of success', async () => {
   vi.spyOn(api, 'GET').mockResolvedValue({
     data: { revision: 'r', plans: [plan] },
     response: new Response(),
-  });
+  } as never);
   vi.spyOn(api, 'POST').mockResolvedValue({
     data: { stage: 'start', host: 'one', unconfirmed: ['two'] },
     response: new Response(),
-  });
+  } as never);
   renderWithProviders(<BootstrapPanel fa={true} />);
   fireEvent.click(screen.getByText(/نصب گروهی/));
   fireEvent.click(await screen.findByText('بازبینی نصب'));
@@ -62,10 +62,10 @@ it('adds a backup and persists a draft without SSH', async () => {
   vi.spyOn(api, 'GET').mockResolvedValue({
     data: { revision: 'r', plans: [], modes: ['tcp+udp', 'https'] },
     response: new Response(),
-  });
+  } as never);
   const put = vi
     .spyOn(api, 'PUT')
-    .mockResolvedValue({ response: new Response(null, { status: 204 }), data: undefined });
+    .mockResolvedValue({ response: new Response(null, { status: 204 }), data: undefined } as never);
   const post = vi.spyOn(api, 'POST');
   renderWithProviders(<BootstrapPanel fa={false} />);
   fireEvent.click(screen.getByText(/Install on fresh/));
@@ -119,10 +119,10 @@ it('edits data paths independently of SSH and saves per-server overrides', async
       widths: { link1: 3 },
     },
     response: new Response(),
-  });
+  } as never);
   const put = vi
     .spyOn(api, 'PUT')
-    .mockResolvedValue({ response: new Response(null, { status: 204 }), data: undefined });
+    .mockResolvedValue({ response: new Response(null, { status: 204 }), data: undefined } as never);
   renderWithProviders(<BootstrapPanel fa={false} />);
   fireEvent.click(screen.getByText(/Install on fresh/));
   expect(await screen.findByText('19003–19005')).toBeVisible();
@@ -168,10 +168,10 @@ it('requires explicit upgrade confirmation for the reviewed digest', async () =>
   vi.spyOn(api, 'GET').mockResolvedValue({
     data: { revision: 'r2', plans: [plan], installed: { link1: 'old' }, candidate: 'new' },
     response: new Response(),
-  });
+  } as never);
   const post = vi
     .spyOn(api, 'POST')
-    .mockResolvedValue({ data: { stage: 'ready' }, response: new Response() });
+    .mockResolvedValue({ data: { stage: 'ready' }, response: new Response() } as never);
   renderWithProviders(<BootstrapPanel fa={false} />);
   fireEvent.click(screen.getByText(/Install on fresh/));
   fireEvent.click(await screen.findByText('Review upgrade'));
@@ -188,7 +188,7 @@ it('blocks new installs and upgrades while recovery is pending', async () => {
   vi.spyOn(api, 'GET').mockResolvedValue({
     data: { revision: 'pending', pending: true, plans: [plan] },
     response: new Response(),
-  });
+  } as never);
   renderWithProviders(<BootstrapPanel fa={false} />);
   fireEvent.click(screen.getByText(/Install on fresh/));
   expect(await screen.findByText(/recovery is pending/)).toBeVisible();
@@ -200,10 +200,10 @@ it('pins installed SSH hosts and applies reviewed multi-tunnel edits with a revi
   vi.spyOn(api, 'GET').mockResolvedValue({
     data: { revision: 'original', plans: [plan], installed: { link1: 'old' }, candidate: 'old' },
     response: new Response(),
-  });
+  } as never);
   const post = vi
     .spyOn(api, 'POST')
-    .mockResolvedValue({ data: { stage: 'ready' }, response: new Response() });
+    .mockResolvedValue({ data: { stage: 'ready' }, response: new Response() } as never);
   renderWithProviders(<BootstrapPanel fa={false} />);
   fireEvent.click(screen.getByText(/Install on fresh/));
   fireEvent.click(await screen.findByRole('button', { name: /Edit link1/ }));

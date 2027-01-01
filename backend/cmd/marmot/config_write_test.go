@@ -78,11 +78,11 @@ func TestLinkApplyKeepsAConfigurationItCannotRead(t *testing.T) {
 	}
 	// One mistyped key: the node's peers and tunnels are still all in there.
 	_, cfg, key := workingNode(t, "kharej-01")
-	broken := mustRead(t, cfg) + "[telemetry]\nlog_levle = \"debug\"\n"
+	broken := mustRead(t, cfg) + "[telemetry]\nlog_levelx = \"debug\"\n"
 	if err := os.WriteFile(cfg, []byte(broken), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := cmdLinkApply([]string{"-config", cfg, "-key", key, uri}, io.Discard); err == nil || !strings.Contains(err.Error(), "log_levle") {
+	if err := cmdLinkApply([]string{"-config", cfg, "-key", key, uri}, io.Discard); err == nil || !strings.Contains(err.Error(), "log_levelx") {
 		t.Fatal("applied over a file it could not read:", err)
 	}
 	unchanged(t, cfg, broken)

@@ -30,6 +30,9 @@ export interface paths {
                         "application/json": string[];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -58,6 +61,9 @@ export interface paths {
                         "application/json": string[];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
                 /** @description Review unavailable */
                 409: {
                     headers: {
@@ -65,6 +71,9 @@ export interface paths {
                     };
                     content?: never;
                 };
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -103,6 +112,7 @@ export interface paths {
                         "application/json": components["schemas"]["SharedReport"];
                     };
                 };
+                401: components["responses"]["Failure"];
                 /** @description Insufficient role */
                 403: {
                     headers: {
@@ -117,13 +127,13 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Not committed on both sides */
+                /** @description Refused or not committed on both sides */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["SharedReport"];
+                        "application/json": components["schemas"]["SharedReport"] | components["schemas"]["Error"];
                     };
                 };
                 /** @description Invalid operation */
@@ -133,6 +143,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         /** Set local consent for this peer key (owner) */
@@ -160,6 +171,8 @@ export interface paths {
                         "application/json": components["schemas"]["SharedReport"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
                 /** @description Insufficient role */
                 403: {
                     headers: {
@@ -174,15 +187,16 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Not committed on both sides */
+                /** @description Refused or not committed on both sides */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["SharedReport"];
+                        "application/json": components["schemas"]["SharedReport"] | components["schemas"]["Error"];
                     };
                 };
+                413: components["responses"]["PayloadTooLarge"];
                 /** @description Invalid operation */
                 422: {
                     headers: {
@@ -190,6 +204,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         /** Preview or confirm a two-node change (operator) */
@@ -217,6 +232,8 @@ export interface paths {
                         "application/json": components["schemas"]["SharedReport"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
                 /** @description Insufficient role */
                 403: {
                     headers: {
@@ -231,15 +248,16 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Not committed on both sides */
+                /** @description Refused or not committed on both sides */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["SharedReport"];
+                        "application/json": components["schemas"]["SharedReport"] | components["schemas"]["Error"];
                     };
                 };
+                413: components["responses"]["PayloadTooLarge"];
                 /** @description Invalid operation */
                 422: {
                     headers: {
@@ -247,6 +265,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -285,6 +304,7 @@ export interface paths {
                         "application/json": components["schemas"]["TrialGrant"];
                     };
                 };
+                401: components["responses"]["Failure"];
                 /** @description Insufficient role */
                 403: {
                     headers: {
@@ -299,6 +319,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         /** Owner sets incoming permission for a single peer */
@@ -326,6 +347,8 @@ export interface paths {
                         "application/json": components["schemas"]["TrialGrant"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
                 /** @description Insufficient role */
                 403: {
                     headers: {
@@ -333,6 +356,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                413: components["responses"]["PayloadTooLarge"];
                 /** @description Permission */
                 422: {
                     headers: {
@@ -340,6 +364,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         /** Operator tests carriers on an authenticated session */
@@ -367,6 +392,8 @@ export interface paths {
                         "application/json": components["schemas"]["TrialResults"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
                 /** @description Insufficient role */
                 403: {
                     headers: {
@@ -374,6 +401,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                413: components["responses"]["PayloadTooLarge"];
                 /** @description Permission */
                 422: {
                     headers: {
@@ -381,6 +409,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         /** Operator stops the active trial */
@@ -402,6 +431,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Failure"];
                 /** @description Insufficient role */
                 403: {
                     headers: {
@@ -416,6 +446,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         options?: never;
@@ -449,6 +480,7 @@ export interface paths {
                         "application/json": components["schemas"]["AlertReadings"];
                     };
                 };
+                401: components["responses"]["Failure"];
                 /** @description Operator required */
                 403: {
                     headers: {
@@ -456,6 +488,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         /** Owner replaces opt-in local alert rules */
@@ -481,6 +514,8 @@ export interface paths {
                         "application/json": components["schemas"]["AlertReadings"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
                 /** @description Owner required */
                 403: {
                     headers: {
@@ -488,6 +523,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                413: components["responses"]["PayloadTooLarge"];
                 /** @description Invalid settings */
                 422: {
                     headers: {
@@ -495,6 +531,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         post?: never;
@@ -545,6 +582,7 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Failure"];
                 /** @description Insufficient role */
                 403: {
                     headers: {
@@ -566,6 +604,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
                 /** @description Upstream unavailable */
                 502: {
                     headers: {
@@ -621,6 +660,8 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
                 /** @description Insufficient role */
                 403: {
                     headers: {
@@ -635,6 +676,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                413: components["responses"]["PayloadTooLarge"];
                 /** @description Invalid operation */
                 422: {
                     headers: {
@@ -642,6 +684,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
                 /** @description Upstream unavailable */
                 502: {
                     headers: {
@@ -700,6 +743,7 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Failure"];
                 /** @description Insufficient role */
                 403: {
                     headers: {
@@ -721,6 +765,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
                 /** @description Upstream unavailable */
                 502: {
                     headers: {
@@ -779,6 +824,8 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
                 /** @description Insufficient role */
                 403: {
                     headers: {
@@ -793,6 +840,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                413: components["responses"]["PayloadTooLarge"];
                 /** @description Invalid operation */
                 422: {
                     headers: {
@@ -800,6 +848,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                429: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
                 /** @description Upstream unavailable */
                 502: {
                     headers: {
@@ -841,6 +891,7 @@ export interface paths {
                         "application/json": components["schemas"]["RestartStatus"];
                     };
                 };
+                401: components["responses"]["Failure"];
                 /** @description Owner required */
                 403: {
                     headers: {
@@ -848,6 +899,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -876,6 +928,8 @@ export interface paths {
                         "application/json": components["schemas"]["RestartStatus"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
                 /** @description Owner required */
                 403: {
                     headers: {
@@ -890,6 +944,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                413: components["responses"]["PayloadTooLarge"];
                 /** @description Invalid server configuration */
                 422: {
                     headers: {
@@ -897,6 +952,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -935,6 +991,7 @@ export interface paths {
                         "application/json": components["schemas"]["RestartStatus"];
                     };
                 };
+                401: components["responses"]["Failure"];
                 /** @description Insufficient role */
                 403: {
                     headers: {
@@ -942,6 +999,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                404: components["responses"]["Failure"];
                 /** @description Disabled tunnel or pending recovery */
                 409: {
                     headers: {
@@ -956,6 +1014,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         /** Operator sets schedule */
@@ -983,6 +1042,8 @@ export interface paths {
                         "application/json": components["schemas"]["RestartStatus"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
                 /** @description Insufficient role */
                 403: {
                     headers: {
@@ -990,6 +1051,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                404: components["responses"]["Failure"];
                 /** @description Disabled tunnel or pending recovery */
                 409: {
                     headers: {
@@ -997,6 +1059,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                413: components["responses"]["PayloadTooLarge"];
                 /** @description Invalid schedule or confirmation missing */
                 422: {
                     headers: {
@@ -1004,6 +1067,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         /** Operator restarts an enabled tunnel */
@@ -1031,6 +1095,8 @@ export interface paths {
                         "application/json": components["schemas"]["RestartStatus"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
                 /** @description Insufficient role */
                 403: {
                     headers: {
@@ -1038,6 +1104,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                404: components["responses"]["Failure"];
                 /** @description Disabled tunnel or pending recovery */
                 409: {
                     headers: {
@@ -1045,6 +1112,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                413: components["responses"]["PayloadTooLarge"];
                 /** @description Invalid schedule or confirmation missing */
                 422: {
                     headers: {
@@ -1052,6 +1120,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -1141,6 +1210,9 @@ export interface paths {
                         "application/json": components["schemas"]["Resources"];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
                 /** @description Error */
                 default: {
                     headers: {
@@ -1188,6 +1260,10 @@ export interface paths {
                         "application/json": components["schemas"]["History"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
                 /** @description Error */
                 default: {
                     headers: {
@@ -1231,6 +1307,9 @@ export interface paths {
                         "application/json": components["schemas"]["Session"][];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
                 /** @description Error */
                 default: {
                     headers: {
@@ -1279,6 +1358,10 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                404: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
                 /** @description Error */
                 default: {
                     headers: {
@@ -1319,6 +1402,9 @@ export interface paths {
                         "application/json": components["schemas"]["Grant"][];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
                 /** @description Error */
                 default: {
                     headers: {
@@ -1354,6 +1440,11 @@ export interface paths {
                         "application/json": components["schemas"]["Issued"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                413: components["responses"]["PayloadTooLarge"];
+                500: components["responses"]["Failure"];
                 /** @description Error */
                 default: {
                     headers: {
@@ -1409,6 +1500,10 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                404: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
                 /** @description Error */
                 default: {
                     headers: {
@@ -1454,6 +1549,8 @@ export interface paths {
                         "application/json": Record<string, never>;
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
                 /** @description Error */
                 default: {
                     headers: {
@@ -1503,8 +1600,12 @@ export interface paths {
                         "application/json": components["schemas"]["Me"];
                     };
                 };
+                400: components["responses"]["Failure"];
                 401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Failure"];
+                413: components["responses"]["PayloadTooLarge"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -1539,6 +1640,9 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -1574,6 +1678,8 @@ export interface paths {
                     };
                 };
                 401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -1617,6 +1723,9 @@ export interface paths {
                 };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Failure"];
+                413: components["responses"]["PayloadTooLarge"];
+                500: components["responses"]["Failure"];
             };
         };
         post?: never;
@@ -1658,6 +1767,10 @@ export interface paths {
                     content?: never;
                 };
                 400: components["responses"]["BadRequest"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                413: components["responses"]["PayloadTooLarge"];
+                500: components["responses"]["Failure"];
             };
         };
         /** Start TOTP enrolment; returns a provisioning URI */
@@ -1681,6 +1794,10 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                409: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         /** Disable TOTP (requires current code) */
@@ -1702,6 +1819,10 @@ export interface paths {
                     };
                     content?: never;
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         options?: never;
@@ -1735,6 +1856,9 @@ export interface paths {
                         "application/json": string[];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -1766,6 +1890,9 @@ export interface paths {
                         "application/json": components["schemas"]["GroupProfile"][];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
                 /** @description Batch failed */
                 409: {
                     headers: {
@@ -1773,6 +1900,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                413: components["responses"]["PayloadTooLarge"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -1811,6 +1940,11 @@ export interface paths {
                         "application/json": components["schemas"]["UnitProfile"];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                404: components["responses"]["Failure"];
+                409: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         /** Save a profile for next service start */
@@ -1838,6 +1972,10 @@ export interface paths {
                         "application/json": components["schemas"]["UnitProfile"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                404: components["responses"]["Failure"];
                 /** @description Profile changed or busy */
                 409: {
                     headers: {
@@ -1845,6 +1983,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                413: components["responses"]["PayloadTooLarge"];
+                500: components["responses"]["Failure"];
             };
         };
         /** Validate a proposed profile and revision without saving */
@@ -1872,6 +2012,10 @@ export interface paths {
                         "application/json": components["schemas"]["UnitProfile"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                404: components["responses"]["Failure"];
                 /** @description Profile changed or busy */
                 409: {
                     headers: {
@@ -1879,6 +2023,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                413: components["responses"]["PayloadTooLarge"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -1930,6 +2076,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
                 /** @description Unknown unit */
                 404: {
                     headers: {
@@ -1937,6 +2085,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                409: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -1973,6 +2123,9 @@ export interface paths {
                         "application/json": components["schemas"]["ManagedUnit"][];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -2004,6 +2157,10 @@ export interface paths {
                         "application/json": components["schemas"]["ManagedUnit"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                404: components["responses"]["Failure"];
                 /** @description Service changed or busy */
                 409: {
                     headers: {
@@ -2011,6 +2168,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                413: components["responses"]["PayloadTooLarge"];
+                500: components["responses"]["Failure"];
                 /** @description State could not be confirmed */
                 502: {
                     headers: {
@@ -2067,6 +2226,10 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                409: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         /** Create, replace or remove an owner-defined installation plan */
@@ -2094,6 +2257,9 @@ export interface paths {
                     };
                     content?: never;
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
                 /** @description Plan revision changed or reserved */
                 409: {
                     headers: {
@@ -2101,6 +2267,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                413: components["responses"]["PayloadTooLarge"];
                 /** @description Invalid plan */
                 422: {
                     headers: {
@@ -2108,6 +2275,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         /** Install a reviewed group and confirm signed status reports (owner) */
@@ -2145,6 +2313,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Failure"];
                 /** @description Owner and enabled HTTPS deployment required */
                 403: {
                     headers: {
@@ -2159,6 +2328,9 @@ export interface paths {
                     };
                     content?: never;
                 };
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -2198,6 +2370,9 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -2222,6 +2397,9 @@ export interface paths {
                     };
                     content?: never;
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
                 /** @description Duplicate identity */
                 409: {
                     headers: {
@@ -2229,6 +2407,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                413: components["responses"]["PayloadTooLarge"];
                 /** @description Invalid identity */
                 422: {
                     headers: {
@@ -2236,6 +2415,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -2275,6 +2455,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
                 /** @description Enrollment changed */
                 409: {
                     headers: {
@@ -2289,6 +2471,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         options?: never;
@@ -2323,6 +2506,14 @@ export interface paths {
                     content: {
                         "application/json": string;
                     };
+                };
+                403: components["responses"]["Failure"];
+                /** @description Plain text */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -2368,6 +2559,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                400: components["responses"]["Failure"];
                 /** @description Report rejected */
                 403: {
                     headers: {
@@ -2375,6 +2567,14 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Plain text */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                413: components["responses"]["PayloadTooLarge"];
             };
         };
         delete?: never;
@@ -2409,6 +2609,9 @@ export interface paths {
                         "application/json": components["schemas"]["NodeStatus"];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -2445,6 +2648,9 @@ export interface paths {
                         "application/json": components["schemas"]["Identity"];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -2481,7 +2687,11 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                409: components["responses"]["Failure"];
                 422: components["responses"]["InvalidConfig"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -2523,6 +2733,10 @@ export interface paths {
                     };
                 };
                 400: components["responses"]["BadRequest"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                413: components["responses"]["PayloadTooLarge"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -2570,7 +2784,11 @@ export interface paths {
                     };
                 };
                 400: components["responses"]["BadRequest"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
                 409: components["responses"]["Conflict"];
+                413: components["responses"]["PayloadTooLarge"];
+                500: components["responses"]["Failure"];
                 502: components["responses"]["BadGateway"];
             };
         };
@@ -2606,6 +2824,9 @@ export interface paths {
                         "application/json": components["schemas"]["Alerts"];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         /** Change where notices are sent */
@@ -2631,7 +2852,13 @@ export interface paths {
                         "application/json": components["schemas"]["Alerts"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                409: components["responses"]["Failure"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["InvalidConfig"];
+                500: components["responses"]["Failure"];
             };
         };
         post?: never;
@@ -2667,7 +2894,10 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
                 409: components["responses"]["Conflict"];
+                500: components["responses"]["Failure"];
                 502: components["responses"]["BadGateway"];
             };
         };
@@ -2703,6 +2933,9 @@ export interface paths {
                         "application/json": components["schemas"]["EntryFailover"];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         /** Replace the DNS names and their entry servers */
@@ -2728,7 +2961,13 @@ export interface paths {
                         "application/json": components["schemas"]["EntryFailover"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                409: components["responses"]["Failure"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["InvalidConfig"];
+                500: components["responses"]["Failure"];
             };
         };
         post?: never;
@@ -2764,6 +3003,9 @@ export interface paths {
                         "application/json": components["schemas"]["ConfigDocument"];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         /** Replace configuration (validate, write atomically, reload) */
@@ -2792,7 +3034,11 @@ export interface paths {
                         "application/json": components["schemas"]["ConfigDocument"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
                 409: components["responses"]["Conflict"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["InvalidConfig"];
                 /** @description Missing revision */
                 428: {
@@ -2801,6 +3047,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         post?: never;
@@ -2842,6 +3089,12 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationResult"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -2876,6 +3129,9 @@ export interface paths {
                         "application/json": components["schemas"]["ConfigRevision"][];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -2922,8 +3178,15 @@ export interface paths {
                         "application/json": components["schemas"]["ConfigDocument"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
                 404: components["responses"]["NotFound"];
+                409: components["responses"]["Failure"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["InvalidConfig"];
+                428: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -2958,6 +3221,9 @@ export interface paths {
                         "application/json": components["schemas"]["SysctlReport"];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -2980,6 +3246,9 @@ export interface paths {
                         "application/json": components["schemas"]["SysctlReport"];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -3018,6 +3287,8 @@ export interface paths {
                     };
                 };
                 401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -3057,7 +3328,10 @@ export interface paths {
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
+                409: components["responses"]["Failure"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["InvalidConfig"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -3107,6 +3381,9 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
                 404: components["responses"]["NotFound"];
                 /** @description Revision conflict or duplicate mapping */
                 409: {
@@ -3115,6 +3392,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                413: components["responses"]["PayloadTooLarge"];
                 /** @description Invalid mapping or configuration */
                 422: {
                     headers: {
@@ -3129,6 +3407,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -3170,6 +3449,7 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -3211,6 +3491,7 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -3267,10 +3548,14 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["Failure"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                409: components["responses"]["Failure"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["InvalidConfig"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -3318,10 +3603,12 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["Failure"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["BadRequest"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["InvalidConfig"];
                 /** @description If-Match required for enabled */
                 428: {
@@ -3330,6 +3617,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         post?: never;
@@ -3360,6 +3648,9 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                409: components["responses"]["Failure"];
+                422: components["responses"]["InvalidConfig"];
+                500: components["responses"]["Failure"];
             };
         };
         options?: never;
@@ -3395,7 +3686,9 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Failure"];
                 403: components["responses"]["Forbidden"];
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -3446,8 +3739,11 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationResult"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
                 403: components["responses"]["Forbidden"];
                 409: components["responses"]["Conflict"];
+                413: components["responses"]["PayloadTooLarge"];
                 /** @description Revision required */
                 428: {
                     headers: {
@@ -3455,6 +3751,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -3505,7 +3802,12 @@ export interface paths {
                     };
                 };
                 400: components["responses"]["BadRequest"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                409: components["responses"]["Failure"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["InvalidConfig"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -3547,6 +3849,12 @@ export interface paths {
                     };
                 };
                 400: components["responses"]["BadRequest"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                409: components["responses"]["Failure"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["InvalidConfig"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -3583,8 +3891,10 @@ export interface paths {
                         "application/json": components["schemas"]["TunnelWizardResponse"];
                     };
                 };
+                401: components["responses"]["Failure"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -3621,6 +3931,9 @@ export interface paths {
                         "application/json": components["schemas"]["Steering"];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         /** Replace user-facing port rules */
@@ -3646,7 +3959,13 @@ export interface paths {
                         "application/json": components["schemas"]["Steering"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                409: components["responses"]["Failure"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["InvalidConfig"];
+                500: components["responses"]["Failure"];
             };
         };
         post?: never;
@@ -3685,6 +4004,9 @@ export interface paths {
                         "application/json": components["schemas"]["PeerView"][];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -3711,8 +4033,13 @@ export interface paths {
                         "application/json": components["schemas"]["PeerView"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
                 409: components["responses"]["Conflict"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["InvalidConfig"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -3754,7 +4081,10 @@ export interface paths {
                         "application/json": components["schemas"]["PeerView"];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
                 404: components["responses"]["NotFound"];
+                500: components["responses"]["Failure"];
             };
         };
         /** Update a peer */
@@ -3786,8 +4116,14 @@ export interface paths {
                         "application/json": components["schemas"]["PeerView"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
                 404: components["responses"]["NotFound"];
+                409: components["responses"]["Failure"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["InvalidConfig"];
+                500: components["responses"]["Failure"];
             };
         };
         post?: never;
@@ -3810,7 +4146,12 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
                 404: components["responses"]["NotFound"];
+                409: components["responses"]["Failure"];
+                422: components["responses"]["InvalidConfig"];
+                500: components["responses"]["Failure"];
             };
         };
         options?: never;
@@ -3860,6 +4201,9 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
                 404: components["responses"]["NotFound"];
                 /** @description Revision conflict or unavailable replacement */
                 409: {
@@ -3868,6 +4212,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["InvalidConfig"];
                 /** @description Missing revision */
                 428: {
@@ -3876,6 +4221,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                500: components["responses"]["Failure"];
             };
         };
         post?: never;
@@ -3915,6 +4261,10 @@ export interface paths {
                         "application/json": components["schemas"]["PathView"][];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                404: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -3955,6 +4305,10 @@ export interface paths {
                         "application/json": components["schemas"]["TrafficSeries"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -3991,6 +4345,9 @@ export interface paths {
                         "application/json": components["schemas"]["Admin"][];
                     };
                 };
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -4017,7 +4374,12 @@ export interface paths {
                         "application/json": components["schemas"]["Admin"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
                 403: components["responses"]["Forbidden"];
+                409: components["responses"]["Failure"];
+                413: components["responses"]["PayloadTooLarge"];
+                500: components["responses"]["Failure"];
             };
         };
         delete?: never;
@@ -4057,7 +4419,10 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Failure"];
                 403: components["responses"]["Forbidden"];
+                404: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         options?: never;
@@ -4094,6 +4459,10 @@ export interface paths {
                         "application/json": components["schemas"]["AuditPage"];
                     };
                 };
+                400: components["responses"]["Failure"];
+                401: components["responses"]["Failure"];
+                403: components["responses"]["Failure"];
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -4131,6 +4500,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Failure"];
+                /** @description Plain text */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                500: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -4165,6 +4543,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                403: components["responses"]["Failure"];
             };
         };
         put?: never;
@@ -4208,6 +4587,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                403: components["responses"]["Failure"];
                 /** @description Not ready for the requested scope */
                 503: {
                     headers: {
@@ -4770,6 +5150,8 @@ export interface components {
             targets?: {
                 [key: string]: string[];
             };
+            /** @description Ports that are never accepted as user ports: steering.protected_ports (22 by default) and the panel and metrics ports. Inter-node listener ports are refused too and are not listed here. Ignored in a request. */
+            readonly protectedPorts?: number[];
             /** @description Ports not listed here are never touched by Marmot */
             readonly bypassNote?: string;
             warnings?: components["schemas"]["ApplyWarnings"];
@@ -5270,13 +5652,31 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Configuration rejected; running config unchanged */
+        /** @description Configuration or change rejected; running config unchanged */
         InvalidConfig: {
             headers: {
                 [name: string]: unknown;
             };
             content: {
-                "application/json": components["schemas"]["ValidationResult"];
+                "application/json": components["schemas"]["ValidationResult"] | components["schemas"]["Error"];
+            };
+        };
+        /** @description Refused or failed; see the code */
+        Failure: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description The request body is over the limit; nothing was read from it */
+        PayloadTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
             };
         };
         /** @description Rate limited */
@@ -5319,6 +5719,7 @@ export interface operations {
                     "application/json": components["schemas"]["LogBatch"];
                 };
             };
+            401: components["responses"]["Failure"];
             /** @description Operator required */
             403: {
                 headers: {
@@ -5326,6 +5727,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            500: components["responses"]["Failure"];
             /** @description Log hub unavailable */
             503: {
                 headers: {
@@ -5354,6 +5756,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Failure"];
             /** @description Operator required */
             403: {
                 headers: {
@@ -5361,6 +5764,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            500: components["responses"]["Failure"];
             /** @description Log hub unavailable */
             503: {
                 headers: {
@@ -5390,6 +5794,11 @@ export interface operations {
                     "application/json": components["schemas"]["LocalSection"];
                 };
             };
+            401: components["responses"]["Failure"];
+            403: components["responses"]["Failure"];
+            404: components["responses"]["Failure"];
+            409: components["responses"]["Failure"];
+            500: components["responses"]["Failure"];
         };
     };
     saveLocalSection: {
@@ -5418,6 +5827,8 @@ export interface operations {
                     "application/json": components["schemas"]["LocalSection"];
                 };
             };
+            400: components["responses"]["Failure"];
+            401: components["responses"]["Failure"];
             /** @description Insufficient role */
             403: {
                 headers: {
@@ -5425,6 +5836,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["Failure"];
             /** @description Version or identity mismatch */
             409: {
                 headers: {
@@ -5432,6 +5844,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            413: components["responses"]["PayloadTooLarge"];
             /** @description Invalid field */
             422: {
                 headers: {
@@ -5446,6 +5859,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            500: components["responses"]["Failure"];
         };
     };
     previewLocalSection: {
@@ -5474,6 +5888,8 @@ export interface operations {
                     "application/json": components["schemas"]["LocalSection"];
                 };
             };
+            400: components["responses"]["Failure"];
+            401: components["responses"]["Failure"];
             /** @description Insufficient role */
             403: {
                 headers: {
@@ -5481,6 +5897,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["Failure"];
             /** @description Version or identity mismatch */
             409: {
                 headers: {
@@ -5488,6 +5905,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            413: components["responses"]["PayloadTooLarge"];
             /** @description Invalid field */
             422: {
                 headers: {
@@ -5502,6 +5920,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            500: components["responses"]["Failure"];
         };
     };
 }

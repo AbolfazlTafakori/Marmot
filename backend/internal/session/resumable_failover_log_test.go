@@ -2,7 +2,6 @@ package session
 
 import (
 	"bytes"
-	"io"
 	"log/slog"
 	"strings"
 	"sync"
@@ -62,7 +61,7 @@ func TestFailoverToAJoiningPathIsReported(t *testing.T) {
 	_ = first.Close()
 	waitFor(t, func() bool { return len(a.Stats().Paths) == 0 })
 	join()
-	if err := transfer(a, b, 64<<10, nil); err != nil && err != io.EOF {
+	if err := transfer(a, b, 64<<10, nil); err != nil {
 		t.Fatal(err)
 	}
 	if n := logs.failovers(); n != 1 {

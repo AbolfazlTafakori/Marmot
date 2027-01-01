@@ -30,7 +30,7 @@ it('rejects overlaps, partial addresses and invalid ports', () => {
 it('submits only the reviewed additions with the pinned revision', async () => {
   const post = vi
     .spyOn(api, 'POST')
-    .mockResolvedValue({ data: { version: 'v2', warnings: [] }, response: new Response() });
+    .mockResolvedValue({ data: { version: 'v2', warnings: [] }, response: new Response() } as never);
   const tunnel = { id: 'a', services: [] } as unknown as Schemas['TunnelView'];
   renderWithProviders(<QuickPorts tunnel={tunnel} revision="v1" fa={false} busy={false} />);
   fireEvent.click(screen.getByText('Add ports'));

@@ -10,7 +10,7 @@ afterEach(() => {
 const panel = {
   'GET /api/v1/steering': {
     status: 200,
-    body: { ports: [{ port: 443, class: 'tunneled', protocols: ['tcp'] }] },
+    body: { ports: [{ port: 443, class: 'tunneled', protocols: ['tcp'] }], protectedPorts: [2222, 7443] },
   },
   'GET /api/v1/config/sections/security': {
     status: 200,
@@ -21,10 +21,11 @@ const viewer = { id: '3', username: 'v', role: 'viewer', totpEnabled: true, csrf
 
 describe('PortsPage', () => {
   // steering.protected_ports may leave SSH's port out or name another one.
-  it('claims no protected port that the server has not named', async () => {
+  it('lists the protected ports the server names and no others', async () => {
     stubFetchRoutes(panel);
     renderWithProviders(<PortsPage />);
-    await screen.findByText(/7443/);
+    await screen.findByText(':7443/TCP');
+    expect(screen.getByText(':2222/TCP').closest('div')).not.toHaveTextContent('پنل');
     expect(screen.queryByText(/:22\/TCP|OpenSSH/)).toBeNull();
   });
 
@@ -35,7 +36,10 @@ describe('PortsPage', () => {
       ...panel,
       'GET /api/v1/steering': {
         status: 200,
-        body: { ports: [{ port: 443, class: 'tunneled', protocols: ['tcp'], targetPort: 8443 }] },
+        body: {
+          ports: [{ port: 443, class: 'tunneled', protocols: ['tcp'], targetPort: 8443 }],
+          protectedPorts: [7443],
+        },
       },
     });
     renderWithProviders(<PortsPage />);
@@ -61,10 +65,11 @@ describe('PortsPage', () => {
     expect(address.closest('div')).toHaveTextContent('پنل وب مارموت');
   });
 
-  it('shows no port number to a role the server does not tell', async () => {
+  it('does not guess which protected port is the panel for other roles', async () => {
     const calls = stubFetchRoutes(panel);
     renderWithProviders(<PortsPage />, { me: viewer });
-    expect(await screen.findByText('پنل وب مارموت')).toBeInTheDocument();
+    expect(await screen.findByText(':2222/TCP')).toBeInTheDocument();
+    expect(screen.queryByText('پنل وب مارموت')).toBeNull();
     expect(calls.map((c) => new URL(c.url).pathname)).toEqual(['/api/v1/steering']);
   });
 
