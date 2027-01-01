@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api, ApiError, call } from '@/shared/api/client';
 import { meKey } from '@/shared/auth/context';
+import { LANGUAGE_NAMES, otherLocale } from '@/shared/i18n/languages';
 import { useI18n } from '@/shared/i18n/useI18n';
 import { Button, ErrorMessage, Field, Input } from '@/shared/ui';
 
@@ -93,10 +94,10 @@ export function LoginPage() {
           type="button"
           className="block w-full text-center text-xs text-stone-500 underline-offset-2 hover:underline"
           onClick={() => {
-            setLocale(locale === 'fa' ? 'en' : 'fa');
+            setLocale(otherLocale[locale]);
           }}
         >
-          {locale === 'fa' ? 'English' : 'فارسی'}
+          {LANGUAGE_NAMES[otherLocale[locale]]}
         </button>
       </form>
     </div>

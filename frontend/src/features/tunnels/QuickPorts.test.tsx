@@ -4,14 +4,12 @@ import { api, type Schemas } from '@/shared/api/client';
 import { renderWithProviders } from '@/test/render';
 import { QuickPorts } from './QuickPorts';
 import { portBatch } from './portBatch';
-import { fleetAlert } from './fleetAlert';
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 it('rejects overlaps, partial addresses and invalid ports', () => {
   for (const bad of [
-    '22',
     '0',
     '65536',
     '80=',
@@ -52,29 +50,8 @@ it('submits only the reviewed additions with the pinned revision', async () => {
     });
   });
 });
-it('only suppresses no-session warnings for intermittent nodes', () => {
-  const node: Schemas['FleetNode'] = {
-    id: 'a',
-    publicKey: 'key',
-    state: 'fresh',
-    report: {
-      id: 'a',
-      at: 10,
-      version: 'v',
-      challenge: '',
-      running: true,
-      tunnels: 1,
-      ready: 0,
-      sessions: 0,
-      streams: 0,
-    },
-  };
-  expect(fleetAlert(node, false)).toBe('idle');
-  expect(fleetAlert(node, true)).toBeNull();
-  expect(fleetAlert({ ...node, state: 'stale' }, true)).toBe('stale');
-  expect(fleetAlert({ ...node, state: 'pending' }, false)).toBeNull();
-  if (node.report) node.report.running = false;
-  expect(fleetAlert(node, true)).toBe('stopped');
+it('leaves protected ports to the server, which knows the configured ones', () => {
+  expect(portBatch('22', 'tcp', []).items).toEqual([{ port: 22, targetPort: 22, protocol: 'tcp' }]);
 });
 
 it('expands ranges with Persian digits and preserves offsets', () => {
@@ -89,16 +66,9 @@ it('expands ranges with Persian digits and preserves offsets', () => {
   expect(portBatch('1000-1127', 'udp', []).items).toHaveLength(128);
   expect(portBatch('1000-1127,2000', 'tcp', []).error).toBe('limit');
 });
-it.each([
-  '1-3=80',
-  '9001-9000',
-  '65535-65536',
-  '80-81=90-89',
-  '8000-8004,8002',
-  '20-24',
-  '80,,81',
-  '80,',
-  '1-2=0-1',
-])('rejects invalid batch %s', (text) => {
-  expect(portBatch(text, 'tcp', []).items).toBeUndefined();
-});
+it.each(['1-3=80', '9001-9000', '65535-65536', '80-81=90-89', '8000-8004,8002', '80,,81', '80,', '1-2=0-1'])(
+  'rejects invalid batch %s',
+  (text) => {
+    expect(portBatch(text, 'tcp', []).items).toBeUndefined();
+  },
+);

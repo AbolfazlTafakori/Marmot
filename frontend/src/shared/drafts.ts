@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
+import { tunnelsText } from './i18n/text/tunnels';
 
 export const validId = (id: string) => /^[a-z0-9][a-z0-9-]{0,62}$/.test(id);
-export const idHint = (fa: boolean) =>
-  fa ? 'حروف کوچک انگلیسی، عدد و خط تیره، مانند iran-01' : 'Use a–z, 0–9 and hyphens, e.g. iran-01';
+export const idHint = (fa: boolean) => tunnelsText(fa).idHint;
 export const newMask = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -20,12 +20,7 @@ export function requestKey() {
 }
 
 const dirty = new Set<symbol>();
-const confirmLeave = () =>
-  window.confirm(
-    document.documentElement.lang === 'fa'
-      ? 'تغییرات ذخیره نشده را دور می‌اندازید؟'
-      : 'Discard unsaved changes?',
-  );
+const confirmLeave = () => window.confirm(tunnelsText(document.documentElement.lang === 'fa').discardDraft);
 export function allowNavigation() {
   if (!dirty.size) return true;
   if (!confirmLeave()) return false;

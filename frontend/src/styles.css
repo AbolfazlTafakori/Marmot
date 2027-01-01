@@ -60,3 +60,72 @@ body {
 :focus-visible {
   @apply outline-2 outline-offset-2 outline-emerald-500;
 }
+
+/*
+ * The older pages inside the console. Tailwind 4 draws a border without a named
+ * colour in the text colour; the theme's line is what those pages mean.
+ */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--line);
+  }
+}
+
+/* The console's chevron instead of the browser's own select control. */
+.legacy select {
+  appearance: none;
+  /* Raw selects have no border of their own once the browser's look is gone. */
+  border: 1px solid var(--line);
+  padding-block: 6px;
+  padding-inline: 10px 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238898b6' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+[dir='rtl'] .legacy select {
+  background-position: left 10px center;
+}
+
+/* Narrow screens: a table row becomes a card with every value and action. */
+@media (max-width: 760px) {
+  .legacy table.cards {
+    display: block;
+    min-width: 0;
+  }
+  .legacy table.cards tbody,
+  .legacy table.cards tr,
+  .legacy table.cards td {
+    display: block;
+  }
+  .legacy table.cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .legacy table.cards tr {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 6px 12px;
+    margin-bottom: 10px;
+  }
+  .legacy table.cards td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    padding: 6px 0;
+  }
+  .legacy table.cards td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .legacy table.cards td:not([data-label]) {
+    justify-content: flex-end;
+  }
+}

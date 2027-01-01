@@ -169,6 +169,7 @@ export const en = {
     password: 'Password',
     passwordHint: 'At least 12 characters',
     confirmDelete: 'Delete administrator {name}?',
+    deleteTitle: 'Delete administrator',
     roles: { owner: 'Owner', operator: 'Operator', viewer: 'View only' },
   },
   audit: {
@@ -206,6 +207,7 @@ export const en = {
   },
   settings: {
     title: 'Settings',
+    preferences: 'Language and appearance',
     language: 'Language',
     theme: 'Appearance',
     themes: { system: 'Follow the system', light: 'Light', dark: 'Dark' },
@@ -215,6 +217,7 @@ export const en = {
     enable: 'Turn on',
     disable: 'Turn off',
     scan: 'Scan this code with an authenticator app (such as Google Authenticator), then enter the 6-digit code it shows.',
+    qrAlt: 'TOTP QR',
     confirm: 'Confirm',
     code: 'Code',
   },
@@ -398,6 +401,7 @@ export const fa: Messages = {
     password: 'رمز عبور',
     passwordHint: 'دست‌کم ۱۲ نویسه',
     confirmDelete: 'مدیر {name} حذف شود؟',
+    deleteTitle: 'حذف مدیر',
     roles: { owner: 'مالک', operator: 'اپراتور', viewer: 'فقط مشاهده' },
   },
   audit: {
@@ -435,6 +439,7 @@ export const fa: Messages = {
   },
   settings: {
     title: 'تنظیمات',
+    preferences: 'زبان و ظاهر',
     language: 'زبان',
     theme: 'ظاهر',
     themes: { system: 'مطابق سیستم', light: 'روشن', dark: 'تیره' },
@@ -444,6 +449,7 @@ export const fa: Messages = {
     enable: 'روشن کردن',
     disable: 'خاموش کردن',
     scan: 'این کد را با یک برنامه‌ی احراز هویت (مثل Google Authenticator) اسکن کنید و کد شش‌رقمی آن را وارد کنید.',
+    qrAlt: 'TOTP QR',
     confirm: 'تأیید',
     code: 'کد',
   },

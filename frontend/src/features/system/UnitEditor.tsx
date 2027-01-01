@@ -3,7 +3,8 @@ import { readOpenVPN } from './openvpn';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, call, type Schemas } from '@/shared/api/client';
-import { ErrorMessage, Loading } from '@/shared/ui';
+import { Button, ErrorMessage, Loading } from '@/shared/ui';
+import { unitsText } from '@/shared/i18n/text/units';
 
 type Props = { name: string; fa: boolean };
 type RecordView = Schemas['UnitProfile'];
@@ -42,6 +43,7 @@ const KERNEL_MODES: Record<string, { key?: 'required' | 'optional'; port?: boole
 };
 
 export function UnitEditor({ name, fa }: Props) {
+  const t = unitsText(fa);
   const guard = useDraft();
   const [open, setOpen] = useState(false);
   return (
@@ -54,7 +56,7 @@ export function UnitEditor({ name, fa }: Props) {
           if (!open || guard.leave()) setOpen(!open);
         }}
       >
-        {open ? (fa ? 'بستن' : 'Close') : fa ? 'پروفایل' : 'Profile'}
+        {open ? t.close : t.profile}
       </button>
       {open && <LoadProfile name={name} fa={fa} guard={guard} />}
     </>
@@ -89,6 +91,7 @@ export function Editor({
   stage,
   guard,
 }: Props & { initial: RecordView; guard?: ReturnType<typeof useDraft>; stage?: (v: RecordView) => void }) {
+  const t = unitsText(fa);
   const datagram = name.startsWith('marmot-shabdiz@');
   const kernel = name.startsWith('marmot-kernel@');
   const awg = name.startsWith('marmot-awg@');
@@ -155,13 +158,12 @@ export function Editor({
   }
   const field = (
     key: Exclude<keyof Fields, 'tlsCrypt' | 'psk' | 'reverse'>,
-    en: string,
-    ir: string,
+    label: string,
     hint = '',
     required = true,
   ) => (
     <label className="grid gap-1">
-      {fa ? ir : en}
+      {label}
       <input
         className="rounded border bg-transparent p-2"
         dir="ltr"
@@ -196,16 +198,12 @@ export function Editor({
         if (!stage && !save.isPending && importState !== 'reading') save.mutate();
       }}
     >
-      <p>
-        {fa
-          ? 'ذخیره، اتصال فعال را تغییر نمی‌دهد. برای اعمال، سرویس را شروع یا دوباره راه‌اندازی کنید.'
-          : 'Changes apply on the next service start or restart.'}
-      </p>
+      <p>{t.applyNote}</p>
       <fieldset disabled={save.isPending || importState === 'reading'} className="grid gap-3 md:grid-cols-2">
         {openvpn && !stage && (
           <div className="space-y-2 md:col-span-2">
             <label>
-              {fa ? 'خواندن تنظیمات شبکهٔ OpenVPN' : 'Import OpenVPN network settings'}
+              {t.importOpenVPN}
               <input
                 type="file"
                 accept=".ovpn,.conf"
@@ -217,26 +215,14 @@ export function Editor({
                 }}
               />
             </label>
-            <p>
-              {fa
-                ? 'فقط پروفایل نقطه‌به‌نقطهٔ بدون کلید و اسکریپت. فایل روی مرورگر خوانده می‌شود و جای پیش‌نویس را می‌گیرد.'
-                : 'Local network-only point-to-point file. Replaces this draft. Keys and scripts are rejected.'}
-            </p>
-            {importState === 'failed' && (
-              <p role="alert">
-                {fa ? 'فایل پشتیبانی نمی‌شود. پیش‌نویس تغییر نکرد.' : 'Unsupported file. Draft unchanged.'}
-              </p>
-            )}
-            {importState === 'ok' && (
-              <p role="status">
-                {fa ? 'پیش‌نویس را پیش از ذخیره بررسی کنید.' : 'Review the draft before saving.'}
-              </p>
-            )}
+            <p>{t.importNote}</p>
+            {importState === 'failed' && <p role="alert">{t.importFailed}</p>}
+            {importState === 'ok' && <p role="status">{t.importOk}</p>}
           </div>
         )}
         {tun && !vpn && !kernel && (
           <label>
-            {fa ? 'روش' : 'Mode'}{' '}
+            {t.mode}{' '}
             <select
               value={form.mode}
               onChange={(e) => {
@@ -248,16 +234,16 @@ export function Editor({
                 });
               }}
             >
-              <option value="tun">Local TCP</option>
-              <option value="direct-ws">Direct WebSocket</option>
-              <option value="direct-tls">Direct TLS</option>
-              <option value="direct-masque">Direct MASQUE (IPv4 / IPv6)</option>
+              <option value="tun">{t.localTcp}</option>
+              <option value="direct-ws">{t.directWs}</option>
+              <option value="direct-tls">{t.directTls}</option>
+              <option value="direct-masque">{t.directMasque}</option>
             </select>
           </label>
         )}
         {(!tun || openvpn) && (
           <label>
-            {fa ? 'روش' : 'Mode'}{' '}
+            {t.mode}{' '}
             <select
               value={form.mode}
               onChange={(e) => {
@@ -278,8 +264,8 @@ export function Editor({
                 <>
                   {naive ? (
                     <>
-                      <option value="naive-server">Naive server</option>
-                      <option value="naive-client">Naive client</option>
+                      <option value="naive-server">{t.naiveServer}</option>
+                      <option value="naive-client">{t.naiveClient}</option>
                     </>
                   ) : (
                     <>
@@ -294,44 +280,38 @@ export function Editor({
           </label>
         )}
         <label>
-          {fa ? 'نقش' : 'Role'}{' '}
+          {t.role}{' '}
           <select
             value={form.role}
             onChange={(e) => {
               update({ role: e.target.value, source: '', addr: '', peer: '', keepalive: undefined });
             }}
           >
-            <option value="client">{fa ? 'کلاینت' : 'Client'}</option>
-            <option value="server">{fa ? 'سرور' : 'Server'}</option>
+            <option value="client">{t.client}</option>
+            <option value="server">{t.server}</option>
           </select>
         </label>
         {datagram ? (
           <>
             {field(
               'addr',
-              server ? 'Tunnel listener' : 'Tunnel endpoint',
-              server ? 'شنود تونل' : 'مقصد تونل',
+              server ? t.tunnelListener : t.tunnelEndpoint,
               server ? '0.0.0.0:24000' : '192.0.2.1:24000',
             )}
             {field(
               'peer',
-              server ? 'Local UDP listener' : 'Local UDP target',
-              server ? 'شنود محلی UDP' : 'مقصد محلی UDP',
+              server ? t.udpListener : t.udpTarget,
               server ? '127.0.0.1:22100' : '127.0.0.1:22101',
             )}
-            <p>
-              {fa
-                ? 'هر نمونه یک سرویس UDP روی آدرس محلی را منتقل می‌کند.'
-                : 'One loopback UDP service per instance.'}
-            </p>
+            <p>{t.oneUdp}</p>
           </>
         ) : tun ? (
           <>
-            {field('device', 'Interface', 'رابط', 'mt0')}
+            {field('device', t.interface, 'mt0')}
             {kernel ? (
               <>
                 <label>
-                  {fa ? 'روش' : 'Mode'}{' '}
+                  {t.mode}{' '}
                   <select
                     value={form.mode}
                     onChange={(e) => {
@@ -345,45 +325,29 @@ export function Editor({
                     ))}
                   </select>
                 </label>
-                <p>
-                  {['ipsec', 'ipsec-udp'].includes(form.mode)
-                    ? fa
-                      ? 'این مسیر با IPsec رمزنگاری می‌شود. کلید و تنظیمات دو سمت را بررسی کنید.'
-                      : 'IPsec encrypts this link. Check keys and settings at both ends.'
-                    : fa
-                      ? 'ارتباط کرنل رمزنگاری ندارد. فقط روی شبکهٔ مورد اعتماد استفاده کنید.'
-                      : 'Unencrypted kernel link. Use only on trusted networks.'}
-                </p>
-                {field('source', 'Local underlay IP', 'آدرس بیرونی محلی', '192.0.2.1')}
-                {field('addr', 'Remote underlay IP', 'آدرس بیرونی همتا', '192.0.2.2')}
+                <p>{['ipsec', 'ipsec-udp'].includes(form.mode) ? t.ipsec : t.unencrypted}</p>
+                {field('source', t.localUnderlay, '192.0.2.1')}
+                {field('addr', t.remoteUnderlay, '192.0.2.2')}
                 {KERNEL_MODES[form.mode]?.key &&
                   field(
                     'greKey',
-                    form.mode.includes('gre') ? 'GRE key' : 'Link ID',
-                    form.mode.includes('gre') ? 'شناسه GRE' : 'شناسهٔ لینک',
+                    form.mode.includes('gre') ? t.greKey : t.linkId,
                     '',
                     KERNEL_MODES[form.mode]?.key === 'required',
                   )}
-                {KERNEL_MODES[form.mode]?.port && field('kernelPort', 'UDP port', 'پورت UDP', '41005')}
+                {KERNEL_MODES[form.mode]?.port && field('kernelPort', t.udpPort, '41005')}
               </>
             ) : vpn || direct ? (
-              field(
-                'addr',
-                server ? 'Listen' : 'Server address',
-                server ? 'شنود' : 'آدرس سرور',
-                server ? '0.0.0.0:1194' : '192.0.2.1:1194',
-              )
+              field('addr', server ? t.listen : t.serverAddress, server ? '0.0.0.0:1194' : '192.0.2.1:1194')
             ) : (
-              field('addr', 'Local TCP mapping', 'نگاشت محلی TCP', '127.0.0.1:9000')
+              field('addr', t.tcpMapping, '127.0.0.1:9000')
             )}
-            {field('local', 'Local IP', 'آدرس محلی', vpn || direct ? '10.77.0.1' : 'fd44::1')}
-            {field('peer', 'Peer IP', 'آدرس همتا', vpn || direct ? '10.77.0.2' : 'fd44::2')}
-            {vpn || kernel
-              ? field('mtu', 'MTU', 'MTU', fa ? 'خودکار' : 'automatic', false)
-              : field('mtu', 'MTU', 'MTU')}
+            {field('local', t.localIp, vpn || direct ? '10.77.0.1' : 'fd44::1')}
+            {field('peer', t.peerIp, vpn || direct ? '10.77.0.2' : 'fd44::2')}
+            {vpn || kernel ? field('mtu', t.mtu, t.automatic, false) : field('mtu', t.mtu)}
             {awg && (
               <label>
-                {fa ? 'روش' : 'Mode'}{' '}
+                {t.mode}{' '}
                 <select
                   value={form.mode}
                   onChange={(e) => {
@@ -395,17 +359,8 @@ export function Editor({
                 </select>
               </label>
             )}
-            {form.mode === 'awg' &&
-              field(
-                'obfuscation',
-                'Hiding word (same on both sides)',
-                'کلمهٔ پنهان‌سازی (در دو سمت یکسان)',
-                '',
-                false,
-              )}
-            {awg &&
-              !server &&
-              field('keepalive', 'Keepalive (seconds)', 'فاصلهٔ نگه‌داری اتصال (ثانیه)', '25', false)}
+            {form.mode === 'awg' && field('obfuscation', t.hidingWord, '', false)}
+            {awg && !server && field('keepalive', t.keepalive, '25', false)}
             {awg && (
               <label>
                 <input
@@ -415,7 +370,7 @@ export function Editor({
                     update({ psk: e.target.checked });
                   }}
                 />{' '}
-                PSK (preshared.key)
+                {t.psk}
               </label>
             )}
             {(form.mode === 'direct-tls' || form.mode === 'direct-ws') && (
@@ -427,10 +382,10 @@ export function Editor({
                     update({ reverse: e.target.checked });
                   }}
                 />{' '}
-                {fa ? 'معکوس (خارج بیرون می‌زند)' : 'Reverse (exit dials out)'}
+                {t.reverse}
               </label>
             )}
-            {openvpn && !server && field('source', 'Source IP', 'آدرس مبدأ', '', false)}
+            {openvpn && !server && field('source', t.sourceIp, '', false)}
             {openvpn && (
               <label>
                 <input
@@ -440,47 +395,30 @@ export function Editor({
                     update({ tlsCrypt: e.target.checked });
                   }}
                 />{' '}
-                TLS Crypt (tls-crypt.key)
+                {t.tlsCrypt}
               </label>
             )}
-            {!kernel &&
-              field('near', 'Local networks', 'شبکه‌های محلی', vpn ? '10.5.0.0/24' : 'fd55::/64', false)}
-            {!kernel &&
-              field('far', 'Remote networks', 'شبکه‌های دور', vpn ? '10.6.0.0/24' : 'fd66::/64', false)}
+            {!kernel && field('near', t.localNetworks, vpn ? '10.5.0.0/24' : 'fd55::/64', false)}
+            {!kernel && field('far', t.remoteNetworks, vpn ? '10.6.0.0/24' : 'fd66::/64', false)}
           </>
         ) : (
           <>
-            {field('addr', 'Listen', 'شنود', server ? '0.0.0.0:443' : '127.0.0.1:9000')}
+            {field('addr', t.listen, server ? '0.0.0.0:443' : '127.0.0.1:9000')}
             {!naive &&
               field(
                 'peer',
-                server ? 'Local backend' : 'Remote endpoint',
-                server ? 'سرویس محلی' : 'مقصد',
+                server ? t.localBackend : t.remoteEndpoint,
                 server ? '127.0.0.1:9000' : '192.0.2.1:443',
               )}
-            {field('serverName', 'TLS name', 'نام TLS', 'example.org')}
-            {form.mode === 'xhttp' && field('path', 'Path', 'مسیر', '/link')}
-            {!server && field('source', 'Source IP', 'آدرس مبدأ', '', false)}
-            {field(
-              'id',
-              'UUID',
-              'شناسه UUID',
-              draft.revision ? (fa ? 'خالی برای حفظ مقدار فعلی' : 'Leave blank to keep current') : '',
-              !draft.revision,
-            )}
+            {field('serverName', t.tlsName, 'example.org')}
+            {form.mode === 'xhttp' && field('path', t.path, '/link')}
+            {!server && field('source', t.sourceIp, '', false)}
+            {field('id', t.uuid, draft.revision ? t.keepUuid : '', !draft.revision)}
           </>
         )}
-        {!stage && (
-          <button type="submit" className="rounded bg-emerald-700 px-3 py-2 text-white">
-            {fa ? 'ذخیره پروفایل' : 'Save profile'}
-          </button>
-        )}
+        {!stage && <Button type="submit">{t.save}</Button>}
       </fieldset>
-      {save.isSuccess && (
-        <p role="status">
-          {fa ? 'ذخیره شد. برای اعمال سرویس را راه‌اندازی کنید.' : 'Saved. Start or restart to apply.'}
-        </p>
-      )}
+      {save.isSuccess && <p role="status">{t.saved}</p>}
       <ErrorMessage error={save.error} />
     </form>
   );

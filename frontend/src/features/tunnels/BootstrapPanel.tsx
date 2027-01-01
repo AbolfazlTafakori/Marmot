@@ -4,29 +4,12 @@ import { extraServices } from './fleetRoutes';
 import { DeploymentEditor } from './DeploymentEditor';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, call, type Schemas } from '@/shared/api/client';
+import { api, call } from '@/shared/api/client';
 import { Button, ErrorMessage, Loading } from '@/shared/ui';
-
-const steps: Record<Schemas['BootstrapResult']['stage'], [string, string]> = {
-  stage: ['آماده‌سازی تنظیمات', 'Stage configuration'],
-  activate: ['فعال‌سازی تنظیمات', 'Activate configuration'],
-  binary: ['بررسی فایل هسته', 'Binary verification'],
-  preflight: ['بررسی میزبان‌ها', 'Host checks'],
-  identity: ['ساخت هویت', 'Identity creation'],
-  config: ['اعتبارسنجی تنظیمات', 'Configuration'],
-  enroll: ['ثبت موقت سرورها', 'Enrollment'],
-  start: ['راه‌اندازی سرویس', 'Service startup'],
-  legacy: ['هستهٔ فعلی از توقف امن پشتیبانی نمی‌کند', 'The running core lacks maintenance support'],
-  drain: [
-    'توقف امن تأیید نشد. نشست‌های فعال را بررسی کنید.',
-    'Could not reserve an idle node. Check active connections.',
-  ],
-  upgrade: ['ارتقای سرویس', 'Service upgrade'],
-  verify: ['تأیید گزارش امضاشده و مسیرها', 'Signed status and route verification'],
-  ready: ['گروه نصب و اتصال ورودی‌ها تأیید شد', 'Group installed and entry tunnels verified'],
-};
+import { fleetText } from '@/shared/i18n/text/fleet';
 
 export function BootstrapPanel({ fa, initiallyOpen = false }: { fa: boolean; initiallyOpen?: boolean }) {
+  const text = fleetText(fa);
   const qc = useQueryClient();
   const [open, setOpen] = useState(initiallyOpen);
   const [review, setReview] = useState<{ id: string; revision: string } | null>(null);
@@ -60,17 +43,13 @@ export function BootstrapPanel({ fa, initiallyOpen = false }: { fa: boolean; ini
         }}
       >
         {open ? '− ' : '+ '}
-        {fa ? 'نصب گروهی روی سرورهای خالی و ارتقای گروه‌ها' : 'Install on fresh servers or upgrade groups'}
+        {text.title}
       </button>
       {open && (
         <div className="mt-3 space-y-3">
           <ErrorMessage error={plans.error ?? deploy.error} />
           {plans.isLoading && <Loading />}
-          {data?.pending && (
-            <p role="status">
-              {fa ? 'عملیات گروهی در حال اجرا یا بازیابی است.' : 'A deployment or recovery is pending.'}
-            </p>
-          )}
+          {data?.pending && <p role="status">{text.pending}</p>}
           {data?.revision && !data.pending && (
             <DeploymentEditor
               fa={fa}
@@ -81,13 +60,7 @@ export function BootstrapPanel({ fa, initiallyOpen = false }: { fa: boolean; ini
               disabled={deploy.isPending || !!review}
             />
           )}
-          {data?.revision === '' && (
-            <p>
-              {fa
-                ? 'فهرست نصب MARMOT_BOOTSTRAP را روی کنترلر HTTPS تنظیم کنید.'
-                : 'Configure MARMOT_BOOTSTRAP on the HTTPS controller.'}
-            </p>
-          )}
+          {data?.revision === '' && <p>{text.configure}</p>}
           {data?.plans.map((p) => {
             const width =
               data.widths?.[p.id] ??
@@ -119,7 +92,7 @@ export function BootstrapPanel({ fa, initiallyOpen = false }: { fa: boolean; ini
               <div key={p.id} className="space-y-2 border-t border-zinc-300 pt-3 dark:border-zinc-700">
                 <bdi className="font-semibold">{p.id}</bdi>
                 <p>
-                  {fa ? 'ورودی‌ها' : 'Entries'} ·{' '}
+                  {text.entries} ·{' '}
                   {p.entries.map((h) => (
                     <bdi key={h.id}>
                       <HostSummary host={h} fa={fa} />{' '}
@@ -127,7 +100,7 @@ export function BootstrapPanel({ fa, initiallyOpen = false }: { fa: boolean; ini
                   ))}
                 </p>
                 <p>
-                  {fa ? 'خروجی‌ها به ترتیب اولویت' : 'Exits in priority order'} ·{' '}
+                  {text.exits} ·{' '}
                   {p.exits.map((h, i) => (
                     <bdi key={h.id}>
                       {i + 1}. <HostSummary host={h} fa={fa} />{' '}
@@ -152,10 +125,9 @@ export function BootstrapPanel({ fa, initiallyOpen = false }: { fa: boolean; ini
                         : ''}
                     </>
                   )}{' '}
-                  · {p.routing ?? 'standby'} · {p.lanes?.active ?? 2} {fa ? 'لاین فعال' : 'active lanes'} +{' '}
-                  {p.lanes?.warm ?? 0} {fa ? 'پشتیبان' : 'warm'} · {fa ? 'حداقل سالم' : 'minimum healthy'}{' '}
-                  {p.lanes?.ready ?? 1} {p.lanes?.adaptive && (fa ? ' · خودکار' : ' · adaptive')} ·{' '}
-                  {p.listenPort} → {p.targetPort}
+                  · {p.routing ?? 'standby'} · {p.lanes?.active ?? 2} {text.activeLanes} +{' '}
+                  {p.lanes?.warm ?? 0} {text.warm} · {text.minimumHealthy} {p.lanes?.ready ?? 1}{' '}
+                  {p.lanes?.adaptive && text.adaptiveSuffix} · {p.listenPort} → {p.targetPort}
                 </p>
                 {[
                   { id: p.id, services: p.services ?? [], routing: p.routing, lanes: p.lanes },
@@ -170,34 +142,20 @@ export function BootstrapPanel({ fa, initiallyOpen = false }: { fa: boolean; ini
                   )),
                 )}
                 <p>
-                  {fa ? 'بازه‌های رزرو برای ارتقاهای پیاپی' : 'Reserve ranges for successive upgrades'}
-                  {capacity < 2 && (
-                    <strong>{fa ? ' بدون ظرفیت ارتقای زنده' : ' No live upgrade capacity'}</strong>
-                  )}
+                  {text.reserveRanges}
+                  {capacity < 2 && <strong>{text.noCapacity}</strong>}
                   {ranges.map(({ slot, conflict, label }) => (
                     <span key={slot}>
                       {' · '}
-                      {conflict ? (
-                        <strong>{fa ? `بازهٔ ${slot + 1} نامعتبر` : `Range ${slot + 1} unavailable`}</strong>
-                      ) : (
-                        <bdi>{label}</bdi>
-                      )}
+                      {conflict ? <strong>{text.rangeUnavailable(slot + 1)}</strong> : <bdi>{label}</bdi>}
                     </span>
                   ))}
                   {capacity > 6 && (
-                    <small>
-                      {fa
-                        ? ` · ادامه با گام ${width} پورت تا ${p.transportPort + capacity * width - 1}، با رد کردن بازه‌های دارای تداخل`
-                        : ` · Further ranges in steps of ${width} through ${p.transportPort + capacity * width - 1}, skipping conflicts`}
-                    </small>
+                    <small>{text.furtherRanges(width, p.transportPort + capacity * width - 1)}</small>
                   )}
                 </p>
                 {[p.mode ?? 'tcp+udp', ...(p.extraModes ?? [])].some((m) => data.devices?.includes(m)) && (
-                  <p>
-                    {fa
-                      ? 'نیازمند مجوز مدیریت رابط شبکه روی مقصدها'
-                      : 'Requires network administration on destination hosts'}
-                  </p>
+                  <p>{text.networkAdmin}</p>
                 )}
                 {installed && (
                   <p dir="ltr" className="break-all text-xs">
@@ -206,7 +164,7 @@ export function BootstrapPanel({ fa, initiallyOpen = false }: { fa: boolean; ini
                   </p>
                 )}
                 {current ? (
-                  <p>{fa ? 'نسخهٔ تأییدشده نصب است' : 'Approved build installed'}</p>
+                  <p>{text.approved}</p>
                 ) : !selected ? (
                   <Button
                     disabled={deploy.isPending || !!data.pending}
@@ -215,13 +173,7 @@ export function BootstrapPanel({ fa, initiallyOpen = false }: { fa: boolean; ini
                       setReview({ id: p.id, revision: data.revision });
                     }}
                   >
-                    {installed
-                      ? fa
-                        ? 'بازبینی ارتقا'
-                        : 'Review upgrade'
-                      : fa
-                        ? 'بازبینی نصب'
-                        : 'Review installation'}
+                    {installed ? text.reviewUpgrade : text.reviewInstall}
                   </Button>
                 ) : (
                   <div className="space-y-2">
@@ -232,15 +184,7 @@ export function BootstrapPanel({ fa, initiallyOpen = false }: { fa: boolean; ini
                         ...(installed ? { upgrade: true } : {}),
                       })}
                     />
-                    <p>
-                      {installed
-                        ? fa
-                          ? 'در نصب‌های چندنسلی، اتصال جدید پس از تأیید مسیرها به نسل بعد می‌رود. برای نشست‌های دائمی، بازه‌های رزرو را بین سرورها آماده کنید. نصب‌های قدیمی تا ۶۰ ثانیه برای پایان جریان‌ها منتظر می‌مانند. صفحه را باز نگه دارید.'
-                          : 'Prepare reserve ranges for long-running flows. New flows switch after path checks. Older nodes wait up to 60 seconds for active streams to finish. Keep this page open.'
-                        : fa
-                          ? 'روی همهٔ میزبان‌های بالا با SSH سرویس جدید نصب و فعال می‌شود. پورت ورودی روی همهٔ آدرس‌های IPv4 در دسترس خواهد بود. تا پایان تأیید، صفحه را باز نگه دارید.'
-                          : 'SSH will install and enable a new service on all listed hosts. The entry port listens on all IPv4 interfaces. Keep this page open until verified.'}
-                    </p>
+                    <p>{installed ? text.upgradeNote : text.installNote}</p>
                     <Button
                       disabled={deploy.isPending || plans.isFetching || !!data.pending}
                       onClick={() => {
@@ -251,13 +195,7 @@ export function BootstrapPanel({ fa, initiallyOpen = false }: { fa: boolean; ini
                         });
                       }}
                     >
-                      {installed
-                        ? fa
-                          ? 'تأیید ارتقای گروه'
-                          : 'Confirm group upgrade'
-                        : fa
-                          ? 'تأیید و نصب گروه'
-                          : 'Confirm and install group'}
+                      {installed ? text.confirmUpgrade : text.confirmInstall}
                     </Button>
                     <button
                       type="button"
@@ -267,7 +205,7 @@ export function BootstrapPanel({ fa, initiallyOpen = false }: { fa: boolean; ini
                         setReview(null);
                       }}
                     >
-                      {fa ? 'لغو' : 'Cancel'}
+                      {text.cancel}
                     </button>
                   </div>
                 )}
@@ -275,36 +213,20 @@ export function BootstrapPanel({ fa, initiallyOpen = false }: { fa: boolean; ini
             );
           })}
           {deploy.isPending && (
-            <p role="status">
-              {deploy.variables.upgrade
-                ? fa
-                  ? 'در حال ارتقای مرحله‌ای و بررسی اتصال هر سرور…'
-                  : 'Upgrading one host at a time and checking connectivity…'
-                : fa
-                  ? 'در حال نصب و بررسی گزارش‌های زنده…'
-                  : 'Installing and verifying live reports…'}
-            </p>
+            <p role="status">{deploy.variables.upgrade ? text.upgrading : text.installing}</p>
           )}
           {result && (
             <div role={result.stage === 'ready' ? 'status' : 'alert'}>
               <bdi>{deploy.variables.id}</bdi> ·{' '}
               {result.stage !== 'ready' &&
-                (deploy.variables.upgrade
-                  ? fa
-                    ? 'ارتقا تکمیل نشد · '
-                    : 'Upgrade incomplete · '
-                  : fa
-                    ? 'نصب تکمیل نشد · '
-                    : 'Installation incomplete · ')}
+                (deploy.variables.upgrade ? text.upgradeIncomplete : text.installIncomplete)}
               {result.stage === 'ready' && deploy.variables.upgrade
-                ? fa
-                  ? 'ارتقا تأیید شد'
-                  : 'Upgrade verified'
-                : steps[result.stage][fa ? 0 : 1]}{' '}
+                ? text.upgradeVerified
+                : text.steps[result.stage]}{' '}
               <bdi>{result.host}</bdi>
               {!!result.unconfirmed?.length && (
                 <p>
-                  {fa ? 'بازگشت تأیید نشد' : 'Rollback unconfirmed'} · {result.unconfirmed.join(', ')}
+                  {text.rollbackUnconfirmed} · {result.unconfirmed.join(', ')}
                 </p>
               )}
             </div>

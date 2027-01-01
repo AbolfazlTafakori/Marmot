@@ -5,6 +5,7 @@ import { api, call, type Schemas } from '@/shared/api/client';
 import { Button, ErrorMessage } from '@/shared/ui';
 
 import { validRoutes } from './fleetRoutes';
+import { fleetText } from '@/shared/i18n/text/fleet';
 import { FleetTunnels } from './FleetTunnels';
 import { FleetHostPaths } from './FleetHostPaths';
 import { FleetLanes } from './FleetLanes';
@@ -35,6 +36,7 @@ export function DeploymentEditor({
   installed?: Record<string, string>;
   disabled: boolean;
 }) {
+  const t = fleetText(fa);
   const qc = useQueryClient();
   const [draft, set] = useState<Plan | null>(null);
   const [base, setBase] = useState('');
@@ -53,10 +55,8 @@ export function DeploymentEditor({
       );
       if (result.stage !== 'ready') {
         const warning = result.unconfirmed?.length
-          ? (fa ? 'بازگشت تأیید نشده' : 'Rollback unconfirmed') + ' ' + result.unconfirmed.join(', ')
-          : fa
-            ? 'تغییر ثبت نشد'
-            : 'Changes were not committed';
+          ? t.rollbackNotConfirmed + ' ' + result.unconfirmed.join(', ')
+          : t.notCommitted;
         throw new Error([warning, result.stage, result.host].filter(Boolean).join(' · '));
       }
     },
@@ -85,7 +85,7 @@ export function DeploymentEditor({
     return (
       <div className="flex flex-wrap gap-2">
         {save.isSuccess && existing && installed?.[save.variables.id] && (
-          <span role="status">{fa ? 'تغییر گروه تأیید شد' : 'Group changes verified'}</span>
+          <span role="status">{t.changeVerified}</span>
         )}
         <Button
           disabled={disabled || save.isPending}
@@ -93,7 +93,7 @@ export function DeploymentEditor({
             edit();
           }}
         >
-          {fa ? 'تعریف گروه جدید' : 'New group'}
+          {t.newGroup}
         </Button>
         {plans.map((p) => (
           <button
@@ -104,12 +104,11 @@ export function DeploymentEditor({
               edit(p);
             }}
           >
-            {fa ? 'ویرایش' : 'Edit'} <bdi>{p.id}</bdi>
+            {t.edit} <bdi>{p.id}</bdi>
           </button>
         ))}
       </div>
     );
-  const label = (a: string, b: string) => (fa ? a : b);
   const style = 'block min-w-0 w-full rounded border border-zinc-400 bg-transparent p-2';
   const stale = revision !== base;
   const primary = !draft.mode || draft.mode === 'tcp+udp' ? ['tcp', 'udp'] : [draft.mode];
@@ -148,17 +147,10 @@ export function DeploymentEditor({
             : { revision: base, plan: draft, delete: remove },
         )}
       />
-      {deployed && (
-        <p>
-          {label(
-            'هویت، نقش و SSH ثابت است. تغییر مسیرها نیاز به راه‌اندازی مجدد گروه در زمان بی‌کاری دارد.',
-            'Identity, role and SSH are pinned. Applying changes restarts idle nodes.',
-          )}
-        </p>
-      )}
+      {deployed && <p>{t.pinned}</p>}
       <fieldset disabled={review} className="space-y-3">
         <label>
-          {label('شناسهٔ گروه', 'Group ID')}
+          {t.groupId}
           <input
             className={style}
             dir="ltr"
@@ -170,7 +162,7 @@ export function DeploymentEditor({
           />
         </label>
         <label>
-          {label('روش انتقال', 'Transport method')}
+          {t.method}
           <select
             className={style}
             dir="ltr"
@@ -188,7 +180,7 @@ export function DeploymentEditor({
         </label>
         <details>
           <summary className="cursor-pointer">
-            {label('روش‌های هم‌زمان', 'Additional transports')} · {methods.join(' + ')}
+            {t.additional} · {methods.join(' + ')}
           </summary>
           <div dir="ltr" className="mt-2 flex flex-wrap gap-3">
             {modes
@@ -212,7 +204,7 @@ export function DeploymentEditor({
           </div>
         </details>
         <label>
-          {label('مسیریابی', 'Routing')}
+          {t.routing}
           <select
             className={style}
             value={draft.routing ?? 'standby'}
@@ -220,9 +212,9 @@ export function DeploymentEditor({
               set({ ...draft, routing: e.target.value as Plan['routing'] });
             }}
           >
-            <option value="standby">{label('اولویت و پشتیبان', 'Failover by priority')}</option>
-            <option value="balanced">{label('توزیع متوازن', 'Balanced')}</option>
-            <option value="low_latency">{label('کمترین تأخیر', 'Lowest latency')}</option>
+            <option value="standby">{t.routings.standby}</option>
+            <option value="balanced">{t.routings.balanced}</option>
+            <option value="low_latency">{t.routings.low_latency}</option>
           </select>
         </label>
         <FleetLanes
@@ -239,15 +231,11 @@ export function DeploymentEditor({
           };
           return (
             <div key={side} className="space-y-2">
-              <strong>
-                {side === 'entries'
-                  ? label('ورودی‌ها', 'Entries')
-                  : label('خروجی‌ها به ترتیب اولویت', 'Exits in priority order')}
-              </strong>
+              <strong>{side === 'entries' ? t.entries : t.exits}</strong>
               {rows.map((h, i) => (
                 <div key={i} className="grid gap-2 sm:grid-cols-4">
                   <label>
-                    {label('شناسهٔ سرور', 'Node ID')} {i + 1}
+                    {t.nodeId} {i + 1}
                     <input
                       dir="ltr"
                       className={style}
@@ -292,7 +280,7 @@ export function DeploymentEditor({
                       set({ ...draft, [side]: rows.filter((_, j) => i !== j) });
                     }}
                   >
-                    {label('حذف سرور', 'Remove host')}
+                    {t.removeHost}
                   </button>
                   {i > 0 && (
                     <button
@@ -304,7 +292,7 @@ export function DeploymentEditor({
                         set({ ...draft, [side]: sorted });
                       }}
                     >
-                      {label('اولویت بالاتر', 'Move up')}
+                      {t.moveUp}
                     </button>
                   )}
                   <FleetHostPaths
@@ -326,21 +314,15 @@ export function DeploymentEditor({
                   set({ ...draft, [side]: [...rows, host()] });
                 }}
               >
-                {side === 'entries'
-                  ? label('افزودن ورودی', 'Add entry')
-                  : label('افزودن پشتیبان', 'Add backup')}
+                {side === 'entries' ? t.addEntry : t.addBackup}
               </button>
             </div>
           );
         })}
         <div className="grid gap-2 sm:grid-cols-3">
-          {(['transportPort', 'listenPort', 'targetPort'] as const).map((field, i) => (
+          {(['transportPort', 'listenPort', 'targetPort'] as const).map((field) => (
             <label key={field}>
-              {
-                (fa
-                  ? ['پورت پایهٔ انتقال', 'پورت ورودی', 'پورت مقصد']
-                  : ['Transport base port', 'Listen port', 'Target port'])[i]
-              }
+              {t[field]}
               <input
                 type="number"
                 min={1024}
@@ -356,27 +338,9 @@ export function DeploymentEditor({
         </div>
         <FleetTunnels fa={fa} plan={draft} onChange={set} />
       </fieldset>
-      {review && (
-        <p role="alert">
-          {label(
-            'بعد از بررسی همهٔ مسیرها، راه‌اندازی مجدد گروه را تأیید کنید.',
-            'Review all routes before confirming the group restart.',
-          )}
-        </p>
-      )}
-      {invalidServer && (
-        <p role="alert">
-          {label(
-            'فهرست IP، روش و لاین هر سرور را بررسی کنید.',
-            'Check each server’s data addresses, transports and lanes.',
-          )}
-        </p>
-      )}
-      {stale && (
-        <p role="alert">
-          {label('طرح‌ها تغییر کرده‌اند. ویرایش را دوباره باز کنید.', 'Plans changed. Reopen this editor.')}
-        </p>
-      )}
+      {review && <p role="alert">{t.confirmRestart}</p>}
+      {invalidServer && <p role="alert">{t.checkServers}</p>}
+      {stale && <p role="alert">{t.stale}</p>}
       <div className="flex flex-wrap gap-3">
         <Button
           disabled={
@@ -389,13 +353,7 @@ export function DeploymentEditor({
             else save.mutate(draft);
           }}
         >
-          {deployed
-            ? review
-              ? label('اعمال تغییرات گروه', 'Apply group changes')
-              : label('بازبینی تغییرات', 'Review changes')
-            : remove
-              ? label('تأیید حذف طرح', 'Confirm deletion')
-              : label('ذخیرهٔ طرح بدون نصب', 'Save without installing')}
+          {deployed ? (review ? t.apply : t.reviewChanges) : remove ? t.confirmDeletion : t.saveOnly}
         </Button>
         {review && (
           <button
@@ -404,7 +362,7 @@ export function DeploymentEditor({
               setReview(false);
             }}
           >
-            {label('بازگشت به ویرایش', 'Back to editing')}
+            {t.backToEditing}
           </button>
         )}
         {existing && !deployed && !remove && (
@@ -414,7 +372,7 @@ export function DeploymentEditor({
               confirm(true);
             }}
           >
-            {label('حذف طرح', 'Delete plan')}
+            {t.deletePlan}
           </button>
         )}
         <button
@@ -423,7 +381,7 @@ export function DeploymentEditor({
             set(null);
           }}
         >
-          {label('انصراف', 'Discard')}
+          {t.discard}
         </button>
       </div>
     </fieldset>

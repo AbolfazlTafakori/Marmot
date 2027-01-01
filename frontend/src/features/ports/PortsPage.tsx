@@ -4,7 +4,7 @@ import { api, call, validationOf, type Schemas } from '@/shared/api/client';
 import { useAuth } from '@/shared/auth/context';
 import { usePanelText } from '@/shared/i18n/panelText';
 import { useI18n } from '@/shared/i18n/useI18n';
-import { Alert, ApplyWarnings, ErrorMessage, Field, Input, Loading } from '@/shared/ui';
+import { Alert, ApplyWarnings, Button, ErrorMessage, Field, Input, Loading, Select, Td } from '@/shared/ui';
 import { LockIcon, PlusIcon, TrashIcon } from '@/shared/ui/icons';
 import { LtrMetric } from '@/shared/ui/Sparkline';
 import { ValidationIssues } from '@/shared/ui/ValidationIssues';
@@ -49,12 +49,29 @@ function fromRows(rows: Row[]): Rule[] {
   });
 }
 
+/**
+ * The port the server listens on. The address bar is wrong behind a proxy or a
+ * forwarded port, and only an owner may read the configured address.
+ */
+function usePanelPort(): string | undefined {
+  const { can } = useAuth();
+  const q = useQuery({
+    queryKey: ['panel-listen'],
+    enabled: can('owner'),
+    retry: false,
+    queryFn: () => call(api.GET('/config/sections/{section}', { params: { path: { section: 'security' } } })),
+  });
+  const listen = q.data?.values?.['listen'];
+  return typeof listen === 'string' ? /:(\d+)$/.exec(listen)?.[1] : undefined;
+}
+
 export function PortsPage() {
   const { locale, m } = useI18n();
   const t = usePanelText(locale);
   const { can } = useAuth();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['steering'], queryFn: () => call(api.GET('/steering')) });
+  const panelPort = usePanelPort();
 
   const [rows, setRows] = useState<Row[] | null>(null);
   const [splitListen, setSplitListen] = useState('');
@@ -140,14 +157,14 @@ export function PortsPage() {
   const currentPorts = q.data?.ports ?? [];
   const tunneledList = currentPorts.filter((p) => p.class === 'tunneled');
   const vipList = currentPorts.filter((p) => p.class === 'vip');
-  const panelPort = window.location.port || '7443';
+  // Only what the server has told: the steering reply does not name its
+  // protected ports yet.
+  const locked = [{ address: panelPort && `:${panelPort}/TCP`, name: t.routing.panelName }];
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-lg font-bold">{t.routing.title}</h1>
-        <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{t.routing.subtitle}</p>
-      </div>
+      {/* The console prints the page title. */}
+      <p className="text-xs text-zinc-500 dark:text-zinc-400">{t.routing.subtitle}</p>
 
       {/* 3 Visual Steering Buckets */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -166,9 +183,11 @@ export function PortsPage() {
                   key={p.port}
                   className="rounded-lg border border-zinc-200 bg-zinc-50 p-2 text-xs dark:border-zinc-800 dark:bg-[#18181B]"
                 >
-                  <LtrMetric>
-                    :{p.port} → :{p.targetPort ?? p.port} ({p.protocols.join('/').toUpperCase()})
-                  </LtrMetric>
+                  <bdi dir="ltr">
+                    <LtrMetric>
+                      :{p.port} → :{p.targetPort ?? p.port} ({p.protocols.join('/').toUpperCase()})
+                    </LtrMetric>
+                  </bdi>
                 </div>
               ))
             )}
@@ -190,9 +209,11 @@ export function PortsPage() {
                   key={p.port}
                   className="rounded-lg border border-blue-500/30 bg-blue-50 p-2 text-xs text-blue-800 dark:bg-blue-500/10 dark:text-blue-300"
                 >
-                  <LtrMetric>
-                    :{p.port} → :{p.targetPort ?? p.port} (2x Zero-Drop)
-                  </LtrMetric>
+                  <bdi dir="ltr">
+                    <LtrMetric>
+                      :{p.port} → :{p.targetPort ?? p.port} ({t.routing.zeroDrop})
+                    </LtrMetric>
+                  </bdi>
                 </div>
               ))
             )}
@@ -207,12 +228,22 @@ export function PortsPage() {
           </h3>
           <p className="mb-3 text-[11px] text-zinc-500 dark:text-zinc-400">{t.routing.bypassNote}</p>
           <div className="space-y-2">
-            {[`:22/TCP — OpenSSH Daemon`, `:${panelPort}/TCP — Marmot Web Panel`].map((item) => (
+            {locked.map(({ address, name }) => (
               <div
-                key={item}
+                key={name}
                 className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
               >
-                <LtrMetric>{item}</LtrMetric>
+                <span>
+                  {address && (
+                    <>
+                      <bdi dir="ltr">
+                        <LtrMetric>{address}</LtrMetric>
+                      </bdi>{' '}
+                      —{' '}
+                    </>
+                  )}
+                  <bdi>{name}</bdi>
+                </span>
                 <LockIcon className="h-3 w-3 shrink-0" />
               </div>
             ))}
@@ -233,7 +264,7 @@ export function PortsPage() {
             {!validationOf(save.error) && <ErrorMessage error={save.error} />}
 
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+              <table className="cards w-full text-xs">
                 <thead className="border-b border-zinc-200 text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
                   <tr>
                     <th className="px-3 py-2 text-start">{m.ports.port}</th>
@@ -248,7 +279,7 @@ export function PortsPage() {
                 <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800/70">
                   {rows.map((r, i) => (
                     <tr key={i}>
-                      <td className="px-3 py-2.5">
+                      <Td label={m.ports.port}>
                         <input
                           dir="ltr"
                           type="number"
@@ -256,27 +287,29 @@ export function PortsPage() {
                           max={65535}
                           required
                           disabled={!writable}
+                          aria-label={m.ports.port}
                           value={r.port}
                           onChange={(e) => {
                             update(i, { port: e.target.value });
                           }}
                           className="w-24 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-xs dark:border-zinc-800 dark:bg-[#18181B]"
                         />
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <select
+                      </Td>
+                      <Td label={m.ports.class}>
+                        <Select
+                          aria-label={m.ports.class}
                           disabled={!writable}
                           value={r.class}
                           onChange={(e) => {
                             update(i, { class: e.target.value as Rule['class'] });
                           }}
-                          className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs dark:border-zinc-800 dark:bg-[#18181B]"
+                          className="!w-auto"
                         >
                           <option value="tunneled">{m.ports.classes.tunneled}</option>
                           <option value="vip">{m.ports.classes.vip}</option>
-                        </select>
-                      </td>
-                      <td className="px-3 py-2.5">
+                        </Select>
+                      </Td>
+                      <Td label={m.ports.protocols}>
                         <div className="flex gap-3" dir="ltr">
                           <label className="flex items-center gap-1.5">
                             <input
@@ -301,8 +334,8 @@ export function PortsPage() {
                             UDP
                           </label>
                         </div>
-                      </td>
-                      <td className="px-3 py-2.5">
+                      </Td>
+                      <Td label={m.ports.targetPort}>
                         <input
                           dir="ltr"
                           type="number"
@@ -310,14 +343,15 @@ export function PortsPage() {
                           max={65535}
                           disabled={!writable}
                           placeholder={r.port || '—'}
+                          aria-label={m.ports.targetPort}
                           value={r.targetPort}
                           onChange={(e) => {
                             update(i, { targetPort: e.target.value });
                           }}
                           className="w-24 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-xs dark:border-zinc-800 dark:bg-[#18181B]"
                         />
-                      </td>
-                      <td className="px-3 py-2.5">
+                      </Td>
+                      <Td label={t.routing.colQuotaGb}>
                         <input
                           dir="ltr"
                           type="number"
@@ -325,14 +359,15 @@ export function PortsPage() {
                           step="any"
                           disabled={!writable}
                           placeholder="∞"
+                          aria-label={t.routing.colQuotaGb}
                           value={r.quotaGb}
                           onChange={(e) => {
                             update(i, { quotaGb: e.target.value });
                           }}
                           className="w-24 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-xs dark:border-zinc-800 dark:bg-[#18181B]"
                         />
-                      </td>
-                      <td className="px-3 py-2.5">
+                      </Td>
+                      <Td label={t.routing.colRateMbps}>
                         <input
                           dir="ltr"
                           type="number"
@@ -340,27 +375,29 @@ export function PortsPage() {
                           step="any"
                           disabled={!writable}
                           placeholder="∞"
+                          aria-label={t.routing.colRateMbps}
                           value={r.rateMbps}
                           onChange={(e) => {
                             update(i, { rateMbps: e.target.value });
                           }}
                           className="w-24 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-xs dark:border-zinc-800 dark:bg-[#18181B]"
                         />
-                      </td>
-                      <td className="px-3 py-2.5 text-end">
+                      </Td>
+                      <Td className="text-end">
                         {writable && (
                           <button
                             type="button"
+                            aria-label={m.common.delete}
                             onClick={() => {
                               setSaved(false);
                               setRows((cur) => (cur ?? []).filter((_, idx) => idx !== i));
                             }}
-                            className="cursor-pointer rounded p-1 text-zinc-500 hover:text-red-500"
+                            className="btn danger"
                           >
                             <TrashIcon className="h-4 w-4" />
                           </button>
                         )}
-                      </td>
+                      </Td>
                     </tr>
                   ))}
                 </tbody>
@@ -487,8 +524,11 @@ export function PortsPage() {
 
             {writable && (
               <div className="flex flex-wrap gap-2 pt-2">
-                <button
-                  type="button"
+                <Button type="submit" busy={save.isPending}>
+                  {m.common.save}
+                </Button>
+                <Button
+                  variant="secondary"
                   onClick={() => {
                     setSaved(false);
                     setRows((cur) => [
@@ -504,18 +544,10 @@ export function PortsPage() {
                       },
                     ]);
                   }}
-                  className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium dark:border-zinc-800 dark:bg-[#18181B]"
                 >
                   <PlusIcon className="h-3.5 w-3.5" />
                   {m.ports.add}
-                </button>
-                <button
-                  type="submit"
-                  disabled={save.isPending}
-                  className="cursor-pointer rounded-lg bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
-                >
-                  {m.common.save}
-                </button>
+                </Button>
               </div>
             )}
           </form>
