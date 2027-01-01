@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { bytes } from './kit';
-import { used } from './Inventory';
+import { used } from './Quota';
 
 it('does not report missing traffic counters as zero', () => {
   expect(used({ id: 'a' })).toBeNull();

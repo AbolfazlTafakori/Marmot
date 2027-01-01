@@ -78,9 +78,18 @@ import {
 } from './kit';
 import { count } from './format';
 import { Colony } from './Phoenix';
-import { Inventory, NodeEditor, Enroll, PeerEditor, Access, Pair, Limits } from './Inventory';
-import { Wizard, Carriers } from './Wizard';
-import { Traffic, Sentinel, Doctor, Operations, Audit } from './Operate';
+import { Inventory } from './Inventory';
+import { NodeEditor, Enroll } from './NodeDialogs';
+import { PeerEditor } from './PeerEditor';
+import { Access, Pair } from './PairDialogs';
+import { Limits } from './Limits';
+import { Wizard } from './Wizard';
+import { Carriers } from './Carriers';
+import { Traffic } from './Traffic';
+import { Sentinel } from './Sentinel';
+import { Doctor } from './Doctor';
+import { Operations } from './Operations';
+import { Audit } from './Audit';
 import { CloneTunnel } from '@/features/tunnels/CloneTunnel';
 function LiveValue({ value }) {
   const el = useRef(null),

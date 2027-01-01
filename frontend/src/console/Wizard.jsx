@@ -1,12 +1,11 @@
 import { SharedReview } from './Shared';
 import { CarrierTrials } from './CarrierTrials';
-import { ListenerForm, Listeners } from './Listeners';
+import { ListenerForm } from './Listeners';
 import { displayLabel } from '@/shared/i18n/display';
 import { useState } from 'react';
-import { Plus, Trash2, Check, Layers3, Bookmark } from 'lucide-react';
+import { Plus, Trash2, Check, Bookmark } from 'lucide-react';
 import {
   usePanel,
-  Box,
   B,
   Icon,
   Mirror,
@@ -19,7 +18,6 @@ import {
   Toggle,
   Diff,
   useTask,
-  useFilter,
   usePref,
   get,
   command,
@@ -29,9 +27,7 @@ import {
 } from './kit';
 import { choices, optionLabel } from './labels';
 import { count, omit } from './format';
-import { peerBody } from './Inventory';
 import {
-  catalog,
   looks,
   fields,
   fingerprints,
@@ -44,139 +40,12 @@ import { validId, idHint, newMask, requestKey } from '@/shared/drafts';
 import { useDraft } from './drafts';
 import { useGet, editWithVersion } from './kit';
 import { draftFromTunnel, validateTunnelDraft } from '@/features/tunnels/tunnelFormMapper';
-function Catalog({ pick, active, pair = false, listeners = [] }) {
-  const { t, owner, go } = usePanel(),
-    [group, set] = useState('all');
-  const { rows, tools, reset } = useFilter(
-    catalog.filter(
-      (r) =>
-        group === 'all' ||
-        (group === 'managed'
-          ? r.managed
-          : group === 'raw'
-            ? r.id.startsWith('raw-')
-            : !r.managed && !r.id.startsWith('raw-')),
-    ),
-    'carriers',
-    (r) => r.id + ' ' + r.line + ' ' + r.faLine,
-  );
-  return (
-    <div className="stack">
-      <div className="bar wrap">
-        <Tabs
-          items={[
-            ['all', t('All', 'همه')],
-            ['native', t('Native', 'بومی')],
-            ['raw', 'Raw IP'],
-            ['managed', t('Managed', 'مدیریت‌شده')],
-          ]}
-          value={group}
-          on={set}
-        />
-        {tools}
-      </div>
-      <div className="catalog">
-        {rows.map((c) => (
-          <button
-            type="button"
-            className={'choice ' + (active === c.id ? 'picked' : '')}
-            key={c.id}
-            disabled={(c.managed && !owner) || (pair && !pairAllowed(c.id, listeners))}
-            onClick={() => (c.managed ? go('system') : pick(c.id))}
-          >
-            <strong>
-              {c.id.toUpperCase()} {c.managed ? <Layers3 /> : active === c.id ? <Check /> : null}
-            </strong>
-            <small>{t(c.line, c.faLine).split(' · ')[0]}</small>
-            <small className="wire">{t(c.line, c.faLine).split(' · ')[1]}</small>
-            {pair && !c.managed && !pairAllowed(c.id, listeners) && (
-              <small className="amber">
-                {c.id === 'h2c'
-                  ? t('Unavailable for pairing', 'برای اتصال در دسترس نیست')
-                  : t('Requires a listener with a certificate', 'شنونده با گواهی لازم است')}
-              </small>
-            )}
-          </button>
-        ))}
-      </div>
-      {!rows.length && (
-        <Empty
-          title={t('No matches', 'بدون نتیجه')}
-          action={t('Clear filter', 'پاک کردن فیلتر')}
-          on={() => {
-            reset();
-            set('all');
-          }}
-        />
-      )}
-    </div>
-  );
-}
-export function Carriers() {
-  const { t, open, go, write, owner } = usePanel();
-  const [tab, select] = useState('catalog');
-  const tabs = (
-    <Tabs
-      value={tab}
-      on={select}
-      items={[
-        ['catalog', t('Catalog', 'فهرست')],
-        ['listeners', t('Listeners', 'شنونده‌ها')],
-      ]}
-    />
-  );
-  if (tab === 'listeners')
-    return (
-      <div className="stack">
-        {tabs}
-        <Listeners />
-      </div>
-    );
-  return (
-    <Box
-      title={t('Transport catalog', 'فهرست حامل‌ها')}
-      icon={Layers3}
-      tools={owner && <B onClick={() => go('system')}>{t('Managed units', 'سرویس‌ها')}</B>}
-    >
-      <div className="pad stack">
-        <p>
-          {t(
-            'Select a transport to start a tunnel. Managed families open registered service profiles.',
-            'حامل را برای ساخت تونل انتخاب کنید. سرویس‌های مدیریت‌شده در بخش پروفایل باز می‌شوند.',
-          )}
-        </p>
-        {tabs}
-        <Catalog pick={(carrier) => write && open('wizard', null, { carrier })} />
-      </div>
-    </Box>
-  );
-}
-const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== ''));
-const service = (port) => ({
-  id: 'svc-' + port,
-  kind: 'port',
-  port,
-  targetPort: 443,
-  bind: '',
-  class: 'tunneled',
-  protocols: ['tcp'],
-});
-const member = (id, priority = 0) => ({ peerId: id, role: 'exit', weight: 1, priority, sourceIPs: [] });
-const serviceRules = {
-  mixed: ['tcp', 'udp'],
-  socks5: ['tcp', 'udp'],
-  http_connect: ['tcp'],
-  split_dns: ['udp'],
-};
-function normalize(s) {
-  if (s.kind === 'port') return s;
-  const other = omit(s, 'targetPort');
-  return {
-    ...other,
-    protocols: serviceRules[s.kind],
-    bind: ['http_connect', 'mixed'].includes(s.kind) ? '127.0.0.1' : s.bind || '127.0.0.1',
-  };
-}
+import { Catalog } from './Carriers';
+import { Config } from './Config';
+import { Pair } from './PairDialogs';
+import { peerBody } from './peerBody';
+import { clean, member, normalize, service, serviceRules } from './wizardModel';
+
 export function Wizard({ edit, preset = {} }) {
   const { t, fa, peers: livePeers, status, tunnels, rev, open, close, done, go, refresh, me } = usePanel(),
     job = useTask();
