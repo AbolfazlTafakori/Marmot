@@ -55,21 +55,29 @@ func (l *peerLink) watchOutage(ctx context.Context, s session.PeerSession) func(
 }
 
 // dialOutage races the routes for one new path, holding one of the node's
-// reconnect slots, and returns when to try again should the session still
+// reconnect slots if one is free, and returns when to try again should the session still
 // have no path up.
 func (l *peerLink) dialOutage(ctx context.Context, s session.PeerSession) time.Duration {
 	st := s.Stats()
 	join, rotate := l.demand(s, st)
-	if !join || !l.deps.reconnectBudget.acquire(ctx) {
+	if !join {
 		return outageCheck
 	}
-	defer l.deps.reconnectBudget.release()
+	// Streams are waiting, so never queue behind peers that are down and hold
+	// every slot. Without one, try fewer routes at a time: two, so that one
+	// silent route still does not hold up another.
+	routesAtOnce := raceLimit
+	if l.deps.reconnectBudget.try() {
+		defer l.deps.reconnectBudget.release()
+	} else {
+		routesAtOnce = 2
+	}
 	// What was just lost goes last: it is the least likely to work.
 	avoid := routes(st)
 	if r, ok := l.lastLost(); ok {
 		avoid = append(avoid, r)
 	}
-	win, wait := l.race(ctx, avoid, func(ctx context.Context, c mesh.Candidate) establishResult {
+	win, wait := l.race(ctx, routesAtOnce, avoid, func(ctx context.Context, c mesh.Candidate) establishResult {
 		ctx, cancel := context.WithTimeout(ctx, outageDial)
 		defer cancel()
 		err := l.dialAndJoin(ctx, s, c, rotate)

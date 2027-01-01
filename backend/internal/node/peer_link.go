@@ -310,7 +310,7 @@ type establishResult struct {
 // establish races diverse routes until a session comes up or every route is
 // in quarantine.
 func (l *peerLink) establish(ctx context.Context) (session.PeerSession, time.Duration) {
-	win, wait := l.race(ctx, nil, l.dialAndHandshake)
+	win, wait := l.race(ctx, raceLimit, nil, l.dialAndHandshake)
 	if !win.ok {
 		return nil, wait
 	}
@@ -319,16 +319,17 @@ func (l *peerLink) establish(ctx context.Context) (session.PeerSession, time.Dur
 	return win.s, 0
 }
 
-// race runs attempt over diverse routes with staggered starts until one wins
+// race runs attempt over diverse routes, at most limit at once, with
+// staggered starts until one wins
 // or nothing more can be tried; wait is then how long until a quarantined
 // route frees up (zero = unknown). Routes like those in avoid are started
 // last. Before it returns, the other attempts are cancelled and waited for,
 // and any session they made is closed.
-func (l *peerLink) race(ctx context.Context, avoid []mesh.Route,
+func (l *peerLink) race(ctx context.Context, limit int, avoid []mesh.Route,
 	attempt func(context.Context, mesh.Candidate) establishResult) (establishResult, time.Duration) {
 	raceCtx, cancelRace := context.WithCancel(ctx)
 	inFlight := map[string]mesh.Route{}
-	resCh := make(chan establishResult, raceLimit)
+	resCh := make(chan establishResult, limit)
 	active := 0
 	var wg sync.WaitGroup
 	defer func() {
@@ -370,7 +371,7 @@ func (l *peerLink) race(ctx context.Context, avoid []mesh.Route,
 
 	var lastWait time.Duration
 	for ctx.Err() == nil {
-		if active < raceLimit {
+		if active < limit {
 			c, wait, ok := pick()
 			if ok {
 				launch(c)

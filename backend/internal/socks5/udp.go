@@ -222,6 +222,13 @@ func (f *udpFlow) run() {
 		return
 	}
 	ctx, cancel := context.WithTimeout(f.a.ctx, handshakeTimeout)
+	go func() {
+		select {
+		case <-f.done:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
 	st, err := f.a.s.cfg.Opener.Datagram(ctx, f.dst, *client)
 	cancel()
 	if err != nil {
