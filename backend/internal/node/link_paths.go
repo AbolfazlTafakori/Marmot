@@ -3,6 +3,7 @@ package node
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"marmot/internal/crypto"
@@ -115,24 +116,20 @@ func standbyDemand(paths []session.PathInfo, total int, scoped bool) (join, rota
 }
 
 // fillStandby joins paths until the session has 1 + standby of them,
-// each as different as possible from those already up.
+// each as different as possible from those already up. With no path up it
+// leaves the dialing to watchOutage, which does not take routes in turn.
 func (l *peerLink) fillStandby(ctx context.Context, s session.PeerSession) {
-	for ctx.Err() == nil {
+	for ctx.Err() == nil && !ended(s) {
 		st := s.Stats()
-		_, total := l.laneLimits()
-		join, rotate := standbyDemand(st.Paths, total, s.Version() == 2 && l.deps.tunnelID != "")
-		if !join {
+		join, rotate := l.demand(s, st)
+		if !join || !pathsUp(st) {
 			return
-		}
-		outage := !pathsUp(st)
-		if outage {
-			l.relax(outageRetry)
 		}
 		c, _, ok := l.next(routes(st))
 		if !ok {
 			return
 		}
-		if err := l.fillOne(ctx, s, c, rotate, outage); err != nil {
+		if err := l.join(ctx, s, c, rotate); err != nil {
 			if errors.Is(err, crypto.ErrUnknownSession) {
 				return
 			}
@@ -142,6 +139,13 @@ func (l *peerLink) fillStandby(ctx context.Context, s session.PeerSession) {
 			return
 		}
 	}
+}
+
+// demand reports whether the session wants another path, and whether it is
+// to replace one.
+func (l *peerLink) demand(s session.PeerSession, st session.ConnStats) (join, rotate bool) {
+	_, total := l.laneLimits()
+	return standbyDemand(st.Paths, total, s.Version() == 2 && l.deps.tunnelID != "")
 }
 
 // leaveRelayV2 retires the relayed paths of a v2 session once a direct
@@ -411,6 +415,16 @@ func (l *peerLink) rotate(ctx context.Context, s session.PeerSession) {
 }
 
 func (l *peerLink) join(ctx context.Context, s session.PeerSession, c mesh.Candidate, rotate bool) error {
+	gctx, release := l.guardDial(ctx, s, c)
+	defer release()
+	err := l.dialAndJoin(gctx, s, c, rotate)
+	if err != nil && errors.Is(context.Cause(gctx), errDialAbandoned) {
+		return fmt.Errorf("%w: %w", errDialAbandoned, err)
+	}
+	return err
+}
+
+func (l *peerLink) dialAndJoin(ctx context.Context, s session.PeerSession, c mesh.Candidate, rotate bool) error {
 	conn, meta, err := l.dial(ctx, c)
 	if err != nil {
 		return err
@@ -428,17 +442,6 @@ func (l *peerLink) join(ctx context.Context, s session.PeerSession, c mesh.Candi
 	l.succeeded(c)
 	l.noteHop(meta, c.Hop)
 	return nil
-}
-
-// fillOne joins one path. With no path up it gives a silent route less time,
-// so that one blackholed route cannot hold up the others.
-func (l *peerLink) fillOne(ctx context.Context, s session.PeerSession, c mesh.Candidate, rotate, outage bool) error {
-	if outage {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, outageDial)
-		defer cancel()
-	}
-	return l.join(ctx, s, c, rotate)
 }
 
 // sessionLost ends a session the peer no longer knows, so that run dials a

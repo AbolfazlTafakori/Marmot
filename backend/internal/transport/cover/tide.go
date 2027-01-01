@@ -194,21 +194,10 @@ func (h *tideHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = sock.Close()
 		return
 	}
-	p := h.half(id)
-	if upload {
-		p.readFrom, p.up = httputil.NewChunkedReader(rw.Reader), sock
-	} else {
-		p.writeTo, p.down = httputil.NewChunkedWriter(sock), sock
-	}
-	h.mu.Lock()
-	p.have |= map[bool]int{true: 1, false: 2}[upload]
-	full := p.have == 3
-	if full {
-		delete(h.pending, id)
-	}
-	h.mu.Unlock()
-	if full {
-		close(p.ready)
+	p, ok := h.join(id, upload, sock, rw.Reader)
+	if !ok { // this half is already there: never pair one tunnel twice
+		_ = sock.Close()
+		return
 	}
 	// Wait for the other half, then serve one tunnel from both sockets.
 	select {
@@ -222,9 +211,13 @@ func (h *tideHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if upload { // one goroutine assembles and delivers; the other just waits
+		closePair := sync.OnceValue(func() error {
+			close(p.gone)
+			return errors.Join(p.up.Close(), p.down.Close())
+		})
 		conn := newNDJSONConn(p.readFrom, p.writeTo, p.up.LocalAddr(), p.up.RemoteAddr(),
 			func(t time.Time) error { return errors.Join(p.up.SetDeadline(t), p.down.SetDeadline(t)) },
-			func() error { close(p.gone); return errors.Join(p.up.Close(), p.down.Close()) })
+			closePair)
 		if !h.l.Deliver(r.Context(), conn) {
 			_ = conn.Close()
 			return
@@ -233,15 +226,33 @@ func (h *tideHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	<-p.gone // hold both requests open for the tunnel's life
 }
 
-func (h *tideHandler) half(id string) *tidePair {
+// join records one half of the tunnel named id, and closes ready once both
+// are there. It refuses a half the pair already has.
+func (h *tideHandler) join(id string, upload bool, sock net.Conn, body io.Reader) (*tidePair, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if p := h.pending[id]; p != nil {
-		return p
+	p := h.pending[id]
+	if p == nil {
+		p = &tidePair{ready: make(chan struct{}), gone: make(chan struct{})}
+		h.pending[id] = p
 	}
-	p := &tidePair{ready: make(chan struct{}), gone: make(chan struct{})}
-	h.pending[id] = p
-	return p
+	bit := 2
+	if upload {
+		bit = 1
+	}
+	if p.have&bit != 0 {
+		return nil, false
+	}
+	if upload {
+		p.readFrom, p.up = httputil.NewChunkedReader(body), sock
+	} else {
+		p.writeTo, p.down = httputil.NewChunkedWriter(sock), sock
+	}
+	if p.have |= bit; p.have == 3 {
+		delete(h.pending, id)
+		close(p.ready)
+	}
+	return p, true
 }
 
 func (h *tideHandler) drop(id string) {

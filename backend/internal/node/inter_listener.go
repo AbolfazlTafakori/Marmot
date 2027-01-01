@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"marmot/internal/config"
+	"marmot/internal/core"
 	"marmot/internal/session"
 	"marmot/internal/transport"
 )
@@ -27,6 +28,10 @@ type interListener struct {
 	l         transport.Listener
 	sem       chan struct{}
 	wg        sync.WaitGroup
+
+	mu     sync.Mutex
+	closed bool
+	wake   context.CancelFunc // ends a pause between failed accepts
 }
 
 func listenerKey(tl config.TransportListen) string {
@@ -54,6 +59,17 @@ func startInterListener(ctx context.Context, tl config.TransportListen, acc *ses
 
 func (il *interListener) acceptLoop(ctx context.Context, acc *session.Acceptor, log *slog.Logger) {
 	defer il.wg.Done()
+	// Only the pause after a failed Accept ends with the listener; handshakes
+	// already accepted keep ctx.
+	pause, wake := context.WithCancel(ctx)
+	defer wake()
+	il.mu.Lock()
+	if il.closed {
+		wake()
+	}
+	il.wake = wake
+	il.mu.Unlock()
+	var retry core.AcceptBackoff
 	for {
 		c, err := il.l.Accept()
 		if err != nil {
@@ -61,8 +77,12 @@ func (il *interListener) acceptLoop(ctx context.Context, acc *session.Acceptor, 
 				return
 			}
 			log.Warn("inter-node accept failed", "err", err)
+			if !retry.Wait(pause) {
+				return
+			}
 			continue
 		}
+		retry.Reset()
 		select {
 		case il.sem <- struct{}{}:
 		default:
@@ -85,6 +105,12 @@ func (il *interListener) addr() string { return il.l.Addr().String() }
 
 func (il *interListener) close() {
 	_ = il.l.Close()
+	il.mu.Lock()
+	il.closed = true
+	if il.wake != nil {
+		il.wake()
+	}
+	il.mu.Unlock()
 	il.wg.Wait()
 }
 

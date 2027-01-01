@@ -3,6 +3,7 @@ package node
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"syscall"
 	"time"
 
@@ -67,6 +68,17 @@ func matchesFailedRoute(c mesh.Candidate, failed mesh.Route) bool {
 		c.Remote == failed.Remote && failed.Local.IsValid() && (!c.Local.IsValid() || c.Local.Unmap() == failed.Local)
 }
 
+// refusalProbe dials remote from local and reports how that failed.
+type refusalProbe func(ctx context.Context, remote netip.AddrPort, local netip.Addr) error
+
+func dialRefusal(ctx context.Context, remote netip.AddrPort, local netip.Addr) error {
+	conn, err := tcp.DialTCP(ctx, remote, local)
+	if err == nil {
+		_ = conn.Close()
+	}
+	return err
+}
+
 // Confirm failure independently of the normal Join loop. During shutdown a
 // TCP listener can still accept a SYN and reset the handshake. Waiting for
 // the planner to retry that route can take the entire quarantine interval.
@@ -123,11 +135,14 @@ func (l *peerLink) checkFailure(info session.PathInfo) {
 			return
 		}
 		ctx, cancel := context.WithTimeout(l.ctx, grace)
-		conn, err := tcp.DialTCP(ctx, c.Remote, failed.Local)
+		probe := l.deps.refusalProbe
+		if probe == nil {
+			probe = dialRefusal
+		}
+		err := probe(ctx, c.Remote, failed.Local)
 		cancel()
 		l.deps.reconnectBudget.release()
 		if err == nil {
-			_ = conn.Close()
 			return
 		}
 		if !errors.Is(err, syscall.ECONNREFUSED) || l.ctx.Err() != nil || l.deps.standbyFor(primary) != backup || !backup.StandbyConfirmed(since) {

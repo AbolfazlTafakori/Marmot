@@ -3,6 +3,7 @@ package node
 import (
 	"context"
 	"crypto/ed25519"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -49,6 +50,7 @@ type linkDeps struct {
 	standbyFor         func(*session.MPSession) *session.MPSession
 	reportDial         func(c mesh.Candidate, ok bool) // for the controller
 	reconnectBudget    *dialBudget                     // global cap on concurrent reconnects
+	refusalProbe       refusalProbe                    // nil means dialRefusal
 	log                *slog.Logger
 }
 
@@ -76,9 +78,13 @@ type peerLink struct {
 	pref                  func(mesh.Candidate) int // from the controller; applied by run
 	replace               []uint64                 // lossy paths the controller wants replaced
 	hops                  map[string]time.Duration // hop interval by path transport|remote
+	pathLost              chan struct{}            // closed at the next path loss
+	lost                  *mesh.Route              // route of the latest path loss
+	restored              chan struct{}            // closed when an outage dial wins
 
-	wake      chan struct{} // wakes maintain
-	relayWake chan struct{} // wakes the relay watcher
+	checks    sync.WaitGroup // failure checks of lost paths
+	wake      chan struct{}  // wakes maintain
+	relayWake chan struct{}  // wakes the relay watcher
 	ctx       context.Context
 	cancel    context.CancelFunc
 	done      chan struct{}
@@ -115,6 +121,7 @@ func (l *peerLink) setSession(s session.PeerSession) {
 	if l.sess != s {
 		l.replace = nil
 		l.pref = nil
+		l.lost = nil
 	}
 	l.sess = s
 	l.mu.Unlock()
@@ -176,6 +183,9 @@ func (l *peerLink) kick() {
 
 func (l *peerLink) run(ctx context.Context) {
 	defer close(l.done)
+	// Path callbacks all run before their session's Close returns, so no
+	// check can start once the loop below is over.
+	defer l.checks.Wait()
 	hasRelay := l.deps.hasConfiguredRelay != nil && l.deps.hasConfiguredRelay(l.id)
 	if len(l.key) == 0 || (!l.plan.HasDirect() && !hasRelay) {
 		return // awaiting pairing public key or inbound-only peer: it dials us
@@ -198,8 +208,9 @@ func (l *peerLink) run(ctx context.Context) {
 		l.deps.log.Info("session up", "via", activeMeta(s))
 		l.deps.events.publish(EventPeerState, map[string]any{"peer": l.id, "state": "up"})
 		l.deps.serve(s)
-		stopWatch := l.watchRelay(ctx, s)
+		stopWatch, stopOutage := l.watchRelay(ctx, s), l.watchOutage(ctx, s)
 		l.maintain(ctx, s)
+		stopOutage()
 		stopWatch()
 		l.setSession(nil)
 		_ = s.Close()
@@ -289,15 +300,32 @@ func hasDirect(inUse []mesh.Route) bool {
 
 type establishResult struct {
 	cand mesh.Candidate
+	ok   bool // the attempt got what it was for
 	s    session.PeerSession
 	meta session.PathMeta
 	what string
 	err  error
 }
 
-// establish races diverse routes with staggered starts until a session comes
-// up or every route is in quarantine.
+// establish races diverse routes until a session comes up or every route is
+// in quarantine.
 func (l *peerLink) establish(ctx context.Context) (session.PeerSession, time.Duration) {
+	win, wait := l.race(ctx, nil, l.dialAndHandshake)
+	if !win.ok {
+		return nil, wait
+	}
+	l.succeeded(win.cand)
+	l.noteHop(win.meta, win.cand.Hop)
+	return win.s, 0
+}
+
+// race runs attempt over diverse routes with staggered starts until one wins
+// or nothing more can be tried; wait is then how long until a quarantined
+// route frees up (zero = unknown). Routes like those in avoid are started
+// last. Before it returns, the other attempts are cancelled and waited for,
+// and any session they made is closed.
+func (l *peerLink) race(ctx context.Context, avoid []mesh.Route,
+	attempt func(context.Context, mesh.Candidate) establishResult) (establishResult, time.Duration) {
 	raceCtx, cancelRace := context.WithCancel(ctx)
 	inFlight := map[string]mesh.Route{}
 	resCh := make(chan establishResult, raceLimit)
@@ -321,52 +349,51 @@ func (l *peerLink) establish(ctx context.Context) (session.PeerSession, time.Dur
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			resCh <- l.dialAndHandshake(raceCtx, c)
+			resCh <- attempt(raceCtx, c)
 		}()
 	}
 
-	routesInFlight := func() []mesh.Route {
-		out := make([]mesh.Route, 0, len(inFlight))
+	// pick returns a route that is not being tried yet.
+	pick := func() (mesh.Candidate, time.Duration, bool) {
+		running := make([]mesh.Route, 0, len(inFlight)+len(avoid))
 		for _, r := range inFlight {
-			out = append(out, r)
+			running = append(running, r)
 		}
-		return out
+		c, wait, ok := l.next(append(running, avoid...))
+		if _, dup := inFlight[c.Key()]; (ok && dup) || (!ok && len(avoid) > 0) {
+			c, wait, ok = l.next(running)
+			_, dup = inFlight[c.Key()]
+			ok = ok && !dup
+		}
+		return c, wait, ok
 	}
 
 	var lastWait time.Duration
 	for ctx.Err() == nil {
 		if active < raceLimit {
-			c, wait, ok := l.next(routesInFlight())
+			c, wait, ok := pick()
 			if ok {
-				if _, dup := inFlight[c.Key()]; !dup {
-					launch(c)
-					if win, done := l.waitRaceStep(ctx, resCh, inFlight, &active, raceStagger); done {
-						if win.s != nil {
-							l.succeeded(win.cand)
-							l.noteHop(win.meta, win.cand.Hop)
-							return win.s, 0
-						}
-					}
-					continue
+				launch(c)
+				if win, done := l.waitRaceStep(ctx, resCh, inFlight, &active, raceStagger); done && win.ok {
+					return win, 0
 				}
+				continue
 			}
 			if active == 0 {
-				return nil, wait
+				return establishResult{}, wait
 			}
 			lastWait = wait
 		}
 
 		win, ok := l.waitRaceResult(ctx, resCh, inFlight, &active)
 		if !ok {
-			return nil, lastWait
+			return establishResult{}, lastWait
 		}
-		if win.s != nil {
-			l.succeeded(win.cand)
-			l.noteHop(win.meta, win.cand.Hop)
-			return win.s, 0
+		if win.ok {
+			return win, 0
 		}
 	}
-	return nil, 0
+	return establishResult{}, 0
 }
 
 func (l *peerLink) waitRaceStep(ctx context.Context, resCh <-chan establishResult, inFlight map[string]mesh.Route, active *int, stagger time.Duration) (establishResult, bool) {
@@ -422,10 +449,14 @@ func (l *peerLink) dialAndHandshake(ctx context.Context, c mesh.Candidate) estab
 	if err != nil {
 		return establishResult{cand: c, what: "handshake failed", err: err}
 	}
-	return establishResult{cand: c, s: s, meta: meta}
+	return establishResult{cand: c, ok: true, s: s, meta: meta}
 }
 
 func (l *peerLink) fail(c mesh.Candidate, what string, err error) {
+	if errors.Is(err, errDialAbandoned) {
+		l.deps.log.Debug(what, "via", c.Key(), "err", err)
+		return // we gave up, not the route: no quarantine
+	}
 	l.planMu.Lock()
 	d := l.plan.Failed(c)
 	l.planMu.Unlock()
@@ -474,6 +505,7 @@ func (l *peerLink) onPathSuspect(info session.PathInfo) {
 			"remote": info.Meta.Remote, "state": "suspect",
 		})
 	}
+	l.signalPathLoss(info.Meta)
 	l.kick()
 }
 
@@ -486,8 +518,13 @@ func (l *peerLink) onPathDown(info session.PathInfo, cause error) {
 		"peer": l.id, "path": info.ID, "transport": info.Meta.Transport,
 		"remote": info.Meta.Remote, "state": "down", "reason": fmt.Sprint(cause),
 	})
+	l.signalPathLoss(info.Meta)
 	l.kick()
 	if l.deps.standbyFor != nil && !info.Datagram && refusalCapable(info.Meta) {
-		go l.checkFailure(info)
+		l.checks.Add(1)
+		go func() {
+			defer l.checks.Done()
+			l.checkFailure(info)
+		}()
 	}
 }

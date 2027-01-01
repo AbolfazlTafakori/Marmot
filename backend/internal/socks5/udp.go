@@ -19,6 +19,11 @@ import (
 // dropped, as a congested router would.
 const flowQueue = 128
 
+// maxAssocFlows bounds the destinations one association keeps open: each is a
+// stream and its goroutines, and the client alone decides how many it names.
+// Past it the flow idle the longest makes room.
+const maxAssocFlows = 1024
+
 // association is one UDP ASSOCIATE: a UDP socket for the client, and one
 // stream per destination it sends to.
 type association struct {
@@ -133,12 +138,31 @@ func (a *association) flow(dst Addr) *udpFlow {
 	if a.ctx.Err() != nil {
 		return nil
 	}
+	if len(a.flows) >= maxAssocFlows {
+		victim := a.idlestLocked()
+		delete(a.flows, victim.key)
+		a.wg.Add(1)
+		go func() { // closing a stream may block
+			defer a.wg.Done()
+			victim.close()
+		}()
+	}
 	f := &udpFlow{a: a, dst: dst, key: key, queue: make(chan *[]byte, flowQueue), done: make(chan struct{})}
 	f.touch()
 	a.flows[key] = f
 	a.wg.Add(1)
 	go f.run()
 	return f
+}
+
+func (a *association) idlestLocked() *udpFlow {
+	var idlest *udpFlow
+	for _, f := range a.flows {
+		if idlest == nil || f.last.Load() < idlest.last.Load() {
+			idlest = f
+		}
+	}
+	return idlest
 }
 
 func (a *association) remove(f *udpFlow) {

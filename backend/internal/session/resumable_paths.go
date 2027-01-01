@@ -22,6 +22,7 @@ func (c *ResumableConn) AddPath(conn *frame.Conn, meta PathMeta) (uint64, error)
 	p := newPath(c.nextID, meta, conn, time.Now())
 	c.paths[p.id] = p
 	activate := c.cfg.Role == Initiator && c.active == nil
+	moved := activate && c.epoch > 0 // an earlier path carried the stream
 	c.mu.Unlock()
 
 	c.log.Debug("path added", "path", p.id, "via", meta)
@@ -29,6 +30,9 @@ func (c *ResumableConn) AddPath(conn *frame.Conn, meta PathMeta) (uint64, error)
 	go c.readLoop(p)
 	go c.controlLoop(p)
 	if activate {
+		if moved {
+			c.log.Info("failover", "to_path", p.id, "via", meta)
+		}
 		c.activate(p)
 	}
 	return p.id, nil

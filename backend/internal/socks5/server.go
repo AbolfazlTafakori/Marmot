@@ -53,13 +53,21 @@ type Config struct {
 type Server struct {
 	cfg Config
 	log *slog.Logger
-	ln  *net.TCPListener
+	ln  tcpListener
 	ctx context.Context
 	end context.CancelFunc
 
 	mu    sync.Mutex
 	conns map[net.Conn]struct{}
 	wg    sync.WaitGroup
+}
+
+// tcpListener is what the server needs of its *net.TCPListener; tests
+// stand in one that fails.
+type tcpListener interface {
+	AcceptTCP() (*net.TCPConn, error)
+	Addr() net.Addr
+	Close() error
 }
 
 // Listen binds the listener and starts serving.
@@ -110,14 +118,20 @@ func (s *Server) Close() error {
 
 func (s *Server) acceptLoop() {
 	defer s.wg.Done()
+	var retry core.AcceptBackoff
 	for {
 		c, err := s.ln.AcceptTCP()
 		if err != nil {
 			if errors.Is(err, net.ErrClosed) {
 				return
 			}
+			s.log.Debug("socks5 accept failed", "err", err)
+			if !retry.Wait(s.ctx) {
+				return
+			}
 			continue
 		}
+		retry.Reset()
 		if !s.track(c) {
 			_ = c.Close()
 			return

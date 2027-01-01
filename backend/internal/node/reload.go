@@ -161,6 +161,7 @@ func (n *Node) linkDeps(c *config.Config) linkDeps {
 		dialRelay:       n.dialRelay,
 		reportDial:      n.dials.add,
 		reconnectBudget: n.reconnectBudget,
+		refusalProbe:    n.refusalProbe,
 		log:             n.log.With("component", "link"),
 	}
 }

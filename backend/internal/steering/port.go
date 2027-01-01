@@ -12,6 +12,13 @@ import (
 	"marmot/internal/frame"
 )
 
+// tcpListener is what a port needs of its *net.TCPListener; tests stand in
+// one that fails.
+type tcpListener interface {
+	AcceptTCP() (*net.TCPConn, error)
+	Close() error
+}
+
 // port is one bound user-facing port (TCP and/or UDP).
 type port struct {
 	retired atomic.Bool
@@ -20,7 +27,7 @@ type port struct {
 	r       atomic.Pointer[Rule]
 	quota   *core.QuotaCounter
 	limiter atomic.Pointer[core.RateLimiter]
-	tcp     *net.TCPListener
+	tcp     tcpListener
 	udp     *udpPort
 	ctx     context.Context
 	cancel  context.CancelFunc
@@ -113,6 +120,7 @@ func (p *port) waitRate(ctx context.Context, n int) error {
 
 func (p *port) acceptLoop() {
 	defer p.wg.Done()
+	var retry core.AcceptBackoff
 	for {
 		c, err := p.tcp.AcceptTCP()
 		if err != nil {
@@ -120,8 +128,12 @@ func (p *port) acceptLoop() {
 				return
 			}
 			p.s.log.Warn("accept failed", "port", p.rule().Port, "err", err)
+			if !retry.Wait(p.ctx) {
+				return
+			}
 			continue
 		}
+		retry.Reset()
 		if p.retired.Load() {
 			_ = c.Close()
 			continue
