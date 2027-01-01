@@ -2,7 +2,9 @@ package api
 
 import (
 	"fmt"
+	"net"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 
@@ -75,6 +77,8 @@ func (s *Server) handleConfigValidate(w http.ResponseWriter, r *http.Request, a 
 }
 
 func (s *Server) handleReload(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	w, send := holdReply(w)
+	defer send() // after the unlocks
 	s.cfgMu.Lock()
 	defer s.cfgMu.Unlock()
 	if err := s.accessBlocked(); err != nil {
@@ -97,6 +101,7 @@ func (s *Server) handleReload(w http.ResponseWriter, r *http.Request, a *authCtx
 		writeJSON(w, http.StatusUnprocessableEntity, res)
 		return
 	}
+	s.recordRevision()
 	s.audit(r, a, "node.reload", "marmot.toml")
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -124,6 +129,7 @@ func steeringFrom(c *config.Config, livePorts []steering.PortStatus) steeringVie
 		targets = map[string][]string{}
 	}
 	v.MaxConnsPerIP, v.Targets = &limit, &targets
+	v.ProtectedPorts = refusedPorts(c)
 	for _, pr := range c.Steering.PortRules() {
 		pv := portRuleView{
 			Port:       int(pr.Port),
@@ -142,6 +148,24 @@ func steeringFrom(c *config.Config, livePorts []steering.PortStatus) steeringVie
 		v.Ports = append(v.Ports, pv)
 	}
 	return v
+}
+
+// refusedPorts are the ports config validation never accepts as user ports:
+// the protected ones, and those the panel and metrics listen on.
+func refusedPorts(c *config.Config) []int {
+	ports := []int{}
+	for _, p := range c.Steering.ProtectedPorts {
+		ports = append(ports, int(p))
+	}
+	for _, addr := range []string{c.API.Listen, c.Telemetry.MetricsListen} {
+		if _, port, err := net.SplitHostPort(addr); err == nil {
+			if n, err := strconv.ParseUint(port, 10, 16); err == nil && n > 0 {
+				ports = append(ports, int(n))
+			}
+		}
+	}
+	slices.Sort(ports)
+	return slices.Compact(ports)
 }
 
 func (s *Server) handleSteeringGet(w http.ResponseWriter, r *http.Request, a *authCtx) {

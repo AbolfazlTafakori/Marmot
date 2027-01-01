@@ -93,9 +93,12 @@ func (s *Server) delegatedProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method != http.MethodGet {
-		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 2*serviceprofile.Limit))
+		data, ok := readBody(w, r, 2*serviceprofile.Limit)
+		if !ok {
+			return
+		}
 		var v profileView
-		if err != nil || json.Unmarshal(data, &v) != nil || v.Revision == "" {
+		if json.Unmarshal(data, &v) != nil || v.Revision == "" {
 			writeError(w, 400, "profile_required", "existing profile required")
 			return
 		}
@@ -176,9 +179,11 @@ func (s *Server) groupProfiles(w http.ResponseWriter, r *http.Request, a *authCt
 		return
 	}
 	var q groupRequest
-	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
-	d.DisallowUnknownFields()
-	if d.Decode(&q) != nil || d.Decode(new(any)) != io.EOF || len(q.Groups) < 1 || len(q.Groups) > 16 || !slices.Contains([]string{"load", "preview", "apply"}, q.Action) || q.Action != "load" && len(q.Items) != 2*len(q.Groups) {
+	data, ok := readBody(w, r, 1<<20)
+	if !ok {
+		return
+	}
+	if decodeOne(data, &q, true) != nil || len(q.Groups) < 1 || len(q.Groups) > 16 || !slices.Contains([]string{"load", "preview", "apply"}, q.Action) || q.Action != "load" && len(q.Items) != 2*len(q.Groups) {
 		writeError(w, 400, "bad_group", "invalid batch")
 		return
 	}

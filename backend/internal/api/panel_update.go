@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"io"
 	"net/http"
 	"os"
 	"sync"
@@ -30,17 +29,26 @@ type updateRequest struct {
 }
 
 func (s *Server) updatePanel(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	w, send := holdReply(w)
+	defer send() // after the unlocks
 	var req updateRequest
 	if r.Method == "POST" {
-		raw, err := io.ReadAll(io.LimitReader(r.Body, 8193))
-		if err != nil || !sharedDecode(raw, &req) || req.Action != "backup" && req.Password != "" || req.Action != "install" && req.Version != "" || req.Confirm && req.Action != "install" && req.Action != "rollback" {
+		raw, ok := readBody(w, r, sharedBodyLimit)
+		if !ok {
+			return
+		}
+		if !sharedDecode(raw, &req) || req.Action != "backup" && req.Password != "" || req.Action != "install" && req.Version != "" || req.Confirm && req.Action != "install" && req.Action != "rollback" {
 			writeError(w, 422, "invalid_action", "unexpected update parameter")
 			return
 		}
 	}
 	u := &s.updater
-	u.mu.Lock()
-	defer u.mu.Unlock()
+	// Operations take turns. Reading the status does not: a release check
+	// holds its turn for up to 25 s and the page has to load meanwhile.
+	if r.Method != http.MethodGet {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+	}
 	state, e := update.PanelState(u.dir)
 	reason := ""
 	if !s.cfg.SignedUpdates {
@@ -76,6 +84,8 @@ func (s *Server) updatePanel(w http.ResponseWriter, r *http.Request, a *authCtx)
 		out["latest"] = v
 		out["newer"] = update.Newer(v, s.cfg.Version) && update.ValidPanelAction("install "+v)
 	case "backup":
+		// Held over the whole backup: the revision recorded below must be the
+		// one the backup contains, or an install could follow a stale copy.
 		s.cfgMu.Lock()
 		defer s.cfgMu.Unlock()
 		raw, err := os.ReadFile(s.cfg.ConfigPath)

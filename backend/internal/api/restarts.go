@@ -185,6 +185,8 @@ func loopbackListen(addr string) bool {
 	return err == nil && a.Addr().Unmap().IsLoopback()
 }
 func (s *Server) serviceRestart(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	w, send := holdReply(w)
+	defer send() // after the unlocks
 	available := s.cfg.Restart != nil
 	if r.Method == "GET" {
 		writeJSON(w, 200, map[string]any{"supervised": available, "started": s.restarts.started})
@@ -242,6 +244,8 @@ func (s *Server) jobState(id string) (exists, on, other bool) {
 	return
 }
 func (s *Server) restartTunnel(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	w, send := holdReply(w)
+	defer send() // after the unlocks
 	b := &s.restarts
 	id := r.PathValue("tunnelId")
 	var p struct {

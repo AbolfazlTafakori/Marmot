@@ -264,8 +264,7 @@ var changingBodies = map[string]string{
 	"/console/grants":             `{"name":"head","scope":"status","ttl":1}`,
 }
 
-// nodeState is everything a request could change. The configuration history
-// is left out: reading it records the current revision, by design.
+// nodeState is everything a request could change.
 func nodeState(t *testing.T, f *fixture) string {
 	t.Helper()
 	ctx := t.Context()
@@ -274,8 +273,6 @@ func nodeState(t *testing.T, f *fixture) string {
 		switch {
 		case err != nil:
 			return err
-		case d.IsDir() && d.Name() == "history":
-			return filepath.SkipDir
 		case d.IsDir() || strings.HasPrefix(d.Name(), store.FileName):
 			return nil
 		}

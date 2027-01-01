@@ -114,8 +114,20 @@ func cmdRestore(args []string, in io.Reader, out io.Writer) error {
 		return fmt.Errorf("these files exist; stop the node and repeat with -force to replace them:\n  %s", strings.Join(existing, "\n  "))
 	}
 	suffix := ".before-restore-" + time.Now().Format("20060102-150405")
+	// Everything that can run out of space or permission happens before the
+	// first file is replaced.
+	defer func() {
+		for _, f := range files {
+			_ = os.Remove(f.path + restoring) // gone after the rename
+		}
+	}()
 	for _, f := range files {
-		if err := restoreFile(f, suffix); err != nil {
+		if err := stageFile(f); err != nil {
+			return err
+		}
+	}
+	for _, f := range files {
+		if err := swapStaged(f.path, suffix); err != nil {
 			return err
 		}
 		fmt.Fprintln(out, "restored", f.path)
@@ -123,22 +135,25 @@ func cmdRestore(args []string, in io.Reader, out io.Writer) error {
 	return nil
 }
 
-func restoreFile(f backupFile, suffix string) error {
+// restoring marks a file written beside its destination, not yet in place.
+const restoring = ".restoring"
+
+func stageFile(f backupFile) error {
 	if err := os.MkdirAll(filepath.Dir(f.path), 0o700); err != nil {
 		return err
 	}
-	tmp := f.path + ".restoring"
-	_ = os.Remove(tmp) // left by an interrupted restore
-	if err := writeNew(tmp, f.data); err != nil {
-		return err
-	}
+	_ = os.Remove(f.path + restoring) // left by an interrupted restore
+	return writeNew(f.path+restoring, f.data)
+}
+
+func swapStaged(path, suffix string) error {
 	// The write-ahead log beside a replaced database belongs to the old one.
-	for _, old := range []string{f.path, f.path + "-wal", f.path + "-shm"} {
+	for _, old := range []string{path, path + "-wal", path + "-shm"} {
 		if err := os.Rename(old, old+suffix); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 	}
-	return os.Rename(tmp, f.path)
+	return os.Rename(path+restoring, path)
 }
 
 func writeNew(path string, data []byte) error {

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"marmot/internal/config"
 	"marmot/internal/store"
@@ -138,7 +139,7 @@ func TestPanelUpdateCheckAndBackup(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	f.post(t, f.owner, map[string]any{"action": "reboot"}, 422, "invalid_action")
-	f.post(t, f.owner, map[string]any{"action": "check", "password": strings.Repeat("a", 9000)}, 422, "invalid_action")
+	f.post(t, f.owner, map[string]any{"action": "check", "password": strings.Repeat("a", 9000)}, 413, "payload_too_large")
 	// Only what succeeded is recorded.
 	rows := auditActions(t, f.fixture)
 	if got := strings.Join(rows[:len(rows)-before], " "); got != "update.backup update.check update.check" {
@@ -199,5 +200,31 @@ func TestPanelUpdateRollback(t *testing.T) {
 	f.post(t, f.owner, rollback, 200, "")
 	if strings.Join(f.queued, ",") != "rollback" {
 		t.Fatal(f.queued)
+	}
+}
+
+// A release check may take 25 s; the page must not hang with it.
+func TestPanelUpdateStatusDoesNotWaitForAReleaseCheck(t *testing.T) {
+	f := newUpdateFixture(t)
+	entered, release := make(chan struct{}), make(chan struct{})
+	f.srv.cfg.UpdateCheck = func(context.Context) (string, error) {
+		close(entered)
+		<-release
+		return "v1.1.0", nil
+	}
+	checked := make(chan int, 1)
+	checker := f.login("root", ownerPassword)
+	go func() { checked <- checker.do("POST", updatePath, map[string]any{"action": "check"}, nil) }()
+	<-entered
+	defer func() {
+		close(release)
+		if code := <-checked; code != 200 {
+			t.Error("check", code)
+		}
+	}()
+	f.owner.hc.Timeout = 3 * time.Second
+	var r updateReply
+	if code := f.owner.do("GET", updatePath, nil, &r); code != 200 || r.Current != "v1.0.0" {
+		t.Fatal(code, r)
 	}
 }

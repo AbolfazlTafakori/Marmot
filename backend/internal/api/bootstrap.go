@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"runtime"
@@ -133,9 +132,11 @@ func (s *Server) bootstrapPlans(w http.ResponseWriter, r *http.Request, a *authC
 			Plan     provision.Plan `json:"plan"`
 			Delete   bool           `json:"delete"`
 		}
-		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
-		dec.DisallowUnknownFields()
-		if dec.Decode(&req) != nil || dec.Decode(new(any)) != io.EOF {
+		data, ok := readBody(w, r, 64<<10)
+		if !ok {
+			return
+		}
+		if decodeOne(data, &req, true) != nil {
 			writeError(w, 400, "bad_request", "invalid plan")
 			return
 		}
@@ -178,9 +179,11 @@ func (s *Server) bootstrapPlans(w http.ResponseWriter, r *http.Request, a *authC
 		ID       string          `json:"id"`
 		Revision string          `json:"revision"`
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&request) != nil || dec.Decode(new(any)) != io.EOF {
+	data, ok := readBody(w, r, 64<<10)
+	if !ok {
+		return
+	}
+	if decodeOne(data, &request, true) != nil {
 		writeError(w, 400, "bad_request", "expected installation ID and revision")
 		return
 	}

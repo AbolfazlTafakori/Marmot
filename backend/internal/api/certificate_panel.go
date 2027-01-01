@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
-	"io"
 	"math/big"
 	"net"
 	"net/http"
@@ -186,13 +185,19 @@ func (s *Server) certLoop(ctx context.Context) {
 	}
 }
 func (s *Server) certificatePanel(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	w, send := holdReply(w)
+	defer send() // after the unlocks
 	b := &s.certificates
 	if r.Method == "POST" {
 		var req struct {
 			Domain, Method, Zone, Action string
 			Consent                      bool
 		}
-		if raw, err := io.ReadAll(io.LimitReader(r.Body, 8193)); err != nil || !sharedDecode(raw, &req) {
+		raw, ok := readBody(w, r, sharedBodyLimit)
+		if !ok {
+			return
+		}
+		if !sharedDecode(raw, &req) {
 			writeError(w, 422, "operation", "unexpected certificate parameter")
 			return
 		}

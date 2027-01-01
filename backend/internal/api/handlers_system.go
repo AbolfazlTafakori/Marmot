@@ -245,10 +245,30 @@ func (s *Server) saveHistorySnapshot(data []byte) {
 	}
 }
 
+// RecordRevision adds the configuration on disk to the rollback history. The
+// server does so at start, and whenever the node is told to read the file
+// again, since an edit by hand passes no other way. A change that still awaits
+// confirmation is not recorded.
+func (s *Server) RecordRevision() {
+	s.cfgMu.Lock()
+	defer s.cfgMu.Unlock()
+	s.recordRevision()
+}
+
+// recordRevision is RecordRevision for a caller that holds cfgMu.
+func (s *Server) recordRevision() {
+	if s.accessBlocked() != nil {
+		return
+	}
+	if data, _, err := s.readConfigFile(); err == nil {
+		s.saveHistorySnapshot(data)
+	}
+}
+
 func (s *Server) handleConfigHistory(w http.ResponseWriter, r *http.Request, a *authCtx) {
-	curData, curVer, err := s.readConfigFile()
-	if err == nil {
-		s.saveHistorySnapshot(curData)
+	_, curVer, err := s.readConfigFile()
+	if err != nil {
+		curVer = ""
 	}
 	dir := s.historyDir()
 	entries, _ := os.ReadDir(dir)

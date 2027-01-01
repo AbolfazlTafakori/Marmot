@@ -252,6 +252,8 @@ func (s *Server) toTunnelView(t *node.TunnelStatus) tunnelView {
 }
 
 func (s *Server) handleTunnelsList(w http.ResponseWriter, _ *http.Request, _ *authCtx) {
+	w, send := holdReply(w)
+	defer send() // after the unlocks
 	s.cfgMu.Lock()
 	defer s.cfgMu.Unlock()
 	_, version, err := s.readConfigFile()
@@ -299,6 +301,8 @@ func (s *Server) handleTunnelCreate(w http.ResponseWriter, r *http.Request, a *a
 }
 
 func (s *Server) handleTunnelStart(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	w, send := holdReply(w)
+	defer send() // after the unlocks
 	s.restarts.mu.Lock()
 	defer s.restarts.mu.Unlock()
 	id := r.PathValue("tunnelId")
@@ -322,6 +326,8 @@ func (s *Server) handleTunnelStart(w http.ResponseWriter, r *http.Request, a *au
 }
 
 func (s *Server) handleTunnelStop(w http.ResponseWriter, r *http.Request, a *authCtx) {
+	w, send := holdReply(w)
+	defer send() // after the unlocks
 	s.restarts.mu.Lock()
 	defer s.restarts.mu.Unlock()
 	id := r.PathValue("tunnelId")

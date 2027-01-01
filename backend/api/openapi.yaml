@@ -29,6 +29,9 @@ paths:
     get:
       summary: Auxiliary files requiring review
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200': {description: Fixed warning identifiers, content: {application/json: {schema: {type: array, items: {type: string}}}}}
     post:
       summary: Owner acknowledges one warning after reviewing current settings
@@ -36,6 +39,12 @@ paths:
         required: true
         content: {application/json: {schema: {type: object, required: [file], properties: {file: {type: string}}}}}
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '422': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200': {description: Remaining warnings, content: {application/json: {schema: {type: array, items: {type: string}}}}}
         '409': {description: Review unavailable}
   /peers/{peerId}/shared:
@@ -44,10 +53,12 @@ paths:
     get:
       summary: Check shared permission (operator)
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200': {description: Local and remote state, content: {application/json: {schema: {$ref: '#/components/schemas/SharedReport'}}}}
         '403': {description: Insufficient role}
         '404': {description: Unknown peer}
-        '409': {description: Not committed on both sides, content: {application/json: {schema: {$ref: '#/components/schemas/SharedReport'}}}}
+        '409': {description: Refused or not committed on both sides, content: {application/json: {schema: {oneOf: [{$ref: '#/components/schemas/SharedReport'}, {$ref: '#/components/schemas/Error'}]}}}}
         '422': {description: Invalid operation}
     put:
       summary: Set local consent for this peer key (owner)
@@ -55,10 +66,14 @@ paths:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/SharedGrant'}}}
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200': {description: Local and remote state, content: {application/json: {schema: {$ref: '#/components/schemas/SharedReport'}}}}
         '403': {description: Insufficient role}
         '404': {description: Unknown peer}
-        '409': {description: Not committed on both sides, content: {application/json: {schema: {$ref: '#/components/schemas/SharedReport'}}}}
+        '409': {description: Refused or not committed on both sides, content: {application/json: {schema: {oneOf: [{$ref: '#/components/schemas/SharedReport'}, {$ref: '#/components/schemas/Error'}]}}}}
         '422': {description: Invalid operation}
     post:
       summary: Preview or confirm a two-node change (operator)
@@ -66,10 +81,14 @@ paths:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/SharedStep'}}}
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200': {description: Local and remote state, content: {application/json: {schema: {$ref: '#/components/schemas/SharedReport'}}}}
         '403': {description: Insufficient role}
         '404': {description: Unknown peer}
-        '409': {description: Not committed on both sides, content: {application/json: {schema: {$ref: '#/components/schemas/SharedReport'}}}}
+        '409': {description: Refused or not committed on both sides, content: {application/json: {schema: {oneOf: [{$ref: '#/components/schemas/SharedReport'}, {$ref: '#/components/schemas/Error'}]}}}}
         '422': {description: Invalid operation}
   /peers/{peerId}/trials:
     parameters:
@@ -77,6 +96,8 @@ paths:
     get:
       summary: Operator reads peer permission and compiled carriers
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200': {description: Trial information, content: {application/json: {schema: {$ref: '#/components/schemas/TrialGrant'}}}}
         '403': {description: Insufficient role}
         '422': {description: Permission, range, version, resource or session error}
@@ -88,6 +109,10 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/TrialGrant'}
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200': {description: Trial information, content: {application/json: {schema: {$ref: '#/components/schemas/TrialGrant'}}}}
         '403': {description: Insufficient role}
         '422': {description: Permission, range, version, resource or session error}
@@ -99,12 +124,18 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/CarrierTrial'}
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200': {description: Trial information, content: {application/json: {schema: {$ref: '#/components/schemas/TrialResults'}}}}
         '403': {description: Insufficient role}
         '422': {description: Permission, range, version, resource or session error}
     delete:
       summary: Operator stops the active trial
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '204': {description: Stopped}
         '403': {description: Insufficient role}
         '422': {description: Permission, range, version, resource or session error}
@@ -112,6 +143,8 @@ paths:
     get:
       summary: Read local alert rules and the latest measurements as operator or owner
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200': {description: Local settings, content: {application/json: {schema: {$ref: '#/components/schemas/AlertReadings'}}}}
         '403': {description: Operator required}
     put:
@@ -122,6 +155,10 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/AlertRules'}
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200': {description: Updated settings, content: {application/json: {schema: {$ref: '#/components/schemas/AlertReadings'}}}}
         '403': {description: Owner required}
         '422': {description: Invalid settings}
@@ -129,6 +166,8 @@ paths:
     get:
       summary: Check signed release or prepare a local encrypted backup and request a supervised update (owner)
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: Local operation status
           content:
@@ -163,6 +202,10 @@ paths:
                 version: {type: string}
                 confirm: {type: boolean}
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Local operation status
           content:
@@ -186,6 +229,8 @@ paths:
     get:
       summary: Manage certificates and renewal (owner)
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: Local operation status
           content:
@@ -214,6 +259,11 @@ paths:
                 zone: {type: string}
                 consent: {type: boolean}
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '429': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Local operation status
           content:
@@ -230,6 +280,8 @@ paths:
     get:
       summary: Owner supervision status
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200': {description: Process identity and supervision, content: {application/json: {schema: {$ref: '#/components/schemas/RestartStatus'}}}}
         '403': {description: Owner required}
     post:
@@ -240,6 +292,10 @@ paths:
           application/json:
             schema: {type: object, properties: {confirm: {type: boolean}}}
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200': {description: Preview or confirmed exit, content: {application/json: {schema: {$ref: '#/components/schemas/RestartStatus'}}}}
         '403': {description: Owner required}
         '409': {description: Pending access or missing supervisor}
@@ -250,6 +306,9 @@ paths:
     get:
       summary: Read schedule
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200': {description: Schedule and latest result, content: {application/json: {schema: {$ref: '#/components/schemas/RestartStatus'}}}}
         '403': {description: Insufficient role}
         '409': {description: Disabled tunnel or pending recovery}
@@ -262,6 +321,11 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/RestartRequest'}
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200': {description: Schedule and latest result, content: {application/json: {schema: {$ref: '#/components/schemas/RestartStatus'}}}}
         '403': {description: Insufficient role}
         '409': {description: Disabled tunnel or pending recovery}
@@ -274,6 +338,11 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/RestartRequest'}
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200': {description: Schedule and latest result, content: {application/json: {schema: {$ref: '#/components/schemas/RestartStatus'}}}}
         '403': {description: Insufficient role}
         '409': {description: Disabled tunnel or pending recovery}
@@ -286,6 +355,8 @@ paths:
         - {name: after, in: query, schema: {type: integer, minimum: 0}}
         - {name: epoch, in: query, schema: {type: string}}
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200': {description: Local records, content: {application/json: {schema: {$ref: '#/components/schemas/LogBatch'}}}}
         '403': {description: Operator required}
         '503': {description: Log hub unavailable}
@@ -297,6 +368,8 @@ paths:
         - {name: after, in: query, schema: {type: integer, minimum: 0}}
         - {name: epoch, in: query, schema: {type: string}}
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '101': {description: WebSocket upgraded}
         '403': {description: Operator required}
         '503': {description: Log hub unavailable}
@@ -311,6 +384,11 @@ paths:
       tags: [config]
       summary: Read this server's settings and current revision
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: Safe view
           content:
@@ -331,6 +409,11 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/LocalEdit'}
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Validated section with impact information
           content:
@@ -355,6 +438,11 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/LocalEdit'}
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Validated section with impact information
           content:
@@ -369,6 +457,9 @@ paths:
       summary: Host resources and traffic counters
       parameters: []
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: Success
           content:
@@ -402,6 +493,10 @@ paths:
           schema:
             type: string
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: Success
           content:
@@ -415,6 +510,9 @@ paths:
       summary: List own active sessions
       parameters: []
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: Success
           content:
@@ -440,6 +538,10 @@ paths:
           schema:
             type: string
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '204':
           description: Success
         default:
@@ -449,6 +551,9 @@ paths:
       summary: List grants as owner
       parameters: []
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: Success
           content:
@@ -468,6 +573,11 @@ paths:
           schema:
             type: string
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Success
           content:
@@ -507,6 +617,10 @@ paths:
           schema:
             type: string
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: Success
           content:
@@ -541,6 +655,8 @@ paths:
               - 7d
               - 30d
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
         '200':
           description: Success
           content:
@@ -562,6 +678,10 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/LoginRequest' }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Logged in; sets HttpOnly session cookie
           content:
@@ -574,12 +694,17 @@ paths:
       tags: [auth]
       summary: End the current session
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '204': { description: Logged out }
   /auth/me:
     get:
       tags: [auth]
       summary: Current admin
       responses:
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           content:
             application/json:
@@ -596,6 +721,9 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/PasswordChangeRequest' }
       responses:
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Password updated
           content:
@@ -608,6 +736,10 @@ paths:
       tags: [auth]
       summary: Start TOTP enrolment; returns a provisioning URI
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: OK
           content:
@@ -628,6 +760,10 @@ paths:
               required: [code]
               properties: { code: { type: string, pattern: '^[0-9]{6}$' } }
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '204': { description: Enabled }
         '400': { $ref: '#/components/responses/BadRequest' }
     delete:
@@ -636,12 +772,19 @@ paths:
       parameters:
         - { name: code, in: query, required: true, schema: { type: string } }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '204': { description: Disabled }
 
   /system/profile-groups:
     get:
       summary: List configured link groups
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: Group names
           content:
@@ -661,6 +804,11 @@ paths:
                 groups: { type: array, items: { type: string }, minItems: 1, maxItems: 16 }
                 items: { type: array, items: { $ref: '#/components/schemas/GroupProfile' } }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Ordered server and client profiles
           content:
@@ -676,6 +824,11 @@ paths:
     get:
       summary: Read registered unit profile without credentials
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: Redacted profile or empty revision
           content:
@@ -689,6 +842,12 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/UnitProfile' }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Validated profile without credentials
           content:
@@ -703,6 +862,12 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/UnitProfile' }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Saved profile without credentials
           content:
@@ -723,6 +888,10 @@ paths:
     get:
       summary: Render a managed endpoint as a stock-client config or share link
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: WireGuard/AmneziaWG config or VLESS share link
           content:
@@ -734,6 +903,9 @@ paths:
     get:
       summary: List locally registered service instances (owner)
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: Service states
           content:
@@ -755,6 +927,12 @@ paths:
                 action: { type: string, enum: [start, stop, restart] }
                 expected: { type: string }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Confirmed service state
           content:
@@ -766,6 +944,10 @@ paths:
     get:
       summary: Review preconfigured Linux deployment plans (owner)
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: Plans enabled on this HTTPS controller
           content:
@@ -801,6 +983,11 @@ paths:
                 plan: { $ref: '#/components/schemas/BootstrapPlan' }
                 delete: { type: boolean }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '204': { description: Plan saved or removed }
         '409': { description: Plan revision changed or reserved }
         '422': { description: Invalid plan }
@@ -820,6 +1007,10 @@ paths:
                 id: { type: string }
                 revision: { type: string }
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '422': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Installation outcome. Only ready means verified success.
           content:
@@ -832,6 +1023,9 @@ paths:
     get:
       summary: Read enrolled remote health and local reporting state
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: Last authenticated reports
           content:
@@ -854,6 +1048,11 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/FleetIdentity' }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '204': { description: Enrolled }
         '409': { description: Duplicate identity }
         '422': { description: Invalid identity }
@@ -864,6 +1063,9 @@ paths:
         - { name: nodeId, in: path, required: true, schema: { type: string } }
         - { name: If-Match, in: header, required: true, schema: { type: string } }
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '204': { description: Revoked }
         '409': { description: Enrollment changed }
         '428': { description: Missing pinned key }
@@ -874,6 +1076,8 @@ paths:
       parameters:
         - { name: nodeId, in: path, required: true, schema: { type: string } }
       responses:
+        '403': { $ref: '#/components/responses/Failure' }
+        '404': { description: Plain text }
         '200':
           description: Random challenge
           content:
@@ -894,6 +1098,9 @@ paths:
                 report: { $ref: '#/components/schemas/FleetReport' }
                 signature: { type: string, format: byte }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '404': { description: Plain text }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '204': { description: Accepted }
         '403': { description: Report rejected }
   /node/status:
@@ -901,6 +1108,9 @@ paths:
       tags: [node]
       summary: Live snapshot of the node
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: OK
           content:
@@ -911,6 +1121,9 @@ paths:
       tags: [node]
       summary: Public identity. Only operators and owners receive a signed join token.
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: OK
           content:
@@ -921,6 +1134,10 @@ paths:
       tags: [node]
       summary: Re-read marmot.toml from disk and apply it
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '204': { description: Applied }
         '422': { $ref: '#/components/responses/InvalidConfig' }
   /node/doctor:
@@ -933,6 +1150,10 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/DoctorRequest' }
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: OK
           content:
@@ -955,6 +1176,10 @@ paths:
                 seconds: { type: integer, minimum: 1, maximum: 15, description: Of each direction. Default 5 }
                 streams: { type: integer, minimum: 1, maximum: 16, description: Default 4 }
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: OK
           content:
@@ -969,6 +1194,9 @@ paths:
       tags: [config]
       summary: Where notices about links that go down are sent
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: OK
           content:
@@ -983,6 +1211,12 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/Alerts' }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Applied
           content:
@@ -994,6 +1228,9 @@ paths:
       tags: [config]
       summary: Send a test message with the saved settings
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '204': { description: Sent }
         '409': { $ref: '#/components/responses/Conflict' }
         '502': { $ref: '#/components/responses/BadGateway' }
@@ -1002,6 +1239,9 @@ paths:
       tags: [config]
       summary: DNS names kept on a working entry server
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: OK
           content:
@@ -1016,6 +1256,12 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/EntryFailover' }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Applied
           content:
@@ -1028,6 +1274,9 @@ paths:
       tags: [config]
       summary: Configuration and original revision. Viewer receives read-only redacted TOML. Operators and owners receive the source.
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: OK
           content:
@@ -1044,6 +1293,11 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/ConfigDocument' }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Applied
           content:
@@ -1062,6 +1316,12 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/ConfigDocument' }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '422': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Result
           content:
@@ -1072,6 +1332,9 @@ paths:
       tags: [config]
       summary: List saved configuration snapshots
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: OK
           content:
@@ -1092,6 +1355,13 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/RollbackRequest' }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '428': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Rolled back
           content:
@@ -1105,6 +1375,9 @@ paths:
       tags: [node]
       summary: Inspect Linux kernel sysctl tuning parameters
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: OK
           content:
@@ -1114,6 +1387,9 @@ paths:
       tags: [node]
       summary: Apply recommended Linux kernel sysctl tuning
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: Applied
           content:
@@ -1125,6 +1401,8 @@ paths:
       tags: [tunnels]
       summary: List independent tunnels and their live backend status
       responses:
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: OK
           content:
@@ -1151,6 +1429,9 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/TunnelCreateRequest' }
       responses:
+        '409': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '201':
           description: Created
           content:
@@ -1188,6 +1469,11 @@ paths:
                   items:
                     $ref: '#/components/schemas/PortAddition'
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Applied
           content:
@@ -1212,6 +1498,7 @@ paths:
           required: true
           schema: { type: string }
       responses:
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: OK
           content:
@@ -1230,6 +1517,7 @@ paths:
           required: true
           schema: { type: string }
       responses:
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: OK
           content:
@@ -1264,6 +1552,10 @@ paths:
                   type: array
                   items: { type: integer, minimum: 1, maximum: 65535 }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '201':
           description: Cloned
           content:
@@ -1297,6 +1589,9 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/TunnelUpdateRequest' }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '428': { description: If-Match required for enabled }
         '200':
           description: Updated
@@ -1323,6 +1618,9 @@ paths:
           required: true
           schema: { type: string }
       responses:
+        '409': { $ref: '#/components/responses/Failure' }
+        '422': { $ref: '#/components/responses/InvalidConfig' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: Deleted
           content:
@@ -1342,6 +1640,8 @@ paths:
       tags: [tunnels]
       summary: Certificate-backed pairing carriers available to operators
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: Available listeners
           content:
@@ -1372,6 +1672,10 @@ paths:
                 update: { $ref: '#/components/schemas/TunnelUpdateRequest' }
                 wizard: { $ref: '#/components/schemas/TunnelWizardRequest' }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Validation only. No configuration or runtime changes.
           content:
@@ -1395,6 +1699,11 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/TunnelWizardRequest' }
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '201':
           description: Created
           content:
@@ -1412,6 +1721,12 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/TunnelJoinRequest' }
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '422': { $ref: '#/components/responses/InvalidConfig' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Paired
           content:
@@ -1425,6 +1740,8 @@ paths:
       parameters:
         - { $ref: '#/components/parameters/PeerId' }
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
@@ -1438,6 +1755,9 @@ paths:
       tags: [steering]
       summary: User-facing port rules
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: OK
           content:
@@ -1452,6 +1772,12 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/Steering' }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Applied
           content:
@@ -1465,6 +1791,9 @@ paths:
       description: Viewer responses omit mask, pad_max and ech_key.
       summary: List peers with live health
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: OK
           content:
@@ -1484,6 +1813,11 @@ paths:
                 - $ref: '#/components/schemas/Peer'
                 - $ref: '#/components/schemas/JoinRequest'
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '201':
           description: Created
           content:
@@ -1499,6 +1833,9 @@ paths:
       description: Viewer responses omit mask, pad_max and ech_key.
       summary: One peer
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: OK
           content:
@@ -1516,6 +1853,12 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/Peer' }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: OK
           headers:
@@ -1529,6 +1872,11 @@ paths:
       tags: [peers]
       summary: Remove a peer and revoke its sessions immediately
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '422': { $ref: '#/components/responses/InvalidConfig' }
+        '500': { $ref: '#/components/responses/Failure' }
         '204': { description: Removed }
         '404': { $ref: '#/components/responses/NotFound' }
   /peers/{peerId}/memberships:
@@ -1553,6 +1901,11 @@ paths:
                 enabled: { type: boolean }
                 tunnelIds: { type: array, items: { type: string }, uniqueItems: true, minItems: 1, maxItems: 256 }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '200':
           description: Saved
           content:
@@ -1573,6 +1926,10 @@ paths:
       tags: [peers]
       summary: Live paths to a peer with metrics and controller score
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: OK
           content:
@@ -1590,6 +1947,10 @@ paths:
         - { name: peer, in: query, schema: { type: string } }
         - { name: port, in: query, schema: { type: integer } }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: OK
           content:
@@ -1601,6 +1962,9 @@ paths:
       tags: [admins]
       summary: List panel administrators
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: OK
           content:
@@ -1617,6 +1981,11 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/AdminCreate' }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '201':
           description: Created
           content:
@@ -1630,6 +1999,9 @@ paths:
       tags: [admins]
       summary: Delete an administrator (owner role only; cannot delete the last owner)
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '204': { description: Deleted }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -1641,6 +2013,10 @@ paths:
         - { name: cursor, in: query, schema: { type: string } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+        '500': { $ref: '#/components/responses/Failure' }
         '200':
           description: OK
           content:
@@ -1653,6 +2029,9 @@ paths:
       summary: WebSocket of live events (status ticks, path changes, failovers, logs)
       description: Messages are JSON objects matching `Event`.
       responses:
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { description: Plain text }
+        '500': { $ref: '#/components/responses/Failure' }
         '101': { description: Switching protocols }
 
   /healthz:
@@ -1661,6 +2040,7 @@ paths:
       security: []
       summary: Liveness
       responses:
+        '403': { $ref: '#/components/responses/Failure' }
         '200': { description: Alive }
   /readyz:
     get:
@@ -1672,6 +2052,7 @@ paths:
           in: query
           schema: { type: string, enum: [process, traffic], default: process }
       responses:
+        '403': { $ref: '#/components/responses/Failure' }
         '200': { description: Ready }
         '400': { description: Unknown scope }
         '503': { description: Not ready for the requested scope }
@@ -1713,8 +2094,14 @@ components:
       description: The peer or an outside service failed
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     InvalidConfig:
-      description: Configuration rejected; running config unchanged
-      content: { application/json: { schema: { $ref: '#/components/schemas/ValidationResult' } } }
+      description: Configuration or change rejected; running config unchanged
+      content: { application/json: { schema: { oneOf: [ { $ref: '#/components/schemas/ValidationResult' }, { $ref: '#/components/schemas/Error' } ] } } }
+    Failure:
+      description: Refused or failed; see the code
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    PayloadTooLarge:
+      description: The request body is over the limit; nothing was read from it
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     TooManyRequests:
       description: Rate limited
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
@@ -2452,6 +2839,14 @@ components:
             minItems: 1
             maxItems: 32
             items: { type: string }
+        protectedPorts:
+          type: array
+          readOnly: true
+          items: { type: integer, minimum: 1, maximum: 65535 }
+          description: >
+            Ports that are never accepted as user ports: steering.protected_ports
+            (22 by default) and the panel and metrics ports. Inter-node listener
+            ports are refused too and are not listed here. Ignored in a request.
         bypassNote:
           type: string
           readOnly: true

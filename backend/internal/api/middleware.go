@@ -1,11 +1,11 @@
 package api
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
-	"io"
 	"net"
 	"net/http"
 	"net/netip"
@@ -251,23 +251,15 @@ func (s *Server) internal(w http.ResponseWriter, err error) {
 	writeError(w, http.StatusInternalServerError, "internal", "internal error")
 }
 
-// decodeJSON reads a JSON body of at most maxBodyBytes into v.
-func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
-	dec := json.NewDecoder(io.LimitReader(r.Body, maxBodyBytes))
-	if err := dec.Decode(v); err != nil {
-		writeError(w, http.StatusBadRequest, "bad_request", "invalid JSON body: "+err.Error())
-		return false
-	}
-	return true
-}
-
-// audit records an action; a failure to record is logged, never fatal.
+// audit records an action; a failure to record is logged, never fatal. It does
+// not end with the request: what was done, or refused, must not go unrecorded
+// because the client hung up.
 func (s *Server) audit(r *http.Request, a *authCtx, action, target string) {
 	admin, ip := "-", clientIP(r)
 	if a != nil {
 		admin = a.admin.Username
 	}
-	if err := s.cfg.Store.AddAudit(r.Context(), store.AuditEntry{Admin: admin, Action: action, Target: target, SourceIP: ip}); err != nil {
+	if err := s.cfg.Store.AddAudit(context.WithoutCancel(r.Context()), store.AuditEntry{Admin: admin, Action: action, Target: target, SourceIP: ip}); err != nil {
 		s.log.Warn("audit write failed", "action", action, "err", err)
 	}
 }

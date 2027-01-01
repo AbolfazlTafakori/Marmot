@@ -143,6 +143,7 @@ func New(cfg Config) (*Server, error) {
 	cfg.Node.SetSharedHandler(s.sharedIncoming)
 	s.certificates.init(s.restarts.running.DataDir)
 	cfg.Node.InitTrials(s.restarts.running.DataDir, trialPort)
+	s.RecordRevision()
 	s.AlertMonitor = alerts.NewMonitor(s.restarts.running.DataDir, cfg.Node.Config().Node.ID, cfg.Node, func() alerts.Values { return alertMeasurements(cfg.ConfigPath) })
 	return s, nil
 }

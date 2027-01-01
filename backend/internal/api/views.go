@@ -115,7 +115,9 @@ type steeringView struct {
 	MaxConnsPerIP *int                 `json:"maxConnsPerIp,omitempty"`
 	Targets       *map[string][]string `json:"targets,omitempty"`
 	BypassNote    string               `json:"bypassNote,omitempty"`
-	Warnings      []string             `json:"warnings,omitempty"`
+	// Read only: what a PUT sends here is ignored.
+	ProtectedPorts []int    `json:"protectedPorts"`
+	Warnings       []string `json:"warnings,omitempty"`
 }
 
 type portRuleView struct {

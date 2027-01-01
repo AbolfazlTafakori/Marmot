@@ -188,7 +188,8 @@ func editListener(doc map[string]any, c *config.Config, in localEdit, out map[st
 			return staleSetting()
 		}
 		old := c.TransportListen[idx]
-		out["affected"], out["onlyRoute"] = affectedPeers(c, old)
+		peers, only := affectedPeers(c, old)
+		out["affected"], out["onlyRoute"] = append([]string{}, peers...), append([]string{}, only...) // never null
 		if in.Operation == "delete" {
 			if len(rows) == 1 {
 				delete(doc, "transport_listen")

@@ -163,6 +163,8 @@ func scopedCookie(w http.ResponseWriter, r *http.Request, base string, age int) 
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: c.Value, Path: path, HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil, MaxAge: age}) //nolint:gosec // Match the login cookie on both local HTTP and TLS during a path change.
 }
 func (s *Server) confirmAccess(w http.ResponseWriter, r *http.Request, a *authCtx, expected string) {
+	w, send := holdReply(w)
+	defer send() // after the unlocks
 	s.cfgMu.Lock()
 	defer s.cfgMu.Unlock()
 	path := s.cfg.ConfigPath + ".access-revert"

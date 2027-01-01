@@ -55,9 +55,13 @@ func cmdLinkApply(args []string, out io.Writer) error {
 	}
 
 	var cfg config.Config
-	if loaded, err := config.LoadFile(*cfgPath); err == nil {
+	switch loaded, err := config.LoadFile(*cfgPath); {
+	case err == nil:
 		cfg = *loaded.Config
-	} else {
+	case !errors.Is(err, os.ErrNotExist):
+		// Writing a new file over it would drop its peers and tunnels.
+		return fmt.Errorf("%s is left as it is, repair it first: %w", *cfgPath, err)
+	default:
 		nodeID := env.TargetID
 		if nodeID == "" || nodeID == env.InitiatorID {
 			nodeID = "remote-peer-01"
@@ -162,21 +166,15 @@ func cmdLinkCreate(args []string, out io.Writer) error {
 }
 
 func writeConfigFileAtomically(path string, cfg *config.Config) error {
-	for _, is := range cfg.Validate() {
-		if is.Severity == config.SeverityError {
-			return fmt.Errorf("validate config: %s", is.String())
-		}
-	}
 	raw, err := config.Marshal(cfg)
 	if err != nil {
 		return err
 	}
+	if _, err := config.Parse(raw); err != nil {
+		return fmt.Errorf("validate config: %w", err)
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return replaceFile(path, raw)
 }
