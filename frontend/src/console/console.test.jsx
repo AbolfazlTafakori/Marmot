@@ -51,15 +51,16 @@ it('holds browser Back before the router hears it, and keeps page, text and addr
     await click('Config');
     fireEvent.change(await screen.findByLabelText('marmot.toml'), { target: { value: 'a = 2' } });
     await leaveEvents(() => window.history.back());
+    await screen.findByRole('button', { name: 'Discard changes' }); // asked once the page is back
     expect(router).not.toHaveBeenCalled();
     expect(location.pathname).toBe('/config');
     await click('Cancel');
     expect(screen.getByLabelText('marmot.toml')).toHaveValue('a = 2');
     await leaveEvents(() => window.history.back());
     expect(router).not.toHaveBeenCalled();
-    const discard = screen.getByRole('button', { name: 'Discard changes' });
+    const discard = await screen.findByRole('button', { name: 'Discard changes' });
     await leaveEvents(() => fireEvent.click(discard));
-    expect(location.pathname).toBe('/');
+    await waitFor(() => expect(location.pathname).toBe('/'));
     expect(document.querySelector('.heading h1')).toHaveTextContent('Dashboard');
   } finally {
     window.removeEventListener('popstate', router, true);
