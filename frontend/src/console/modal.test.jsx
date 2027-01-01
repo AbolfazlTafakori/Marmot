@@ -52,3 +52,16 @@ it('moves focus to the page title when the opener is gone', async () => {
   await click('Close');
   expect(document.activeElement).toBe(document.querySelector('.heading h1'));
 });
+
+it('gives focus back to the opener when a discarded form closes two dialogs at once', async () => {
+  renderConsole('tunnels');
+  const opener = await press('Create tunnel');
+  const wizard = screen.getByRole('dialog', { name: 'Create tunnel' });
+  fireEvent.change(wizard.querySelector('input'), { target: { value: 'edge-02' } });
+  const close = screen.getByRole('button', { name: 'Close' });
+  close.focus();
+  await act(async () => fireEvent.click(close));
+  await click('Discard changes');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.activeElement).toBe(opener);
+});

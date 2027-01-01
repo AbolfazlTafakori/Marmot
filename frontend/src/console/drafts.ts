@@ -12,7 +12,10 @@ let ask: ((proceed: Proceed) => void) | null = null;
 // Where the user was when the first form became unsaved. The router numbers its
 // history entries, so a refused move can be undone without rewriting history.
 let here = { url: '', state: null as unknown };
-let restoring = false;
+// A refusal in progress: where the user wanted to go, until the browser is back.
+let refused: { delta: number; timer: number } | null = null;
+// Moves that follow each other closely are refused as one.
+const settle = 40;
 const position = (state: unknown) => (state as { idx?: number } | null)?.idx;
 
 function hold(key: symbol) {
@@ -20,26 +23,44 @@ function hold(key: symbol) {
   dirty.add(key);
 }
 
-function onPopState(e: PopStateEvent) {
-  if (restoring) {
-    restoring = false;
-    e.stopImmediatePropagation();
-    return;
-  }
-  if (!dirty.size || location.href === here.url) return;
-  e.stopImmediatePropagation();
+function offset() {
   const from = position(here.state);
   const to = position(history.state);
-  const delta = from === undefined || to === undefined ? 0 : to - from;
-  if (delta) {
-    restoring = true;
-    history.go(-delta);
-  } else {
+  return from === undefined || to === undefined ? undefined : to - from;
+}
+
+function onPopState(e: PopStateEvent) {
+  if (!refused && (!dirty.size || location.href === here.url)) return;
+  e.stopImmediatePropagation();
+  const delta = offset();
+  if (delta === undefined) {
+    // Not an entry of the router: put ours on top again.
     history.pushState(here.state, '', here.url);
+    askToGo(-1);
+    return;
   }
+  // Back pressed twice, or the way back itself, arrive as further events. Each
+  // one says where the browser is now, so wait for the last and go from there.
+  const wanted = refused?.delta ?? delta;
+  clearTimeout(refused?.timer);
+  refused = {
+    delta: wanted,
+    timer: window.setTimeout(() => {
+      const now = offset();
+      if (now) {
+        history.go(-now);
+        return;
+      }
+      refused = null;
+      askToGo(wanted);
+    }, settle),
+  };
+}
+
+function askToGo(delta: number) {
   ask?.(() => {
     dirty.clear();
-    history.go(delta || -1);
+    history.go(delta);
   });
 }
 

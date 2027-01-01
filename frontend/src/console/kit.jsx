@@ -285,6 +285,8 @@ export function Tabs({ items, value, on }) {
     </div>
   );
 }
+// What had the focus when each dialog opened.
+const openers = new WeakMap();
 export function Modal({ title, children, close, wide = false, mark }) {
   const ref = useRef(null),
     t = useText();
@@ -292,12 +294,16 @@ export function Modal({ title, children, close, wide = false, mark }) {
   // and before a dialog that replaces this one notes its own opener.
   React.useLayoutEffect(() => {
     const d = ref.current;
-    const opener = document.activeElement;
+    openers.set(d, document.activeElement);
     d.showModal();
     d.focus({ preventScroll: true });
     return () => {
       d.close();
-      if (opener !== document.body && opener.isConnected && !opener.disabled)
+      // While another dialog is open the page under it takes no focus. The last
+      // one to close returns it, past dialogs that closed along with it.
+      let opener = openers.get(d);
+      for (let host; (host = opener?.closest?.('dialog')) && !host.open;) opener = openers.get(host);
+      if (opener && opener !== document.body && opener.isConnected && !opener.disabled)
         opener.focus({ preventScroll: true });
       else document.querySelector('main h1')?.focus({ preventScroll: true });
     };
