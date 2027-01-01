@@ -1,5 +1,5 @@
 import { accessURL, movePanel } from './Security';
-import { useDraft } from './drafts';
+import { useDraft } from '@/shared/drafts';
 import { useState } from 'react';
 import { Download, History } from 'lucide-react';
 import {

@@ -1,4 +1,4 @@
-import { useDraft } from './drafts';
+import { useDraft } from '@/shared/drafts';
 import { useState } from 'react';
 import {
   usePanel,

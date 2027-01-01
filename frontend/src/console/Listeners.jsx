@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useDraft } from './drafts';
+import { useDraft } from '@/shared/drafts';
 import { listenerOptions, looks, datagramTransport } from '@/shared/catalog';
 import { Review } from './Review';
 import { usePanel, useGet, Box, B, Dot, Field, ErrorBox, Empty, Load, demo } from './kit';

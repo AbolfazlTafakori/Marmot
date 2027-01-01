@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useDraft } from './drafts';
+import { useDraft } from '@/shared/drafts';
 import { B, Box, Field, Load, Toggle, usePanel, useGet, demo, Disclosure } from './kit';
 import { choices, optionLabel } from './labels';
 import { groups } from './nodeGroups';

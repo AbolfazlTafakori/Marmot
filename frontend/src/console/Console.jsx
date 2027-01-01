@@ -1,7 +1,6 @@
 import { displayLabel } from '@/shared/i18n/display';
 import { describe, quotaChanges, ruleFor, initialFeed, appendEvent } from './events';
-import { useGuardNavigation } from '@/shared/drafts';
-import { leaveThen, setLeavePrompt } from './drafts';
+import { leaveThen, setLeavePrompt } from '@/shared/drafts';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -318,7 +317,6 @@ export function Console() {
         })),
       ].map((n) => ({ ...n, ...meta[n.id] }))
     : [];
-  useGuardNavigation();
   const [leaving, ask] = useState(null);
   // The header's action area, for pages that place their own buttons there.
   const [pageActions, setPageActions] = useState(null);
@@ -334,7 +332,6 @@ export function Console() {
       menu(false);
       pal(false);
       navigate('/' + p);
-      window.dispatchEvent(new Event('marmot:navigate'));
     });
   const open = (name, id, data) => {
     const enter = () => {

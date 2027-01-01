@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useDraft } from './drafts';
+import { useDraft } from '@/shared/drafts';
 import {
   B,
   Box,

@@ -47,12 +47,13 @@ export function ProfileGroups({ fa }: { fa: boolean }) {
         type="button"
         aria-expanded={open}
         onClick={() => {
-          if (open && !guard.leave()) return;
-          if (open) {
-            setItems([]);
-            setOriginal([]);
-          }
-          setOpen(!open);
+          if (!open) setOpen(true);
+          else
+            guard.leave(() => {
+              setItems([]);
+              setOriginal([]);
+              setOpen(false);
+            });
         }}
       >
         {t.groups}
@@ -96,10 +97,11 @@ export function ProfileGroups({ fa }: { fa: boolean }) {
                   type="button"
                   className="rounded border px-3 py-2"
                   onClick={() => {
-                    if (!guard.leave()) return;
-                    batch.reset();
-                    setItems([]);
-                    setOriginal([]);
+                    guard.leave(() => {
+                      batch.reset();
+                      setItems([]);
+                      setOriginal([]);
+                    });
                   }}
                 >
                   {t.discard}

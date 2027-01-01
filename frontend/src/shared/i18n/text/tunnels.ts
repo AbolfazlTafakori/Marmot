@@ -1,7 +1,6 @@
 // Cloning a tunnel, adding ports to it, server memberships and drafts.
 const en = {
   idHint: 'Use a–z, 0–9 and hyphens, e.g. iran-01',
-  discardDraft: 'Discard unsaved changes?',
 
   cloneTitle: 'Clone tunnel',
   copySuffix: ' (Copy)',
@@ -47,7 +46,6 @@ const en = {
 
 const fa: typeof en = {
   idHint: 'حروف کوچک انگلیسی، عدد و خط تیره، مانند iran-01',
-  discardDraft: 'تغییرات ذخیره نشده را دور می‌اندازید؟',
 
   cloneTitle: 'تکثیر تونل',
   copySuffix: ' (کپی)',

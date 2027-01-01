@@ -36,8 +36,7 @@ import {
   fromEndpoint,
   pairAllowed,
 } from '@/shared/catalog';
-import { validId, idHint, newMask, requestKey } from '@/shared/drafts';
-import { useDraft } from './drafts';
+import { validId, idHint, newMask, requestKey, useDraft } from '@/shared/drafts';
 import { useGet, editWithVersion } from './kit';
 import { draftFromTunnel, validateTunnelDraft } from '@/features/tunnels/tunnelFormMapper';
 import { Catalog } from './Carriers';

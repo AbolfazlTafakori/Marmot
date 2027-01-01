@@ -53,7 +53,11 @@ export function UnitEditor({ name, fa }: Props) {
         className="btn rounded border px-3 py-1"
         aria-expanded={open}
         onClick={() => {
-          if (!open || guard.leave()) setOpen(!open);
+          if (!open) setOpen(true);
+          else
+            guard.leave(() => {
+              setOpen(false);
+            });
         }}
       >
         {open ? t.close : t.profile}
